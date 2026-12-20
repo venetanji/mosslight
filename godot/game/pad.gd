@@ -5,8 +5,7 @@ extends RefCounted
 const PLAY={
     JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
-    JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P,
-    JOY_BUTTON_RIGHT_STICK:KEY_K
+    JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P
 }
 # The same physical button can mean different things in different menus.
 # Keep action tokens independent of both the caption and the active device.
@@ -18,7 +17,6 @@ const GLYPHS={
     "down":      ["down","stick_down","stick_down"],
     "jump":      ["space","cross","xbox_A"],
     "attack":    ["J","square","xbox_X"],
-    "skill":     ["K","R3","RS"],
     "dash":      ["shift","R2","RT"],
     "parry":     ["L","R1","RB"],
     "weapon":    ["Q","L1","LB"],
@@ -44,6 +42,9 @@ static func detect(name):
 func layout():
     if preference!="auto": return preference
     return family if showing else "keyboard"
+
+func dive_prompt():
+    return "{K}" if layout()=="keyboard" else "{dash}+{attack}"
 
 func glyph(token):
     if token not in GLYPHS: return token

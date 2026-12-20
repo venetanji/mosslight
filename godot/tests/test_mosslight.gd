@@ -285,7 +285,9 @@ func boss_fight(prefix):
                     pictured=true
                     await snap(prefix+"-boss"+str(g.depth))
                 if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
-                if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0: press(KEY_K)
+                if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
+                    press(KEY_SHIFT)
+                    press(KEY_J)
                 if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
             elif not g.top and g.form!=2:
                 if f.pattern in ["Bolt","Fan"]:

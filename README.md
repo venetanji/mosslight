@@ -36,7 +36,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Parry | L | R1 | RB |
 | Shift at a shrine | Enter | △ | Y |
 | Strike | Hold J | Hold □ | Hold X |
-| Duskwing dive | K | R3 | Right stick click |
+| Duskwing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / ○ | LB / B |
 | Fuse parts | X | L2 | LT |
 | Enter a door | Enter | △ | Y |

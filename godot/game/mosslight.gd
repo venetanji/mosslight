@@ -278,6 +278,7 @@ func icon(i,p,scale_factor=1):
 # Measure and draw from the same run of text and button sprites. Inline
 # glyphs share the 7px font's center line, including on narrow HUD rows.
 func label_parts(msg):
+    if "{skill}" in msg: msg=msg.replace("{skill}",pad.dive_prompt())
     var spans=msg.split("{")
     var parts=[spans[0]]
     for i in range(1,spans.size()):

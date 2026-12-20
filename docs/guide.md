@@ -36,7 +36,7 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | △ | Y | Enter |
 | Attack | Hold □ | Hold X | Hold J |
-| Duskwing dive | R3 | Right stick click | K |
+| Duskwing dive | R2 + □ | RT + X | Shift + J or K |
 | Cycle weapon / form | L1 / ○ | LB / B | Q / E |
 | Open fusion | L2 | LT | X |
 | Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
@@ -81,7 +81,11 @@ Bats and moths take an extra point of base damage overhead. A downward rebound s
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
 
-Tap the right bumper just before contact to knock a regular enemy back or return a projectile. A standard parry lasts 0.18 seconds. Ironhorn holds its guard longer. Duskwing keeps the parry and can dive by pressing the right stick. Dive and parry share a cooldown.
+Tap the right bumper just before contact to knock a regular enemy back or return a projectile. A standard parry lasts 0.18 seconds. Ironhorn holds its guard longer.
+
+As Duskwing, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
+
+![Cairn’s dive prompt on PlayStation and Xbox](../preview/dive.png)
 
 ## Jump height
 

@@ -167,6 +167,45 @@ func check_shield_feedback():
         assert(boss.stun>0 and boss.clock==0)
     print("PASS shield pulse, wordless break and damage modifiers in both views")
 
+func check_dive():
+    for top in [false,true]:
+        for form in range(4):
+            view.start(4826,top)
+            var g=view.game
+            g.form=form
+            var f=g.active[0]
+            f.pos=g.pos+Vector2(12,0)
+            f.hp=12
+            f.cool=10
+            if form==1: g.kick=.15
+            g.action(KEY_SHIFT)
+            g.action(KEY_J)
+            g.step(Vector2.RIGHT,true,DT,false,true)
+            if form!=1:
+                assert(g.dive==0 and g.strike>=0 and g.dash>0 and g.guard==0)
+                continue
+            assert(g.dive>0 and g.dash==0 and g.strike<0 and g.attack_buffer==0 and g.dash_buffer==0)
+            assert(g.speed.x==405)
+            var hp=12-g.Combat.damage(2,1,f.kind)
+            assert(f.hp==hp)
+            for i in range(5):
+                f.pos=g.pos+Vector2(8,0)
+                g.step(Vector2.RIGHT,true,DT,false,true)
+                assert(f.hp==hp)
+            for foe in g.active: foe.hp=0
+            for i in range(68): g.step(Vector2.RIGHT,true,DT,false,true)
+            assert(g.dive==0 and g.ability_cd==0 and g.sprinting)
+    view.start(4826,false)
+    var bat=view.game
+    bat.form=1
+    bat.pos.y-=40
+    bat.ground=false
+    bat.action(KEY_SHIFT)
+    bat.action(KEY_J)
+    bat.step(Vector2.DOWN,true,DT,false,true)
+    assert(bat.pogoing() and bat.dive==0)
+    print("PASS bat-only dash attack, single Wing hit, held combo and downward cut priority")
+
 func check_parry():
     for top in [false,true]:
         for form in range(4):
@@ -234,6 +273,7 @@ func run():
     root.size=Vector2i(640,360)
     await process_frame
     check_audio()
+    check_dive()
     check_parry()
     check_shield_feedback()
     check_deaths(false)

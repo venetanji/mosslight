@@ -4,7 +4,7 @@ const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
 const Actions=preload("res://actions.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
-const TRAITS=["Springy body","{skill} Dive / Air jump or long dash","{parry} Guard / Armor","Spore shot"]
+const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot"]
 const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella"]
@@ -420,7 +420,16 @@ func ability():
     if form!=1:
         parry()
         return
-    if ability_cd>0 or dash>0: return
+    if ability_cd>0 or guard>0 or dive>0: return
+    # Convert either opening input to a dive. Keep the hit list if the
+    # weapon has already connected, so the same target isn't struck twice.
+    if strike<0: struck.clear()
+    strike=-1
+    attack_buffer=0
+    dash_buffer=0
+    dash=0
+    practicing=false
+    kick=0
     dive=.29
     ability_cd=1.05
     dive_dir=face
@@ -496,13 +505,19 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
-    move(dir,dt,jump_held,dash_held)
+    var down_pressed=dir.y>.38 or (down_buffer and attack_buffer>0)
+    # One fresh press plus the other held input, in either order. Holding
+    # both through the cooldown must not launch another dive.
+    var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
+    var down_cut_queued=not top and down_pressed and (not ground or buffer>0)
+    var diving=form==1 and combo and not pogoing() and not down_cut_queued
+    move(dir,dt,jump_held,dash_held,diving)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
     dash_buffer=maxf(0,dash_buffer-dt)
     # A downward cut is a deliberate press. Rebounds can chain even with a
     # slow weapon, but they cannot deal extra damage during its recovery.
-    var downward=not top and not ground and (dir.y>.38 or (down_buffer and attack_buffer>0))
+    var downward=not top and not ground and down_pressed
     var ready=(attacking or attack_buffer>0) and cooldown<=0
     if downward: ready=attack_buffer>0 and pogo_lock<=0
     if ready and strike<0 and dive<=0 and guard<=0:
@@ -545,7 +560,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         sound.emit("feather")
     effects(dt)
 
-func move(dir,dt,jump_held=false,dash_held=false):
+func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
     # Give the impulse a few frames to separate bodies even with the stick held.
@@ -566,6 +581,7 @@ func move(dir,dt,jump_held=false,dash_held=false):
     if moving:
         face=dir.normalized()
         phase+=dt*12
+    if diving: ability()
     if dash_buffer>0 and recharge<=0 and dive<=0 and guard<=0:
         dash=.19 if form==1 else .13
         dash_window=.40
@@ -849,8 +865,11 @@ func down_cut(dt):
 func attack_type():
     return weapon if weapon else form
 
+func level_bonus():
+    return mini(3,floori((level-1)/3.0))
+
 func weapon_power():
-    var power=WEAPONS[weapon].power+mini(3,floori((level-1)/3.0))
+    var power=WEAPONS[weapon].power+level_bonus()
     return maxi(2,power-1) if weapon else power
 
 func swing(dt):
@@ -1112,12 +1131,17 @@ func monster(f,dt):
 func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
-    if f.hp<=0 or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0: return
-    if dive>0 or dash>0 or above_enemy() or not awake or practicing: return
+    if f.hp<=0 or not awake or practicing: return
     var delta=pos-f.pos
     var width=8+8*f.scale
     var height=width*.78 if top else 13*f.scale
     if Vector2(delta.x/width,delta.y/height).length_squared()>=1: return
+    if dive>0:
+        if f not in struck:
+            struck.append(f)
+            hit(f,2+level_bonus(),1,dive_dir)
+        return
+    if f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
     var away=push_direction(delta)
     if guard>0:
         if not f.boss:

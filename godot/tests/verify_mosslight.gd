@@ -55,6 +55,7 @@ func run():
     assert(g.mode=="forge")
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
+    await dive_inputs(h)
     await controller(h)
     await retry_audio(h)
     h.set_physics_process(false)
@@ -112,8 +113,11 @@ func verify_prompts(h):
             assert(pad.glyph("view")==("create" if layout=="ps" else "view"))
             assert(pad.glyph("dash")==("R2" if layout=="ps" else "RT"))
             assert(pad.glyph("parry")==("R1" if layout=="ps" else "RB"))
-            assert(pad.glyph("skill")==("R3" if layout=="ps" else "RS"))
+            assert(h.label_parts("{skill}")==h.label_parts("{dash}+{attack}"))
             assert(pad.glyph("door")==("triangle" if layout=="ps" else "xbox_Y"))
+        else:
+            assert(h.label_parts("{skill}")==h.label_parts("{K}"))
+        assert(h.label_width(h.label_parts("{skill} Dive"))<=82)
         for form in range(4):
             var text=h.Run.FORMS[form]+" absorbed  /  "+h.Run.TRAITS[form]
             assert(h.label_width(h.label_parts(text))<=374)
@@ -157,6 +161,35 @@ func movement(h):
         g.enter_room(0)
     print("PASS live keyboard and controller jump release, downward strike and spike rebound")
 
+func dive_inputs(h):
+    for layout in ["ps","xbox"]:
+        for top in [false,true]:
+            h.start(4826,top)
+            var g=h.game
+            h.pad.select(7)
+            h.pad.family=layout
+            for f in g.active: f.hp=0
+            g.forms=[0,1]
+            g.form=1
+            g.face=Vector2.RIGHT
+            if layout=="ps":
+                await button(h,JOY_BUTTON_X,true)
+                assert(g.strike>=0 and g.dive==0)
+                await motion(h,JOY_AXIS_TRIGGER_RIGHT,.94)
+            else:
+                await motion(h,JOY_AXIS_TRIGGER_RIGHT,.94)
+                assert(g.dash>0 and g.dive==0)
+                if top:
+                    for i in range(15): await physics_frame
+                    assert(g.sprinting)
+                await button(h,JOY_BUTTON_X,true)
+            assert(g.dive>0 and g.strike<0 and g.dash==0 and g.ability_cd>0)
+            await button(h,JOY_BUTTON_X,false)
+            await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+            await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+            assert(g.guard==0)
+    print("PASS Duskwing dive in both views, Square then R2 and RT then X during dash or sprint")
+
 func controller(h):
     h.start(4826,false)
     var g=h.game
@@ -199,7 +232,11 @@ func controller(h):
     g.guard=0
     g.ability_cd=0
     await tap(h,JOY_BUTTON_RIGHT_STICK)
-    assert(g.dive>0 and g.mode=="play")
+    assert(g.dive==0 and g.guard==0 and g.mode=="play")
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.94)
+    await tap(h,JOY_BUTTON_X)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    assert(g.dive>0)
     await tap(h,JOY_BUTTON_START)
     assert(g.mode=="pause")
     await tap(h,JOY_BUTTON_START)
