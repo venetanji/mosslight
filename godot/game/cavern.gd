@@ -197,13 +197,14 @@ func make_ledge(i):
     var count=[6,5,7,5][style] if i==0 else [9,8,10,8][style]
     if i==BOSS: count=6
     rooms.append(Rect2(0,-count*64,width,FLOOR_Y+count*64))
-    props[i]=[[2,Vector2(98,FLOOR_Y)],[0,Vector2(310,FLOOR_Y)]]
     if i==BOSS:
-        props[i].append([2,Vector2(28,FLOOR_Y)])
+        props[i]=[[2,Vector2(98,FLOOR_Y)],[2,Vector2(284,FLOOR_Y)]]
         food.append(null)
         return
-    props[i].append([4+style,Vector2(143,FLOOR_Y)])
-    props[i].append([1,Vector2(274,FLOOR_Y)])
+    props[i]=[[2,Vector2(75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)]]
+    props[i].append([4+style,Vector2(147,FLOOR_Y)])
+    if i!=0 or not links[i].any(func(to): return grid[to].y>grid[i].y):
+        props[i].append([1,Vector2(266,FLOOR_Y)])
     props[i].append([2,Vector2(433,FLOOR_Y)])
     var east=512 if i==0 else width
     if i!=0:
@@ -219,8 +220,9 @@ func make_ledge(i):
         var x=202+routes[style][j]*(52 if i==0 else 78)+roll(-5,5)
         var span=128 if j==count-1 or (style==3 and j==2) else 96
         ladders[i].append(Rect2(x-span/2,FLOOR_Y-height,span,25))
-        if j==count-1 or j==2:
-            props[i].append([style%2,Vector2(x-36,FLOOR_Y-height)])
+        # Leave the summit clear for its arch. Seat the entire crystal or cap on stone.
+        if j==2 or (j==count-1 and not links[i].any(func(to): return grid[to].y<grid[i].y)):
+            props[i].append([style%2,Vector2(x-span/2+30,FLOOR_Y-height)])
     var perch=ladders[i].back().position+Vector2(64,0)
     food.append(ladders[i][1].position+Vector2(48,-11))
     if i!=0:
@@ -229,13 +231,15 @@ func make_ledge(i):
             var x=east-110-j*(45 if style==1 else 75)
             var y=FLOOR_Y-[54,109,155,204,261,316][j]
             terraces[i].append(Rect2(x-48,y,96,25))
-        props[i].append([2,terraces[i][1].position+Vector2(64,0)])
+        props[i].append([2,terraces[i][1].position+Vector2(74,0)])
         # Low stepping stones break up the long central span.
         for j in range(3):
             var x=east*.56+(j-1)*101
             terraces[i].append(Rect2(x-48,FLOOR_Y-[53,108,55][j],96,25))
         props[i].append([2,terraces[i][-2].position+Vector2(32,0)])
-        props[i].append([4+(style+2)%4,Vector2(east*.66,FLOOR_Y)])
+        var gap_left=terraces[i][-1].end.x
+        var gap_right=terraces[i][1].position.x
+        props[i].append([4+(style+2)%4,Vector2(roundf((gap_left+gap_right)*.5),FLOOR_Y)])
     for to in links[i]:
         var d=grid[to]-grid[i]
         var floor_x=36 if d.x<0 else east-36 if d.x>0 else east*.5
@@ -245,6 +249,9 @@ func carve(i,rect):
     for x in range(rect.position.x,rect.end.x):
         for y in range(rect.position.y,rect.end.y):
             cells[i][Vector2i(x,y)]=roll(0,3)
+
+func pond(room):
+    return Vector2(73,165) if room%2==0 else Vector2(281,96)
 
 func make_map(i):
     var style=layouts[i]
@@ -258,9 +265,9 @@ func make_map(i):
         for y in [rect.position.y,rect.end.y-1]:
             cells[i].erase(Vector2i(x,y))
     for side in [-1,1]:
-        var x=192+side*80
+        var x=192+side*(80 if i==BOSS else 61)
         props[i].append([2,Vector2(x,70)])
-        props[i].append([1,Vector2(x+side*23,201)])
+        if i==BOSS: props[i].append([1,Vector2(x+side*23,201)])
     if i==BOSS:
         food.append(null)
         return
@@ -277,7 +284,8 @@ func make_map(i):
             for x in range(at.x,at.x+size.x):
                 for y in range(at.y,at.y+size.y):
                     cells[i].erase(Vector2i(x,y))
-            var base=Vector2(at*16)+Vector2(size.x*8,size.y*16)
+            # The top of the last wall tile is the visible moss line.
+            var base=Vector2(at*16)+Vector2(size.x*8,(size.y-1)*16)
             props[i].append([4+style if sy<0 else style%2,base])
             if i!=0:
                 var edge=Vector2(192+sx*(w-3)*16,128+sy*(h-3)*16)
@@ -288,7 +296,7 @@ func make_map(i):
                 for x in range(island.x-half.x,island.x+half.x+1):
                     for y in range(island.y-half.y,island.y+half.y+1):
                         cells[i].erase(Vector2i(x,y))
-                var foot=Vector2(island*16)+Vector2(8,(half.y+1)*16)
+                var foot=Vector2(island*16)+Vector2(8,half.y*16)
                 props[i].append([4+posmod(style+sx+int(sy>0),4),foot])
     food.append(Vector2(144,174))
     for to in links[i]:

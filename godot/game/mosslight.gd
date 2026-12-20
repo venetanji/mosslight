@@ -326,6 +326,8 @@ func side_view():
     var c=game.cave
     scenery.parallax(self,origin)
     fx.middle(self,game,origin)
+    # Stone covers the roots and hook pivots, including during a swing.
+    landscape()
     for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
         if p.x>VIEW.x or p.x+r.size.x<0 or p.y>VIEW.y+5 or p.y< -120: continue
@@ -420,7 +422,7 @@ func draw_floor():
 
 func overhead():
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
-    var pond=Vector2(73 if game.checkpoint%2==0 else 281,165 if game.checkpoint%2==0 else 96)
+    var pond=game.cave.pond(game.checkpoint)
     fx.spring(self,pond-origin,game.elapsed)
     var tint=["1cc5cb2e","696efa52","b944c649"][game.depth-1]
     glow(Cavern.CENTER-origin,154,tint)
@@ -719,6 +721,11 @@ func swing_cell(weapon,t,down,rising=false):
     var index=start+clampi(floori(count*t/6.0),0,count-1)
     return Rect2(index%20*102,floori(index/20.0)*100,102,100)
 
+func landscape():
+    for item in game.cave.props[game.checkpoint]:
+        if item[0]>=4: prop(item[0],item[1]-origin+Vector2.DOWN*2)
+    scenery.draw(self,origin,visual_time)
+
 func world():
     var g=game
     sample_frame(Engine.get_physics_interpolation_fraction() if is_physics_processing() else 1.0)
@@ -738,9 +745,8 @@ func world():
             effect([0,6,7,8][g.cave.boss_kind],gem,g.elapsed*7,.75)
     var layers=[]
     for item in g.cave.props[g.checkpoint]:
-        if item[0]>=4: prop(item[0],item[1]-origin)
-        else: layers.append(item)
-    scenery.draw(self,origin,visual_time)
+        if item[0]<4: layers.append(item)
+    if g.top: landscape()
     doors()
     fx.release(self,g,origin)
     for death in g.deaths: fx.absorb(self,death)

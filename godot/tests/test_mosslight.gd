@@ -282,6 +282,36 @@ func vault_trip():
     while g.checkpoint!=Cavern.BOSS:
         await travel_to(parent[g.checkpoint])
 
+func placement_checks(c,number,depth,room):
+    var decor=scene.scenery
+    decor.compose({cave=c,world_seed=number,depth=depth,checkpoint=room,top=c.top})
+    var shelves=c.ladders[room]+c.terraces[room]
+    for item in decor.pieces:
+        var rect=Rect2(item.corner,Vector2.ONE*item.size)
+        for door in c.doors[room].values():
+            assert(not rect.intersects(Rect2(door-Vector2(24,51),Vector2(48,54))))
+        if c.top:
+            for x in range(rect.position.x,rect.end.x):
+                assert(c.cells[room].has(Vector2i(floori(x/16.0),floori(rect.end.y/16.0))))
+            continue
+        var hanging=item.id in [12,13,14]
+        var base=rect.position.y-decor.HOOK if hanging else rect.end.y-decor.ROOT
+        var supported=not hanging and base==Cavern.FLOOR_Y
+        if hanging: rect=rect.grow_individual(3,0,3,0)
+        for shelf in shelves:
+            if base!=shelf.position.y: continue
+            if rect.position.x>=shelf.position.x and rect.end.x<=shelf.end.x:
+                supported=true
+                break
+        assert(supported)
+    for prop in c.props[room]:
+        if c.top or prop[1].y==Cavern.FLOOR_Y: continue
+        var half_width=11 if prop[0]==2 else 27
+        var foot=Rect2(prop[1]-Vector2(half_width,0),Vector2(2*half_width,1))
+        assert(shelves.any(func(r): return r.encloses(foot)))
+        for door in c.doors[room].values():
+            assert(not foot.intersects(Rect2(door-Vector2(24,51),Vector2(48,54))))
+
 func geometry():
     var orders={}
     for number in range(64):
@@ -318,6 +348,8 @@ func geometry():
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
             assert(population[0]==depth and population[Cavern.BOSS]==1)
             for i in range(9):
+                placement_checks(side,number,depth,i)
+                placement_checks(top,number,depth,i)
                 if i>0 and i<Cavern.BOSS:
                     assert(population[i]==2+depth)
                     assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()>=8)
@@ -341,6 +373,7 @@ func geometry():
                     assert(side.landing(i,Vector2(x,182),Vector2(x,188))==184)
 
     assert(orders.size()==6)
+    print("PASS scenery support and doorway clearance across 3456 room views")
 
 func tutorial_checks():
     for top in [false,true]:
@@ -508,6 +541,13 @@ func flight_checks():
 
 func scenery_checks():
     assert(scene.art.fragments.get_size()==Vector2(256,256))
+    # The tile starts five pixels above the collision plane. Check the art
+    # itself so a new atlas or anchor cannot silently reintroduce hanging gaps.
+    var tiles=scene.art.tiles.get_image()
+    for x in range(64):
+        for row in [scene.scenery.ROOT,scene.scenery.HOOK]:
+            assert(tiles.get_pixel(x,64+5+row).a>.9)
+        assert(tiles.get_pixel(x,5+scene.scenery.ROOT).a>.9)
     var used={}
     for top in [false,true]:
         scene.start(4826,top)
