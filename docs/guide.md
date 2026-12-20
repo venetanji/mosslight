@@ -32,12 +32,12 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Move | Left stick or D-pad | Left stick or D-pad | WASD or arrows |
 | Jump | ✕ | A | Space |
 | Dash | R2 | RT | Shift |
-| Parry | R1 | RB | L |
+| Parry | ○ | B | L |
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | △ | Y | Enter |
 | Attack | Hold □ | Hold X | Hold J |
 | Duskwing dive | R2 + □ | RT + X | Shift + J or K |
-| Cycle weapon / form | L1 / ○ | LB / B | Q / E |
+| Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Open fusion | L2 | LT | X |
 | Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
 | Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
@@ -81,7 +81,7 @@ Bats and moths take an extra point of base damage overhead. A downward rebound s
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
 
-Tap the right bumper just before contact to knock a regular enemy back or return a projectile. A standard parry lasts 0.18 seconds. Ironhorn holds its guard longer.
+Every form can parry. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn holds its guard for 0.46 seconds and needs 1.2 seconds between guards.
 
 As Duskwing, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
 
@@ -164,8 +164,8 @@ Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
 | Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
-| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and can guard. |
-| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and use the short brace available during this duel. | Morel adds a Spore shot to melee attacks. |
+| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and extends the parry window. |
+| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and parry with the 0.39-second brace available during this duel. | Morel adds a Spore shot to melee attacks. |
 
 Winning gives three XP, heals the slime, and transforms it into the newly unlocked body. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 

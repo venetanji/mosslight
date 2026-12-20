@@ -3,9 +3,9 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
-    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
+    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_L, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
-    JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P
+    JOY_BUTTON_RIGHT_SHOULDER:KEY_E, JOY_BUTTON_START:KEY_P
 }
 # The same physical button can mean different things in different menus.
 # Keep action tokens independent of both the caption and the active device.
@@ -18,9 +18,9 @@ const GLYPHS={
     "jump":      ["space","cross","xbox_A"],
     "attack":    ["J","square","xbox_X"],
     "dash":      ["shift","R2","RT"],
-    "parry":     ["L","R1","RB"],
+    "parry":     ["L","circle","xbox_B"],
     "weapon":    ["Q","L1","LB"],
-    "form":      ["E","circle","xbox_B"],
+    "form":      ["E","R1","RB"],
     "fuse":      ["X","L2","LT"],
     "view":      ["V","create","view"],
     "pause":     ["P","menu","menu"],

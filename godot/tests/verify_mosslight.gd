@@ -55,6 +55,7 @@ func run():
     assert(g.mode=="forge")
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
+    await parry_inputs(h)
     await dive_inputs(h)
     await controller(h)
     await retry_audio(h)
@@ -109,10 +110,10 @@ func verify_prompts(h):
         if layout!="keyboard":
             assert(pad.glyph("jump")==("cross" if layout=="ps" else "xbox_A"))
             assert(pad.glyph("attack")==("square" if layout=="ps" else "xbox_X"))
-            assert(pad.glyph("form")==("circle" if layout=="ps" else "xbox_B"))
+            assert(pad.glyph("parry")==("circle" if layout=="ps" else "xbox_B"))
             assert(pad.glyph("view")==("create" if layout=="ps" else "view"))
             assert(pad.glyph("dash")==("R2" if layout=="ps" else "RT"))
-            assert(pad.glyph("parry")==("R1" if layout=="ps" else "RB"))
+            assert(pad.glyph("form")==("R1" if layout=="ps" else "RB"))
             assert(h.label_parts("{skill}")==h.label_parts("{dash}+{attack}"))
             assert(pad.glyph("door")==("triangle" if layout=="ps" else "xbox_Y"))
         else:
@@ -161,6 +162,28 @@ func movement(h):
         g.enter_room(0)
     print("PASS live keyboard and controller jump release, downward strike and spike rebound")
 
+func parry_inputs(h):
+    for layout in ["ps","xbox"]:
+        h.start(4826,layout=="xbox")
+        h.pad.select(7)
+        h.pad.family=layout
+        var g=h.game
+        for f in g.active: f.hp=0
+        g.forms=[0,1,2,3]
+        for form in g.forms:
+            assert(g.form==form and g.guard==0)
+            g.ability_cd=0
+            await tap(h,JOY_BUTTON_B)
+            assert(g.form==form and g.guard>0 and g.dive==0)
+            assert((g.guard>.18)==(form==2))
+            await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+        assert(g.form==0)
+        await tap(h,JOY_BUTTON_START)
+        assert(g.mode=="pause")
+        await tap(h,JOY_BUTTON_B)
+        assert(g.mode=="play" and g.guard==0)
+    print("PASS Circle/B parries in every form, R1/RB cycles forms and Circle/B closes pause")
+
 func dive_inputs(h):
     for layout in ["ps","xbox"]:
         for top in [false,true]:
@@ -186,7 +209,7 @@ func dive_inputs(h):
             assert(g.dive>0 and g.strike<0 and g.dash==0 and g.ability_cd>0)
             await button(h,JOY_BUTTON_X,false)
             await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
-            await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+            await tap(h,JOY_BUTTON_B)
             assert(g.guard==0)
     print("PASS Duskwing dive in both views, Square then R2 and RT then X during dash or sprint")
 
@@ -202,7 +225,7 @@ func controller(h):
     await tap(h,JOY_BUTTON_START)
     assert(h.pad.layout()=="ps" and g.mode=="play")
     h.pad.family="xbox"
-    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="xbox_B")
+    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="RB")
     var initial=g.pos
     await motion(h,JOY_AXIS_LEFT_X,.1)
     assert(g.pos==initial)
@@ -225,9 +248,9 @@ func controller(h):
     await tap(h,JOY_BUTTON_LEFT_SHOULDER)
     assert(g.weapon==0)
     g.forms=[0,1]
-    await tap(h,JOY_BUTTON_B)
-    assert(g.form==1 and g.dive==0)
     await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+    assert(g.form==1 and g.dive==0)
+    await tap(h,JOY_BUTTON_B)
     assert(g.form==1 and g.guard>0 and g.dive==0)
     g.guard=0
     g.ability_cd=0
