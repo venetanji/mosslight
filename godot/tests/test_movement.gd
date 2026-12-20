@@ -183,12 +183,12 @@ func traversal():
         for room in range(8):
             g.enter_room(room)
             var shaft=g.cave.shafts[room]
-            g.pos=Vector2(88,Cavern.BASE)
+            g.pos=Vector2(shaft.get_center().x,Cavern.BASE)
             var dir=Vector2.RIGHT
             var kicks=0
             g.action(KEY_SPACE)
             for frame in range(290):
-                if g.pos.y<=shaft.position.y: dir=Vector2.RIGHT if g.pos.x<160 else Vector2.ZERO
+                if g.pos.y<=shaft.position.y: dir=Vector2.RIGHT if g.pos.x<shaft.end.x+32 else Vector2.ZERO
                 if g.wall and g.speed.y>=0:
                     dir.x=-g.wall
                     kicks+=1

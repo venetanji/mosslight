@@ -296,6 +296,35 @@ func required_form(to):
 func blocked(to):
     return sealed(to) or (checkpoint==Cavern.BOSS and not cleared) or (required_form(to)>=0 and form!=required_form(to))
 
+# Only the current room can still have a live encounter. Other known
+# exits belong to rooms we already cleared, even when backtracking.
+func exit_state(room,to):
+    if room==checkpoint and not room_clear(): return "fight"
+    if to in visited: return "visited"
+    if room==cave.passage and to==cave.beyond and not in_gallery(): return "amber"
+    var need=required_form(to)
+    if need>=0 and form!=need: return "change" if need in forms else "locked"
+    return "new"
+
+func next_exit():
+    if not room_clear(): return -1
+    if in_gallery(): return cave.beyond
+    # Breadth first through discovered rooms only. The first hop leads
+    # toward the nearest unvisited exit that our current set of forms opens.
+    var first={checkpoint:-1}
+    var queue=[checkpoint]
+    for room in queue:
+        for to in cave.links[room]:
+            if to in first: continue
+            var hop=to if room==checkpoint else first[room]
+            if to not in visited:
+                if exit_state(room,to)!="locked": return hop
+                continue
+            first[to]=hop
+            queue.append(to)
+    # All accessible branches explored. Return to the cleared floor gate.
+    return first.get(Cavern.BOSS,-1) if cleared else -1
+
 func lesson():
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
     if cave.boss_kind==3 and 2 not in forms: return "Slime / {parry} Brace when bloom flashes"

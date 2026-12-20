@@ -407,6 +407,57 @@ func draw_bedrock():
             if not rim and hash_id==7:
                 for k in range(5): stone_rect(x+2*k,y+9-k,2,2,"354465")
 
+    if room in c.shafts: root_wall(c.shafts[room])
+
+# The thick roots and leaf shadows are part of the room texture. Only the
+# tiny spores animate. Keep the bright edge on the actual gripping surface.
+func root_wall(r):
+    var pick=RandomNumberGenerator.new()
+    pick.seed=game.world_seed*71+game.checkpoint*47+game.depth
+    for side in [-1,1]:
+        var edge=int(r.position.x if side<0 else r.end.x)
+        var phase=pick.randf_range(0,TAU)
+        for j in range(0,int(r.size.y),2):
+            var y=int(r.position.y)+j
+            var twist=sin(j*.13+phase)+sin(j*.043)*.7
+            var depth=8+roundi(twist*3)
+            stone_rect(edge+mini(0,side*(depth+4))-1,y,depth+6,2,"0b2633")
+            stone_rect(edge+mini(0,side*depth)-1,y,depth+2,2,"164943")
+            var bud=edge+side*pick.randi_range(-2,1)
+            stone_rect(bud-1,y,3,2,"3d9464")
+            for strand in [-1,1]:
+                var x=edge+side*(5+roundi(strand*twist*3))
+                stone_rect(x-2,y,5,2,"0b302e")
+                stone_rect(x-1,y,3,2,"3e8350" if strand==1 else "25695a")
+                stone_rect(x-side,y,1,2,"91bf63" if strand==1 else "55b288")
+        var y=int(r.position.y)+4
+        while y<r.end.y-5:
+            var length=pick.randi_range(7,15)
+            var tilt=pick.randi_range(-5,6)
+            # A spray of pointed leaves curls out across the rock face.
+            for k in range(length):
+                var x=edge+side*(k+2)
+                var v=y+roundi(tilt*k/float(length)+sin(k*PI/length)*3)
+                var h=roundi(3*sin(k*PI/length))
+                stone_rect(x,v-h,1,h*2+3,"0b2b34")
+                stone_rect(x,v-h,1,h+1,"48a864")
+                stone_rect(x,v+1,1,h,"216750")
+                stone_rect(x,v-h,1,1,"9bd769" if k<length*.65 else "62b16b")
+            # Let separate leaves hang at different heights along the lip.
+            var tip=y+pick.randi_range(-4,7)
+            var spread=pick.randi_range(3,7)
+            for k in range(spread):
+                var x=edge-side*k
+                var v=tip+roundi(float(k*k)/spread)
+                var h=roundi(2*sin(k*PI/spread))
+                stone_rect(x,v-h,1,3+2*h,"0b3539")
+                stone_rect(x,v-h,1,1+h,"71c969")
+                stone_rect(x,v+1,1,1+h,"2c9263")
+            if pick.randi_range(0,3)==0:
+                stone_rect(edge-1,y+2,3,3,"f2b95b")
+                stone_rect(edge,y+2,1,2,"ffef9e")
+            y+=pick.randi_range(12,23)
+
 func thorn_patch(hazard):
     var rect=hazard.rect
     var root=rect.position-origin
@@ -616,18 +667,11 @@ func shrine_art(p,ready,amber=false):
 func shaft_art():
     var c=game.cave
     var room=game.checkpoint
-    if room not in c.shafts or origin.x>144: return
+    if room not in c.shafts: return
     var r=c.shafts[room]
+    if origin.x>r.end.x+24: return
     for side in [-1,1]:
         var x=r.get_center().x+side*r.size.x*.5-origin.x
-        for j in range(0,int(r.size.y),16):
-            var y=r.position.y+j-origin.y
-            if y< -16 or y>VIEW.y: continue
-            box(x-1,y,3,16,"26536a")
-            box(x-1,y,2,14,"4bb497")
-            box(x-side*2,y+1,2,3,"a1f6b3")
-            if j%48==16:
-                for k in range(-3,4): box(x+side*8+k,y+5+abs(k),1,2,"92f7c1")
         for k in range(6):
             var age=fposmod(visual_time*.42+k*.32+side*.24,1)
             box(x-side*(6+4*sin(k+age*3)),r.end.y-origin.y-age*r.size.y,1,2,Color(.46,1,.76,sin(age*PI)))
@@ -699,6 +743,36 @@ func liquid(p,w,kind):
         for j in range(12,w,24):
             glow(p+Vector2(j,9),26+2*sin(visual_time*4+j),Color(Color(lit),.32))
 
+const EXIT_TINT={"new":"ffd363","visited":"91b4d7","fight":"ff816e",
+    "locked":"d69aff","change":"73ffe2","amber":"ffab42"}
+
+func exit_mark(p,state):
+    var x=roundi(p.x)
+    var y=roundi(p.y)
+    var col=EXIT_TINT[state]
+    box(x-4,y-5,9,11,INK)
+    box(x-5,y-3,11,7,INK)
+    match state:
+        "new":
+            for k in range(-4,5):
+                var radius=[4,2,1,0,0][abs(k)]
+                box(x-radius,y+k,2*radius+1,1,col)
+            box(x-1,y-1,3,3,IVORY)
+        "visited":
+            for k in range(3): box(x-4+k,y+k,2,2,col)
+            for k in range(6): box(x-2+k,y+2-k,2,2,col)
+        "amber":
+            for k in range(-4,5):
+                var w=roundi((4-abs(k))*.8)
+                box(x-w,y+k,2*w+1,1,col)
+            box(x,y-2,1,5,INK)
+        _:
+            box(x-3,y-4,7,5,col)
+            box(x-1,y-3,3,4,INK)
+            if state=="change": box(x+1,y-2,4,3,INK)
+            box(x-4,y-1,9,6,col)
+            box(x,y,1,3,INK)
+
 func doors():
     var g=game
     var c=g.cave
@@ -707,10 +781,9 @@ func doors():
         var d=Vector2(c.grid[to]-c.grid[g.checkpoint])
         var p=g.door_position(to)-origin
         if g.checkpoint==Cavern.BOSS and not g.cleared: continue
-        if p.y<0: continue
-        var tint=GOLD if to==Cavern.BOSS else DIM if to in g.visited else AQUA
-        if g.blocked(to): tint="d891ff"
-        if not g.room_clear(): tint="fe8978"
+        if p.y<0 or p.y>VIEW.y+64 or p.x< -28 or p.x>VIEW.x+28: continue
+        var state=g.exit_state(g.checkpoint,to)
+        var tint=EXIT_TINT[state]
         # Reuse the carved arch and inset a compass arrow on every exit.
         draw_texture_rect_region(art.props,Rect2(p-Vector2(24,48),Vector2(48,51)),Rect2(192,0,64,64))
         var q=p-Vector2(0,16)
@@ -718,6 +791,9 @@ func doors():
         var n=Vector2(-d.y,d.x)
         draw_line(q-d*5,q+d*5,Color(tint),2)
         draw_polyline(PackedVector2Array([q+n*5,q+d*5,q-n*5]),Color(tint),2)
+        var crest=p-Vector2(0,39)
+        if state=="new": glow(crest,18+3*sin(visual_time*4),"ffc858ac")
+        exit_mark(crest,state)
         if g.sealed(to):
             # The amber crystal matches the one on the high landing.
             for x in range(-9,10,6):
@@ -733,32 +809,77 @@ func doors():
                 box(q.x+1,q.y+y,w,1,"c2643d")
             box(q.x,q.y-5,1,9,IVORY)
             continue
-        if to==Cavern.BOSS: icon(5,q-Vector2(4,19))
+        if to==Cavern.BOSS: icon(5,crest+Vector2(7,0))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
         elif g.required_form(to)>0:
-            icon(g.required_form(to)+1,q-Vector2(4,21))
+            icon(g.required_form(to)+1,crest+Vector2(7,0))
             if g.blocked(to): box(q.x-12,q.y+9,25,2,"da7dff")
 
-func minimap():
+func minimap(paused=false):
     var c=game.cave
-    var start=Vector2(VIEW.x-45,12)
-    var gap=Vector2(16,9)
+    var start=Vector2(532,94) if paused else Vector2(VIEW.x-59,14)
+    var gap=Vector2(34,27) if paused else Vector2(23,19)
+    var next=game.next_exit()
+    if not paused:
+        box(start.x-8,start.y-8,63,55,"060b1cc9")
+        for dx in [-8,54]:
+            for dy in [-8,46]: box(start.x+dx,start.y+dy,1,1,"59718c")
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
         for j in c.links[i]:
             var dest=start+Vector2(c.grid[j])*gap
             if j in game.visited:
+                if j<i: continue
+                draw_line(p,dest,Color(INK),4)
                 draw_line(p,dest,Color("7794b7"),2)
             elif i!=game.checkpoint or game.room_clear():
-                # A stub marks a known exit without disclosing the next room.
-                var tint="e699ff" if game.blocked(j) else GOLD
-                draw_line(p,p.lerp(dest,.55),Color(tint),2)
+                var tip=p.lerp(dest,.58).round()
+                var state=game.exit_state(i,j)
+                draw_line(p,tip,Color(EXIT_TINT[state]),2)
+                exit_mark(tip,state)
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
-        box(p.x-4,p.y-3,8,6,INK)
-        box(p.x-3,p.y-2,6,4,AQUA if i==game.checkpoint else "6989a8")
+        box(p.x-4,p.y-3,9,7,INK)
+        box(p.x-3,p.y-2,7,5,AQUA if i==game.checkpoint else "6989a8")
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
-        elif i==game.checkpoint: box(p.x-1,p.y-1,2,2,IVORY)
+        elif i==game.checkpoint: box(p.x-1,p.y-1,3,3,IVORY)
+    if next in game.visited:
+        var p=start+Vector2(c.grid[game.checkpoint])*gap
+        var dest=start+Vector2(c.grid[next])*gap
+        var q=p.lerp(dest,.26+.48*fposmod(game.elapsed*1.4,1)).round()
+        box(q.x-2,q.y-2,5,5,INK)
+        box(q.x-1,q.y-1,3,3,GOLD)
+    if paused or next<0: return
+    # One small beacon on the way out of a cleared room, even if the arch
+    # is a screen away. It also leads out of a completed dead end.
+    var target=game.door_position(next)-origin-Vector2(0,39)
+    var tip=target.clamp(Vector2(10,10),VIEW-Vector2(10,12))
+    if tip==target and next not in game.visited: return
+    if tip==target: tip.x+=17
+    if tip.x>VIEW.x-78: tip.y=maxf(71,tip.y)
+    if tip.x<42+game.max_hp*10: tip.y=maxf(43,tip.y)
+    glow(tip,15,"ffc74b81")
+    if next in game.visited:
+        var lead=(target-visual_pos+origin).normalized()
+        for i in range(3):
+            var q=tip-lead*(i*5)
+            box(q.x-2,q.y-2,5,5,INK)
+            box(q.x-1,q.y-1,3,3,GOLD if int(game.elapsed*5+i)%3 else IVORY)
+    else: exit_mark(tip,game.exit_state(game.checkpoint,next))
+
+func pause_map():
+    panel(510,69,112,222)
+    label_at(566,77,"Map",AQUA,1,true)
+    minimap(true)
+    box(519,163,94,1,"324761")
+    var rows=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
+        ["locked","Form locked"],["change","Change form"],["amber","High shrine"]]
+    for i in range(rows.size()):
+        var y=176+17*i
+        exit_mark(Vector2(524,y),rows[i][0])
+        label_at(535,y-3,rows[i][1],IVORY)
+    for i in range(3): box(519+4*i,276,3,3,GOLD)
+    label_at(535,275,"Way back",GOLD)
 
 func landmark_variant(seed_number,depth,room,right):
     var roll=posmod(seed_number+room*7+depth,3)
@@ -1151,6 +1272,14 @@ func hud():
     for i in range(3):
         var step=floori(width/3.0)
         box(11+i*step,19,step-2,2,AQUA if i<g.xp else "344362")
+    if score.muted:
+        var x=width+19
+        box(x-5,8,19,14,"071024cd")
+        box(x-2,13,3,4,DIM)
+        for i in range(4): box(x+i,13-i,1,4+2*i,IVORY)
+        for i in range(5):
+            box(x+6+i,12+i,1,1,"ff8767")
+            box(x+6+i,16-i,1,1,"ff8767")
     if g.timeout>0:
         label_at(11,26,g.notice,GOLD)
     if g.checkpoint==Cavern.BOSS and not g.cleared:
@@ -1267,6 +1396,7 @@ func menu():
         label_at(200,182,"{restart} Replay     {new} New cave",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
+    if g.mode=="pause" and (g.visited.size()>1 or g.room_clear()): pause_map()
 
 func _draw():
     world()

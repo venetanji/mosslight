@@ -21,7 +21,7 @@ Omit the seed for a new cave. The same seed reproduces the map, boss order, mons
 
 ## Controller and keyboard
 
-The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols.
+The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols. Use Square or X while paused to toggle audio, or press M on the keyboard. A crossed-out speaker beside the hearts means sound is off. A late strike on the defeat screen leaves audio alone.
 
 Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session. This changes the artwork and leaves your bindings intact. To pick a layout at launch, use `./play.sh --glyphs=xbox` or `./play.sh --glyphs=ps`.
 
@@ -63,7 +63,7 @@ Cross three hazard beds on the first floor, four on the second and five on the t
 
 ## Wall climbs and crossings
 
-Jump onto the low shelf, then back to the left. Push against either green wall in the shaft to slide. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
+Jump onto the low shelf, then toward the opening above the shrine. Look for braided green roots and small leaves. Push against a vine-covered wall to slide. Smooth stone gives no grip. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
 
 Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
 
@@ -95,7 +95,20 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,488 pixels with a carved upper tunnel and a lower fighting chamber. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
+Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,488 pixels with a carved upper tunnel and a lower fighting chamber. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
+
+| Mark | Meaning |
+| --- | --- |
+| Gold star | An open exit leads to an unexplored room. |
+| Blue check | You have already used this connection. You can return in any shape. |
+| Red padlock | Clear the enemies in this room. |
+| Purple padlock | Defeat the matching guardian to earn the form shown on the arch. |
+| Mint open lock | You have the required form. Change shape to open the door. |
+| Amber crystal | Climb to the high shrine to enter the overhead passage. |
+
+When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
+
+The first four regular rooms along the main route include an open chamber, a narrow ravine, a series of stepped ledges and a dense thicket. The order changes with the seed and floor. Shaft positions, ceiling height and platform spacing vary independently of the local scenery.
 
 The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 

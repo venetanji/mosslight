@@ -42,6 +42,8 @@ var beyond:int
 var gallery=Rect2()
 var far_gate=Vector2.ZERO
 var layouts=[]
+enum { OPEN, RAVINE, CASCADE, THICKET }
+var profile=[]
 var rooms=[]
 var cells=[]
 var props=[]
@@ -83,6 +85,23 @@ func _init(world_seed,depth,overhead):
             add_foe(room,family,depth,slot,count,variant)
     add_foe(BOSS,boss_kind,depth,0,1,false)
     layouts.append(0)
+    # Visual themes and enemy rolls are independent of terrain. Deal all
+    # four shapes along the guardian route before repeating one.
+    profile.resize(BOSS+1)
+    profile.fill(CASCADE)
+    var bag=[OPEN,RAVINE,CASCADE,THICKET]
+    var shape_rng=RandomNumberGenerator.new()
+    shape_rng.seed=world_seed*71+depth*509
+    var sequence=path.slice(1,-1)
+    for i in range(1,BOSS):
+        if i not in sequence: sequence.append(i)
+    var previous=-1
+    for i in sequence:
+        if bag.is_empty(): bag=[OPEN,RAVINE,CASCADE,THICKET]
+        var choice=shape_rng.randi_range(0,bag.size()-1)
+        if bag[choice]==previous: choice=(choice+1)%bag.size()
+        profile[i]=bag.pop_at(choice)
+        previous=profile[i]
     for i in range(9):
         props.append([])
         doors.append({})
@@ -137,13 +156,13 @@ func traversal(i,depth,number):
                 if x<192-half or x>=192+half:
                     cells[i].erase(Vector2i(x/CELL,(row-8)/CELL))
         return
-    shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(56,BASE)]
+    shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(shafts[i].position.x+8,BASE)]
 
 func link_gallery(i,depth,number):
     if not top:
         # Keep a separate landing for an ordinary north door, if present.
         for to in doors[i]:
-            if doors[i][to]==ridges[i].perch: doors[i][to]=Vector2(175,shafts[i].position.y)
+            if doors[i][to]==ridges[i].perch: doors[i][to]=Vector2(shafts[i].end.x+47,shafts[i].position.y)
         shrines[i].append(ridges[i].perch)
         return
     # Leave four intact rows of rock between the two sets of walkable cells.
@@ -298,14 +317,35 @@ func make_ledge(i,depth,number):
     rooms.append(Rect2(0,-616,width,FLOOR_Y+616))
     var pick=RandomNumberGenerator.new()
     pick.seed=number*193+depth*37+i
-    # The low fighting chamber is always open end-to-end. Keep a thick seam
-    # of rock between its scalloped roof and the trench on the route above.
+    var shape=profile[i]
+    var height=192+32*(depth-1)+(0 if i==0 else pick.randi_range(0,4)*16)
+    var y=BASE-height
+    var plan=["run","spikes"]
+    if i!=0 and pick.randi_range(0,1): plan.reverse()
+    if width>=1312 and shape!=RAVINE: plan.insert(pick.randi_range(0,2),"run")
+    var gap=144 if i==0 else 144+16*pick.randi_range(0,2)
+    var runway=112
+    var far=width-224
+    var trench=far-240-(plan.size()-1)*(gap+runway)
+    # Spend surplus trench width on an offset climb. Preserve both the
+    # minimum rebound distance and a full runway on either bank.
+    var offset=0
+    if i>0 and i!=BOSS:
+        var budget=mini(320,trench-352)
+        offset=mini(budget,[0,320,64,176][shape]+16*pick.randi_range(0,3))
+        trench-=offset
+    # Scallop the roof. Tall vaults and low galleries share the same
+    # uninterrupted combat lane, with headroom at every shaft mouth.
     var roof=8
     for x in range(0,width,32):
         roof=clampi(roof+16*pick.randi_range(-1,1),-8,24)
-        var y=24 if x<256 else roof
-        if i==BOSS: y-=64
-        dig(i,x,y,mini(x+32,width),FLOOR_Y)
+        var ceiling=roof
+        if i!=0 and i!=BOSS:
+            var wave=sin(x*TAU/width*2+style)
+            ceiling=clampi(roof+16*roundi(wave*2)+[-32,16,0,16][shape],-40,56)
+        if x<offset+256: ceiling=24
+        if i==BOSS: ceiling-=64
+        dig(i,x,ceiling,mini(x+32,width),FLOOR_Y)
     if i==BOSS:
         props[i]=[[2,Vector2(98,FLOOR_Y)],[2,Vector2(284,FLOOR_Y)]]
         food.append(null)
@@ -315,38 +355,30 @@ func make_ledge(i,depth,number):
     if i!=0 or not links[i].any(func(to): return grid[to].y>grid[i].y):
         props[i].append([1,Vector2(266,FLOOR_Y)])
     var east=512 if i==0 else width
+    var reverse=offset>=112 and shape==RAVINE
+    ladders[i]=[Rect2(offset+(-80 if reverse else 144),128,112,25),Rect2(offset+16,BASE,128,25)]
+    food.append(Vector2(offset+105,BASE-11))
     if i!=0:
+        if shape==OPEN:
+            props[i]=[[2,Vector2(278,FLOOR_Y)],[4+style,Vector2(135,FLOOR_Y)]]
         props[i].append([2,Vector2(width-112,FLOOR_Y)])
-        props[i].append([4+style,Vector2(width-185,FLOOR_Y)])
-        props[i].append([4+(style+2)%4,Vector2(roundf(width*.65),FLOOR_Y)])
+        if shape!=OPEN: props[i].append([4+style,Vector2(width-185,FLOOR_Y)])
         if i in traps: traps[i].x=width-242
-    # Two permeable lips teach the approach. Everything above is solid rock.
-    ladders[i]=[Rect2(144,128,112,25),Rect2(16,BASE,128,25)]
-    food.append(Vector2(105,BASE-11))
-    if i!=0:
-        for j in range(3):
-            var x=roundi(width*.56)+(j-1)*101
-            terraces[i].append(Rect2(x-48,FLOOR_Y-[53,108,55][j],96,25))
-        props[i].append([2,terraces[i][1].position+Vector2(32,0)])
-        terraces[i].append(Rect2(width-166,130,96,25))
-    # The first bore is short. Later ones add height and require more kicks.
-    var height=192+32*(depth-1)+(0 if i==0 else pick.randi_range(0,4)*16)
-    var y=BASE-height
-    shafts[i]=Rect2(48,y,80,24-y)
-    dig(i,48,y,128,24)
-    # Assemble the high route with enough run-up on each bank. Long rooms
-    # can afford a second leap. A missed leap falls through a chute.
-    var plan=["run","spikes"]
-    if i!=0 and pick.randi_range(0,1): plan.reverse()
-    if width>=1312: plan.insert(pick.randi_range(0,2),"run")
-    var gap=144 if i==0 else 144+16*pick.randi_range(0,2)
-    var runway=112
-    var start=240
-    var far=width-224
-    var trench=far-start-(plan.size()-1)*(gap+runway)
+        make_terraces(i,width,offset+(160 if reverse else 272),pick)
+        # Low ledges can overlap a full-size floor lamp or landmark.
+        for prop in props[i].duplicate():
+            if prop[1].y!=FLOOR_Y or prop[0] in [0,1]: continue
+            var size=Vector2(24,58) if prop[0]==2 else Vector2(80,80)
+            var bounds=Rect2(prop[1]-Vector2(size.x/2,size.y),size)
+            for ledge in ladders[i]+terraces[i]:
+                if bounds.intersects(ledge):
+                    props[i].erase(prop)
+                    break
+    shafts[i]=Rect2(offset+48,y,80,24-y)
+    dig(i,offset+48,y,offset+128,24)
     var ledges=[]
     var spans=[]
-    var left=128
+    var left=offset+128
     var teeth=Rect2()
     for kind in plan:
         var edge=left+runway
@@ -358,7 +390,7 @@ func make_ledge(i,depth,number):
             teeth=Rect2(edge,y+46,length,18)
             dig(i,edge,y,edge+length,y+64)
         else:
-            dig(i,edge,y-rise,edge+length,40)
+            dig(i,edge,y-rise,edge+length,72)
         left=edge+length
         y-=rise
     ledges.append(Rect2(far,y,128,16))
@@ -371,13 +403,16 @@ func make_ledge(i,depth,number):
         for span in spans:
             if x>=span.launch.x: floor_y=span.landing.y
         var clearance=16*(8+posmod(x/64+style,3))
+        if i!=0:
+            clearance+=16*[3,-1,0,1][shape]
+            if shape==THICKET and posmod(x/96,3)==0: clearance=112
         if x>=far-32: clearance=224
         if x>=roost.position.x:
             dig(i,x,y-clearance,x+16,roost.position.y)
             dig(i,x,roost.position.y+48,x+16,y)
         else:
             dig(i,x,floor_y-clearance,x+16,floor_y)
-    dig(i,far+128,y,width-16,40)
+    dig(i,far+128,y,width-16,72)
     # Embed the roots of each hanging hazard into the same rock the player
     # collides with. Only the metal bed participates in downward rebounds.
     var hazards=[]
@@ -392,6 +427,26 @@ func make_ledge(i,depth,number):
         var d=grid[to]-grid[i]
         var floor_x=36 if d.x<0 else east-36 if d.x>0 else east*.5
         doors[i][to]=perch if d.y<0 else Vector2(floor_x,FLOOR_Y)
+
+func make_terraces(i,width,start,pick):
+    var levels=[[56],[54,102,54],[48,92,52,98,52],[48,96,58,104,50,94,52]][profile[i]]
+    var end=width-280
+    var step=(end-start)/levels.size()
+    for j in range(levels.size()):
+        var span=mini(step-8,[176,128,96,80][profile[i]])
+        span=maxi(48,span/16*16)
+        var x=start+j*step+(step-span)/2
+        var h=levels[j]+pick.randi_range(-4,4)
+        var shelf=Rect2(x,FLOOR_Y-h,span,25)
+        terraces[i].append(shelf)
+        # Clear space for actors and hanging scenery above the upper row.
+        if h>70:
+            for col in range(x/16*16,x+span,16):
+                dig(i,col,8,col+16,72)
+    if profile[i]!=OPEN:
+        terraces[i].append(Rect2(width-166,130,96,25))
+    if profile[i]==THICKET:
+        props[i].append([2,terraces[i][1].position+Vector2(24,0)])
 
 func overhang(i,hazards,x,y,vine):
     var root=y-112
@@ -428,13 +483,37 @@ func make_map(i):
     if i==BOSS:
         food.append(null)
         return
-    # Preserve the two crossing lanes. Carve alcoves around the four corners.
+    # Trim the exterior around the main combat lane. Keep the doorway and
+    # shrine approaches clear even in the narrowest part of a ravine.
+    if i!=0:
+        for cell in cells[i].keys():
+            var dx=absf(cell.x-11.5)
+            var dy=absf(cell.y-7.5)
+            if dx<7 or dy<3: continue
+            var trim=false
+            match profile[i]:
+                OPEN: trim=dx/w*dx/w+dy/h*dy/h>1.22
+                RAVINE: trim=dx>7+maxf(0,8-dy)*3.8
+                THICKET: trim=dy>10 and dx>10+posmod(cell.y*3+i,6)
+            if trim: cells[i].erase(cell)
+    # Rock outcrops and islands break up the space between crossings.
     for sx in [-1,1]:
         for sy in [-1,1]:
+            var shape=profile[i]
+            if shape==OPEN and sx*sy==1: continue
             var size=[Vector2i(5,2),Vector2i(2,4),Vector2i(4,3),Vector2i(3,2)][style]
             var offset=Vector2i(6+int(sx==sy)*3,4+int(style==3))
             if i==0: size=Vector2i(2,1)
             elif style==1 and sy>0: size=Vector2i(5,2)
+            if shape==OPEN:
+                size=Vector2i(3,2)
+                offset=Vector2i(w/2,5)
+            elif shape==RAVINE:
+                size=Vector2i(4,3)
+                offset=Vector2i(6,5)
+            elif shape==THICKET:
+                size=Vector2i(4+int(sx==sy),3)
+                offset=Vector2i(6+int(sy>0),3+int(sx==sy))
             var at=Vector2i(12,8)+Vector2i(sx,sy)*offset
             if sx<0: at.x-=size.x-1
             if sy<0: at.y-=size.y-1
@@ -444,7 +523,17 @@ func make_map(i):
             # The top of the last wall tile is the visible moss line.
             var base=Vector2(at*16)+Vector2(size.x*8,(size.y-1)*16)
             props[i].append([4+style if sy<0 else style%2,base])
-            if i!=0:
+            if shape==OPEN or shape==RAVINE:
+                props[i].append([2,Vector2(192+sx*(w-5)*16,128+sy*40)])
+            elif shape==THICKET:
+                # Short staggered pillars leave distinct weaving lanes.
+                for n in range(2):
+                    var col=12+sx*(14+n*6)
+                    var row=8+sy*(4+posmod(i+n+int(sx==sy),3))
+                    for a in range(-1,2):
+                        for b in range(-1,2): cells[i].erase(Vector2i(col+a,row+b))
+                    props[i].append([2 if n else 4+posmod(style+sx,4),Vector2(col*16+8,(row+1)*16)])
+            elif i!=0:
                 var edge=Vector2(192+sx*(w-3)*16,128+sy*(h-3)*16)
                 props[i].append([2,edge])
                 # Carve a second set of islands, keeping the central cross open.

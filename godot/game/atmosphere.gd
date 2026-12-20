@@ -34,8 +34,10 @@ func update(g,cam,player,t):
     for prop in g.cave.props[room]:
         if prop[0]==2: fire.append(prop[1]-cam-Vector2(0,44))
     fire.sort_custom(func(a,b):return a.distance_squared_to(VIEW*.5)<b.distance_squared_to(VIEW*.5))
-    mat.set_shader_parameter("fire_a",fire[0])
-    mat.set_shader_parameter("fire_b",fire[1])
+    # Sparse chambers may have fewer than two lamps. Keep unused lights offscreen.
+    var dark=Vector2(-256,-256)
+    mat.set_shader_parameter("fire_a",fire[0] if fire.size()>0 else dark)
+    mat.set_shader_parameter("fire_b",fire[1] if fire.size()>1 else dark)
     mat.set_shader_parameter("source",player-cam-Vector2(0,13))
     mat.set_shader_parameter("seconds",t)
     mat.set_shader_parameter("flash",1.0 if g.guard>0 or g.dive>0 or (g.strike>=2 and g.strike<4) else 0.0)

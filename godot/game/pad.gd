@@ -145,7 +145,7 @@ func handle(event,mode):
         match b:
             JOY_BUTTON_LEFT_SHOULDER: return KEY_R
             JOY_BUTTON_RIGHT_SHOULDER: return KEY_N
-            JOY_BUTTON_X: return KEY_M
+            JOY_BUTTON_X: return KEY_M if mode=="pause" else 0
             JOY_BUTTON_START,JOY_BUTTON_B: return KEY_P
             JOY_BUTTON_A: return KEY_ENTER if mode!="pause" else KEY_P
         return 0

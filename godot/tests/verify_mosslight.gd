@@ -56,6 +56,7 @@ func run():
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
     await controller(h)
+    await retry_audio(h)
     h.set_physics_process(false)
     h.score.silence()
     OS.delay_msec(150)
@@ -332,3 +333,30 @@ func bottom_door(h):
             print("PASS bottom entrance cooldown, early re-press, movement and deliberate return")
             return
     assert(false,"Missing vertical link")
+
+func retry_audio(h):
+    h.pad.select(7)
+    for family in ["ps","xbox"]:
+        h.pad.family=family
+        h.start(4826,false)
+        var g=h.game
+        g.enter_room(g.Cavern.BOSS)
+        for i in range(3): await physics_frame
+        var music=h.score.themes[h.score.theme_for(g)]
+        assert(music.playing and not h.score.muted)
+        g.damage(99,0)
+        assert(g.mode=="lost" and not music.playing)
+        # A last swing can arrive while the defeat animation is still running.
+        await tap(h,JOY_BUTTON_X)
+        assert(not h.score.muted and h.score.effects.loss.playing,"strike muted defeat")
+        await tap(h,JOY_BUTTON_A)
+        assert(g.mode=="play" and music.playing and not h.score.muted)
+        await tap(h,JOY_BUTTON_START)
+        await tap(h,JOY_BUTTON_X)
+        assert(g.mode=="pause" and h.score.muted and not music.playing)
+        await tap(h,JOY_BUTTON_X)
+        assert(not h.score.muted and music.playing)
+        g.mode="won"
+        await tap(h,JOY_BUTTON_X)
+        assert(not h.score.muted)
+    print("PASS late attacks preserve loss and retry music, pause mute works on both controller layouts")

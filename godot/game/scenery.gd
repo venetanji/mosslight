@@ -125,6 +125,7 @@ func compose(g):
     var bounds=c.rooms[room]
     if c.top and room==c.passage: bounds.end.y=c.gallery.position.y-64
     var boss=room==c.BOSS
+    var shape=c.profile[room]
     # Keep generation entirely independent of encounters and attack sequences.
     rng.seed=g.world_seed*1543+g.depth*79+room*31+int(g.top)
     var style=c.layouts[room] if not boss else c.boss_kind
@@ -137,7 +138,14 @@ func compose(g):
                 var at=p+Vector2(side*(44+radius(size)),0)
                 if not cluster(at,item[0]-4,size):
                     cluster(p+Vector2(side*29,26),item[0]-4,20)
-        if not boss:
+        if shape in [c.OPEN,c.RAVINE,c.THICKET]:
+            for side in [-1,1]:
+                for sy in [-1,1]:
+                    var edge=Vector2(192+side*135,128+sy*(bounds.size.y*.5-32))
+                    cluster(edge,style,rng.randi_range(23,39))
+                    if shape==c.THICKET:
+                        cluster(Vector2(192+side*248,128+sy*106),style,31)
+        elif not boss:
             for side in [-1,1]:
                 for sign_y in [-1,1]:
                     var x=bounds.get_center().x+side*(bounds.size.x*.5-98)
@@ -163,10 +171,10 @@ func compose(g):
             var flavor=pick([style,style,(style+g.depth)%4])
             if not cluster(Vector2(x,c.FLOOR_Y),flavor,rng.randi_range(29,52)):
                 cluster(Vector2(x,c.FLOOR_Y),flavor,19)
-            x+=rng.randi_range(67,99)
+            x+=rng.randi_range(67,99)+[94,30,0,-19][shape]
     var previous=-1
     for shelf in shelves:
-        if shelf.size.x>=80: previous=hang(shelf,previous)
+        if shelf.size.x>=80 and shape!=c.OPEN: previous=hang(shelf,previous)
     # The physical roof occludes this distant layer.
     x=0
     while x<bounds.size.x*.55+390:

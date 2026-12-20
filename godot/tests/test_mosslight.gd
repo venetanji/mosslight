@@ -54,9 +54,12 @@ func walk(target):
     await fail("walk to "+str(target))
 
 func climb(room,count=99):
-    await walk(Vector2(163,128))
+    var shaft=g.cave.shafts[room]
+    var first=g.cave.ladders[room][0]
+    var target=first.end.x-19 if first.end.x<shaft.position.x else first.position.x+19
+    await walk(Vector2(target,128))
     for shelf in g.cave.ladders[room]:
-        var goal=165 if shelf.position.y==128 else 86
+        var goal=target if shelf==first else shaft.get_center().x-2
         press(KEY_SPACE)
         for tick in range(70):
             var dx=goal-g.pos.x
@@ -64,18 +67,17 @@ func climb(room,count=99):
             if g.ground and g.pos.y==shelf.position.y: break
         if g.pos.y!=shelf.position.y: return await fail("approach "+str(shelf))
     if count==2: return
-    var shaft=g.cave.shafts[room]
     var dir=Vector2.RIGHT
     press(KEY_SPACE)
     for tick in range(300):
         if g.pos.y<=shaft.position.y:
-            dir=Vector2.RIGHT if g.pos.x<166 else Vector2.ZERO
+            dir=Vector2.RIGHT if g.pos.x<shaft.end.x+38 else Vector2.ZERO
         elif g.wall and g.speed.y>=0:
             dir=Vector2(-g.wall,0)
             press(KEY_SPACE)
         await step(dir)
         if g.ground and g.pos.y==shaft.position.y:
-            if g.pos.x<80:
+            if g.pos.x<shaft.get_center().x:
                 press(KEY_SPACE)
                 dir=Vector2.RIGHT
             else: break
@@ -105,8 +107,10 @@ func climb(room,count=99):
     await snap("climb")
 
 func descend():
-    if g.pos.y<0 and g.pos.x<230:
-        await walk(Vector2(87,g.pos.y))
+    if g.checkpoint in g.cave.shafts:
+        var shaft=g.cave.shafts[g.checkpoint]
+        if g.pos.y<0 and g.pos.x<shaft.end.x+102:
+            await walk(Vector2(shaft.get_center().x,g.pos.y))
     if g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
         # A low jump clears the thorn hedge beneath the stone overhang.
         var perch=g.cave.ridges[g.checkpoint].perch
@@ -409,6 +413,38 @@ func placement_checks(c,number,depth,room):
         for door in c.doors[room].values():
             assert(not foot.intersects(Rect2(door-Vector2(24,51),Vector2(48,54))))
 
+func map_checks():
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        var c=g.cave
+        var dest=c.path[1]
+        assert(g.exit_state(0,dest)=="fight" and g.next_exit()==-1)
+        for f in c.foes: f.hp=0
+        assert(g.exit_state(0,dest)=="new")
+        c.locks[dest]=1
+        assert(g.exit_state(0,dest)=="locked" and g.next_exit()!=dest)
+        g.forms.append(1)
+        assert(g.exit_state(0,dest)=="change")
+        shift_to(1)
+        assert(g.exit_state(0,dest)=="new")
+        g.enter_room(dest)
+        assert(g.exit_state(dest,0)=="visited")
+        # Explore a leaf, leaving a reachable branch off the starting room.
+        var leaf=c.links[0].filter(func(to): return c.links[to].size()==1)[0]
+        g.enter_room(0)
+        g.enter_room(leaf)
+        assert(g.next_exit()==0)
+        assert(g.visited.size()==3)
+        g.enter_room(c.passage)
+        assert(g.exit_state(c.passage,c.beyond)=="amber")
+        g.visited=range(9)
+        g.cleared=true
+        assert(g.next_exit() in c.links[c.passage])
+        g.enter_room(Cavern.BOSS)
+        assert(g.next_exit()==-1)
+    print("PASS door marks, form requirements, amber seals and routes back to unexplored branches")
+
 func passage_checks():
     for depth in range(1,4):
         scene.start(4826,false)
@@ -522,6 +558,10 @@ func geometry():
                 turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
             assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
             assert(side.layouts==top.layouts and top.foes.size()==side.foes.size())
+            assert(side.profile==top.profile)
+            var shapes={}
+            for id in side.path.slice(1,5): shapes[side.profile[id]]=true
+            assert(shapes.size()==4)
             var population=[0,0,0,0,0,0,0,0,0]
             for i in range(top.foes.size()):
                 var f=top.foes[i]
@@ -544,7 +584,7 @@ func geometry():
                     assert(population[i]==2+depth)
                     assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
                     assert(top.rooms[i].size.x>=832 and top.rooms[i].size.y>=480)
-                    assert(side.terraces[i].size()>=4)
+                    assert(side.terraces[i].size()==[1,4,6,8][side.profile[i]])
                 assert(top.walkable(i,top.spawn(i)))
                 for j in top.doors[i]:
                     assert(top.walkable(i,top.doors[i][j]))
@@ -557,6 +597,9 @@ func geometry():
                 if i!=Cavern.BOSS:
                     var ridge=side.ridges[i]
                     assert(ridge.teeth.size.x>=352 and ridge.spans.size()>=2)
+                    var drop_x=side.rooms[i].end.x-32
+                    for y in range(int(ridge.perch.y),Cavern.FLOOR_Y,16):
+                        assert(side.clear_body(i,Vector2(drop_x,y)),"blocked return chute")
                     for span in ridge.spans:
                         assert(side.rock(i,span.launch-Vector2.RIGHT))
                         assert(side.rock(i,span.landing+Vector2.RIGHT))
@@ -566,7 +609,7 @@ func geometry():
                         var pt=patch.rect.get_center()
                         pt.y=patch.rect.position.y-1 if patch.down else patch.rect.end.y+1
                         assert(side.rock(i,pt))
-                var prev=Vector2(240,Cavern.FLOOR_Y)
+                var prev=Vector2(side.ladders[i][0].get_center().x,Cavern.FLOOR_Y) if i!=Cavern.BOSS else Vector2.ZERO
                 for shelf in side.ladders[i]:
                     assert(absf(shelf.get_center().x-prev.x)<=122)
                     assert(prev.y-shelf.position.y<=65)
@@ -759,11 +802,15 @@ func scenery_checks():
     for top in [false,true]:
         scene.start(4826,top)
         g=scene.game
+        var density={}
         for room in range(1,Cavern.BOSS):
             g.enter_room(room)
             var first=scene.scenery.pieces.duplicate(true)
+            scene.fx.update(g,scene.cam,g.pos,0.0)
             var rng_state=g.rng.state
-            assert(first.size()>=24)
+            density[g.cave.profile[room]]=first.size()
+            assert(first.size()>=6)
+            if g.cave.profile[room] in [Cavern.CASCADE,Cavern.THICKET]: assert(first.size()>=24)
             for piece in first:
                 assert(piece.id>=0 and piece.id<16)
                 used[piece.id]=true
@@ -772,6 +819,7 @@ func scenery_checks():
             assert(first!=scene.scenery.pieces)
             g.enter_room(room)
             assert(first==scene.scenery.pieces and g.rng.state==rng_state)
+        assert(density[Cavern.THICKET]>density[Cavern.OPEN])
     for id in range(16):
         assert(used.has(id))
     print("PASS persistent modular scenery in both views")
@@ -835,6 +883,7 @@ func run():
     scenery_checks()
     geometry()
     shrine_checks()
+    map_checks()
     await passage_checks()
     await tutorial_checks()
     await checks()
