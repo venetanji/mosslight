@@ -1,0 +1,49 @@
+extends RefCounted
+
+# Attack types follow the family order used by packs, parts and forms.
+const TYPES=["Gel","Wing","Horn","Spore"]
+const RESISTS=[0,3,1,2]
+const WEAK=[0,2,3,1]
+const TRIAL=["","Pulse","Fault","Bloom"]
+const TINT=["72ffc4","a8ecff","ffbd64","ffa2f5"]
+
+static func damage(power,attack,target):
+    if not attack or not target: return power
+    if attack==RESISTS[target]: return maxi(1,floori(power*.5))
+    if attack==WEAK[target]: return ceili(power*1.5)
+    return power
+
+static func sequence(f,depth,rng):
+    # The first boss tell always presents the lesson. Subsequent cycles add
+    # attacks ahead of it. Every link has its own aim lock and warning.
+    var options=[[],["Rush","Bolt"],["Rush","Slam"],["Bolt","Fan"]][f.kind].duplicate()
+    if depth>=2: options.append(["","Fan","Bolt","Slam"][f.kind])
+    var count=1
+    if f.boss:
+        if f.turn==0: count=0
+        elif f.hp*2<=f.max_hp: count=depth+1
+        else: count=rng.randi_range(1,depth)
+    elif depth>1:
+        count=rng.randi_range(1,depth)
+    var moves=[]
+    var last=f.pattern
+    for i in range(count):
+        var choices=options.duplicate()
+        choices.erase(last)
+        last=choices[rng.randi_range(0,choices.size()-1)]
+        moves.append(last)
+    if f.boss: moves.append(TRIAL[f.kind])
+    return moves
+
+static func windup(f,depth):
+    if f.pattern in TRIAL:
+        return (1.65 if f.turn==1 else 1.24) if f.pattern=="Fault" else (1.4 if f.turn==1 else 1.05)
+    var duration=.82 if f.pattern=="Slam" else .66
+    if f.boss and f.hp*2<=f.max_hp: duration-=.08
+    return duration-.055*(depth-1)
+
+static func lesson(depth,top):
+    match depth:
+        1: return "{jump} Dash on pulse" if top else "{jump} Jump over pulse"
+        2: return "Duskwing / {skill} Dive into Cairn on fault"
+        _: return "Ironhorn / {skill} Guard when bloom flashes"

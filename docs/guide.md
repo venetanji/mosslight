@@ -1,0 +1,110 @@
+# Mosslight
+
+[Compare both views](../preview/views.png) · [Play in your browser](https://venetanji.github.io/mosslight/)
+
+## Try the same cave twice
+
+From the project root, run either command with Godot 4.8 installed.
+
+```sh
+./play.sh --seed=4826
+./play.sh --seed=4826 --top
+```
+
+Omit the seed for a new cave. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The preview uses 4826 and shows PlayStation icons in the platformer and Xbox icons overhead. Both layouts work in both views.
+
+## Controller and keyboard
+
+The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols.
+
+Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session. This changes the artwork and leaves your bindings intact. To pick a layout at launch, use `./play.sh --glyphs=xbox` or `./play.sh --glyphs=ps`.
+
+![PlayStation prompts on the left and Xbox prompts on the right](../preview/controller-prompts.png)
+
+| Action | PlayStation | Xbox | Keyboard |
+| --- | --- | --- | --- |
+| Move | Left stick or D-pad | Left stick or D-pad | WASD or arrows |
+| Jump or overhead dash | ✕ | A | Space |
+| Drop through a shelf | Down + ✕ | Down + A | Down + Space |
+| Enter an open door or gate | Stick or D-pad up | Stick or D-pad up | Enter |
+| Attack | Hold □ | Hold X | Hold J |
+| Form skill | ○ | B | K |
+| Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
+| Open fusion | L2 or R3 | LT or right stick click | X |
+| Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
+| Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
+| Switch view | Create or touchpad click | View | V or F6 |
+| Pause or resume | Options | Menu | P or Esc |
+| Toggle sound | □ on pause | X on pause | M |
+| Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
+| Retry boss or continue after victory | ✕ | A | Enter |
+
+Triangle and Y are reserved. Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+
+## Explore and backtrack
+
+Each floor has nine rooms. The map starts with your position and only reveals rooms you visit. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors, then approach a sealed arch to see which shape it requires. Once you cross it, you can return in any shape.
+
+The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
+
+In side view, climb to reach northbound exits. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
+
+## Read the fight
+
+Dotted lines show where a Rush, Bolt or Fan will go. Step away from a Slam circle. Monsters choose one move in Dewfall, up to two in the Blue Ruins and up to three in Sporeheart. Their timing gets faster. Later rooms can contain two different families. Try leading one into the other's charge or shot.
+
+The lower right shows the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
+
+| Family | Attack type | Resists | Weak against |
+| --- | --- | --- | --- |
+| Bat / Duskwing | Wing | Spore | Horn |
+| Beetle / Ironhorn | Horn | Wing | Spore |
+| Mushroom / Morel | Spore | Horn | Wing |
+
+The slime absorbs a part from every ordinary foe it defeats. Each recipe consumes one of each listed part to unlock a permanent weapon for this run. Switching weapons does not cancel recovery. Each fused weapon loses one point of damage before resistances, to a minimum of two. The starting whip keeps its base damage.
+
+| Weapon | Parts | Seconds between swings | Effect |
+| --- | --- | ---: | --- |
+| Gel whip | Starting weapon | 0.78 | Neutral as a slime. Takes the current form's attack type when transformed. |
+| Wingblade | Wing + horn | 0.58 | Fast Wing cuts |
+| Briar pike | Horn + spore | 1.14 | Long Horn thrust |
+| Star wand | Wing + spore | 1.02 | Spore melee hit and projectile |
+
+Every regular defeat grants one XP. Three XP raise the level, restore up to two hearts and increase maximum health up to ten hearts plus vault rewards. Damage increases every three levels up to a bonus of three. Floating hearts restore two HP.
+
+## Break a boss shield
+
+Each arena contains one boss. A purple ring blocks damage. Follow its cue, then attack during the mint opening. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+
+| Boss | How to open the shield | Reward |
+| --- | --- | --- |
+| Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
+| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and can guard. |
+| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and use the short brace available during this duel. | Morel adds a Spore shot to melee attacks. |
+
+Winning gives three XP, heals the slime, and transforms it into the newly unlocked body. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
+
+## Source and limits
+
+- `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. The side view has solid floors and three or four one-way shelves in each ordinary room. The top view uses tiled chambers and obstacles. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
+- `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and door latch. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
+- `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
+- `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.
+- `godot/game/mosslight.gd` renders a 400 × 240 scene, reads v1 atlases through `godot/pack.gd` and plays Bellfall Vale's synthesized sounds. Equipment draws separately from the body. Regenerate the PNGs, manifests and sounds from the repository root with the dependencies in `requirements.txt`.
+
+```sh
+python -m tools.actors
+python -m tools.caves
+python -m tools.icons
+python -m tools.sound
+```
+
+Each species has six-frame idle, run and strike actions with a shared foot pivot, four palettes, east, north and south rows and a mirrored west view. The actor generator draws discrete pixel poses directly. The attack hit window is stored with each animation in its pack manifest.
+
+This is a short keyboard and controller prototype. Progress lasts for the current session. There are no disk saves, party battles or touchscreen controls.
+
+## Verification and reuse
+
+`tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across three floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise all six boss permutations.
+
+Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEAD was `1c20993ef387` and [demo HEAD](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer) was `64e8cd6dd149`. The installed engine and original samples remain unchanged. See [third-party notices](../THIRD_PARTY_NOTICES.md).

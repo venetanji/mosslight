@@ -1,0 +1,260 @@
+"""Bake reusable cavern layers and a 16 px tile set. All coordinates are native pixels."""
+import math
+import random
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageColor
+
+OUT=Path("godot/game")
+rng=random.Random(440)
+rand=rng.randint
+pick=rng.choice
+
+def canvas(w,h,color=None):
+    global im, pen
+    im=Image.new("RGBA",(w,h),color)
+    pen=ImageDraw.Draw(im)
+
+def rect(x,y,w,h,col):
+    if w>0 and h>0:
+        pen.rectangle((x,y,x+w-1,y+h-1),fill="#"+col)
+
+def poly(col,*pts):
+    pen.polygon(pts,"#"+col)
+
+def line(col,*pts):
+    pen.line(pts,"#"+col)
+
+def dot(x,y,col):
+    rect(x,y,1,1,col)
+
+def save(name):
+    im.save(OUT/(name+".png"))
+
+def mix(a,b,f):
+    rgb=[round(u+(v-u)*f) for u,v in zip(ImageColor.getrgb("#"+a),ImageColor.getrgb("#"+b))]
+    return "%02x%02x%02x"%tuple(rgb)
+
+def vine(x,y,n,dark,lit):
+    for i in range(n):
+        if rand(0,5)==1:
+            x+=pick([-1,1])
+        dot(x,y+i,dark)
+        if i%4==1 and rand(0,2):
+            s=pick([-1,1])
+            poly(pick([dark,lit]),(x,y+i),(x+3*s,y+i+1),(x+s,y+i+3))
+
+def backdrop():
+    canvas(600,240)
+    for y in range(240):
+        for x in range(0,600,2):
+            dist=math.hypot((x-209)*.64,(y-55)*.8)
+            rect(x,y,2,1,mix("0f203d","53d6cf",max(0,1-dist/152)**1.7))
+    # Shafts shining through a fissure.
+    beams=Image.new("RGBA",im.size)
+    for x,w in [(214,14),(232,4),(253,35),(190,2),(179,7)]:
+        ImageDraw.Draw(beams).polygon([(x,0),(x+w,0),(x+w-89,180),(x-105,180)],"#b3fff51f")
+    im.alpha_composite(beams)
+    for layer,(dark,light) in enumerate([("236080","2c7890"),("193f62","245572"),("112642","1c3d59")]):
+        for x in range(-5,605,7+layer*4):
+            w=rand(7,16)+layer*5
+            y=int(111+layer*37-abs(x-212)*.5)+rand(-24,24)
+            if layer==2 and 100<x<330: y+=23
+            poly(dark,(x-5,240),(x,y+13),(x+w//3,y),(x+w-2,y-9),(x+w+3,240))
+            rect(x+w-4,y+2,2,rand(18,39),light)
+            rect(x+w-7,y+8,1,rand(14,30),light)
+            for j in range(6):
+                rect(x+rand(0,w),y+rand(15,62),rand(1,3),rand(1,16),light)
+        if layer==0:
+            for x in [127,154,181,208,235,262]:
+                y=93
+                rect(x,y,7,73,"235476")
+                rect(x-2,y-6,11,7,"235476")
+                rect(x,y-9,6,4,"235476")
+                rect(x-3,y-6,13,1,"4098a2")
+                rect(x,y,1,64,"32879b")
+                for j in range(10):
+                    h=13-int(math.sqrt(169-(j-10)**2))
+                    rect(x+7+j,y+2,1,h,"235476")
+                    rect(x+26-j,y+2,1,h,"235476")
+                rect(x,y,27,3,"235476")
+                for j in range(3):
+                    vine(x+rand(2,24),y+3,rand(5,21),"235476","24647b")
+        if layer==1:
+            for x,y,w in [(117,77,13),(135,80,3),(234,111,20),(259,106,7),(366,72,9)]:
+                rect(x-5,y-2,w+10,4,"193f62")
+                rect(x,y,w,112,"267c91")
+                for i in range(w):
+                    rect(x+i,y,1,rand(74,120),pick(["348c9b","348c9b","389da6","226982"]))
+                    rect(x+i,y,1,rand(2,14),"68c9c1")
+                    rect(x+i,y+rand(9,55),1,rand(4,25),"47b3b3")
+    # Layered stalactites, irregular columns and hanging roots.
+    for layer,(dark,lit) in enumerate([("193b59","235271"),("0e1c39","152b48"),("090f25","101a34")]):
+        for x in range(-12,615,8):
+            n=int(min(abs(x-210)*.32,66))+rand(4,31)-layer*15
+            w=rand(6,18)
+            poly(dark,(x-w,-1),(x+w,-1),(x+4,n-10),(x,n+rand(0,21)),(x-3,n-5))
+            if rand(0,3)==0: rect(x+2,n-19,2,17,lit)
+            if rand(0,3)==0: vine(x,n-20,rand(20,72),dark,lit)
+    for x in [6,51,329,379,451,486,568]:
+        w=rand(13,25)
+        for y in range(0,204,24):
+            z=rand(-3,3)
+            rect(x+z,y,w,25,"0c162e")
+            rect(x+w-5+z,y,5,24,"132541")
+            rect(x+w-2+z,y,2,22,"193451")
+            rect(x+3+z,y+2,3,21,"111e38")
+            rect(x-2+z,y-2,w+4,3,"142541")
+            if rand(0,3)==0: vine(x+w+z,y,rand(17,47),"0c192e","193e4b")
+        for side in [-1,1]:
+            poly("0c162e",(x+w//2,10),(x+w//2+side*65,0),(x+w//2+side*22,42),(x+w//2,128))
+    for i in range(250):
+        x,y=rand(0,599),rand(60,190)
+        dot(x,y,pick(["2b6177","2d7180","56afad"]))
+    for x in range(-5,602,5):
+        y=rand(203,236)
+        poly("090f25",(x-14,240),(x,y),(x+14,240))
+    save("vault")
+
+def rocks(x,y,w,h,colors):
+    for j in range(y,y+h,8):
+        for i in range(x-8,x+w,13):
+            u=i+rand(-3,4)
+            v=j+rand(-2,2)
+            l=rand(9,17)
+            col=pick(colors[1:3])
+            poly(colors[0],(u,v+3),(u+4,v),(u+l-3,v),(u+l,v+3),(u+l-2,v+8),(u+2,v+8))
+            poly(col,(u+1,v+3),(u+4,v),(u+l-3,v),(u+l-1,v+3),(u+l-4,v+6),(u+2,v+6))
+            poly(colors[3],(u+1,v+3),(u+4,v),(u+l-3,v),(u+l-6,v+2))
+            rect(u+4,v,rand(1,4),1,colors[4])
+
+def grass(x,y,w):
+    for i in range(x,x+w):
+        n=rand(3,8)
+        rect(i,y,1,n+1,"131732")
+        rect(i,y,1,n,"1a5557")
+        rect(i,y,1,n//2+1,"24806b")
+        rect(i,y,1,rand(1,3),"51b879")
+        dot(i,y,pick(["c5f080","92de74","51b879"]))
+        if rand(0,4)==0:
+            line("53ab6a",(i,y),(i+rand(-2,2),y-rand(1,4)))
+        if rand(0,14)==1: vine(i,y+4,rand(7,21),"1b4957","29715d")
+
+def tiles():
+    # Four variants of long ledge, thin ledge, floor, wall, and foundation.
+    canvas(64,160)
+    rect(0,5,64,91,"0a1126")
+    rocks(0,9,64,52,["0a1025","151c39","192544","253457","304469"])
+    grass(0,5,64)
+    for j in range(25,65):
+        for i in range(64):
+            if j>=rand(29,53): dot(i,j,"0a1126")
+    rect(0,64,64,32,"00000000")
+    rocks(0,70,64,6,["0a1025","151c39","192544","253457","304469"])
+    grass(0,69,64)
+    rect(0,96,64,16,"243856")
+    for i in range(55):
+        x,y=rand(-2,63),rand(96,111)
+        rect(x,y,rand(1,7),rand(1,3),pick(["273d5a","223450","20304c","304663"]))
+        if i%7==0: rect(x,y+1,3,1,"1a2a45")
+    rect(0,112,64,48,"0a1025")
+    rocks(0,115,64,24,["0a1025","131e39","192544","273357","34496a"])
+    grass(0,114,64)
+    rect(0,144,64,16,"10192f")
+    rocks(0,145,64,12,["0a1124","101831","131d38","1c2848","243553"])
+    save("tiles")
+
+def objects():
+    canvas(320,64)
+    for base in [31,95]:
+        blue=base==31
+        colors=["223469","2766b0","37c6eb","acfff1"] if blue else ["702543","de453d","ff943c","fff2a5"]
+        a,b,c,d=colors
+        for dx,h,skew in [(-9,18,-6),(10,22,7),(0,32,3),(-6,13,-4),(7,10,4)]:
+            x,y=base+dx,60
+            if blue:
+                poly(a,(x-4,y),(x-5+skew,y-h+6),(x+skew,y-h),(x+4+skew,y-h+6),(x+4,y))
+                poly(b,(x-3,y),(x-4+skew,y-h+6),(x+skew,y-h),(x+1,y))
+                poly(c,(x+1,y-4),(x+skew,y-h),(x+3+skew,y-h+6))
+                line(d,(x-3+skew,y-h+6),(x+skew,y-h),(x+3+skew,y-h+6))
+            else:
+                w=h//4
+                line("441f35",(x,y),(x+skew,y-h//2))
+                line("fbbf78",(x+1,y),(x+skew+1,y-h//2))
+                x+=skew
+                y-=h//2
+                pen.ellipse((x-w-1,y-w,x+w+1,y+2),"#"+a)
+                pen.ellipse((x-w,y-w,x+w,y),"#"+b)
+                rect(x-w,y,2*w+1,1,d)
+                rect(x-w+1,y-1,2*w,1,c)
+                rect(x-1,y-w,3,2,d)
+                dot(x-3,y-3,d)
+    for x in [31,95,159,223,287]:
+        for i in range(11):
+            j=x+rand(-23,23)
+            n=rand(2,11)
+            poly(pick(["144356","24806b","1e5862"]),(j-2,60),(j+rand(-6,6),60-n),(j+1,60))
+    # Brazier and basalt gate, with a recessed arch.
+    for x in [159,223]:
+        gate=x==223
+        if gate:
+            pen.ellipse((x-22,5,x+22,47),"#0b1025")
+            rect(x-22,26,45,34,"0b1025")
+            for r in [20,19,18,17,16]:
+                pen.arc((x-r,27-r,x+r,27+r),180,360,"#"+("47627c" if r==20 else "273756"))
+            for angle in range(0,181,20):
+                cs=math.cos(math.radians(angle))
+                sn=math.sin(math.radians(angle))
+                line("10162b",(x+int(15*cs),27-int(15*sn)),(x+int(21*cs),27-int(21*sn)))
+            poly("ffbc64",(x-4,8),(x,3),(x+4,8),(x,14))
+            poly("8b4244",(x-2,8),(x,5),(x+2,8),(x,11))
+        for k in ([x-19,x+19] if gate else [x]):
+            for y in [28,36,44,52]:
+                rect(k-5,y,11,8,"0a1025")
+                rect(k-4,y,9,7,"273953")
+                rect(k-3,y,2,6,"47627c")
+                rect(k+2,y,2,6,"1a2545")
+            for y in [26,54]:
+                rect(k-7,y,15,6,"0a1124")
+                rect(k-6,y+1,13,3,"425777")
+                rect(k-6,y+1,11,1,"94a498")
+            rect(k-3,35,7,12,"191d39")
+            line("e48a4c",(k,36),(k-2,40),(k,44),(k+2,40),(k,36))
+        if not gate:
+            poly("653045",(x-10,20),(x+10,20),(x+5,27),(x-5,27))
+            rect(x-10,20,21,2,"ffac52")
+            rect(x-7,24,15,1,"d16448")
+    # Weathered waystone.
+    for y in range(15,60,10):
+        rect(278,y,19,10,"101832")
+        rect(279,y,17,9,"314767")
+        rect(281,y,3,8,"455e74")
+        rect(293,y,3,9,"233252")
+    grass(277,14,21)
+    vine(292,15,31,"134455","238264")
+    save("props")
+    canvas(128,128)
+    for y in range(128):
+        for x in range(128):
+            f=max(0,1-math.hypot(x-64,y-64)/64)
+            im.putpixel((x,y),(255,255,255,int(255*f**2.3)))
+    save("light")
+
+def seal():
+    canvas(96,96)
+    for r,col in [(45,"182a4988"),(44,"66c4ca4a"),(39,"101e3677"),(38,"6ad9c346"),(31,"61aaa941"),(28,"12224555")]:
+        pen.ellipse((48-r,48-r,48+r,48+r),outline="#"+col)
+    for j in range(16):
+        a=math.pi*j/8
+        def radial(r,offset=0):
+            return (48+round(math.cos(a+offset)*r),48+round(math.sin(a+offset)*r))
+        line("66a9b655",radial(39),radial(44))
+        if j%2==0:
+            line("31c2bc55",radial(25),radial(13,-.39),radial(7),radial(13,.39),radial(25))
+            poly("50c4b959",radial(30),radial(34,-.07),radial(38),radial(34,.07))
+    save("seal")
+
+if __name__=="__main__":
+    backdrop()
+    tiles()
+    objects()
+    seal()

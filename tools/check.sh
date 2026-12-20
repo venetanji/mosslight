@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p work
+godot --headless --path godot --import >work/import.log 2>&1
+if grep -E 'ERROR:|SCRIPT ERROR' work/import.log; then exit 1; fi
+run_test() {
+    local name="$1" result="$2"
+    shift 2
+    local log="work/$name.log"
+    timeout 90 "$@" |& tee "$log"
+    if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
+    grep -Fq "$result" "$log"
+}
+run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path godot --script res://tests/test_mosslight.gd
+run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
+    godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_mosslight.gd

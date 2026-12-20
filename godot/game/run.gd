@@ -1,0 +1,594 @@
+extends RefCounted
+
+const Cavern=preload("res://game/cavern.gd")
+const Combat=preload("res://game/combat.gd")
+const Actions=preload("res://actions.gd")
+const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
+const TRAITS=["Springy body","{skill} Dive / Air jump or long dash","{skill} Guard / Armor","Spore shot"]
+const KINDS=["slime","bat","beetle","cap"]
+const PARTS=["","Wing","Horn","Spore"]
+const BOSSES=["","Vesper","Cairn","Queen Morella"]
+const FLOORS=["","Dewfall","Blue Ruins","Sporeheart"]
+const WEAPONS=[
+    {name="Gel whip",parts=[],power=2,reach=38,rate=1.0,cooldown=.78,color="72ffc4"},
+    {name="Wingblade",parts=[1,2],power=3,reach=48,rate=1.48,cooldown=.58,color="a8ecff"},
+    {name="Briar pike",parts=[2,3],power=5,reach=68,rate=.83,cooldown=1.14,color="ffbd64"},
+    {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"}]
+signal sound(cue)
+var cast
+var world_seed
+var depth=1
+var top=false
+var cave
+var mode="play"
+var hp=6
+var max_hp=6
+var xp=0
+var level=1
+var bag=[0,0,0,0]
+var gear=[0]
+var weapon=0
+var forms=[0]
+var form=0
+var pos=Vector2.ZERO
+var speed=Vector2.ZERO
+var face=Vector2.RIGHT
+var aim=Vector2.RIGHT
+var ground=true
+var coyote=0.0
+var buffer=0.0
+var jumped=0
+var dash=0.0
+var dash_dir=Vector2.ZERO
+var recharge=0.0
+var awake=false
+var strike=-1.0
+var struck=[]
+var elapsed=0.0
+var invincible=0.0
+var hurt=0.0
+var checkpoint=0
+var notice=""
+var timeout=0.0
+var particles=[]
+var bolts=[]
+var drops=[]
+var cleared=false
+var shake=0.0
+var phase=0.0
+var moving=false
+var attack_buffer=0.0
+var cooldown=0.0
+var recovery=1.0
+var ability_cd=0.0
+var guard=0.0
+var dash_window=0.0
+var dive=0.0
+var dive_dir=Vector2.ZERO
+var visited=[]
+var vaults=0
+var hazard_clock=0.0
+var active=[]
+var rng=RandomNumberGenerator.new()
+
+func _init(packs,number,overhead):
+    cast=packs
+    world_seed=number
+    top=overhead
+    load_floor()
+
+func load_floor(switching=false):
+    var old=cave
+    cave=Cavern.new(world_seed,depth,top)
+    if switching:
+        for i in range(cave.foes.size()):
+            cave.foes[i].hp=old.foes[i].hp
+            cave.foes[i].turn=old.foes[i].turn
+        for i in range(cave.food.size()):
+            if old.food[i]==null: cave.food[i]=null
+    else:
+        rng.seed=world_seed+depth*677
+        checkpoint=0
+        cleared=false
+        visited=[]
+        hp=max_hp
+        cooldown=0
+        ability_cd=0
+    enter_room(checkpoint)
+
+func enter_room(room):
+    var previous=checkpoint
+    checkpoint=room
+    active=[]
+    hazard_clock=0.0
+    for f in cave.foes:
+        if f.room==room: active.append(f)
+    if room not in visited: visited.append(room)
+    pos=cave.spawn(room)
+    if room!=previous and previous in cave.doors[room]:
+        # Enter from above when descending a shaft. Empty rooms also remember
+        # the entry side, so returning along a branch is spatially consistent.
+        if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
+            pos=cave.doors[room][previous]
+    speed=Vector2.ZERO
+    face=Vector2.RIGHT
+    buffer=0
+    coyote=.1
+    jumped=0
+    dash=0
+    dash_window=0
+    guard=0
+    dive=0
+    recharge=0
+    awake=false
+    invincible=0
+    hurt=0
+    ground=true
+    strike=-1
+    attack_buffer=0
+    particles.clear()
+    bolts.clear()
+    drops.clear()
+    timeout=0
+    if room==Cavern.BOSS and not cleared:
+        tell(lesson(),3.0)
+    sound.emit("guard")
+
+func room_clear():
+    for f in active:
+        if f.hp>0: return false
+    return true
+
+func near_door():
+    for to in cave.doors[checkpoint]:
+        if pos.distance_to(cave.doors[checkpoint][to])<27: return to
+    return -1
+
+func required_form(to):
+    return -1 if to in visited else cave.locks.get(to,-1)
+
+func blocked(to):
+    return (checkpoint==Cavern.BOSS and not cleared) or (required_form(to)>=0 and form!=required_form(to))
+
+func lesson():
+    if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
+    if cave.boss_kind==3 and 2 not in forms: return "Slime / {skill} Brace when bloom flashes"
+    return Combat.lesson(cave.boss_kind,top)
+
+func use_door():
+    var to=near_door()
+    if to>=0:
+        if not room_clear(): tell("Clear this room to open the doors")
+        elif blocked(to): tell("Needs "+FORMS[required_form(to)])
+        else: enter_room(to)
+    elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
+        if not cleared: tell("Defeat "+BOSSES[cave.boss_kind]+" to open the gate")
+        elif depth==3:
+            mode="won"
+            sound.emit("bell")
+        else:
+            depth+=1
+            load_floor()
+            sound.emit("bell")
+
+func tell(msg,duration=2.0):
+    notice=msg
+    timeout=duration
+
+func action(key):
+    if key in [KEY_P,KEY_ESCAPE]:
+        if mode in ["play","pause","forge"]:
+            mode="pause" if mode=="play" else "play"
+        return
+    if mode=="forge":
+        if key in [KEY_1,KEY_2,KEY_3]: fuse(key-KEY_1+1)
+        if key==KEY_X: mode="play"
+        return
+    if mode=="lost" and checkpoint==Cavern.BOSS and key==KEY_ENTER:
+        mode="play"
+        hp=max_hp
+        cooldown=0
+        ability_cd=0
+        var fresh=Cavern.new(world_seed,depth,top)
+        cave.foes[-1]=fresh.foes.back()
+        enter_room(checkpoint)
+        return
+    if mode=="won" and key==KEY_ENTER:
+        depth=1
+        world_seed=(world_seed*17+42)%9000+1000
+        mode="play"
+        load_floor()
+        tell("New cave / Forms and gear retained")
+        return
+    if mode!="play": return
+    match key:
+        KEY_F6,KEY_V:
+            top=not top
+            load_floor(true)
+        KEY_SPACE:
+            buffer=.14
+        KEY_J:
+            attack_buffer=.14
+        KEY_X: mode="forge"
+        KEY_Q:
+            if gear.size()==1: tell("Collect parts / {fuse} Fuse")
+            else:
+                strike=-1
+                weapon=gear[(gear.find(weapon)+1)%gear.size()]
+                tell(WEAPONS[weapon].name)
+                sound.emit("guard")
+        KEY_E:
+            if forms.size()==1: tell("Defeat a boss to absorb a form")
+            else:
+                change_form(forms[(forms.find(form)+1)%forms.size()])
+        KEY_K: ability()
+        KEY_ENTER: use_door()
+
+func ability():
+    if ability_cd>0: return
+    if form==0 and checkpoint==Cavern.BOSS and cave.boss_kind==3 and 2 not in forms:
+        guard=.39
+        ability_cd=1.2
+        sound.emit("guard")
+    elif form==1:
+        dive=.29
+        ability_cd=1.05
+        dive_dir=face
+        invincible=maxf(invincible,dive)
+        sound.emit("cast")
+    elif form==2:
+        guard=.46
+        ability_cd=1.2
+        sound.emit("guard")
+    else: tell("{form} Choose Duskwing or Ironhorn")
+
+func change_form(next):
+    dive=0
+    guard=0
+    form=next
+    burst(pos-Vector2(0,10),"bcff91",26)
+    tell(FORMS[form]+"  /  "+TRAITS[form])
+    sound.emit("cast")
+
+func can_fuse(index):
+    for part in WEAPONS[index].parts:
+        if bag[part]<1: return false
+    return index not in gear
+
+func fuse(index):
+    if not can_fuse(index) and index not in gear:
+        sound.emit("hurt")
+        return
+    if index not in gear:
+        for part in WEAPONS[index].parts: bag[part]-=1
+        gear.append(index)
+    weapon=index
+    strike=-1
+    mode="play"
+    tell(WEAPONS[index].name+" equipped")
+    burst(pos,WEAPONS[index].color,18)
+    sound.emit("feather")
+
+func step(dir,attacking,dt):
+    if mode!="play": return
+    elapsed+=dt
+    timeout=maxf(0,timeout-dt)
+    invincible=maxf(0,invincible-dt)
+    hurt=maxf(0,hurt-dt)
+    shake=maxf(0,shake-dt)
+    recharge=maxf(0,recharge-dt)
+    dash=maxf(0,dash-dt)
+    dash_window=maxf(0,dash_window-dt)
+    cooldown=maxf(0,cooldown-dt)
+    guard=maxf(0,guard-dt)
+    dive=maxf(0,dive-dt)
+    ability_cd=maxf(0,ability_cd-dt)
+    if dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
+    move(dir,dt)
+    if mode=="lost": return
+    if awake and checkpoint in cave.traps:
+        hazard_clock+=dt
+        var thorn=cave.thorn(checkpoint,hazard_clock)
+        if thorn.distance_to(pos-Vector2(0,9))<17:
+            damage(1,0)
+            if mode=="lost": return
+    buffer=maxf(0,buffer-dt)
+    if (attacking or attack_buffer>0) and strike<0 and cooldown<=0 and dive<=0 and guard<=0:
+        recovery=WEAPONS[weapon].cooldown
+        cooldown=recovery
+        strike=0.0
+        struck.clear()
+        aim=face
+        attack_buffer=0
+        sound.emit("slash")
+    attack_buffer=maxf(0,attack_buffer-dt)
+    if strike>=0: swing(dt)
+    for f in active:
+        if f.hp>0: monster(f,dt)
+        if mode=="lost": return
+    var fruit=cave.food[checkpoint]
+    if fruit!=null and hp<max_hp and pos.distance_to(fruit)<21:
+        hp=mini(max_hp,hp+2)
+        cave.food[checkpoint]=null
+        burst(fruit,"ff747d",10)
+        sound.emit("feather")
+    effects(dt)
+
+func move(dir,dt):
+    if not top:
+        if dir.y>0 and buffer>0 and ground and pos.y<Cavern.FLOOR_Y:
+            pos.y+=3
+            speed.y=50
+            buffer=0
+            ground=false
+        dir.y=0
+    moving=dir.length_squared()>0
+    if moving:
+        face=dir.normalized()
+        phase+=dt*12
+    if top:
+        if buffer>0 and recharge<=0:
+            dash=.19 if form==1 else .13
+            dash_window=.40
+            dash_dir=face
+            recharge=.6
+            invincible=maxf(invincible,dash+.07)
+            buffer=0
+            sound.emit("jump")
+        speed=dash_dir*293 if dash>0 else face*107 if moving else Vector2.ZERO
+        if dive>0: speed=dive_dir*405
+        pos=cave.slide(checkpoint,pos,speed*dt)
+        return
+    # Adapted from Bellfall Vale's buffered jump and late takeoff.
+    coyote=.095 if ground else maxf(0,coyote-dt)
+    if buffer>0 and (coyote>0 or (form==1 and jumped<2)):
+        jumped=1 if coyote>0 else 2
+        speed.y=-315
+        buffer=0
+        coyote=0
+        sound.emit("jump")
+        burst(pos,"7af7bb",6)
+    speed.y=minf(405,speed.y+dt*620)
+    speed.x=move_toward(speed.x,dir.x*136,dt*1320)
+    if dive>0: speed.x=dive_dir.x*405
+    elif absf(speed.x)>136: speed.x=dir.x*136
+    var prev=pos
+    pos+=speed*dt
+    pos.x=clampf(pos.x,12,cave.rooms[checkpoint].end.x-12)
+    var floor_y=cave.landing(checkpoint,prev,pos)
+    ground=floor_y!=-INF
+    if ground:
+        pos.y=floor_y
+        speed.y=0
+        jumped=0
+
+func attack_type():
+    return weapon if weapon else form
+
+func swing(dt):
+    var w=WEAPONS[weapon]
+    var anim=cast[form].actions.strike
+    strike+=anim.fps*w.rate*dt
+    if strike>=anim.frames:
+        strike=-1
+        return
+    if not Actions.in_window(anim,int(strike),"hit"): return
+    var power=w.power+mini(3,floori((level-1)/3.0))
+    if weapon: power=maxi(2,power-1)
+    if (weapon==3 or form==3) and not "cast" in struck:
+        struck.append("cast")
+        bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power})
+    for f in active:
+        if f.hp<=0 or f in struck: continue
+        var delta=f.pos-pos
+        var near=delta.length()<w.reach+9*f.scale if top else absf(delta.x)<w.reach+9*f.scale and absf(delta.y)<24+5*f.scale
+        if near and delta.dot(aim)>-12*f.scale:
+            struck.append(f)
+            if f.boss and f.state=="windup" and f.pattern=="Fault" and 1 not in forms:
+                expose(f)
+            hit(f,power,attack_type())
+
+func damage(n,kind):
+    if invincible>0 or guard>0 or mode!="play": return
+    var taken=Combat.damage(n,kind,form)
+    hp=maxi(0,hp-(ceili(taken*.5) if form==2 else taken))
+    invincible=.76
+    hurt=.22
+    shake=.12
+    sound.emit("hurt")
+    burst(pos,"ff765d",12)
+    if hp==0: mode="lost"
+
+func hit(f,power,kind):
+    if f.hp<=0: return
+    if f.boss and f.stun<=0:
+        f.feedback="Shield"
+        f.feedback_time=.36
+        sound.emit("guard")
+        return
+    var dealt=Combat.damage(power,kind,f.kind)
+    var before=f.hp
+    # Even an optimized weakness combo must survive the second pattern.
+    var midpoint=f.max_hp/2.0
+    if f.boss and f.hp>midpoint and f.hp-dealt<=midpoint:
+        f.hp=int(midpoint)
+        f.stun=0
+        f.state="idle"
+        f.cool=.7
+        f.combo.clear()
+        tell("Phase 2 / Watch the chain",1.4)
+    else:
+        f.hp=maxi(0,f.hp-dealt)
+    f.feedback=("Resist " if dealt<power else "Weak " if dealt>power else "")+str(before-f.hp)
+    f.feedback_time=.45
+    f.flash=.12
+    shake=.055
+    burst(f.pos-Vector2(0,12),"ffca71",8)
+    sound.emit("hit")
+    if f.hp>0: return
+    if room_clear():
+        bolts.clear()
+        if checkpoint==cave.vault:
+            vaults+=1
+            max_hp=mini(10+vaults,max_hp+1)
+            hp=max_hp
+            sound.emit("bell")
+    xp+=3 if f.boss else 1
+    if xp>=3:
+        level+=1
+        xp-=3
+        max_hp=mini(10+vaults,max_hp+1)
+        hp=mini(max_hp,hp+2)
+        sound.emit("feather")
+        tell("Level %d  /  +2 HP"%level)
+    if f.boss:
+        cleared=true
+        if not f.kind in forms: forms.append(f.kind)
+        change_form(f.kind)
+        tell(FORMS[form]+" absorbed  /  "+TRAITS[form],3.0)
+        bolts.clear()
+        hp=max_hp
+    else:
+        bag[f.kind]+=1
+        drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
+        if timeout<=0 or not notice.begins_with("Level"):
+            var ready=can_fuse(1) or can_fuse(2) or can_fuse(3)
+            tell("+1 "+PARTS[f.kind]+("   /   {fuse} Fuse" if ready else " absorbed"),1.45)
+
+    if checkpoint==cave.vault and room_clear():
+        tell("Spring vault / +1 max HP and full heal",3.0)
+
+func start_tell(f):
+    if f.combo.is_empty():
+        f.combo=Combat.sequence(f,depth,rng)
+        f.turn+=1
+    f.pattern=f.combo.pop_front()
+    f.wind=Combat.windup(f,depth)
+    f.state="windup"
+    f.clock=0
+    f.contacts.clear()
+    var target=pos-f.pos
+    if not top and f.pattern not in ["Bolt","Fan"]: target.y=0
+    if target.length()>1: f.aim=target.normalized()
+
+func expose(f):
+    f.state="open"
+    f.clock=0
+    f.stun=3.05 if f.hp*2>f.max_hp else 2.55
+    f.combo.clear()
+    f.feedback=""
+    bolts.clear()
+    burst(f.pos-Vector2(0,18),"75ffe8",26)
+    sound.emit("bell")
+    tell("Shield broken / {attack} Strike",1.0)
+
+func release(f):
+    f.state="strike"
+    f.clock=0
+    if f.pattern in Combat.TRIAL:
+        if f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
+            expose(f)
+        elif f.pattern=="Bloom" and guard>0 and (form==2 or (form==0 and 2 not in forms)):
+            expose(f)
+        else:
+            # These tests cannot be bypassed by ordinary invincibility.
+            invincible=0
+            guard=0
+            damage(3,f.kind)
+            tell(lesson(),1.6)
+    elif f.pattern in ["Bolt","Fan"]:
+        var aim=f.aim
+        for angle in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
+            bolts.append({pos=f.pos,vel=aim.rotated(angle)*(102+depth*13),
+                ttl=2.4,owner=f,kind=f.kind,power=2})
+        sound.emit("cast")
+    elif f.pattern=="Slam":
+        burst(f.pos,"ff9061",15)
+        sound.emit("hit")
+
+func monster(f,dt):
+    f.flash=maxf(0,f.flash-dt)
+    f.feedback_time=maxf(0,f.feedback_time-dt)
+    if not awake: return
+    # Do not start attacks below the camera when arriving on a high ledge.
+    if not top and not f.boss and f.state=="idle" and f.pos.y-pos.y>85: return
+    f.cool=maxf(0,f.cool-dt)
+    f.clock+=dt
+    var delta=pos-f.pos
+    var velocity=Vector2.ZERO
+    if f.state=="open":
+        f.stun=maxf(0,f.stun-dt)
+        if f.stun<=0:
+            f.state="idle"
+            f.cool=.32
+    elif f.state=="windup":
+        if f.pattern=="Fault" and dive>0 and form==1 and delta.length()<40:
+            dive=0
+            speed=Vector2.ZERO
+            expose(f)
+        elif f.clock>=f.wind: release(f)
+    elif f.state=="strike":
+        if f.pattern=="Rush" and f.clock<.31: velocity=f.aim*(215+depth*18)
+        if f.pattern in ["Rush","Slam"] and f.clock<(.31 if f.pattern=="Rush" else .14):
+            var radius=62 if f.pattern=="Slam" else 14+10*f.scale
+            if delta.length()<radius and -1 not in f.contacts:
+                f.contacts.append(-1)
+                damage(2,f.kind)
+            for i in range(active.size()):
+                var other=active[i]
+                if other!=f and other.hp>0 and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
+                    f.contacts.append(i)
+                    hit(other,2,f.kind)
+        if f.clock>.38:
+            f.state="idle"
+            f.cool=.16 if f.combo else .74-depth*.09
+            f.clock=0
+    else:
+        var target=delta
+        if not top: target.y=0
+        if target.length()>1: f.aim=target.normalized()
+        var reach=128 if f.kind==3 else 74
+        if f.cool<=0 and (f.boss or f.combo or target.length()<=reach):
+            start_tell(f)
+        elif target.length()>32 and not f.boss:
+            velocity=f.aim*([0,52,33,26][f.kind]+depth*4)
+    if top:
+        f.pos=cave.slide(checkpoint,f.pos,velocity*dt)
+        var room=cave.rooms[checkpoint]
+        f.pos=f.pos.clamp(room.position+Vector2(16,16),room.end-Vector2(16,16))
+    else:
+        f.pos.x=clampf(f.pos.x+velocity.x*dt,22,378)
+    f.phase+=dt*(12 if velocity.length()>0 else 7)
+
+func burst(p,color,n):
+    for i in range(n):
+        particles.append({pos=p,vel=Vector2.from_angle(randf()*TAU)*randf_range(16,80),
+            ttl=randf_range(.15,.48),color=Color(color)})
+
+func effects(dt):
+    for b in bolts.duplicate():
+        if bolts.is_empty(): break
+        b.ttl-=dt
+        b.pos+=b.vel*dt
+        if b.ttl<=0 or (top and not cave.walkable(checkpoint,b.pos)) or (not top and (b.pos.x<0 or b.pos.x>cave.rooms[checkpoint].end.x)):
+            bolts.erase(b)
+            continue
+        if b.owner!=null and pos.distance_to(b.pos)<14:
+            damage(b.power,b.kind)
+            bolts.erase(b)
+            if mode=="lost": return
+            continue
+        for f in active:
+            if f.hp>0 and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
+                bolts.erase(b)
+                hit(f,b.power,b.kind)
+                break
+    for p in particles.duplicate():
+        p.pos+=p.vel*dt
+        p.vel.y+=dt*120
+        p.ttl-=dt
+        if p.ttl<=0: particles.erase(p)
+    for item in drops.duplicate():
+        item.ttl-=dt
+        item.pos=item.pos.lerp(pos-Vector2(0,12),dt*7)
+        if item.ttl<=0: drops.erase(item)

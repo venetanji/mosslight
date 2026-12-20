@@ -1,0 +1,161 @@
+extends SceneTree
+
+func _initialize(): call_deferred("run")
+
+func key(code, down=true):
+    var e=InputEventKey.new()
+    e.keycode=code
+    e.physical_keycode=code
+    e.pressed=down
+    Input.parse_input_event(e)
+
+func run():
+    var h=load('res://game/mosslight.tscn').instantiate()
+    root.add_child(h)
+    h.pad.select(-1)  # Keep the automated route isolated from physical input.
+    await process_frame
+    var g=h.game
+    await verify_prompts(h)
+    var initial=g.pos
+    assert(not g.top)
+    key(KEY_D)
+    for i in range(20): await physics_frame
+    key(KEY_D,false)
+    assert(g.pos.x>initial.x+20)
+    key(KEY_SPACE)
+    for i in range(13): await physics_frame
+    key(KEY_SPACE,false)
+    assert(g.pos.y<initial.y-15)
+    key(KEY_V)
+    await physics_frame
+    key(KEY_V,false)
+    assert(g.top)
+    var y=g.pos.y
+    key(KEY_W)
+    key(KEY_J)
+    for i in range(10): await physics_frame
+    key(KEY_W,false)
+    key(KEY_J,false)
+    assert(g.strike>=0 and g.pos.y<y)
+    key(KEY_X)
+    await physics_frame
+    assert(g.mode=="forge")
+    print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
+    await controller(h)
+    for player in h.sounds.values(): player.stop()
+    OS.delay_msec(150)
+    h.queue_free()
+    await process_frame
+    await process_frame
+    quit()
+
+func button(h,code,down):
+    var event=InputEventJoypadButton.new()
+    event.device=h.pad.device
+    event.button_index=code
+    event.pressed=down
+    Input.parse_input_event(event)
+    await physics_frame
+    await physics_frame
+
+func tap(h,code):
+    await button(h,code,true)
+    await button(h,code,false)
+
+func motion(h,axis,value):
+    var event=InputEventJoypadMotion.new()
+    event.device=h.pad.device
+    event.axis=axis
+    event.axis_value=value
+    Input.parse_input_event(event)
+    await physics_frame
+    await physics_frame
+
+func verify_prompts(h):
+    var pad=h.pad
+    assert(pad.detect("DualSense Wireless Controller")=="ps")
+    assert(pad.detect("Sony Interactive Entertainment Wireless Controller")=="ps")
+    assert(pad.detect("Xbox Wireless Controller")=="xbox")
+    assert(pad.detect("XInput Gamepad")=="xbox")
+    assert(pad.layout()=="keyboard" and pad.glyph("door")=="enter")
+    for action in pad.GLYPHS:
+        for icon in pad.GLYPHS[action]:
+            assert(h.buttons.has(icon))
+            var metric=h.buttons[icon]
+            assert(metric[1]>0 and metric[0]+metric[1]<=h.art.buttons.get_width())
+    for layout in ["ps","xbox","keyboard"]:
+        key(KEY_F2)
+        await physics_frame
+        key(KEY_F2,false)
+        assert(pad.layout()==layout)
+        if layout!="keyboard":
+            assert(pad.glyph("jump")==("cross" if layout=="ps" else "xbox_A"))
+            assert(pad.glyph("attack")==("square" if layout=="ps" else "xbox_X"))
+            assert(pad.glyph("skill")==("circle" if layout=="ps" else "xbox_B"))
+            assert(pad.glyph("door")=="stick_up")
+        for form in range(4):
+            var text=h.Run.FORMS[form]+" absorbed  /  "+h.Run.TRAITS[form]
+            assert(h.label_width(h.label_parts(text))<=374)
+    assert(pad.preference=="auto")
+    print("PASS keyboard, PlayStation and Xbox button art, family detection, layout cycling and hint widths")
+
+func controller(h):
+    h.start(4826,false)
+    var g=h.game
+    h.pad.select(7)
+    h.pad.family="ps"
+    key(KEY_P)
+    await physics_frame
+    key(KEY_P,false)
+    assert(h.pad.layout()=="keyboard" and g.mode=="pause")
+    await tap(h,JOY_BUTTON_START)
+    assert(h.pad.layout()=="ps" and g.mode=="play")
+    h.pad.family="xbox"
+    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="RB")
+    var initial=g.pos
+    await motion(h,JOY_AXIS_LEFT_X,.1)
+    assert(g.pos==initial)
+    await motion(h,JOY_AXIS_LEFT_X,.9)
+    for i in range(12): await physics_frame
+    await motion(h,JOY_AXIS_LEFT_X,0)
+    assert(g.pos.x>initial.x+12 and h.pad.showing)
+    await tap(h,JOY_BUTTON_A)
+    assert(g.speed.y<0)
+    await button(h,JOY_BUTTON_X,true)
+    assert(h.pad.attacking() and g.strike>=0)
+    await button(h,JOY_BUTTON_X,false)
+    await motion(h,JOY_AXIS_TRIGGER_LEFT,.91)
+    await motion(h,JOY_AXIS_TRIGGER_LEFT,.0)
+    assert(g.mode=="forge")
+    g.bag=[0,1,1,1]
+    await tap(h,JOY_BUTTON_DPAD_DOWN)
+    await tap(h,JOY_BUTTON_A)
+    assert(g.weapon==2 and g.mode=="play")
+    await tap(h,JOY_BUTTON_LEFT_SHOULDER)
+    assert(g.weapon==0)
+    g.forms=[0,1]
+    await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+    await tap(h,JOY_BUTTON_B)
+    assert(g.form==1 and g.dive>0)
+    await tap(h,JOY_BUTTON_START)
+    assert(g.mode=="pause")
+    await tap(h,JOY_BUTTON_START)
+    await tap(h,JOY_BUTTON_BACK)
+    assert(g.mode=="play" and g.top)
+    for f in g.active: f.hp=0
+    var room=g.cave.path[1]
+    g.pos=g.cave.doors[0][room]
+    await tap(h,JOY_BUTTON_Y)
+    assert(g.checkpoint==0)
+    await motion(h,JOY_AXIS_LEFT_Y,-1.0)
+    assert(g.checkpoint==room)
+    for f in g.active: f.hp=0
+    g.pos=g.cave.doors[room][0]
+    for i in range(3): await physics_frame
+    assert(g.checkpoint==room)
+    await motion(h,JOY_AXIS_LEFT_Y,0)
+    await tap(h,JOY_BUTTON_DPAD_UP)
+    assert(g.checkpoint==0)
+    h.controller_changed(7,false)
+    assert(g.mode=="pause" and not h.pad.attacking())
+    print("PASS controller events, dead zone, forge, combat, form, view, neutral latch, up doors and disconnect")

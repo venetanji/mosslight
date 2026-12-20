@@ -1,0 +1,63 @@
+name: Test and publish Mosslight
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8 stable and test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          mkdir -p work/bin
+          curl -fsSL --retry 3 -o work/editor.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  work/editor.zip" | sha256sum -c -
+          unzip -q work/editor.zip -d work/bin
+          mv work/bin/Godot_v4.8-stable_linux.x86_64 work/bin/godot
+          echo "$PWD/work/bin" >> "$GITHUB_PATH"
+          python3 -m venv work/web-test
+          work/web-test/bin/pip install -r requirements-web.txt
+      - name: Verify seeded routes, combat and input
+        run: tools/check.sh
+      - name: Export single-threaded WebGL build
+        run: tools/build.sh
+      - name: Test the exported game in Chrome
+        run: |
+          python3 -m http.server 8614 --bind 127.0.0.1 --directory build &
+          server=$!
+          trap 'kill "$server"' EXIT
+          CHROMIUM="$(command -v google-chrome)" work/web-test/bin/python tools/test_web.py
+      - name: Upload tested game
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,417 @@
+extends SceneTree
+const Cavern=preload("res://game/cavern.gd")
+var scene
+var g
+var render=false
+var failed=false
+var movie=false
+var override_layout=false
+var filming=false
+var ticks=0
+var frames=0
+var out=ProjectSettings.globalize_path("res://../work/render/")
+
+func _initialize(): call_deferred("run")
+
+func press(key):
+    var event=InputEventKey.new()
+    event.pressed=true
+    event.keycode=key
+    scene._input(event)
+
+func snap(id):
+    if render:
+        scene.queue_redraw()
+        await process_frame
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out+id+".png")
+
+func step(dir=Vector2.ZERO,attack=false):
+    ticks+=1
+    scene.advance(dir,attack,1.0/60)
+    # Film one of each lesson, plus representative traversal in both views.
+    if movie and filming and ticks%4==0:
+        await snap("movie/%05d"%frames)
+        frames+=1
+
+func fail(reason):
+    failed=true
+    print("FAIL ",reason," ",g.top," depth ",g.depth," room ",g.checkpoint," pos ",g.pos," hp ",g.hp," gear ",g.weapon," active ",g.active)
+    quit(1)
+    await create_timer(2.0).timeout
+
+func walk(target):
+    for i in range(300):
+        var delta=target-g.pos
+        if not g.top: delta.y=0
+        if delta.length()<3: return
+        await step(delta.normalized())
+    await fail("walk to "+str(target))
+
+func climb(room):
+    for shelf in g.cave.ladders[room]:
+        var goal=shelf.get_center().x
+        if g.pos.y<=shelf.position.y: continue
+        if absf(g.pos.x-goal)>100:
+            await walk(Vector2(goal,0))
+        press(KEY_SPACE)
+        for i in range(75):
+            var dir=signf(goal-g.pos.x) if absf(goal-g.pos.x)>5 else 0.0
+            await step(Vector2(dir,0))
+            if g.ground and g.pos.y==shelf.position.y: break
+        if g.pos.y!=shelf.position.y: await fail("climb")
+    await snap("climb")
+
+func descend():
+    for i in range(240):
+        if g.ground and g.pos.y==Cavern.FLOOR_Y: return
+        if g.ground: press(KEY_SPACE)
+        await step(Vector2.DOWN)
+    await fail("drop")
+
+func shift_to(kind):
+    assert(kind in g.forms)
+    for j in range(g.forms.size()):
+        if g.form==kind: return
+        press(KEY_E)
+
+func travel_to(room):
+    var door=g.cave.doors[g.checkpoint][room]
+    if g.top:
+        await walk(Cavern.CENTER)
+    elif door.y<Cavern.FLOOR_Y: await climb(g.checkpoint)
+    else: await descend()
+    await walk(door)
+    for i in range(14): await step()
+    if g.near_door()!=room: await fail("door")
+    var needed=g.required_form(room)
+    if needed>0:
+        shift_to(0)
+        var previous=g.checkpoint
+        press(KEY_ENTER)
+        assert(g.checkpoint==previous)
+        if filming:
+            for i in range(45): await step()
+        await snap("seal")
+        shift_to(needed)
+        for i in range(10): await step()
+    press(KEY_ENTER)
+    assert(g.checkpoint==room)
+
+func fight():
+    if not g.top: await descend()
+    var evade=Vector2.ZERO
+    var dodge=0
+    for i in range(1000):
+        if g.room_clear(): break
+        var f=null
+        for other in g.active:
+            if other.hp>0 and (not f or other.pos.distance_to(g.pos)<f.pos.distance_to(g.pos)): f=other
+        var dir=f.pos-g.pos
+        var near=dir.length()<g.WEAPONS[g.weapon].reach-5
+        var turn=dir.dot(g.face)<0
+        var move=dir.normalized() if not near or turn else Vector2.ZERO
+        if g.top and not near and not g.cave.walkable(g.checkpoint,g.pos+move*3):
+            move=(Cavern.CENTER-g.pos).normalized()
+        if f.state=="windup" and f.wind-f.clock<.46 and dodge==0:
+            evade=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
+            dodge=36
+        if dodge>0:
+            dodge-=1
+            move=evade
+            if g.top and dodge==16: press(KEY_SPACE)
+            if not g.top and dodge==20 and f.pattern=="Rush" and g.ground and g.hp<=3:
+                press(KEY_SPACE)
+        if g.pos.y<Cavern.FLOOR_Y and not g.top and g.ground:
+            move=Vector2.DOWN
+            press(KEY_SPACE)
+        if g.form==2 and dodge==15: press(KEY_K)
+        await step(move,near)
+        if g.mode=="lost": break
+    if not g.room_clear() or g.hp<=0: await fail("fight")
+    for i in range(19): await step()
+
+func boss_fight(prefix):
+    var f=g.active[0]
+    assert(g.active.size()==1 and f.boss and f.kind not in g.forms)
+    var dive=f.kind==2 and 1 in g.forms
+    if dive: shift_to(1)
+    if f.kind==3: shift_to(2 if 2 in g.forms else 0)
+    var lesson=false
+    var saw_phase_two=false
+    var hits=0
+    for i in range(1900):
+        if f.hp<=0: break
+        var delta=f.pos-g.pos
+        var near=delta.length()<g.WEAPONS[g.weapon].reach-4
+        var dir=delta.normalized() if not near or delta.dot(g.face)<0 else Vector2.ZERO
+        if not g.top: dir.y=0
+        if f.state=="windup":
+            if f.hp*2<=f.max_hp and f.pattern not in g.Combat.TRIAL: saw_phase_two=true
+            var left=f.wind-f.clock
+            if f.pattern in g.Combat.TRIAL:
+                if not lesson:
+                    await snap(prefix+"-boss"+str(g.depth))
+                    lesson=true
+                if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SPACE)
+                if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0: press(KEY_K)
+                if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
+            elif not g.top and g.form!=2:
+                if delta.length()<63: dir=Vector2(-signf(delta.x),0)
+                if left<.26 and g.ground: press(KEY_SPACE)
+            elif left<.11 and g.ground and g.dash_window<=0:
+                if g.form==2 and g.ability_cd<=0: press(KEY_K)
+                elif g.recharge==0: press(KEY_SPACE)
+        if f.stun>0 and hits==0:
+            await snap(prefix+"-open"+str(g.depth))
+            hits+=1
+        var fault=f.pattern=="Fault" and f.state=="windup" and not dive
+        await step(dir,near and (f.stun>.15 or fault))
+        if g.mode=="lost": break
+    if f.hp>0 or not lesson or not saw_phase_two or hits==0 or g.hp<=0: await fail("boss")
+    for i in range(20): await step()
+
+func full_run(top):
+    var fixed=4826
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--seed="): fixed=int(arg.trim_prefix("--seed="))
+    scene.start(fixed,top)
+    g=scene.game
+    var prefix="top" if top else "side"
+    # The route uses scripted keyboard commands. Exercise both controller
+    # layouts for the rendered runs unless a specific layout was requested.
+    if render and not override_layout:
+        scene.pad.preference="xbox" if top else "ps"
+    if movie: print("START ",prefix," ",frames)
+    filming=movie
+    for i in range(42): await step()
+    await snap(prefix)
+    if render:
+        press(KEY_P)
+        await snap(prefix+"-pause")
+        press(KEY_P)
+    for depth in range(1,4):
+        assert(g.depth==depth)
+        var path=g.cave.path
+        for i in range(path.size()-1):
+            filming=movie and ((depth==1 and i==0) or (depth==3 and i==3 and not top))
+            if 2 in g.forms: shift_to(2)
+            await fight()
+            if i==2:
+                var recipe=g.Combat.WEAK[g.cave.boss_kind]
+                assert(g.can_fuse(recipe))
+                press(KEY_X)
+                scene.pad.choice=recipe
+                await snap(prefix+"-forge")
+                filming=movie and depth==1 and not top
+                if filming:
+                    for j in range(62): await step()
+                press(KEY_1+recipe-1)
+                assert(g.weapon==recipe)
+            filming=movie and depth==1 and i==1
+            await travel_to(path[i+1])
+        filming=movie and (top==(depth==2))
+        if filming: print("LESSON ",depth," ",frames)
+        await boss_fight(prefix)
+        assert(g.cleared and g.form==g.cave.boss_kind)
+        await snap(prefix+"-form"+str(depth))
+        filming=false
+        if depth==1:
+            await vault_trip()
+        await walk(g.cave.gate)
+        for i in range(36): await step()
+        if movie: print("GATE ",prefix," ",depth," ",frames)
+        print(prefix," ",depth," level ",g.level," gear ",g.gear," forms ",g.forms)
+        press(KEY_ENTER)
+        filming=false
+    assert(g.mode=="won")
+    await snap(prefix+"-won")
+    for i in range(36): await step()
+    press(KEY_ENTER)
+    assert(g.mode=="play" and g.depth==1 and g.forms.size()==4 and g.gear.size()==4)
+    press(KEY_E)
+    assert(g.form==0)
+    press(KEY_Q)
+    assert(g.weapon==0)
+
+func vault_trip():
+    var c=g.cave
+    var parent={Cavern.BOSS:-1}
+    var queue=[Cavern.BOSS]
+    while queue:
+        var room=queue.pop_front()
+        for j in c.links[room]:
+            if not j in parent:
+                parent[j]=room
+                queue.append(j)
+    var route=[]
+    var at=c.vault
+    while at!=Cavern.BOSS:
+        route.push_front(at)
+        at=parent[at]
+    for next in route:
+        filming=movie and next==c.vault and not g.top
+        await travel_to(next)
+        if not g.room_clear(): await fight()
+    filming=false
+    assert(g.vaults==1 and g.hp==g.max_hp)
+    while g.checkpoint!=Cavern.BOSS:
+        await travel_to(parent[g.checkpoint])
+
+func geometry():
+    var orders={}
+    for number in range(64):
+        for depth in range(1,4):
+            var side=Cavern.new(number,depth,false)
+            var top=Cavern.new(number,depth,true)
+            assert(side.grid==top.grid and side.links==top.links)
+            orders[str(side.order)]=true
+            assert(side.order==top.order and side.locks==top.locks)
+            assert(side.vault not in side.path and side.locks[side.vault]==side.boss_kind)
+            assert(side.foes.back().kind==side.order[depth-1])
+            for j in side.path:
+                if j in side.locks: assert(side.order.find(side.locks[j])<depth-1)
+            for j in side.traps:
+                assert(side.thorn(j,0)!=side.thorn(j,.4))
+            assert(top.walkable(Cavern.BOSS,top.gate) and top.links.back().size()==1)
+            var seen=[0]
+            var turns=[]
+            for room in seen:
+                for j in top.links[room]:
+                    if j not in seen: seen.append(j)
+            assert(seen.size()==9)
+            for i in range(1,top.path.size()):
+                turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
+            assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
+            for i in range(top.foes.size()):
+                var f=top.foes[i]
+                assert(f.kind==side.foes[i].kind and f.hp==side.foes[i].hp)
+                assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
+            for i in range(9):
+                assert(top.walkable(i,top.spawn(i)))
+                for j in top.doors[i]:
+                    assert(top.walkable(i,top.doors[i][j]))
+                    assert(i in top.links[j])
+                var prev=Vector2(240,Cavern.FLOOR_Y)
+                for shelf in side.ladders[i]:
+                    assert(absf(shelf.get_center().x-prev.x)<=100)
+                    assert(prev.y-shelf.position.y<=65)
+                    prev=Vector2(shelf.get_center().x,shelf.position.y)
+                for x in range(12,side.rooms[i].end.x,16):
+                    assert(side.landing(i,Vector2(x,182),Vector2(x,188))==184)
+
+    assert(orders.size()==6)
+
+func checks():
+    scene.start(4826,false)
+    g=scene.game
+    press(KEY_X)
+    press(KEY_1)
+    assert(g.mode=="forge" and g.gear==[0])
+    press(KEY_X)
+    press(KEY_E)
+    assert(g.form==0)
+    press(KEY_P)
+    scene.advance(Vector2.RIGHT,true,.1)
+    assert(g.elapsed==0)
+    press(KEY_P)
+    await fight()
+    var bag=g.bag.duplicate()
+    press(KEY_F6)
+    assert(g.top and g.room_clear() and g.bag==bag)
+    press(KEY_F6)
+    assert(not g.top and g.room_clear())
+    await travel_to(g.cave.path[1])
+    for i in range(2600):
+        await step()
+        if g.mode=="lost": break
+        if i==0: press(KEY_J)
+    assert(g.mode=="lost")
+    press(KEY_R)
+    assert(scene.game.world_seed==4826 and scene.game.hp==6)
+
+func combat_rules():
+    for kind in [1,2,3]:
+        assert(g.Combat.damage(4,g.Combat.RESISTS[kind],kind)==2)
+        assert(g.Combat.damage(4,g.Combat.WEAK[kind],kind)==6)
+        assert(g.Combat.damage(4,0,kind)==4)
+    scene.start(4826,false)
+    g=scene.game
+    g.depth=3
+    g.load_floor()
+    var duo=g.cave.path[3]
+    g.enter_room(duo)
+    var a=g.active[0]
+    var b=g.active[1]
+    assert(a.kind==g.Combat.RESISTS[b.kind] or a.kind==g.Combat.WEAK[b.kind])
+    var expected=g.Combat.damage(4,a.kind,b.kind)
+    g.bolts.append({pos=b.pos,vel=Vector2.ZERO,owner=a,kind=a.kind,power=4,ttl=1.0})
+    await step()
+    assert(b.hp==b.max_hp-expected and a.hp==a.max_hp)
+    # Equip changes, the forge and F6 must not give a free second attack.
+    g.bag=[0,1,1,1]
+    press(KEY_X)
+    press(KEY_2)
+    await step(Vector2.ZERO,true)
+    var original=g.cooldown
+    assert(original>1)
+    press(KEY_Q)
+    press(KEY_X)
+    press(KEY_2)
+    press(KEY_F6)
+    assert(g.cooldown==original)
+    for i in range(40): await step(Vector2.ZERO,true)
+    assert(g.strike<0 and g.cooldown>0)
+    for depth in range(1,4):
+        scene.start(4826,false)
+        g=scene.game
+        g.depth=depth
+        g.load_floor()
+        g.enter_room(Cavern.BOSS)
+        var boss=g.active[0]
+        g.hit(boss,100,0)
+        assert(boss.hp==boss.max_hp)
+        # Attacking without performing the taught action can never win.
+        for tick in range(1400):
+            await step(Vector2.RIGHT,true)
+            if g.mode=="lost": break
+        assert(g.mode=="lost" and boss.hp==boss.max_hp)
+        press(KEY_ENTER)
+        assert(g.mode=="play" and g.hp==g.max_hp and g.active[0].turn==0)
+        assert(g.checkpoint==Cavern.BOSS and g.active[0].hp==boss.max_hp)
+    var patterns={}
+    for j in range(16):
+        var chain=g.Combat.sequence(g.active[0],3,g.rng)
+        assert(chain.back()==g.Combat.TRIAL[g.cave.boss_kind] and chain.size()==(1 if j==0 else 5))
+        patterns[str(chain)]=true
+        g.active[0].turn+=1
+        g.active[0].hp=1
+    assert(patterns.size()>4)
+
+func run():
+    render=DisplayServer.get_name()!="headless"
+    scene=load("res://game/mosslight.tscn").instantiate()
+    root.add_child(scene)
+    scene.set_physics_process(false)
+    scene.pad.select(-1)
+    scene.muted=true  # Route playback advances many seconds per rendered frame.
+    await physics_frame
+    DirAccess.make_dir_recursive_absolute(out+"movie")
+    geometry()
+    await checks()
+    await combat_rules()
+    movie="movie" in OS.get_cmdline_user_args()
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--glyphs="): override_layout=true
+    if render: root.size=Vector2i(400,240)
+    await full_run(false)
+    await full_run(true)
+    if failed:
+        quit(1)
+        return
+    print("PASS Mosslight routes, both boss phases, retries, resistances, cooldowns, fusion and 192 paired layouts. Frames ",frames)
+    for player in scene.sounds.values(): player.stop()
+    scene.queue_free()
+    await process_frame
+    await process_frame
+    quit()

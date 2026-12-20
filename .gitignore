@@ -1,0 +1,10 @@
+/work/
+/build/
+/godot/.godot/
+/godot/override.cfg
+/godot/export_credentials.cfg
+.venv/
+__pycache__/
+.env*
+*.log
+/preview/*.mp4

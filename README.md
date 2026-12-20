@@ -1,0 +1,59 @@
+# Mosslight
+
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+
+You wake up as a slime with a whip and six hearts. The bat you defeat drops a wing. The beetle drops a horn. Fuse them into a blade, then face the guardian that can teach you to fly.
+
+![Mosslight in platform and overhead views, with the same cave seed](preview/views.png)
+
+## The playable prototype
+
+Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
+
+Switch between platforming and overhead combat in the same run. Changing view returns you to the room entrance and keeps your discoveries, health, gear and enemy damage. Runs last for the current session. Refreshing the page starts over.
+
+**Use a keyboard or gamepad.** Click the game for focus and audio. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+
+| Action | Keyboard | PlayStation | Xbox |
+| --- | --- | --- | --- |
+| Move | WASD or arrows | Left stick or D-pad | Left stick or D-pad |
+| Jump or dash | Space | ✕ | A |
+| Strike | Hold J | Hold □ | Hold X |
+| Use form skill | K | ○ | B |
+| Change weapon / form | Q / E | L1 / R1 | LB / RB |
+| Fuse parts | X | L2 | LT |
+| Enter a door | Enter | Up | Up |
+
+[See all commands, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
+
+## Run locally
+
+Use Godot 4.8 stable. Open `godot/project.godot` in the editor or launch from the repository root on Linux. Source art, animation atlases and sound are included.
+
+```sh
+./play.sh
+./play.sh --seed=4826 --top
+```
+
+## Test and publish
+
+The GitHub Actions workflow tests pull requests and pushes to `main`. Only a passing main build can deploy its tested web artifact through the workflow. The browser version uses the single-threaded WebGL 2 template.
+
+| Command | What it checks or builds |
+| --- | --- |
+| `tools/check.sh` | Both routes, 192 paired layouts, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
+| `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
+| `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
+| `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
+| `python tools/test_web.py` | Uses Playwright to verify rendered gameplay, pause, resume, view switching and fusion. Accepts an optional deployed URL. |
+
+For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
+
+## Project map
+
+- [Game](godot/game/) contains the seeded world, rules, combat, input, art and shaders.
+- [Tests](godot/tests/) run the game directly. [Tools](tools/) also include the sprite, cave and sound generators.
+- [Web shell](web/index.html) provides loading, focus, fullscreen and the guide.
+- [Third-party notices](THIRD_PARTY_NOTICES.md) cover the engine and example code.
+
+The [roadmap](docs/development-plan.md) describes future outdoor biomes, environmental hazards and persistent unlocks. The current build is the cave expedition.

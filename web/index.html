@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080e1b">
+  <meta name="description" content="Play Mosslight. Start as a slime, fuse monster parts and steal the shapes of three guardians in a shifting pixel-art maze.">
+  <title>Mosslight</title>
+  $GODOT_HEAD_INCLUDE
+  <style>
+    :root {color-scheme:dark; font: 15px system-ui, sans-serif; color:#d6e4ed; background:#070c18}
+    * {box-sizing:border-box}
+    body {margin:0; min-height:100dvh; display:grid; place-items:center;
+      background: radial-gradient(ellipse at 50% 42%, #14303a, transparent 75%)}
+    main {width:min(1200px, 96vw, calc((100dvh - 126px)*5/3))}
+    header, footer, nav, a, button, h1 {display:flex; align-items:center; gap:10px}
+    header,footer {justify-content:space-between}
+    header {height:68px}
+    h1 {margin:0; font: bold 23px monospace; letter-spacing:3px; color:#97ffda; text-transform:uppercase}
+    img,canvas {image-rendering:pixelated}
+    nav, footer {gap:24px}
+    button,a {font:inherit;color:inherit;text-decoration:none; background:none;padding:6px 0; border:none;cursor:pointer}
+    [hidden] {display:none}
+    button:hover,a:hover {color:#97ffda}
+    svg {height:17px;width:17px;stroke:currentColor;stroke-width:1.7;fill:none}
+    section {position:relative;box-shadow:0 0 0 1px #385262,0 20px 70px #0005; background:#080e1b}
+    canvas {display:block;width:100%;aspect-ratio:5/3;outline:none}
+    section:fullscreen {display:grid;place-items:center;background:#040712}
+    section:fullscreen canvas {width:min(100vw, 166.6667vh)}
+    footer {font-size:13px;color:#a3bbcf; height:58px}
+    footer span {display:flex;align-items:center;gap:8px}
+    kbd {font:12px monospace;color:#ebefd9;border:1px solid #547087;border-bottom-width:2px;padding:1px 5px;border-radius:4px}
+    #status {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;
+       font:bold 15px monospace;letter-spacing:2px;color:#97ffda;text-align:center;background:#080e1b}
+    progress {accent-color:#71f1c7;height:9px;width:180px}
+    @media(max-width:720px){main {width:98vw} header,footer {padding:0 8px} nav,footer {gap:12px}
+      nav a,button {font-size:0;gap:0} h1 {font-size:18px} footer span {display:none}}
+    @media(max-height:470px) and (orientation:landscape){header,footer{display:none}main{width:min(100vw,166.6667dvh)}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><img alt="" width="42" height="42" src="index.icon.png">Mosslight</h1>
+    <nav>
+      <a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener" title="Field guide">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 1 4V16Q6 14 10 17Q14 14 19 16V4Q14 2 10 5V17"/></svg>Field guide</a>
+      <button id="full" title="Fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg>Fullscreen</button>
+    </nav>
+  </header>
+  <section>
+    <canvas width="1200" height="720" id="canvas" tabindex="0" aria-label="Mosslight game. Keyboard or gamepad required. Press P for controls."></canvas>
+    <div id="status" role="status"><img alt="" src="index.icon.png" width="80" height="80">
+      <div id="message">Loading Mosslight</div><progress></progress>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
+  </section>
+  <footer>
+    <span><kbd>P</kbd> Pause &amp; controls　<kbd>V</kbd> Switch view　<kbd>M</kbd> Sound</span>
+    <a href="https://github.com/venetanji/mosslight" target="_blank" rel="noopener">Source ↗</a>
+  </footer>
+</main>
+<script src="$GODOT_URL"></script>
+<script>
+  const canvas = document.getElementById('canvas');
+  const meter = document.querySelector('progress');
+  const full = document.getElementById('full');
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    await canvas.parentElement.requestFullscreen();
+    canvas.focus();
+  };
+  async function launch() {
+    const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED});
+    if (missing.length) throw Error('This browser needs ' + missing.join(', '));
+    const engine = new Engine($GODOT_CONFIG);
+    await engine.startGame({canvas, onProgress(done, total) {
+      if (total) meter.value = done / total;
+    }});
+    document.getElementById('status').remove();
+    canvas.focus();
+  }
+  launch().catch(error => {
+    meter.remove();
+    document.getElementById('message').textContent = error.message || 'Load failed. Reload to retry.';
+    console.error(error);
+  });
+</script>
+</body>
+</html>
