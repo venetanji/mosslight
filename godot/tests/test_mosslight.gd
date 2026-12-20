@@ -8,12 +8,14 @@ var movie=false
 var override_layout=false
 var filming=false
 var ticks=0
+var jump_until=0
 var frames=0
 var out=ProjectSettings.globalize_path("res://../work/render/")
 
 func _initialize(): call_deferred("run")
 
 func press(key):
+    if key==KEY_SPACE: jump_until=ticks+30
     var event=InputEventKey.new()
     event.pressed=true
     event.keycode=key
@@ -28,7 +30,7 @@ func snap(id):
 
 func step(dir=Vector2.ZERO,attack=false):
     ticks+=1
-    scene.advance(dir,attack,1.0/60)
+    scene.advance(dir,attack,1.0/60,ticks<=jump_until)
     # Film one of each lesson, plus representative traversal in both views.
     if movie and filming and ticks%4==0:
         await snap("movie/%05d"%frames)

@@ -25,6 +25,7 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | --- | --- | --- | --- |
 | Move | Left stick or D-pad | Left stick or D-pad | WASD or arrows |
 | Jump or overhead dash | ✕ | A | Space |
+| Airborne pogo | Down + □ | Down + X | S or ↓ + J |
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | Stick or D-pad up | Stick or D-pad up | Enter |
 | Attack | Hold □ | Hold X | Hold J |
@@ -40,6 +41,27 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Retry boss or continue after victory | ✕ | A | Enter |
 
 Triangle and Y are reserved. Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+
+## Jump height and pogo timing
+
+In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasing during the rise shortens the arc. This also works for Duskwing's second jump. You can steer or reverse direction in the air. Jumping just before landing or just after leaving a ledge still counts.
+
+| Time held at 60 Hz | Rise from level ground |
+| --- | ---: |
+| 1–4 ticks, up to 67 ms | 24 px |
+| 7 ticks, 117 ms | 37 px |
+| 10 ticks, 167 ms | 51 px |
+| 15 ticks, 250 ms | 67 px |
+| 27 ticks or more, 450 ms | 81 px |
+
+**Try it in the first room of each floor.** In platform view, walk right past the doors until you see the red spikes. Take off from the safe stone, keep moving right, then hold Down and tap Attack as you descend. Tap again on each descent. The blade has to connect. A bright mint flash marks a successful bounce.
+
+![Chaining downward strikes across the long spike bed](../preview/pogo.gif)
+
+- Strike an enemy, a moving thorn wheel or the spike tips from above to rebound. A hit restores Duskwing's air jump. A shielded boss still requires its own counter.
+- A downward strike can bounce during weapon recovery. Its damage follows the normal weapon cooldown. A missed swing gives no lift.
+- Hitting the spikes with your body costs one heart and sends you to the near bank. Reach the far bank to collect one wing, horn and spore. The spikes retract for the return trip. The cache pays out once per floor, even if you switch views.
+- The crossing is optional. The overhead view keeps directional attacks and its fixed dash.
 
 ## Explore and backtrack
 

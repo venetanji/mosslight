@@ -3,6 +3,10 @@ extends RefCounted
 # Both projections use the same tree. Coordinates within each room are local.
 const BOSS=8
 const FLOOR_Y=184
+# A spur past the east exit keeps the optional spike run off every main path.
+const SPIKE_X=560
+const SPIKE_TIP=FLOOR_Y-18
+var spike_end:int
 const CENTER=Vector2(200,128)
 const DIRECTIONS=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 var order=[]
@@ -29,6 +33,7 @@ func roll(lo,hi):
 
 func _init(world_seed,depth,overhead):
     top=overhead
+    spike_end=SPIKE_X+160+48*(depth-1)
     rng.seed=world_seed+depth*113
     maze()
     plan_progression(world_seed,depth)
@@ -154,7 +159,8 @@ func spawn(room):
     return Vector2(76 if room==BOSS else 64,128 if top else FLOOR_Y)
 
 func make_ledge(i):
-    rooms.append(Rect2(0,-192,400 if i==BOSS else 512,FLOOR_Y+192))
+    var width=400 if i==BOSS else spike_end+96 if i==0 else 512
+    rooms.append(Rect2(0,-192,width,FLOOR_Y+192))
     props[i]=[[2,Vector2(98,FLOOR_Y)],[0,Vector2(310,FLOOR_Y)]]
     if i==BOSS:
         props[i].append([2,Vector2(28,FLOOR_Y)])

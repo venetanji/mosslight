@@ -78,6 +78,9 @@ func movement():
     if absf(dir.y)<.22: dir.y=0
     return dir.normalized()
 
+func jumping():
+    return held.get(JOY_BUTTON_A,false)
+
 func attacking():
     return held.get(JOY_BUTTON_X,false)
 

@@ -8,7 +8,7 @@ A good run leaves a question in the player's mind. *What was beyond that wall of
 
 Combine the dungeon puzzles of a Zelda-style adventure, the interconnected traversal of a metroidvania and the changing routes and builds of a roguelite. Keep the slime's transformations at the center of exploration, combat and discovery.
 
-**Today** the game has two views, three cave floors, three guardian forms, four weapons, randomized room graphs, form seals, optional vaults and moving thorn wheels. Boss retries are available. Progress lives in memory.
+**Today** the game has two views, three cave floors, three guardian forms, four weapons, randomized room graphs, form seals, optional vaults and moving thorn wheels. Platform view now has variable jump heights, pogo strikes and a recoverable spike challenge in each starting room. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
 
 **Target** a 25–40 minute expedition from the dark nursery to daylight. Visit the cave and two of several outdoor regions, then open the summit. Make each region a small looping dungeon with a landmark, two branches, a dedicated arena, a shortcut home and an optional challenge. Everything below is planned work.
 
@@ -93,7 +93,7 @@ Version the save format. Write at shrines and on return to camp. Have browser an
 
 ## Automated test strategy
 
-**Running today** — [route suite](../godot/tests/test_mosslight.gd), [input suite](../godot/tests/verify_mosslight.gd), [browser checks](../tools/test_web.py) and [Pages workflow](../.github/workflows/pages.yml). The route tests cover 64 seeds across three floors in both views, all six orderings in geometry checks and a full scripted expedition per view. The browser test inspects the rendered canvas after real key presses. Simulated input does not verify physical controller pairing.
+**Running today** — [movement and spike tests](../godot/tests/test_movement.gd), [route suite](../godot/tests/test_mosslight.gd), [input suite](../godot/tests/verify_mosslight.gd), [browser checks](../tools/test_web.py) and [Pages workflow](../.github/workflows/pages.yml). The route tests cover 64 seeds across three floors in both views, all six orderings in geometry checks and a full scripted expedition per view. The browser test inspects the rendered canvas after real key presses. Simulated input does not verify physical controller pairing.
 
 **Add as each feature lands**
 

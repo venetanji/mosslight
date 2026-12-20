@@ -96,6 +96,8 @@ func _input(event):
         k=event.keycode
     else: return
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
+    if k==KEY_J:
+        game.down_buffer=axis(KEY_DOWN,KEY_S) or pad.movement().y>.38
     command(k)
 
 func command(k):
@@ -122,7 +124,8 @@ func _physics_process(dt):
     if move==Vector2.ZERO:
         move=pad.movement()
         if pad_check and move!=Vector2.ZERO: confirm_input("movement")
-    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt)
+    var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping()
+    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held)
 
 func target_camera():
     var room=game.cave.rooms[game.checkpoint]
@@ -133,9 +136,9 @@ func target_camera():
     var x=clampf(game.pos.x-200,0,room.size.x-400)
     return Vector2(x,minf(0,game.pos.y-(90 if game.checkpoint==Cavern.BOSS else 119)))
 
-func advance(move,attack,dt):
+func advance(move,attack,dt,jump_held=false):
     if game.mode!="play": return
-    game.step(move,attack,dt)
+    game.step(move,attack,dt,jump_held)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
     queue_redraw()
 
@@ -212,6 +215,43 @@ func side_view():
             else:
                 tile(q,i%4,0,64)
                 box(q.x,q.y+64,16,60,"0a1126")
+
+    if game.checkpoint==0: spike_lane()
+
+func spike_lane():
+    var left=Cavern.SPIKE_X-origin.x
+    var right=game.cave.spike_end-origin.x
+    var base=Cavern.FLOOR_Y-origin.y
+    if left>478: return
+    var secured=game.spike_reward
+    var tone=AQUA if secured else "ff7858"
+    # Raised teeth and the points used for hit tests share the same tip line.
+    box(left,base-4,right-left,9,"21162e")
+    for tile_x in range(Cavern.SPIKE_X,game.cave.spike_end,16):
+        var x=tile_x-origin.x
+        box(x,base-4,15,3,"354959")
+        box(x+1,base-4,13,1,tone)
+        box(x+7,base+1,2,2,GOLD)
+        if secured: continue
+        for tip in [x+4,x+12]:
+            var y=Cavern.SPIKE_TIP-origin.y
+            for row in range(14):
+                var radius=floori(row/4.0)
+                box(tip-radius,y+row,2*radius+1,1,"992645")
+                box(tip-radius,y+row,radius+1,1,"ff783e" if row>6 else "ffcd75")
+            box(tip,y,1,3,IVORY)
+        glow(Vector2(x+8,base-7),20,"ff4d2636")
+        var t=fposmod(tile_x*.31+game.elapsed*.65,1.0)
+        box(x+7+4*sin(tile_x+game.elapsed),base-15-t*22,1,2,GOLD)
+    var cache=Vector2(right+54,base-12)
+    glow(cache,44,"79ffe747" if secured else "ffc34865")
+    box(cache.x-13,base-6,27,5,"283049")
+    box(cache.x-11,base-7,23,2,tone)
+    if not secured:
+        for i in range(3):
+            icon(i+2,cache+Vector2(12*i-16,-12+sin(game.elapsed*4+i)*3))
+        icon(6,cache-Vector2(4,29))
+        label_at(left-34,base-47,"Pogo >",GOLD,1,true)
 
 func overhead():
     var cells=game.cave.cells[game.checkpoint]
@@ -399,6 +439,14 @@ func hero():
     var dir=g.aim if attacking else g.face
     var frame=g.strike if attacking else g.phase if g.moving else g.elapsed*7
     sprite(g.form,3,dir,p,"strike" if attacking else "run" if g.moving else "idle",frame,1,blink or g.hurt>.1)
+    if g.impact_time>0:
+        var q=(g.impact_point-origin).round()
+        var t=1.0-g.impact_time/.12
+        glow(q,38*(1-t),"80ffdfad")
+        for j in range(8):
+            var ray=Vector2.from_angle(j*TAU/8)
+            draw_line((q+ray*t*23).round(),(q+ray*(12+t*14)).round(),Color(AQUA if j%2 else IVORY),2)
+        draw_arc(q,5+t*15,0,TAU,16,Color(IVORY),1)
     if g.guard>0:
         draw_arc(p-Vector2(0,10),21,0,TAU,24,Color(GOLD),3)
     if g.dive>0:
@@ -413,7 +461,15 @@ func hero():
         var t=g.strike
         var angle=dir.angle()+clampf((t-2.9)*.95,-1.1,1.14)*(-1 if dir.x<0 else 1)
         var pivot=p-Vector2(0,10)
-        if t>=2 and t<4:
+        if g.pogoing():
+            angle=PI*.5+clampf((t-2.5)*.14,-.32,.32)
+            if t>=1 and t<4.5:
+                var tip=pivot+Vector2(0,w.reach)
+                glow(tip,19,"78ffdf84")
+                draw_line(pivot+Vector2(0,10),tip,Color("adfff98c"),6)
+                draw_arc(pivot,w.reach,PI*.32,PI*.68,16,Color(AQUA),5)
+                draw_arc(pivot,w.reach+2,PI*.32,PI*.68,16,Color(IVORY),2)
+        elif t>=2 and t<4:
             draw_arc(pivot,w.reach-2,dir.angle()-1.1,dir.angle()+1.1,20,Color(w.color+"87"),4)
             draw_arc(pivot,w.reach,dir.angle()-1.1,dir.angle()+1.1,20,Color(IVORY),1)
         draw_set_transform(pivot,angle,Vector2.ONE)
@@ -508,6 +564,8 @@ func hud():
         elif g.guard>left: msg="Hold steady"
         elif left<(.45 if need else .38): msg="{skill} Now / Guard"
         else: msg=g.lesson()
+    elif g.has_spikes() and g.pos.x>493 and to<0:
+        msg="{down}+{attack} Pogo   /   Tap on each descent"
     elif g.room_clear() and to>=0:
         if g.blocked(to):
             var form=g.required_form(to)
@@ -515,6 +573,8 @@ func hud():
         else: msg="{door} "+(Run.BOSSES[boss.kind] if to==Cavern.BOSS else "Use door")
     elif g.timeout>0: msg=g.notice
     elif arena and g.cleared: msg="Gate to descend / Left door to explore"
+    elif g.has_spikes() and g.room_clear() and g.pos.y>Cavern.FLOOR_Y-40:
+        msg="Spike cache >   {down}+{attack} Pogo in air"
     elif not arena and g.room_clear():
         msg="Follow arrows   {door} Use door"
         if not g.top: msg="Climb shelves   {down}+{jump} Drop   {door} Use door"
@@ -523,7 +583,7 @@ func hud():
     if msg:
         var w=label_width(label_parts(msg))+22
         assert(w<=396,"Hint exceeds viewport: "+msg)
-        var y=46 if g.pos.y-origin.y>113 else 180
+        var y=46 if g.pos.y-origin.y>113 or (g.has_spikes() and g.pos.x>493) else 180
         panel(200-w*.5,y,w,22)
         label_at(200,y+7,msg,AQUA,1,true)
     panel(7,203,386,35)
@@ -579,7 +639,8 @@ func menu():
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
-        label_at(200,42,"Clear rooms / Find the crown",IVORY,1,true)
+        var hint="Clear rooms / Find the crown" if g.top else "Hold {jump} for height    {down}+{attack} Air pogo"
+        label_at(200,42,hint,IVORY,1,true)
         box(38,56,324,1,"334964")
         var rows=[
             ["{move} Move","{jump} "+("Dash" if g.top else "Jump"),"{door} Door"],

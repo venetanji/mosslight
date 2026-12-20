@@ -38,6 +38,21 @@ var ground=true
 var coyote=0.0
 var buffer=0.0
 var jumped=0
+# Side-view movement in pixels and seconds. Holding sustains the launch,
+# then gravity rounds the apex. A release cuts upward momentum only once.
+const LIFT=272.0
+const MIN_LIFT=4.0/60
+const MAX_LIFT=10.0/60
+const GRAVITY=980.0
+const FALL_GRAVITY=1150.0
+const REBOUND=336.0
+var jump_time=-1.0
+var released=false
+var spike_reward=false
+var pogo_lock=0.0
+var impact_time=0.0
+var impact_point=Vector2.ZERO
+var down_buffer=false
 var dash=0.0
 var dash_dir=Vector2.ZERO
 var recharge=0.0
@@ -89,6 +104,7 @@ func load_floor(switching=false):
     else:
         rng.seed=world_seed+depth*677
         checkpoint=0
+        spike_reward=false
         cleared=false
         visited=[]
         hp=max_hp
@@ -115,6 +131,10 @@ func enter_room(room):
     buffer=0
     coyote=.1
     jumped=0
+    jump_time=-1
+    impact_time=0
+    pogo_lock=0
+    down_buffer=false
     dash=0
     dash_window=0
     guard=0
@@ -269,7 +289,7 @@ func fuse(index):
     burst(pos,WEAPONS[index].color,18)
     sound.emit("feather")
 
-func step(dir,attacking,dt):
+func step(dir,attacking,dt,jump_held=false):
     if mode!="play": return
     elapsed+=dt
     timeout=maxf(0,timeout-dt)
@@ -284,25 +304,37 @@ func step(dir,attacking,dt):
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
     if dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
-    move(dir,dt)
+    pogo_lock=maxf(0,pogo_lock-dt)
+    impact_time=maxf(0,impact_time-dt)
+    move(dir,dt,jump_held)
     if mode=="lost": return
-    if awake and checkpoint in cave.traps:
-        hazard_clock+=dt
-        var thorn=cave.thorn(checkpoint,hazard_clock)
-        if thorn.distance_to(pos-Vector2(0,9))<17:
-            damage(1,0)
-            if mode=="lost": return
     buffer=maxf(0,buffer-dt)
-    if (attacking or attack_buffer>0) and strike<0 and cooldown<=0 and dive<=0 and guard<=0:
-        recovery=WEAPONS[weapon].cooldown
-        cooldown=recovery
+    # A downward cut is a deliberate press. Rebounds can chain even with a
+    # slow weapon, but they cannot deal extra damage during its recovery.
+    var downward=not top and not ground and (dir.y>.38 or (down_buffer and attack_buffer>0))
+    var ready=(attacking or attack_buffer>0) and cooldown<=0
+    if downward: ready=attack_buffer>0 and pogo_lock<=0
+    if ready and strike<0 and dive<=0 and guard<=0:
+        if downward:
+            pogo_lock=.30
+            aim=Vector2.DOWN
+        else:
+            start_recovery()
+            aim=face
         strike=0.0
         struck.clear()
-        aim=face
         attack_buffer=0
         sound.emit("slash")
     attack_buffer=maxf(0,attack_buffer-dt)
+    if awake and checkpoint in cave.traps: hazard_clock+=dt
     if strike>=0: swing(dt)
+    # Resolve a live blade before a body touching the same obstacle.
+    if awake and checkpoint in cave.traps:
+        var thorn=cave.thorn(checkpoint,hazard_clock)
+        if thorn.distance_to(pos-Vector2(0,9))<17 and (top or impact_time<=0):
+            damage(1,0)
+    if has_spikes(): check_spikes()
+    if mode=="lost": return
     for f in active:
         if f.hp>0: monster(f,dt)
         if mode=="lost": return
@@ -314,14 +346,17 @@ func step(dir,attacking,dt):
         sound.emit("feather")
     effects(dt)
 
-func move(dir,dt):
+func move(dir,dt,jump_held=false):
     if not top:
         if dir.y>0 and buffer>0 and ground and pos.y<Cavern.FLOOR_Y:
             pos.y+=3
             speed.y=50
+            coyote=0
+            jump_time=-1
             buffer=0
             ground=false
         dir.y=0
+        dir.x=signf(dir.x)
     moving=dir.length_squared()>0
     if moving:
         face=dir.normalized()
@@ -343,13 +378,26 @@ func move(dir,dt):
     coyote=.095 if ground else maxf(0,coyote-dt)
     if buffer>0 and (coyote>0 or (form==1 and jumped<2)):
         jumped=1 if coyote>0 else 2
-        speed.y=-315
+        jump_time=0
+        released=false
+        speed.y=-LIFT
         buffer=0
         coyote=0
         sound.emit("jump")
         burst(pos,"7af7bb",6)
-    speed.y=minf(405,speed.y+dt*620)
-    speed.x=move_toward(speed.x,dir.x*136,dt*1320)
+    if jump_time>=0:
+        released=released or not jump_held
+        if released and jump_time+0.00001>=MIN_LIFT:
+            speed.y*=.42
+            jump_time=-1
+    if jump_time>=0 and jump_time+0.00001<MAX_LIFT:
+        speed.y=-LIFT
+    else:
+        speed.y=minf(425,speed.y+dt*(GRAVITY if speed.y<0 else FALL_GRAVITY))
+    if jump_time>=0:
+        jump_time+=dt
+        if speed.y>=0: jump_time=-1
+    speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
     if dive>0: speed.x=dive_dir.x*405
     elif absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos
@@ -361,11 +409,93 @@ func move(dir,dt):
         pos.y=floor_y
         speed.y=0
         jumped=0
+        jump_time=-1
+
+func start_recovery():
+    recovery=WEAPONS[weapon].cooldown
+    cooldown=recovery
+
+func has_spikes():
+    return not top and checkpoint==0 and not spike_reward
+
+func check_spikes():
+    if pos.x>=cave.spike_end+42 and ground:
+        spike_reward=true
+        for i in range(1,4): bag[i]+=1
+        burst(pos,"ffcf78",22)
+        sound.emit("bell")
+        tell("Spike cache / +1 of each part",2.4)
+    elif pos.x>=Cavern.SPIKE_X-5 and pos.x<=cave.spike_end+5 and pos.y>=Cavern.SPIKE_TIP:
+        burst(pos,"ff645b",14)
+        invincible=0
+        guard=0
+        damage(1,0)
+        if mode=="lost": return
+        pos=Vector2(Cavern.SPIKE_X-48,Cavern.FLOOR_Y)
+        speed=Vector2.ZERO
+        ground=true
+        jumped=0
+        jump_time=-1
+        buffer=0
+        attack_buffer=0
+        strike=-1
+        dive=0
+        tell("Jump then {down}+{attack} just above the tips")
+
+func pogoing():
+    return not top and strike>=0 and aim==Vector2.DOWN
+
+func rebound(point):
+    speed.y=-REBOUND
+    jump_time=-1
+    jumped=1  # Refresh exactly one Duskwing air jump.
+    coyote=0
+    ground=false
+    buffer=0
+    strike=-1
+    impact_point=point
+    impact_time=.12
+    shake=.04
+    burst(point,"92ffe6",12)
+    sound.emit("guard")
+
+func down_cut(dt):
+    strike+=dt*21
+    if strike>=6 or ground:
+        strike=-1
+        return
+    if strike<1 or strike>=4.5: return
+    var reach=WEAPONS[weapon].reach-8
+    if has_spikes() and pos.x>=Cavern.SPIKE_X-8 and pos.x<=cave.spike_end+8:
+        var gap=Cavern.SPIKE_TIP-pos.y
+        if gap>=0 and gap<=reach:
+            rebound(Vector2(pos.x,Cavern.SPIKE_TIP))
+            return
+    if checkpoint in cave.traps:
+        var thorn=cave.thorn(checkpoint,hazard_clock)
+        if absf(thorn.x-pos.x)<=19 and thorn.y>=pos.y and thorn.y-pos.y<=reach+12:
+            rebound(thorn-Vector2(0,12))
+            return
+    for f in active:
+        var gap=f.pos.y-pos.y
+        if f.hp<=0 or absf(f.pos.x-pos.x)>10+10*f.scale or gap<9*f.scale or gap>reach+18*f.scale: continue
+        rebound(f.pos-Vector2(0,15*f.scale))
+        if cooldown<=0:
+            start_recovery()
+            hit(f,weapon_power(),attack_type())
+        return
 
 func attack_type():
     return weapon if weapon else form
 
+func weapon_power():
+    var power=WEAPONS[weapon].power+mini(3,floori((level-1)/3.0))
+    return maxi(2,power-1) if weapon else power
+
 func swing(dt):
+    if pogoing():
+        down_cut(dt)
+        return
     var w=WEAPONS[weapon]
     var anim=cast[form].actions.strike
     strike+=anim.fps*w.rate*dt
@@ -373,8 +503,7 @@ func swing(dt):
         strike=-1
         return
     if not Actions.in_window(anim,int(strike),"hit"): return
-    var power=w.power+mini(3,floori((level-1)/3.0))
-    if weapon: power=maxi(2,power-1)
+    var power=weapon_power()
     if (weapon==3 or form==3) and not "cast" in struck:
         struck.append("cast")
         bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power})

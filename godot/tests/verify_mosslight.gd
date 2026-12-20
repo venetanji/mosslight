@@ -41,6 +41,7 @@ func run():
     await physics_frame
     assert(g.mode=="forge")
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
+    await movement(h)
     await controller(h)
     for player in h.sounds.values(): player.stop()
     OS.delay_msec(150)
@@ -98,6 +99,43 @@ func verify_prompts(h):
             assert(h.label_width(h.label_parts(text))<=374)
     assert(pad.preference=="auto")
     print("PASS keyboard, PlayStation and Xbox button art, family detection, layout cycling and hint widths")
+
+func movement(h):
+    h.start(4826,false)
+    var g=h.game
+    for f in g.active: f.hp=0
+    # Measure actual key-up and controller release paths through _input.
+    for use_pad in [false,true]:
+        if use_pad: h.pad.select(7)
+        for long_press in [false,true]:
+            if use_pad: await button(h,JOY_BUTTON_A,true)
+            else: key(KEY_SPACE)
+            for tick in range(27):
+                if tick==(23 if long_press else 2):
+                    if use_pad: await button(h,JOY_BUTTON_A,false)
+                    else: key(KEY_SPACE,false)
+                await physics_frame
+            var rise=g.Cavern.FLOOR_Y-g.pos.y
+            assert(rise>68 if long_press else rise<28)
+            for tick in range(32): await physics_frame
+            assert(g.ground)
+        g.pos=Vector2(g.Cavern.SPIKE_X+15,g.Cavern.SPIKE_TIP-35)
+        g.ground=false
+        g.coyote=0
+        g.speed=Vector2(0,115)
+        if use_pad:
+            await motion(h,JOY_AXIS_LEFT_Y,1.0)
+            await tap(h,JOY_BUTTON_X)
+            await motion(h,JOY_AXIS_LEFT_Y,0.0)
+        else:
+            key(KEY_S)
+            key(KEY_J)
+            for i in range(5): await physics_frame
+            key(KEY_J,false)
+            key(KEY_S,false)
+        assert(g.speed.y<0 and g.hp==g.max_hp)
+        g.enter_room(0)
+    print("PASS live keyboard and controller jump release, downward strike and spike rebound")
 
 func controller(h):
     h.start(4826,false)

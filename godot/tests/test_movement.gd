@@ -1,0 +1,157 @@
+extends SceneTree
+
+const Cavern=preload("res://game/cavern.gd")
+const DT=1.0/60
+var scene
+var g
+var capture=false
+var out=ProjectSettings.globalize_path("res://../work/pogo/")
+
+func _initialize(): call_deferred("run")
+
+func fresh(depth=1):
+    scene.start(4826,false)
+    g=scene.game
+    g.depth=depth
+    g.load_floor()
+    for f in g.active: f.hp=0
+
+func jump_height(hold):
+    fresh()
+    g.action(KEY_SPACE)
+    var peak=0.0
+    for tick in range(75):
+        g.step(Vector2.ZERO,false,DT,tick<hold)
+        peak=maxf(peak,Cavern.FLOOR_Y-g.pos.y)
+        if tick==1: assert(g.speed.y<0)
+        if g.ground: break
+    assert(g.ground and g.pos.y==Cavern.FLOOR_Y)
+    return peak
+
+func check_jumps():
+    var heights=[]
+    for hold in [1,4,7,10,15,30,60]:
+        heights.append(jump_height(hold))
+    print("Jump heights in px for 1, 4, 7, 10, 15, 30, 60 ticks: ",heights)
+    assert(heights[0]>20 and heights[0]<30 and heights[0]==heights[1])
+    assert(heights[5]==heights[6] and heights[5]>72 and heights[5]<87)
+    for i in range(2,6): assert(heights[i]>heights[i-1])
+    # A release cannot be reversed by holding again. Walking off a ledge
+    # permits one late jump, and an early press queues one on landing.
+    fresh()
+    g.ground=false
+    g.pos.y=90
+    for i in range(3): g.step(Vector2.ZERO,false,DT)
+    g.action(KEY_SPACE)
+    g.step(Vector2.ZERO,false,DT,true)
+    assert(g.speed.y<0 and g.coyote==0)
+    for i in range(6): g.step(Vector2.ZERO,false,DT,false)
+    var speed=g.speed.y
+    g.step(Vector2.ZERO,false,DT,true)
+    assert(g.speed.y>speed)
+    g.pos.y=Cavern.FLOOR_Y-4
+    g.speed.y=180
+    g.action(KEY_SPACE)
+    for i in range(4): g.step(Vector2.ZERO,false,DT,true)
+    assert(not g.ground and g.speed.y<0)
+    fresh()
+    g.action(KEY_V)
+    g.action(KEY_SPACE)
+    g.step(Vector2.RIGHT,false,DT,false)
+    assert(g.top and g.dash>0 and g.speed.y==0 and not g.has_spikes())
+
+func contacts():
+    # A press over bare floor cannot bounce. A missed spike costs one heart.
+    fresh()
+    g.ground=false
+    g.pos.y=142
+    g.action(KEY_J)
+    for tick in range(24): g.step(Vector2.DOWN,false,DT)
+    assert(g.ground and g.impact_time==0)
+    g.pos=Vector2(Cavern.SPIKE_X+14,150)
+    g.ground=false
+    for tick in range(20): g.step(Vector2.ZERO,false,DT)
+    assert(g.hp==g.max_hp-1 and g.ground and g.pos.x<Cavern.SPIKE_X)
+    # No renewed damage while the equipped weapon is recovering.
+    for weapon in range(4):
+        fresh()
+        g.weapon=weapon
+        var target=g.active[0]
+        target.hp=20
+        target.cool=5
+        g.form=1
+        g.jumped=2
+        for attempt in range(2):
+            g.ground=false
+            g.pos=target.pos-Vector2(0,30)
+            g.speed=Vector2.ZERO
+            g.action(KEY_J)
+            for tick in range(4): g.step(Vector2.DOWN,false,DT)
+            assert(g.speed.y<0 and g.jumped==1 and g.impact_time>0)
+            if attempt==0:
+                assert(target.hp<20 and g.cooldown>0)
+                target.max_hp=target.hp
+                for tick in range(16): g.step(Vector2.ZERO,false,DT)
+            else: assert(target.hp==target.max_hp)
+        g.action(KEY_SPACE)
+        g.step(Vector2.ZERO,false,DT,true)
+        assert(g.jumped==2 and g.speed.y<0)
+    fresh()
+    var room=g.cave.path[2]
+    g.enter_room(room)
+    for f in g.active: f.hp=0
+    g.pos=g.cave.thorn(room,0)-Vector2(0,23)
+    g.ground=false
+    g.action(KEY_J)
+    for i in range(4): g.step(Vector2.DOWN,false,DT)
+    assert(g.speed.y<0 and g.hp==g.max_hp)
+
+func crossing(depth,weapon):
+    fresh(depth)
+    g.weapon=weapon
+    g.pos.x=Cavern.SPIKE_X-40
+    scene.cam=scene.target_camera()
+    g.action(KEY_SPACE)
+    var count=0
+    var waiting=false
+    for tick in range(210):
+        if g.speed.y>0 and g.pos.y>Cavern.SPIKE_TIP-47 and g.pos.x<g.cave.spike_end and not waiting:
+            g.action(KEY_J)
+            waiting=true
+        scene.advance(Vector2(1,1) if tick>1 else Vector2.RIGHT,false,DT,tick<30)
+        if g.impact_time>0 and waiting and g.speed.y<0:
+            count+=1
+            waiting=false
+        if capture and depth==3 and weapon==0 and tick%2==0:
+            scene.queue_redraw()
+            await process_frame
+            await RenderingServer.frame_post_draw
+            root.get_texture().get_image().save_png(out+"%03d.png"%int(tick/2))
+        if g.spike_reward: break
+    assert(count>=1 and g.hp==g.max_hp and g.spike_reward,"Failed crossing %d / %d at %s"%[depth,weapon,g.pos])
+    assert(g.bag==[0,1,1,1])
+    g.action(KEY_V)
+    g.action(KEY_V)
+    assert(g.spike_reward and not g.has_spikes())
+    g.pos.x=g.cave.spike_end+52
+    g.step(Vector2.ZERO,false,DT)
+    assert(g.bag==[0,1,1,1])
+
+func run():
+    scene=load("res://game/mosslight.tscn").instantiate()
+    root.add_child(scene)
+    scene.set_physics_process(false)
+    scene.pad.select(-1)
+    scene.muted=true
+    capture=DisplayServer.get_name()!="headless"
+    if capture:
+        root.size=Vector2i(400,240)
+        DirAccess.make_dir_recursive_absolute(out)
+    check_jumps()
+    contacts()
+    for depth in range(1,4):
+        for weapon in range(4): await crossing(depth,weapon)
+    print("PASS jump heights, early and late inputs, air reset, pogo contacts and 12 spike crossings")
+    scene.queue_free()
+    await process_frame
+    quit()
