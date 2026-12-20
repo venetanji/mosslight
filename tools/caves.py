@@ -362,7 +362,24 @@ def ward():
         vine(x,0,rand(28,156),"0c2538","1e5256")
     save("ward")
 
+def curtains():
+    # 64 phases, shared by all depths. Clip each strand to its own length.
+    canvas(32*32,112*4)
+    for i in range(128):
+        dark,lit=("0b2933","287659") if i>=64 else ("113b46","246054")
+        for h in range(110):
+            x=i%32*32+15+round(math.sin(i*math.tau/64+h*.09)*h*.09)
+            y=i//32*112+h
+            rect(x,y,2,1,dark)
+            if h%5==0:
+                side=-1 if h%10 else 1
+                rect(x+side*2,y,3,2,lit)
+                rect(x+side*3,y+1,2,2,dark)
+                rect(x+side*2,y,1,1,"76b66b")
+    save("curtains")
+
 if __name__=="__main__":
+    curtains()
     backdrop()
     tiles()
     objects()

@@ -3,11 +3,11 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
-    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_K, JOY_BUTTON_X:KEY_J,
-    JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
-    JOY_BUTTON_RIGHT_SHOULDER:KEY_E, JOY_BUTTON_START:KEY_P,
+    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J,
+    JOY_BUTTON_Y:KEY_F6, JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
+    JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P,
     JOY_BUTTON_BACK:KEY_F6, JOY_BUTTON_TOUCHPAD:KEY_F6,
-    JOY_BUTTON_RIGHT_STICK:KEY_X
+    JOY_BUTTON_RIGHT_STICK:KEY_K
 }
 # The same physical button can mean different things in different menus.
 # Keep action tokens independent of both the caption and the active device.
@@ -19,11 +19,13 @@ const GLYPHS={
     "down":      ["down","stick_down","stick_down"],
     "jump":      ["space","cross","xbox_A"],
     "attack":    ["J","square","xbox_X"],
-    "skill":     ["K","circle","xbox_B"],
+    "skill":     ["K","R3","RS"],
+    "dash":      ["shift","R2","RT"],
+    "parry":     ["L","R1","RB"],
     "weapon":    ["Q","L1","LB"],
-    "form":      ["E","R1","RB"],
+    "form":      ["E","circle","xbox_B"],
     "fuse":      ["X","L2","LT"],
-    "view":      ["V","create","view"],
+    "view":      ["V","triangle","xbox_Y"],
     "pause":     ["P","menu","menu"],
     "mute":      ["M","square","xbox_X"],
     "restart":   ["R","L1","LB"],
@@ -54,6 +56,7 @@ var showing=false
 var stick=Vector2.ZERO
 var held={}
 var trigger=false
+var dash_held=false
 var choice=1
 var nav=0
 var door_latched=false
@@ -65,6 +68,7 @@ func select(id):
     stick=Vector2.ZERO
     held.clear()
     trigger=false
+    dash_held=false
     nav=0
     door_latched=false
 
@@ -93,11 +97,18 @@ func handle(event,mode):
         if device<0 or event.device not in Input.get_connected_joypads(): return 0
         if event is InputEventJoypadButton:
             if not event.pressed: return 0
-        elif event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y,JOY_AXIS_TRIGGER_LEFT] or absf(event.axis_value)<.65:
+        elif event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y,JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] or absf(event.axis_value)<.65:
             return 0
         select(event.device)
     if event is InputEventJoypadMotion:
         var value=event.axis_value
+        if event.axis==JOY_AXIS_TRIGGER_RIGHT:
+            if value<.3: dash_held=false
+            if value>.65 and not dash_held:
+                dash_held=true
+                showing=true
+                if mode=="play": return KEY_SHIFT
+            return 0
         if event.axis==JOY_AXIS_TRIGGER_LEFT:
             if value<.3: trigger=false
             if value>.65 and not trigger:
@@ -126,7 +137,7 @@ func handle(event,mode):
             JOY_BUTTON_A: return KEY_1+choice-1
             JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_RIGHT_STICK: return KEY_X
         return 0
-    if mode=="pause" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6
+    if mode=="pause" and b in [JOY_BUTTON_Y,JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6
     if mode in ["pause","won","lost"]:
         match b:
             JOY_BUTTON_LEFT_SHOULDER: return KEY_R
@@ -135,7 +146,6 @@ func handle(event,mode):
             JOY_BUTTON_START,JOY_BUTTON_B: return KEY_P
             JOY_BUTTON_A: return KEY_ENTER if mode!="pause" else KEY_P
         return 0
-    if b==JOY_BUTTON_RIGHT_STICK: choice=1
     return PLAY.get(b,0)
 
 func use_door(game):

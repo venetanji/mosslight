@@ -66,23 +66,15 @@ func spring(v,p,t):
     steam(v,p,t)
 
 func moss(v,p,length,t,near):
-    var dark="0b2933" if near else "113b46"
-    var lit="287659" if near else "246054"
-    for i in range(length):
-        var sway=sin(t*1.4+p.x*.32+i*.13)*i*.092
-        var x=p.x+sway
-        var y=p.y+i
-        v.box(x,y,2,1,dark)
-        if i%5==0:
-            var s=-1 if i%10 else 1
-            v.box(x+s*2,y,3,2,lit)
-            v.box(x+s*3,y+1,2,2,dark)
-            v.box(x+s*2,y,1,1,"76b66b")
+    if p.x< -16 or p.x>VIEW.x+16: return
+    var frame=posmod(roundi((t*1.4+p.x*.013)*64/TAU),64)+(64 if near else 0)
+    var src=Rect2(frame%32*32,floori(frame/32.0)*112,32,length)
+    v.draw_texture_rect_region(v.art.curtains,Rect2(p.round()-Vector2(15,0),src.size),src)
     var drop=fposmod(t*.41+p.x*.013,1.0)
     if drop<.6: v.box(p.x,p.y+length+drop*drop*152,1,2,"8de3d7a3")
 
 func middle(v,g,cam):
-    var t=g.elapsed
+    var t=v.visual_time
     # Three speeds separate distant water, suspended moss and walkable stone.
     var scroll=(cam*Vector2(.55,.42)).round()
     for i in range(19):
@@ -99,12 +91,13 @@ func middle(v,g,cam):
             v.box(x+sin(j*29.0)*(age*18+3),pool_y-28*age*(1-age),2,1,"95ede9ac")
 
 func foreground(v,g,cam):
-    var t=g.elapsed
+    var t=v.visual_time
     for i in range(8):
         var x=fposmod(i*97+37-cam.x*1.22,776)-35
         if x>41 and x<VIEW.x-42: continue
         moss(v,Vector2(x,-8),72+(i*19)%38,t,true)
     for p in fire:
+        if p.x< -16 or p.x>VIEW.x+16: continue
         for j in range(8):
             var age=fposmod(j*.126+t*.55,1)
             var q=p+Vector2(sin(t*3+j*4)*age*13,-age*31)
@@ -221,27 +214,51 @@ func reveal(v,center,t):
             v.box(right,y,VIEW.x-right,4,v.INK)
             v.box(right,y,2,4,"509785")
 
+func fall_frame(v,p,row,phase,face,ratio,alpha):
+    var src=Rect2(clampi(int(phase*32),0,31)*64,row*64,64,64)
+    var pulse=1+maxf(0,1-phase*9)*2.0
+    v.draw_set_transform(p.round(),0,Vector2(-1 if face<0 else 1,1)*ratio)
+    v.draw_texture_rect_region(v.art.fall,Rect2(-32,-46,64,64),src,Color(pulse,pulse,pulse,alpha))
+    v.draw_set_transform(Vector2.ZERO)
+
+func absorb(v,d):
+    var t=clampf((v.visual_time-d.start)/d.duration,0,1)
+    var p=d.pos-v.origin+d.push*13*(1-pow(1-t,4))
+    var source=p-Vector2(0,13*d.scale)
+    var color=Color(["f094ff","ff9051","60e7ff","89ffca"][d.skin])
+    var strength=1-smoothstep(.12,.8,t)
+    v.glow(source,42*d.scale,Color(color,strength*.65))
+    fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
+    # Siphon the last motes home along separate arcs. No gameplay hitboxes.
+    var target=v.visual_pos-v.origin-Vector2(0,10)
+    for i in range(11 if d.boss else 5):
+        var u=clampf((t-.12-i%5*.049)/.68,0,1)
+        if u<=0 or u>=1: continue
+        var bend=Vector2(sin(i*9.1)*27,-15-i%4*9)*d.scale
+        var q=source.lerp(target,u*u)+bend*sin(u*PI)
+        var last=maxf(0,u-.045)
+        var tail=source.lerp(target,last*last)+bend*sin(last*PI)
+        v.draw_line(tail.round(),q.round(),Color(color,.64),1)
+        v.box(q.x-1,q.y-1,3,3,color)
+        v.box(q.x,q.y,1,1,v.IVORY)
+    if t>.6: v.glow(target,25,Color(color,sin((t-.6)*PI/.4)*.57))
+
 func dissolve(v,g,p,t):
     v.box(0,0,VIEW.x,VIEW.y,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
-    if t<.22:
-        var squash=smoothstep(.045,.22,t)
-        v.glow(p-Vector2(0,9),46,"66ffccb0")
-        v.sprite(g.form,3,g.face,p,"idle",0,Vector2(1+.5*squash,1-.8*squash),true)
-        return
-    var u=(t-.22)/.98
-    var center=p-Vector2(0,5)
-    if u<.42:
-        v.draw_arc(center,5+u*76,0,TAU,24,Color(.58,1,.88,1-u/.42),2)
-    for i in range(22):
-        var f=minf(1,u*(1.15+.11*(i%5)))
-        var vel=Vector2.from_angle(-.18-2.78*i/21)*(53+11*(i%4))
-        var q=center+vel*f+Vector2(0,76*f*f)
-        var size=ceilf((1-f)*4)
-        if size>0:
-            v.box(q.x,q.y,size,size,Color(Color(v.AQUA if i%3 else v.IVORY),1-f*f))
-    var soul=center+Vector2(sin(u*8)*4,-u*58)
-    var alpha=1-smoothstep(.45,1,u)
-    v.glow(soul,32,Color(.28,1,.8,alpha))
-    for i in range(-3,4):
-        var w=3-abs(i)
-        v.box(soul.x-w,soul.y+i,w*2+1,1,Color(1,1,.87,alpha))
+    if g.form!=0 and t<.46:
+        fall_frame(v,p,1+(g.form-1)*4+3,t/.46,g.face.x,1,1-smoothstep(.14,.46,t))
+    var u=clampf((t-(.11 if g.form else 0))/(v.LOSS_TIME-(.11 if g.form else 0)),0,1)
+    if u==0 and g.form!=0: return
+    var fade=1-smoothstep(.78,1,u)
+    var center=p-Vector2(0,9)
+    if u>.26:
+        for i in range(20):
+            var f=minf(1,(u-.26)*(1.5+.11*(i%5)))
+            var vel=Vector2.from_angle(-.18-2.78*i/19)*(40+11*(i%4))
+            var q=center+vel*f+Vector2(0,54*f*f)
+            var size=ceilf((1-f)*4)
+            if size>0:
+                v.box(q.x,q.y,size,size,Color(Color(v.AQUA if i%3 else v.IVORY),1-f*f))
+    var rising=maxf(0,(u-.4)/.6)
+    v.glow(center-Vector2(0,32*rising),40,Color(.28,1,.8,fade*.75))
+    fall_frame(v,p,0,u,g.face.x,1,fade)

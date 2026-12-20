@@ -10,6 +10,8 @@ const GOLD="ffc56b"
 const AQUA="7fffd9"
 const DIM="93b0ca"
 const INK="080e21"
+var floor_cache=SubViewport.new()
+var floor_layer=Node2D.new()
 var art={}
 var buttons=JSON.parse_string(FileAccess.get_file_as_string("res://game/buttons.json"))
 var cast=[]
@@ -71,11 +73,17 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks","effects","ward","flight"]:
+    for id in ["tiles","props","light","vault","icons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fall"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
     fx.attach(self)
+    floor_cache.disable_3d=true
+    floor_cache.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    add_child(floor_cache)
+    floor_layer.texture_filter=TEXTURE_FILTER_NEAREST
+    floor_layer.draw.connect(draw_floor)
+    floor_cache.add_child(floor_layer)
     Input.joy_connection_changed.connect(controller_changed)
     var ids=Input.get_connected_joypads()
     if ids: pad.select(ids[0])
@@ -105,6 +113,7 @@ func start(number,top):
     game.room_entered.connect(arrive)
     game.creature.connect(score.voice)
     if intro: begin_intro()
+    refresh_floor()
     cam=target_camera()
     queue_redraw()
 
@@ -126,7 +135,7 @@ func finish_intro():
 
 func intro_action():
     if not intro or intro_delay>0: return ""
-    for action in ["move","jump","attack"]:
+    for action in ["move","dash" if game.top else "jump","attack"]:
         if not practiced.has(action): return action
     return ""
 
@@ -137,9 +146,10 @@ func update_intro(dt):
     intro_delay=maxf(0,intro_delay-dt)
     var before=practiced.size()
     if game.moving: practiced.move=true
-    if game.jump_time>=0 or game.dash>0: practiced.jump=true
+    if game.top and game.dash>0: practiced.dash=true
+    if not game.top and game.jump_time>=0: practiced.jump=true
     if game.strike>=0: practiced.attack=true
-    if practiced.size()==3: finish_intro()
+    if practiced.has("move") and practiced.has("dash" if game.top else "jump") and practiced.has("attack"): finish_intro()
     elif practiced.size()!=before: intro_delay=.28
 
 func can_teach():
@@ -147,6 +157,7 @@ func can_teach():
 
 func arrive():
     sampled=false
+    refresh_floor()
     cam=target_camera()
     opening=REVEAL_TIME
     loss_time=0
@@ -357,31 +368,51 @@ func spike_lane():
             icon(i+2,cache+Vector2(12*i-16,-12+sin(game.elapsed*4+i)*3))
         icon(6,cache-Vector2(4,29))
 
-func overhead():
+# Bake tiles and contact shadows into one texture per room entry.
+func refresh_floor():
+    if not game.top: return
+    var room=game.cave.rooms[game.checkpoint]
+    var margin=((VIEW-room.size)*.5).max(Vector2(10,48))+Vector2(32,48)
+    var bounds=room.grow_individual(margin.x,margin.y,margin.x,margin.y)
+    floor_cache.size=Vector2i(bounds.size.ceil())
+    floor_layer.position=-bounds.position
+    floor_layer.queue_redraw()
+    floor_cache.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func draw_floor():
+    if not game.top: return
     var cells=game.cave.cells[game.checkpoint]
-    box(0,0,VIEW.x,VIEW.y,"090f23")
-    var first=Vector2i((origin/16).floor())
-    for j in range(-2,ceili(VIEW.y/16)+1):
-        for i in range(-1,ceili(VIEW.x/16)+1):
-            var at=first+Vector2i(i,j)
-            var p=Vector2(at*16)-origin
-            var style=posmod(at.x+at.y*7,4)
+    var bounds=Rect2(-floor_layer.position,Vector2(floor_cache.size))
+    var first=Vector2i((bounds.position/16).floor())
+    var last=Vector2i((bounds.end/16).ceil())
+    var tint=[Color.WHITE,Color("a9afff"),Color("ffaddb")][game.depth-1]
+    floor_layer.draw_rect(bounds,Color("090f23"))
+    for j in range(first.y,last.y):
+        for i in range(first.x,last.x):
+            var at=Vector2i(i,j)
+            var p=Vector2(at*16)
+            var dst=Rect2(p,Vector2(16,16))
             if at in cells:
-                tile(p,cells[at],96,16,[Color.WHITE,Color("a9afff"),Color("ffaddb")][game.depth-1])
-                if not cells.has(at+Vector2i.UP): glow(p+Vector2(8,0),46,"06091c58")
-                if not cells.has(at+Vector2i.UP): box(p.x,p.y,16,4,"080e224f")
-                if not cells.has(at+Vector2i.LEFT): box(p.x,p.y,3,16,"11162e70")
-                if not cells.has(at+Vector2i.RIGHT): box(p.x+13,p.y,3,16,"11162e70")
-                if not cells.has(at+Vector2i.DOWN): box(p.x,p.y+13,16,3,"11162e70")
-            elif cells.has(at+Vector2i.DOWN):
-                tile(p,style,128,16)
-                box(p.x,p.y+14,16,2,"0d1728")
-            elif cells.has(at+Vector2i.DOWN*2):
-                tile(p,style,112,16)
-            elif cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT):
-                tile(p,style,144,16)
+                floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(cells[at]*16,96,16,16),tint)
+                if not cells.has(at+Vector2i.UP):
+                    floor_layer.draw_texture_rect(art.light,Rect2(p-Vector2(38,46),Vector2(92,92)),false,Color("06091c58"))
+                    floor_layer.draw_rect(Rect2(p.x,p.y,16,4),Color("080e224f"))
+                if not cells.has(at+Vector2i.LEFT): floor_layer.draw_rect(Rect2(p.x,p.y,3,16),Color("11162e70"))
+                if not cells.has(at+Vector2i.RIGHT): floor_layer.draw_rect(Rect2(p.x+13,p.y,3,16),Color("11162e70"))
+                if not cells.has(at+Vector2i.DOWN): floor_layer.draw_rect(Rect2(p.x,p.y+13,16,3),Color("11162e70"))
             else:
-                tile(p,style,144,16,Color("515972"))
+                var column=posmod(i+j*7,4)
+                var row=144
+                var color=Color.WHITE
+                if cells.has(at+Vector2i.DOWN): row=128
+                elif cells.has(at+Vector2i.DOWN*2): row=112
+                elif not (cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT)):
+                    color=Color("515972")
+                floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(column*16,row,16,16),color)
+                if row==128: floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
+
+func overhead():
+    draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
     var pond=Vector2(73 if game.checkpoint%2==0 else 281,165 if game.checkpoint%2==0 else 96)
     fx.spring(self,pond-origin,game.elapsed)
     var tint=["1cc5cb2e","696efa52","b944c649"][game.depth-1]
@@ -441,18 +472,55 @@ func minimap():
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
         elif i==game.checkpoint: box(p.x-1,p.y-1,2,2,IVORY)
 
+func landmark_variant(seed_number,depth,room,right):
+    var roll=posmod(seed_number+room*7+depth,3)
+    if room==0: roll=1+posmod(seed_number+depth,2)
+    return (roll+1)%3 if right else roll
+
+func landmark(p,style,variant):
+    var span=80 if game.top else 112
+    var scale_px=span/112.0
+    var rect=Rect2(p.round()-Vector2(span/2,span),Vector2(span,span))
+    var texture=art.landmarks if variant==0 else art.grotto
+    var src=Rect2(style*112,maxi(0,variant-1)*112,112,112)
+    var col=["ff8755","ae7bff","ffcc62","87f685"][style]
+    var t=visual_time+(p.x+origin.x)*.07
+    var key=variant*4+style
+    if key>=4: col=["ff9758","e789ff","5fefff","ffb946","ff923b","87ecff","ffad40","ff77d8"][key-4]
+    if key in [3,7,8,11]:
+        # Connected horizontal strips flex from a fixed root.
+        for i in range(8):
+            var sway=roundf(sin(t*1.6+i*.37)*(7-i)*.36)
+            var part=Rect2(rect.position+Vector2(sway,i*span/8),Vector2(span,span/8))
+            draw_texture_rect_region(texture,part,Rect2(src.position+Vector2(0,i*14),Vector2(112,14)),Color("c1c6dd"))
+    else:
+        draw_texture_rect_region(texture,rect,src,Color("c1c6dd"))
+    var strength=.5+.5*sin(t*2.5)
+    glow(p-Vector2(0,span*.64),span*.57,Color(Color(col),.19+.14*strength))
+    if key==6:
+        for i in range(7):
+            var age=fposmod(t*1.3+i*.143,1)
+            var q=p+Vector2(-4+sin(i*9)*2,-43+age*age*42)*scale_px
+            box(q.x,q.y,1,2+age*4,Color(.53,.95,1,.9-age*.7))
+    elif key in [5,8,10]:
+        var spots={5:[Vector2(0,-47)],8:[Vector2(20,-63)],10:[Vector2(-17,-53),Vector2(19,-53)]}
+        for spot in spots[key]:
+            glow(p+spot*scale_px,13+strength*13,Color(Color(col),.4+strength*.55))
+    for i in range(8):
+        var age=fposmod(t*.26+i*.37,1)
+        var q=p+Vector2(sin(i*47+age*2)*span*.33,-span*(.23+age*.69))
+        if key==9: q=p+Vector2((i%3-1)*24,-span*(.25+age*.58))
+        box(q.x,q.y,2,2,Color(Color(col),sin(age*PI)))
+        if key in [7,9,11] and age>.38 and age<.62:
+            box(q.x-1,q.y,4,1,IVORY)
+            box(q.x,q.y-2,1,5,IVORY)
+
 func prop(id,p):
     if id>=4:
-        var style=id-4
-        var span=80 if game.top else 112
-        var col=["ff8755","ae7bff","ffcc62","87f685"][style]
-        var rect=Rect2(p.round()-Vector2(span/2,span),Vector2(span,span))
-        draw_texture_rect_region(art.landmarks,rect,Rect2(style*112,0,112,112),Color("c1c6dd"))
-        glow(p-Vector2(0,span*.66),span*.6,Color(col+"52"))
-        for i in range(9):
-            var age=fposmod(game.elapsed*.26+i*.37,1)
-            var q=p+Vector2(sin(i*47+age)*35,-span*(.26+age*.63))
-            box(q.x,q.y,2,2,Color(Color(col),sin(age*PI)))
+        if p.x< -64 or p.x>VIEW.x+64 or p.y<0 or p.y>VIEW.y+120: return
+        var right=p.x+origin.x>192
+        var variant=landmark_variant(game.world_seed,game.depth,game.checkpoint,right)
+        landmark(p,id-4,variant)
         return
     if p.x< -36 or p.x>VIEW.x+36 or p.y< -4 or p.y>VIEW.y+65: return
     draw_texture_rect_region(art.props,Rect2(p.round()-Vector2(31,60),Vector2(64,64)),Rect2(id*64,0,64,64))
@@ -482,6 +550,7 @@ func flight_frame(seconds):
     return posmod(floori(seconds*144.0+.00001),96)
 
 func flight(skin,dir,p,action,frame,ratio,flash,offset):
+    if ratio>1.5: ratio=2.0
     var beat=flight_frame(visual_time+offset)
     var facing=0
     if game.top and absf(dir.y)>absf(dir.x): facing=2 if dir.y<0 else 1
@@ -507,6 +576,7 @@ func sprite(kind,skin,dir,p,action,frame,ratio,flash,offset=0.0):
     var clip=m.clips[facing+str(skin)]
     var cell=Vector2(m.cell[0],m.cell[1])
     var pivot=Vector2(m.pivot[0],m.pivot[1])
+    if action in ["idle","run"]: frame*=m.frames/6.0
     var src=Rect2(Vector2(int(frame)%int(m.frames),clip.row)*cell,cell)
     draw_set_transform(p.round(),0,Vector2(-1 if clip.flip else 1,1)*ratio)
     draw_texture_rect_region(m.tex,Rect2(-pivot,cell),src,Color(2.5,2.5,2.5) if flash else Color.WHITE)
@@ -529,7 +599,7 @@ func monster(f):
     shadow(p,13*f.scale)
     var wind=f.state=="windup"
     var move="run" if f.pos.distance_to(f.home)>3 else "idle"
-    var frame=int(f.phase)
+    var frame=f.phase
     match f.state:
         "windup":
             move="windup"
@@ -575,14 +645,19 @@ func monster(f):
 func hero():
     var g=game
     var p=(visual_pos-origin).round()
-    if g.ground: shadow(p,14)
+    if g.ground or g.hop>0: shadow(p,14)
+    if g.hop>0: p.y-=roundf(23*sin(PI*g.hop/.42))
+    if g.dash>0:
+        for j in range(1,4):
+            var trail=p-g.dash_dir*(8+j*8)-Vector2(0,10)
+            effect(6,trail,visual_time*21,1.3-j*.21,g.dash_dir.angle(),Color(.43,1,.85,.86-j*.2))
     glow(p-Vector2(0,9),48,"53ffb33c")
     var blink=g.invincible>0 and int(g.elapsed*12)%3==0
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
-    var frame=g.strike if attacking else g.phase if g.moving else g.elapsed*7
+    var frame=g.strike if attacking else g.phase if g.moving else visual_time*7
     var move="strike" if attacking else "run" if g.moving else "idle"
-    if g.guard>0:
+    if g.guard>0 and g.form in [0,2]:
         move="guard"
         frame=clampi(int((1-g.guard/(.39 if g.form==0 else .46))*6),0,5)
     elif g.dive>0:
@@ -597,7 +672,7 @@ func hero():
         for j in range(8):
             var ray=Vector2.from_angle(j*TAU/8)
             draw_line((q+ray*t*23).round(),(q+ray*(12+t*14)).round(),Color(AQUA if j%2 else IVORY),2)
-        draw_arc(q,5+t*15,0,TAU,16,Color(IVORY),1)
+        effect(6,q,t*6,1.4,-PI/2,Color(1,1,1,1-t))
     if g.cooldown>0:
         box(p.x-11,p.y+5,22,3,INK)
         box(p.x-10,p.y+6,20*(1-g.cooldown/g.recovery),1,GOLD)
@@ -613,28 +688,24 @@ func hero():
             effect(6,trail,frame,1.1-.16*j,g.dive_dir.angle(),Color(.5,1,.84,1-.17*j))
     if g.form:
         icon(6,p-Vector2(4,39 if g.form==1 else 35))
-    if g.top and g.recharge>0:
+    if g.recharge>0:
         box(p.x-9,p.y+4,18,2,INK)
         box(p.x-9,p.y+4,18*(1-g.recharge/.6),1,AQUA)
     if attacking:
-        var w=Run.WEAPONS[g.weapon]
         var t=lerpf(previous_swing,g.strike,blend) if previous_swing>=0 and previous_swing<=g.strike else g.strike
-        var angle=dir.angle()+clampf((t-2.9)*.95,-1.1,1.14)*(-1 if dir.x<0 else 1)
-        var pivot=p-Vector2(0,10)
-        if g.pogoing():
-            angle=PI*.5+clampf((t-2.5)*.14,-.32,.32)
-            if t>=1 and t<4.5:
-                var tip=pivot+Vector2(0,w.reach)
-                glow(tip,19,"78ffdf84")
-                draw_line(pivot+Vector2(0,10),tip,Color("adfff98c"),6)
-                draw_arc(pivot,w.reach,PI*.32,PI*.68,16,Color(AQUA),5)
-                draw_arc(pivot,w.reach+2,PI*.32,PI*.68,16,Color(IVORY),2)
-        elif t>=2 and t<4:
-            draw_arc(pivot,w.reach-2,dir.angle()-1.1,dir.angle()+1.1,20,Color(w.color+"87"),4)
-            draw_arc(pivot,w.reach,dir.angle()-1.1,dir.angle()+1.1,20,Color(IVORY),1)
-        draw_set_transform(pivot,angle,Vector2.ONE)
-        draw_texture_rect_region(art.weapons,Rect2(3,-8,72,16),Rect2(0,g.weapon*16,72,16))
+        var down=g.pogoing()
+        var flip=dir.x<0
+        var rising=g.weapon==1 and g.rising_cut and not down
+        var pivot=p-Vector2(0,13 if g.form==1 else 10)
+        draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
+        draw_texture_rect_region(art.swings,Rect2(-26,-51,102,100),swing_cell(g.weapon,t,down,rising))
         draw_set_transform(Vector2.ZERO)
+
+func swing_cell(weapon,t,down,rising=false):
+    var count=32 if down else 48
+    var start=320 if rising else weapon*80+(48 if down else 0)
+    var index=start+clampi(floori(count*t/6.0),0,count-1)
+    return Rect2(index%20*102,floori(index/20.0)*100,102,100)
 
 func world():
     var g=game
@@ -659,6 +730,7 @@ func world():
         else: layers.append(item)
     doors()
     fx.release(self,g,origin)
+    for death in g.deaths: fx.absorb(self,death)
     if g.checkpoint==Cavern.BOSS: layers.append([3,g.cave.gate])
     for f in g.active:
         if f.hp>0: layers.append([5,f.pos,f])
@@ -700,7 +772,7 @@ func boss_button(boss):
     match boss.pattern:
         "Pulse":
             if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-23): return ""
-            if left<(.39 if g.top else .73): return "jump"
+            if left<(.39 if g.top else .73): return "dash" if g.top else "jump"
         "Fault":
             if 1 not in g.forms: return "attack"
             if g.form!=1: return "form"
@@ -708,7 +780,7 @@ func boss_button(boss):
         "Bloom":
             var need=2 if 2 in g.forms else 0
             if g.form!=need: return "form"
-            if g.guard<=left and left<(.45 if need else .38): return "skill"
+            if g.guard<=left and left<(.45 if need else .38): return "parry"
     return ""
 
 # Exactly one contextual control, anchored to the object it acts on.
@@ -783,7 +855,7 @@ func hud():
     elif intro:
         var action=intro_action()
         if action=="": return
-        var caption={"move":" Move","jump":" Dash" if g.top else " Jump","attack":" Strike"}
+        var caption={"move":" Move","jump":" Jump","dash":" Dash","attack":" Strike"}
         var target=visual_pos-Vector2(0,39)
         if action=="attack":
             var foe=nearest_foe()
@@ -833,12 +905,12 @@ func menu():
         label_at(200,42,title,GOLD,1,true)
         box(38,56,324,1,"334964")
         var rows=[
-            ["{move} Move","{jump} "+("Dash" if g.top else "Jump"),"{door} Door"],
-            ["{attack} Hold attack","{skill} Skill","{fuse} Fuse"],
-            ["{weapon} Weapon","{form} Form","{view} View"]]
+            ["{move} Move","{jump} Jump","{dash} Dash","{door} Door"],
+            ["{attack} Strike","{parry} Parry","{form} Form","{view} View"],
+            ["{weapon} Weapon","{fuse} Fuse","{skill} Dive" if g.form==1 else "", ""]]
         for row in range(rows.size()):
-            for column in range(3):
-                label_at(40+column*112,66+row*18,rows[row][column],IVORY)
+            for column in range(4):
+                label_at(40+column*82,66+row*18,rows[row][column],IVORY)
         box(38,118,324,1,"334964")
         label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],AQUA,1,true)
         label_at(200,142,Run.WEAPONS[g.weapon].name+" / "+Combat.TYPES[g.attack_type()]+" / %.2fS"%Run.WEAPONS[g.weapon].cooldown,IVORY,1,true)

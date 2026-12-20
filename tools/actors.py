@@ -2,7 +2,7 @@
 import json
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path("godot/game")
 INK = "#110e25"
@@ -16,7 +16,7 @@ PALETTES = [
 ]
 SPECIES = ["slime", "bat", "beetle", "cap", "moth", "crab", "bud"]
 
-def sprite(kind, skin, face, move, i):
+def sprite(kind, skin, face, move, i, phase=None):
     img = Image.new("RGBA", (48, 48))
     pen = ImageDraw.Draw(img)
     a,b,c,d,e = ["#"+v for v in PALETTES[skin].split()]
@@ -35,6 +35,11 @@ def sprite(kind, skin, face, move, i):
     if charge: bob = -load//2 if kind in ("cap","beetle","bud") else load//2
     if dazed: bob = (-3,-3,-2,-1,-2,-3)[i]
     if brace: bob = (-1,-2,-3,-3,-2,-1)[i]
+    sway=0
+    if phase is not None:
+        step=round(2*math.sin(phase)) if walk else 0
+        bob=round(1+2*math.sin(phase-.45)) if walk else round(.7-.7*math.cos(phase))
+        sway=round((2 if walk else 1)*math.sin(phase-.87))
     x, y = 23 + thrust, 39 - bob
     def poly(color, *coords):
         pen.polygon([(x+j,y+k) for j,k in coords], color)
@@ -67,10 +72,12 @@ def sprite(kind, skin, face, move, i):
         h=17+bob
         # Rising bubbles, a jelly foot and two leaves on a flexing stem.
         y=39-max(0,bob-1)
+        x+=sway
         poly(INK,(-4,-h),(-9,-h-6),(-4,-h-6),(0,-h-3),(4,-h-8),(8,-h-8),(6,-h-3),(0,2-h))
         poly("#b9ee4a",(-7,-h-5),(-4,-h-5),(-1,-h-2))
         poly("#4cd269",(0,-h),(4,-h-7),(7,-h-7),(5,-h-4))
         box("#eeff85",4,-h-7,6,-h-7)
+        x-=sway
         oval(INK,-w+1,-h,w-1,0)
         oval(INK,-w,-9,w,0)
         box(INK,-w+3,-6,w-3,0)
@@ -182,6 +189,7 @@ def sprite(kind, skin, face, move, i):
                 tip=side*(13+load)
                 poly(INK,(0,-14),(tip,-11),(tip,-16),(0,-24))
                 poly(d,(0,-15),(tip-side,-13),(tip-side,-15),(0,-22))
+        x+=sway
         oval(INK,-14,-20,14,-10)
         oval(a,-13,-19,13,-11)
         oval(INK,-13,-27,13,-13)
@@ -197,7 +205,7 @@ def sprite(kind, skin, face, move, i):
         # Split swallowtails with luminous eyespots and a lantern abdomen.
         x=23+thrust//2
         y=25-bob
-        lift=(-6,-3,1,5,0,-4)[i]
+        lift=round(-5.5*math.cos(phase)) if phase is not None else (-6,-3,1,5,0,-4)[i]
         if charge: lift=(4,2,0,-3,-6,-7)[i]
         if dazed: lift=6
         for side in (-1,1):
@@ -259,6 +267,7 @@ def sprite(kind, skin, face, move, i):
             oval("#518963",u-4,-5,u+4,bob-1)
             poly("#82d967",(0,-4),(side*16,-11),(side*12,-5))
         y-=17
+        x+=sway
         for u,v in [(-9,4),(9,4),(-10,-5),(10,-5),(0,-10),(0,8)]:
             if charge or hit:
                 u+=round(u*load/14)
@@ -425,33 +434,38 @@ def flight():
         seen=set()
         for index in range(96):
             cell=Image.new("RGBA",(64,64))
-            pen=ImageDraw.Draw(cell)
+            # Fit both edges to the same moving skeleton. Rasterize coverage
+            # once, then grow the outline from the actual membrane pixels.
+            scale=4
+            rig=Image.new("RGBA",(64*scale,64*scale))
+            pen=ImageDraw.Draw(rig)
             for sign in [-1,1]:
-                # The far wing trails the nearer one by two display frames.
                 ex,ey,tx,ty,fx,fy=wing_points((index+(2 if sign>0 else 0))/6)
                 def point(u,v):
-                    return (32+sign*round(u),32+round(v))
-                root=point(5,1)
-                elbow=point(ex,ey)
-                knuckle=point(ex+.3*(tx-ex),ey+.32*(ty-ey)-1)
-                tip=point(tx,ty)
-                finger=point(fx,fy)
-                joint=point(ex,ey+3)
-                heel=point(6,9)
-                def curve(p,q,sag):
-                    return (round((p[0]+q[0])/2-sign*sag),round((p[1]+q[1])/2-sag))
-                notch=curve(finger,tip,2)
-                inner=curve(heel,finger,2)
-                outline=[root,elbow,knuckle,tip,notch,finger,inner,heel]
-                pen.polygon(outline,a)
-                pen.polygon([root,elbow,knuckle,tip,joint,heel],b)
-                pen.line([finger,joint,heel],fill=INK,width=1)
-                pen.line([root,elbow,knuckle,tip],fill=c,width=5,joint="curve")
-                pen.line([root,elbow,knuckle,tip],fill=d,width=2)
-                pen.line([tip,notch,finger,inner,heel],fill=INK,width=2)
-                pen.line([point(5,-1),point(ex,ey-2),point(ex+.3*(tx-ex),ey+.32*(ty-ey)-3),point(tx,ty-1)],INK,2)
-                pen.line([point(ex,ey),point(ex+1,ey-3)],INK,2)
-                pen.point(elbow,e)
+                    return (round((32+sign*u)*scale),round((32+v)*scale))
+                def arc(p,q,bend):
+                    # Quadratic bow toward the shoulder.
+                    return [(round(x+(u-x)*t-bend*sign*scale*t*(1-t)*4),
+                             round(y+(v-y)*t-bend*scale*t*(1-t)*4))
+                            for t in (i/12 for i in range(13))
+                            for (x,y),(u,v) in [(p,q)]]
+                root,heel=point(4,1),point(5,9)
+                elbow,tip,finger=point(ex,ey),point(tx,ty),point(fx,fy)
+                spar=arc(root,elbow,.8)+arc(elbow,tip,1.1)
+                edge=arc(tip,finger,1.6)+arc(finger,heel,1.3)
+                pen.polygon(spar+edge,a)
+                pen.polygon(spar+arc(tip,elbow,-2)+[heel],b)
+                pen.line([finger,elbow,heel],fill=a,width=5)
+                pen.line([elbow,finger],fill=c,width=3)
+                pen.line(spar,fill=c,width=13,joint="curve")
+                pen.line(spar,fill=d,width=6,joint="curve")
+                x,y=elbow
+                pen.ellipse((x-5,y-5,x+5,y+5),e)
+            compact=rig.resize((64,64),Image.Resampling.BOX)
+            mask=compact.getchannel("A").point(lambda v: 255 if v>=100 else 0)
+            cell.paste(INK,(0,0,64,64),mask.filter(ImageFilter.MaxFilter(3)))
+            compact.putalpha(mask)
+            cell.alpha_composite(compact)
             left,top,right,bottom=cell.getbbox()
             assert min(left,top)>0 and max(right,bottom)<64, (index,cell.getbbox())
             seen.add(cell.tobytes())
@@ -486,7 +500,284 @@ def flight():
                 sheet.paste(cell,((skin*6+pose)*32,24*64+face*64))
     sheet.save(OUT/"flight.png")
 
+def jelly_fall(t):
+    # The player compresses to a puddle. The two leaves take the last
+    # luminous drop with them as they unfold and lift off.
+    cell=Image.new("RGBA",(64,64))
+    pen=ImageDraw.Draw(cell)
+    def oval(x,y,w,h,col):
+        x,y=round(x),round(y)
+        pen.ellipse((x-w,y-h,x+w,y+h),col)
+    squash=min(1,max(0,(t-.09)/.37))
+    rise=max(0,(t-.4)/.6)
+    height=round(17+4*math.sin(min(1,t/.2)*math.pi)-14*squash)
+    w=round(12+6*squash-16*rise)
+    if t<.97:
+        pen.ellipse((32-w,46-height,32+w,46),INK)
+        pen.ellipse((33-w,47-height,31+w,45),"#087c78")
+        pen.ellipse((34-w,47-height,30+w,44),"#31e68a")
+        if height>=9:
+            oval(27,50-height,3,1,WHITE)
+            for x in (28,36):
+                y=46-height//2
+                for s in (-1,1):
+                    pen.line((x-2,y+s*2,x+2,y-s*2),INK,2)
+        for i in (-1,1):
+            u=min(1,squash+rise)
+            oval(32+i*(w+4*u),44-9*math.sin(math.pi*u),2,2,"#7bf7ba")
+    y=46-height-round(31*rise**.85)
+    x=32+round(3*math.sin(t*12)*rise)
+    if rise>0:
+        size=round(min(1,rise*5)*6)
+        oval(x,y,size+1,size+1,"#1ca693")
+        oval(x,y-1,size,size,"#91ffce")
+        oval(x-1,y-2,max(0,size-2),max(0,size-2),WHITE)
+        if size>3:
+            for k in (-2,2): oval(x+k,y,0,1,INK)
+        y-=size
+    for side in (-1,1):
+        h=round(6+math.sin(t*24+side)*3)
+        pen.polygon([(x,y+2),(x+side*9,y-h+3),(x+side*10,y-h-1),(x+side*4,y-h),(x,y-2)],INK)
+        pen.polygon([(x,y),(x+side*8,y-h+2),(x+side*9,y-h),(x+side*4,y-h+1)],
+                    "#d6ff75" if side<0 else "#70f68b")
+    return cell
+
+def remains(kind,skin):
+    # Cut at anatomical joints. Pieces use independent arcs and rotation
+    # about their own centres, preserving the palette of the living sprite.
+    source=sprite(kind,skin,"e","idle",0)
+    parts={}
+    for y in range(48):
+        for x in range(48):
+            pixel=source.getpixel((x,y))
+            if not pixel[3]: continue
+            dx=x-23
+            side=-1 if dx<0 else 1
+            part=0
+            if kind in ("bat","moth") and abs(dx)>6: part=side
+            if kind=="cap" and y<=28: part=2
+            if kind=="beetle" and y<29: part=side
+            if kind=="crab":
+                if abs(dx)>9 and y<35: part=side
+                elif y<25: part=2
+            if kind=="bud" and math.hypot(dx,y-22)>9 and y<33:
+                part=side*(1 if y>21 else 2)
+            if part not in parts: parts[part]=Image.new("RGBA",source.size)
+            parts[part].putpixel((x,y),pixel)
+    result=[]
+    for key,img in parts.items():
+        l,u,r,b=img.getbbox()
+        result.append((key,img.crop((l,u,r,b)),(l+r)/2+9,(u+b)/2+6))
+    return result
+
+def monster_fall(parts,kind,t):
+    cell=Image.new("RGBA",(64,64))
+    u=max(0,(t-.11)/.89)
+    for key,img,x,y in parts:
+        flying=kind in ("bat","moth")
+        if key==0:
+            # A stunned body folds underneath the departing shell.
+            h=max(1,round(img.height*(1-.91*min(1,u*1.8))))
+            y+=min(1,u*1.8)*(45-y-h/2)
+            frame=img.resize((img.width,h),Image.Resampling.NEAREST)
+        else:
+            side=-1 if key<0 else 1
+            speed=4 if kind=="cap" else 8 if flying else 12
+            x+=side*speed*u
+            y+=(-28 if flying else -55)*u+67*u*u
+            if abs(key)==2: y-=8*u
+            spin=50 if kind=="cap" else 118 if flying else 168
+            frame=img.rotate(-side*spin*u,expand=True)
+            y=min(46-frame.height/2,y)
+        # Recede into small glints, no alpha fringes or rotated textures at runtime.
+        if t>.48:
+            dissolve=(t-.48)/.52
+            size=max(.12,1-dissolve*.88)
+            frame=frame.resize((max(1,round(frame.width*size)),max(1,round(frame.height*size))),Image.Resampling.NEAREST)
+            for j in range(3):
+                a=(j*2.4+key)*1.3
+                px=round(x+math.cos(a)*dissolve*9)
+                py=round(y-15*dissolve+math.sin(a)*dissolve*6)
+                if 0<px<63 and 0<py<63: cell.putpixel((px,py),(255,239,153,255))
+        cell.alpha_composite(frame,(round(x-frame.width/2),round(y-frame.height/2)))
+    return cell
+
+def falls():
+    sheet=Image.new("RGBA",(2048,1600))
+    for i in range(32):
+        sheet.paste(jelly_fall(i/31),(64*i,0))
+    for j,kind in enumerate(SPECIES[1:]):
+        for skin in range(4):
+            parts=remains(kind,skin)
+            for i in range(32):
+                frame=monster_fall(parts,kind,i/31)
+                sheet.paste(frame,(64*i,(1+j*4+skin)*64))
+    sheet.save(OUT/"fall.png")
+
+
+def swing_pose(weapon,t,down,rising=False):
+    """Hand, blade and wake share one pose. t is the combat animation clock."""
+    cell=Image.new("RGBA",(112,112))
+    pen=ImageDraw.Draw(cell)
+    def ease(start,end):
+        u=max(0,min(1,(t-start)/(end-start)))
+        return u*u*(3-2*u)
+    def at(p):
+        return (32+round(p.real),56+round(p.imag))
+    def poly(color,*points):
+        pen.polygon([at(p) for p in points],color)
+    def spark(p,r,color):
+        if r<1: return
+        poly(color,p-r,p-1-1j,p-1.35j*r,p+1-1j,p+r,p+1+1j,p+1.35j*r,p-1+1j)
+    def stroke(color,points,width):
+        pen.line([at(p) for p in points],color,width,joint="curve")
+    def ribbon(color,points,widths):
+        left,right=[],[]
+        for i,p in enumerate(points):
+            delta=points[min(len(points)-1,i+1)]-points[max(0,i-1)]
+            n=1j*delta/max(.01,abs(delta))*widths[i]
+            left.append(p+n)
+            right.append(p-n)
+        poly(color,*left,*reversed(right))
+    reach=[38,48,68,34][weapon]
+    tone=["#58ffd1","#87eaff","#ffbd61","#ff86fd"][weapon]
+    load=ease(0,1.15)
+    drive=ease(1.15,2.12)
+    finish=ease(2.06,3.55)
+    recover=ease(3.6,6)
+    if down:
+        drive=ease(0,1.1)
+        recover=ease(4.4,6)
+    if down or weapon==2:
+        # A straight thrust with paired barbs and a short forked wake.
+        angle=-.36*(1-drive)+.22*recover
+        length=reach*(.62+.38*drive-.5*recover)
+        strength=drive*(1-ease(3,4.65))
+        for side in (-1,1):
+            q=side*1j
+            if strength>.1:
+                poly(tone+"a0",length*.14+q*5,length*.52+q*10*strength,
+                     length+q*2,length*.58+q*6*strength)
+                poly(WHITE,length*.46+q*7*strength,length+q*2,length*.66+q*7*strength)
+                spark(length*.74+q*(5+5*finish),3*strength,tone)
+    elif weapon==1:
+        # Trace the tip's path through the shoulder lunge. The lower edge
+        # rolls inward past the target, leaving three split feather streaks.
+        def cut_time(s):
+            u=max(0,min(1,(s-1.12)/2.45))
+            return 1-(1-u)**2.55
+        def edge(u):
+            # A cubic flick accelerates out of an overhead guard, reaches
+            # straight ahead on the first damage frame and tucks back in.
+            v=1-u
+            if rising:
+                return (13+6j)*v**3+(36+8j)*3*u*v*v+(71+5j)*3*u*u*v+(22-32j)*u**3
+            return (-12-32j)*v**3+(40-54j)*3*u*v*v+(65+4j)*3*u*u*v+(32+10j)*u**3
+        head=cut_time(t)
+        tail=cut_time(t-1.37)
+        tip=edge(head)
+        if head>tail:
+            for start,end,width,color,shift in [
+                (0,1,6,"#3676cba4",-3),(.15,1,4,"#58e4ffe0",0),
+                (.27,.99,2,WHITE,2),(.04,.73,.85,"#88f9ff",7),
+                (.19,.82,.85,"#94dfff",-12)]:
+                pts,thick=[],[]
+                for j in range(25):
+                    k=j/24
+                    pos=edge(tail+(head-tail)*(start+(end-start)*k))
+                    pts.append(pos*(1+shift/48))
+                    thick.append(width*math.sin(k*math.pi)**.72*min(1,4*(head-tail)))
+                ribbon(color,pts,thick)
+            for j in range(4):
+                u=.21+.18*j
+                if tail<u<head:
+                    spark(edge(u)*1.18,3*math.sin((head-u)*5),WHITE)
+        if rising:
+            # Pull the blade through a low guard, then flick shards
+            # upward off the point rather than mirroring into the floor.
+            tip+=(10-12j)*(1-load)+(1+23j)*recover
+            for j in range(3):
+                k=finish
+                pt=complex(37+5*j+8*k,-6-j*5-9*k)
+                if .05<k<.92:
+                    poly(tone,pt,pt+complex(4,-13)*k,pt+complex(2,-2))
+        else:
+            tip+=complex(18,15)*(1-load)-complex(12,20)*recover
+        length=abs(tip)
+        angle=math.atan2(tip.imag,tip.real)
+    elif weapon==0:
+        angle=0
+        length=reach
+    else:
+        angle=-.34-1.12*load+1.46*drive+.16*finish-1.04*recover
+        length=reach-6*load+6*drive-8*recover
+    unit=complex(math.cos(angle),math.sin(angle))
+    tip=length*unit
+    hand=unit*(length*.19)
+    if weapon==0:
+        # The flexible gel trails the wrist, snaps straight, then curls back.
+        pts=[]
+        for j in range(25):
+            k=j/24
+            a=angle
+            if not down:
+                a+=(-.5-load*1.3+1.8*drive+.45*finish-.72*recover)*k
+                a+=.55*math.sin(k*5-t*2.8)*(1-drive+finish)
+            pts.append(complex(math.cos(a),math.sin(a))*(5+k*(length-5)))
+        for w,color in [(6,INK),(5,"#087e82"),(3.8,"#2be7ac"),(1.3,"#c2ffd7")]:
+            ribbon(color,pts,[w*(1-(j/25)**2) for j in range(25)])
+        for j in range(3):
+            spark(pts[-1]+complex(-j*4,(-1)**j*(6+j)),(3-j)*drive*(1-recover),tone)
+    else:
+        def local(u,h):
+            return unit*complex(u*length/reach,h)
+        def blade(color,*coords):
+            poly(color,*[local(x,y) for x,y in coords])
+        stroke(INK,[hand-unit*5,tip-unit*6],5)
+        stroke("#bc6752",[hand-unit*4,tip-unit*7],3)
+        if weapon==1:
+            blade(INK,(12,-4),(33,-5),(48,-8),(43,1),(32,5),(12,5))
+            blade("#4298d9",(13,-3),(33,-4),(46,-7),(40,1),(13,3))
+            blade("#93eaff",(13,0),(36,-2),(46,-7),(36,3),(13,4))
+            blade(WHITE,(13,3),(33,1),(46,-7),(40,0),(33,4),(13,4))
+            blade(INK,(10,-8),(18,-5),(14,-2),(14,4),(17,7),(10,7))
+            blade(GOLD,(11,-7),(17,-5),(13,-3),(13,4),(16,6),(11,6))
+            spark(local(34,0),4*drive*(1-finish),WHITE)
+        elif weapon==2:
+            stroke(GOLD,[hand,tip-unit*10],1)
+            for x in [44,50]:
+                blade("#bf503b",(x,-6),(x+12,0),(x,6),(x+3,0))
+            blade("#ff9046",(49,0),(55,-4),(68,0),(55,4))
+            blade(WHITE,(49,0),(55,-3),(68,0))
+        else:
+            for r,color in [(9,INK),(7,"#963ac0"),(5,tone),(3,WHITE)]:
+                blade(color,(25-r,0),(25,-r),(25+r,0),(25,r))
+            for j in range(4):
+                a=t*1.9+j*math.pi/2
+                spark(local(25,0)+complex(math.cos(a),math.sin(a))*(9+10*finish),
+                      3*load*(1-recover),WHITE if j%2 else tone)
+        spark(hand-unit*4,2,GOLD)
+    return cell
+
+def swings():
+    # 80 poses per weapon and a second 48-pose rising sword cut.
+    # Reserve 102 x 100 per pose to fit a 20 x 19 grid in a 2048 texture.
+    sheet=Image.new("RGBA",(20*102,19*100))
+    for weapon in range(4):
+        for down,rising in [(False,False),(True,False)]+([(False,True)] if weapon==1 else []):
+            count=32 if down else 48
+            start=320 if rising else weapon*80+(48 if down else 0)
+            for j in range(count):
+                frame=swing_pose(weapon,6*j/count,down,rising)
+                l,t,r,b=frame.getbbox()
+                assert l>6 and t>5 and r<108 and b<105,(weapon,down,j,frame.getbbox())
+                sheet.paste(frame.crop((6,5,108,105)),(102*((start+j)%20),100*((start+j)//20)))
+    sheet.save(OUT/"swings.png")
+
+
 def build():
+    swings()
+    falls()
     flight()
     effects()
     icon=sprite("slime",3,"e","idle",0)
@@ -504,13 +795,16 @@ def build():
         if kind in ("slime","beetle"): moves.append(("guard",13))
         if kind=="bat": moves.append(("dive",21))
         for move,rate in moves:
-            sheet=Image.new("RGBA",(6*48,12*48))
+            # Preserve the six combat timing keys. Only locomotion gets in-betweens.
+            samples=24 if move in ("idle","run") and kind!="bat" else 6
+            sheet=Image.new("RGBA",(samples*48,12*48))
             clips={}
             for palette in range(4):
                 for j,face in enumerate("esn"):
                     row=palette*3+j
-                    for i in range(6):
-                        frame=sprite(kind,palette,face,move,i)
+                    for i in range(samples):
+                        phase=i*math.tau/samples if samples>6 else None
+                        frame=sprite(kind,palette,face,move,i*6//samples,phase)
                         left,top,right,bottom=frame.getbbox()
                         if min(left,top)<1 or max(right,bottom)>47:
                             raise ValueError(f"Clipped {kind} {move} {face} frame {i}")
@@ -520,8 +814,8 @@ def build():
                         clips[f"w{palette}"]=dict(row=row,flip=True,offset=0,mirror_of=f"e{palette}")
             sheet.save(path/(move+".png"))
             events={"hit_start":2,"hit_end":4} if move=="strike" else {}
-            pack["actions"][move]=dict(atlas=move+".png",frames=6,cell=[48,48],pivot=[23,40],
-                                      fps=rate,loop=move in ("idle","run","stagger"),events=events,clips=clips)
+            pack["actions"][move]=dict(atlas=move+".png",frames=samples,cell=[48,48],pivot=[23,40],
+                                      fps=rate*samples//6,loop=move in ("idle","run","stagger"),events=events,clips=clips)
         (path/"pack.json").write_text(json.dumps(pack,indent=2)+"\n")
 
 if __name__=="__main__":

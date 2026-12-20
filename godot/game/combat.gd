@@ -48,6 +48,6 @@ static func windup(f,depth):
 
 static func lesson(depth,top):
     match depth:
-        1: return "{jump} Dash on pulse" if top else "{jump} Jump over pulse"
+        1: return "{dash} Dash on pulse" if top else "{jump} Jump over pulse"
         2: return "Duskwing / {skill} Dive into Cairn on fault"
-        _: return "Ironhorn / {skill} Guard when bloom flashes"
+        _: return "Ironhorn / {parry} Guard when bloom flashes"

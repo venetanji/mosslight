@@ -1,5 +1,8 @@
 extends RefCounted
 
+const FLOORS=["dewfall","ruins","sporeheart"]
+const GUARDIANS=["vesper","cairn","morella"]
+
 const LEVELS={
     "bell":-13,"feather":-16,"hurt":-11,"guard":-16,"door":-14,"loss":-9,"clear":-9,
     "leap":-14,"flutter":-16,"land":-21,"dash":-15,"dive":-13,"bounce":-14,
@@ -19,7 +22,7 @@ func attach(view):
         player.volume_db=LEVELS[cue]
         view.add_child(player)
         effects[cue]=player
-    for theme in ["dewfall","sentinel"]:
+    for theme in FLOORS+GUARDIANS:
         var player=AudioStreamPlayer.new()
         player.stream=load("res://sound/"+theme+".ogg")
         player.stream.loop=true
@@ -48,9 +51,14 @@ func cue(name):
         effects[name].pitch_scale=randf_range(.94,1.06)
     effects[name].play()
 
+func theme_for(game):
+    if game.checkpoint==game.Cavern.BOSS and not game.cleared:
+        return GUARDIANS[game.cave.boss_kind-1]
+    return FLOORS[game.depth-1]
+
 func update(game,dt):
     if muted or game.mode in ["lost","won"]: return
-    var theme="sentinel" if game.checkpoint==game.Cavern.BOSS and not game.cleared else "dewfall"
+    var theme=theme_for(game)
     for key in themes:
         var player=themes[key]
         if key==theme:

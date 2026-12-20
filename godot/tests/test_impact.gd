@@ -76,8 +76,15 @@ func check_overlap(top):
     g.practicing=false
     g.guard=.1
     tick(1)
-    assert(g.hp==g.max_hp)
+    assert(g.hp==g.max_hp and f.flash>0 and f.recoil.dot(away)<0)
+    # The deflected enemy cannot hurt us on the following tick.
     g.guard=0
+    tick(1)
+    assert(g.hp==g.max_hp)
+    # Stage a fresh unguarded approach after the contact flash.
+    f.flash=0
+    f.recoil=Vector2.ZERO
+    f.pos=start-away*8
     tick(1)
     assert(g.hp==g.max_hp-1 and g.recoil.dot(away)>0 and f.recoil.dot(away)<0)
     for i in range(8): view.advance(-away,false,DT)
@@ -101,6 +108,62 @@ func check_overlap(top):
     var hp=g.hp
     tick(1)
     assert(g.hp==hp and g.recoil==Vector2.ZERO)
+
+func check_deaths(top):
+    view.start(4826,top)
+    var g=view.game
+    assert(view.art.fall.get_size()==Vector2(2048,1600))
+    assert(view.art.grotto.get_size()==Vector2(448,224))
+    for room in range(8):
+        assert(view.landmark_variant(4826,1,room,false)!=view.landmark_variant(4826,1,room,true))
+    var f=g.active[0]
+    var xp=g.xp
+    g.hit(f,100,1,Vector2.RIGHT)
+    g.hit(f,100,1,Vector2.RIGHT)
+    assert(g.deaths.size()==1 and g.xp==xp+1 and g.room_clear())
+    assert(g.deaths[0].sprite==f.sprite and g.deaths[0].skin==f.skin)
+    tick(10)
+    assert(g.deaths.size()==1)
+    tick(32)
+    assert(g.deaths.is_empty())
+    var score=view.score
+    assert(score.themes.size()==6)
+    for player in score.themes.values():
+        assert(player.stream.loop and player.stream.get_length()>60)
+    for depth in range(1,4):
+        g.depth=depth
+        g.load_floor()
+        g.enter_room(1)
+        var floor_theme=score.FLOORS[depth-1]
+        assert(score.theme_for(g)==floor_theme)
+        g.enter_room(g.Cavern.BOSS)
+        assert(score.theme_for(g)==g.BOSSES[g.cave.boss_kind].to_lower().trim_prefix("queen "))
+        var boss=g.active[0]
+        for phase in range(2):
+            g.expose(boss)
+            g.hit(boss,500,1,Vector2.RIGHT)
+            assert(g.deaths.size()==phase)
+        assert(g.cleared and g.deaths[0].boss and g.form==boss.kind)
+        assert(score.theme_for(g)==floor_theme)
+        g.enter_room(0)
+        assert(g.deaths.is_empty())
+
+func check_parry():
+    for top in [false,true]:
+        for form in range(4):
+            view.start(4826,top)
+            var g=view.game
+            var enemy=g.active[0]
+            g.form=form
+            g.action(KEY_L)
+            assert(g.guard>0 and g.form==form and g.dive==0)
+            var shot={owner=enemy,pos=g.pos,vel=Vector2.LEFT*100,power=1,kind=1,ttl=.6}
+            g.bolts.append(shot)
+            tick(1)
+            assert(g.hp==g.max_hp and shot.owner==null and shot.vel.x>0)
+            tick(30)
+            g.action(KEY_L)
+            assert(g.guard==0 and g.ability_cd>0)
 
 func check_audio():
     var score=view.score
@@ -152,6 +215,9 @@ func run():
     root.size=Vector2i(640,360)
     await process_frame
     check_audio()
+    check_parry()
+    check_deaths(false)
+    check_deaths(true)
     check_overlap(false)
     check_overlap(true)
     await check_contact(false)
@@ -174,7 +240,8 @@ func run():
     assert(view.opening==0)
     g.enter_room(g.Cavern.BOSS)
     tick(42)
-    assert(score.themes.sentinel.playing and not score.themes.dewfall.playing)
+    var battle=score.themes[score.theme_for(g)]
+    assert(battle.playing and not score.themes.dewfall.playing)
     var boss=g.active[0]
     g.pos=boss.pos-Vector2(35,0)
     g.hit(boss,3,1,Vector2.RIGHT,true)
@@ -182,7 +249,7 @@ func run():
     await snap("shield")
     g.damage(50,1,Vector2.LEFT)
     var clock=g.elapsed
-    assert(g.mode=="lost" and score.effects.loss.playing and not score.themes.sentinel.playing)
+    assert(g.mode=="lost" and score.effects.loss.playing and not battle.playing)
     tick(8)
     await snap("squash")
     tick(16)
@@ -204,7 +271,7 @@ func run():
     for sound in score.effects.values()+score.themes.values(): assert(not sound.playing)
     view.command(KEY_M)
     tick(1)
-    assert(score.themes.sentinel.playing)
+    assert(battle.playing)
     score.silence()
     OS.delay_msec(200)
     view.queue_free()

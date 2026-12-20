@@ -10,7 +10,7 @@ You wake up as a slime with a whip and six hearts. The bat you defeat drops a wi
 
 Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
 
-Climb mushroom towers, follow crystal stairs and watch for paired enemies beneath the willows. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+Climb mushroom towers, follow crystal stairs and watch for paired enemies beneath the willows. Look for a dripping aqueduct, a mask with glowing eyes and lanterns among the roots. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its gills before a strike. Fullscreen at 1080p shows the entire 640 × 360 view with each pixel scaled to a 3 × 3 block.
 
@@ -23,16 +23,21 @@ Switch between platforming and overhead combat in the same run. Changing view re
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
 | Move | WASD or arrows | Left stick or D-pad | Left stick or D-pad |
-| Jump or dash | Space | ✕ | A |
+| Jump | Space | ✕ | A |
+| Dash | Shift | R2 | RT |
+| Parry | L | R1 | RB |
+| Switch view | V | △ | Y |
 | Strike | Hold J | Hold □ | Hold X |
-| Use form skill | K | ○ | B |
-| Change weapon / form | Q / E | L1 / R1 | LB / RB |
+| Duskwing dive | K | R3 | Right stick click |
+| Change weapon / form | Q / E | L1 / ○ | LB / B |
 | Fuse parts | X | L2 | LT |
 | Enter a door | Enter | Up | Up |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
-Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. Doors open with a quick iris effect, and the score changes in a guardian’s chamber. If you dissolve, you can retry immediately.
+Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, you can retry immediately.
+
+Each of the three floors and three guardians has its own theme. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.
 
 [See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 

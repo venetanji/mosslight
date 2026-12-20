@@ -116,7 +116,7 @@ func fight():
         if g.top:
             if left<.10 and g.recharge==0:
                 move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
-                press(KEY_SPACE)
+                press(KEY_SHIFT)
             elif absf(dir.y)>20 and gap>100: move=Vector2(signf(dir.x),0)
             if not g.cave.walkable(g.checkpoint,g.pos+move*4):
                 move=Vector2(0,signf(128-g.pos.y))
@@ -169,7 +169,7 @@ func boss_fight(prefix):
                 if render and not pictured and f.clock>=f.wind*.5:
                     pictured=true
                     await snap(prefix+"-boss"+str(g.depth))
-                if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SPACE)
+                if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
                 if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0: press(KEY_K)
                 if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
             elif not g.top and g.form!=2:
@@ -182,7 +182,7 @@ func boss_fight(prefix):
                     if left<.26 and g.ground: press(KEY_SPACE)
             elif left<.11 and g.ground and g.dash_window<=0:
                 if g.form==2 and g.ability_cd<=0: press(KEY_K)
-                elif g.recharge==0: press(KEY_SPACE)
+                elif g.recharge==0: press(KEY_SHIFT)
         if f.stun>0 and hits==0:
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
@@ -349,9 +349,9 @@ func tutorial_checks():
         var enemy=g.active[0]
         var start=enemy.pos
         for tick in range(24): await step(Vector2.RIGHT)
-        assert(scene.intro_action()=="jump" and enemy.pos==start)
+        assert(scene.intro_action()==("dash" if top else "jump") and enemy.pos==start)
         await snap("intro-dash" if top else "intro-jump")
-        press(KEY_SPACE)
+        press(KEY_SHIFT if top else KEY_SPACE)
         for tick in range(22): await step()
         assert(scene.intro_action()=="attack" and enemy.pos==start)
         await snap("intro-strike")
@@ -382,7 +382,7 @@ func tutorial_checks():
         boss.pattern="Pulse"
         boss.wind=1.4
         boss.clock=1.2
-        assert(scene.interaction()[0]=="jump")
+        assert(scene.interaction()[0]==("dash" if top else "jump"))
         g.cleared=true
         g.pos=g.cave.gate
         assert(scene.interaction()[0]=="door")
@@ -506,8 +506,22 @@ func flight_checks():
 func animation_checks():
     assert(scene.get_window().content_scale_size==Vector2i(640,360))
     assert(scene.art.effects.get_size()==Vector2(192,288))
+    var cuts={}
+    for weapon in range(4):
+        for down in [false,true]:
+            var n=32 if down else 48
+            for j in range(n):
+                var cell=scene.swing_cell(weapon,j*6.0/n,down)
+                assert(not cuts.has(cell) and Rect2(Vector2.ZERO,scene.art.swings.get_size()).encloses(cell))
+                cuts[cell]=true
+    for j in range(48):
+        var cell=scene.swing_cell(1,j/8.0,false,true)
+        assert(not cuts.has(cell) and Rect2(Vector2.ZERO,scene.art.swings.get_size()).encloses(cell))
+        cuts[cell]=true
+    assert(cuts.size()==368)
     for i in range(scene.cast.size()):
         var actions=scene.cast[i].actions
+        if i!=1: assert(actions.run.frames==24 and actions.idle.frames==24)
         if i>0: assert(actions.windup.frames==6 and not actions.windup.loop)
         if i in [1,2,3]: assert(actions.stagger.loop)
         if i in [0,2]: assert(actions.guard.frames==6)

@@ -4,7 +4,7 @@ const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
 const Actions=preload("res://actions.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
-const TRAITS=["Springy body","{skill} Dive / Air jump or long dash","{skill} Guard / Armor","Spore shot"]
+const TRAITS=["Springy body","{skill} Dive / Air jump or long dash","{parry} Guard / Armor","Spore shot"]
 const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella"]
@@ -55,12 +55,15 @@ var pogo_lock=0.0
 var impact_time=0.0
 var impact_point=Vector2.ZERO
 var down_buffer=false
+var dash_buffer=0.0
+var hop=0.0
 var dash=0.0
 var dash_dir=Vector2.ZERO
 var recharge=0.0
 var awake=false
 var practicing=false
 var strike=-1.0
+var rising_cut=true
 var struck=[]
 var elapsed=0.0
 var invincible=0.0
@@ -76,6 +79,7 @@ var shake=0.0
 var recoil=Vector2.ZERO
 var hit_pause=0.0
 var sparks=[]
+var deaths=[]
 var flashes=[]
 var phase=0.0
 var moving=false
@@ -139,6 +143,7 @@ func enter_room(room):
     hit_pause=0
     shake=0
     sparks.clear()
+    deaths.clear()
     flashes.clear()
     face=Vector2.RIGHT
     buffer=0
@@ -148,6 +153,8 @@ func enter_room(room):
     impact_time=0
     pogo_lock=0
     down_buffer=false
+    dash_buffer=0
+    hop=0
     dash=0
     dash_window=0
     guard=0
@@ -183,7 +190,7 @@ func blocked(to):
 
 func lesson():
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
-    if cave.boss_kind==3 and 2 not in forms: return "Slime / {skill} Brace when bloom flashes"
+    if cave.boss_kind==3 and 2 not in forms: return "Slime / {parry} Brace when bloom flashes"
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
@@ -236,6 +243,9 @@ func action(key):
             load_floor(true)
         KEY_SPACE:
             buffer=.14
+        KEY_SHIFT:
+            dash_buffer=.14
+        KEY_L: parry()
         KEY_J:
             attack_buffer=.14
         KEY_X: mode="forge"
@@ -253,23 +263,27 @@ func action(key):
         KEY_K: ability()
         KEY_ENTER: use_door()
 
-func ability():
-    if ability_cd>0: return
+func parry():
+    if ability_cd>0 or dash>0: return
     if form==0 and checkpoint==Cavern.BOSS and cave.boss_kind==3 and 2 not in forms:
         guard=.39
         ability_cd=1.2
         sound.emit("guard")
-    elif form==1:
-        dive=.29
-        ability_cd=1.05
-        dive_dir=face
-        invincible=maxf(invincible,dive)
-        sound.emit("dive")
-    elif form==2:
-        guard=.46
-        ability_cd=1.2
+    else:
+        guard=.46 if form==2 else .18
+        ability_cd=1.2 if form==2 else .75
         sound.emit("guard")
-    else: tell("No active skill")
+
+func ability():
+    if form!=1:
+        parry()
+        return
+    if ability_cd>0 or dash>0: return
+    dive=.29
+    ability_cd=1.05
+    dive_dir=face
+    invincible=maxf(invincible,dive)
+    sound.emit("dive")
 
 func change_form(next):
     dive=0
@@ -305,6 +319,8 @@ func step(dir,attacking,dt,jump_held=false):
         hit_pause=maxf(0,hit_pause-dt)
         return
     elapsed+=dt
+    for i in range(deaths.size()-1,-1,-1):
+        if elapsed>=deaths[i].start+deaths[i].duration: deaths.remove_at(i)
     for effect in flashes.duplicate():
         effect.age+=dt
         if effect.age>=.34: flashes.erase(effect)
@@ -322,12 +338,14 @@ func step(dir,attacking,dt,jump_held=false):
     guard=maxf(0,guard-dt)
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
-    if dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
+    hop=maxf(0,hop-dt)
+    if dash_buffer>0 or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
     move(dir,dt,jump_held)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
+    dash_buffer=maxf(0,dash_buffer-dt)
     # A downward cut is a deliberate press. Rebounds can chain even with a
     # slow weapon, but they cannot deal extra damage during its recovery.
     var downward=not top and not ground and (dir.y>.38 or (down_buffer and attack_buffer>0))
@@ -340,6 +358,7 @@ func step(dir,attacking,dt,jump_held=false):
             aim=Vector2.DOWN
         else:
             start_recovery()
+            if weapon==1: rising_cut=not rising_cut
             aim=face
         strike=0.0
         struck.clear()
@@ -351,7 +370,7 @@ func step(dir,attacking,dt,jump_held=false):
     # Resolve a live blade before a body touching the same obstacle.
     if awake and checkpoint in cave.traps:
         var thorn=cave.thorn(checkpoint,hazard_clock)
-        if thorn.distance_to(pos-Vector2(0,9))<17 and (top or impact_time<=0):
+        if thorn.distance_to(pos-Vector2(0,9))<17 and (not top or not above_hazard()) and (top or impact_time<=0):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
     if mode=="lost": return
@@ -385,15 +404,20 @@ func move(dir,dt,jump_held=false):
     if moving:
         face=dir.normalized()
         phase+=dt*12
+    if dash_buffer>0 and recharge<=0 and dive<=0 and guard<=0:
+        dash=.19 if form==1 else .13
+        dash_window=.40
+        dash_dir=face
+        recharge=.6
+        invincible=maxf(invincible,dash+.07)
+        dash_buffer=0
+        sound.emit("dash")
     if top:
-        if buffer>0 and recharge<=0:
-            dash=.19 if form==1 else .13
-            dash_window=.40
-            dash_dir=face
-            recharge=.6
-            invincible=maxf(invincible,dash+.07)
+        if buffer>0 and hop<=0 and dash<=0:
+            hop=.42
             buffer=0
-            sound.emit("dash")
+            sound.emit("leap")
+        ground=hop<=0
         speed=dash_dir*293 if dash>0 else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
@@ -422,7 +446,8 @@ func move(dir,dt,jump_held=false):
         jump_time+=dt
         if speed.y>=0: jump_time=-1
     speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
-    if dive>0: speed.x=dive_dir.x*405
+    if dash>0: speed.x=dash_dir.x*293
+    elif dive>0: speed.x=dive_dir.x*405
     elif absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos
     pos+=(speed+drift)*dt
@@ -435,6 +460,9 @@ func move(dir,dt,jump_held=false):
         speed.y=0
         jumped=0
         jump_time=-1
+
+func above_hazard():
+    return top and hop>.085 and hop<.335
 
 func start_recovery():
     recovery=WEAPONS[weapon].cooldown
@@ -618,6 +646,9 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
     burst(f.pos-Vector2(0,12),"ffca71",8)
     sound.emit("smack" if dealt==power else "weak" if dealt>power else "resist")
     if f.hp>0: return
+    # Capture only presentation data. Rewards and exits unlock on the hit.
+    deaths.append({pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,face=f.aim.x,
+        push=f.recoil.normalized(),start=elapsed,duration=.96 if f.boss else .58,boss=f.boss})
     sound.emit("absorb")
     if room_clear():
         bolts.clear()
@@ -771,12 +802,19 @@ func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
     if f.hp<=0 or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0: return
-    if guard>0 or dive>0 or dash>0 or not awake or practicing: return
+    if dive>0 or dash>0 or above_hazard() or not awake or practicing: return
     var delta=pos-f.pos
     var width=8+8*f.scale
     var height=width*.78 if top else 13*f.scale
     if Vector2(delta.x/width,delta.y/height).length_squared()>=1: return
     var away=push_direction(delta)
+    if guard>0:
+        if not f.boss:
+            f.recoil=-away*144/f.scale
+            f.flash=.12
+            impact(pos-Vector2(0,10),-away,"8affe3")
+            sound.emit("block")
+        return
     damage(1,0,away)
     if not f.boss: f.recoil=-away*94/f.scale
 
@@ -794,6 +832,12 @@ func effects(dt):
             bolts.erase(b)
             continue
         if b.owner!=null and pos.distance_to(b.pos)<14:
+            if guard>0:
+                b.owner=null
+                b.vel=-b.vel
+                impact(b.pos,-b.vel.normalized(),"8affe3")
+                sound.emit("block")
+                continue
             damage(b.power,b.kind,b.vel)
             bolts.erase(b)
             if mode=="lost": return

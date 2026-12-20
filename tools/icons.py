@@ -103,10 +103,13 @@ def cap():
     pen.rounded_rectangle((0,0,r,11),2,fill="#263958",outline=rim)
     pen.line((2,0,r-2,0),white)
 
-for key in ["J","K","Q","E","X","P","M","R","N","1","2","3","V","F2"]:
+for key in ["J","K","L","Q","E","X","P","M","R","N","1","2","3","V","F2"]:
     button(key,17 if len(key)>1 else 13)
     cap()
     letters(key,white)
+button("shift",17)
+cap()
+pen.polygon([(3,6),(8,1),(13,6),(10,6),(10,10),(6,10),(6,6)],white)
 button("space",23)
 cap()
 pen.line([(4,5),(4,8),(18,8),(18,5)],white)
@@ -128,29 +131,36 @@ def disk(color,border):
     pen.ellipse((0,1,12,13),fill="#334561")
     pen.ellipse((0,0,12,12),fill=color,outline=border)
 
-for name,color in [("cross","#80c6ff"),("square","#ff94cc"),("circle","#ff827e")]:
+for name,color in [("cross","#80c6ff"),("square","#ff94cc"),("circle","#ff827e"),("triangle","#64ffc4")]:
     button(name,13)
     disk(ink,rim)
     if name=="cross":
         for x in range(3,10):
             pen.line((x,max(3,x-1),x,min(9,x+1)),color)
             pen.line((x,max(3,11-x),x,min(9,13-x)),color)
+    elif name=="triangle": pen.line([(6,2),(11,9),(2,9),(6,2)],color,width=2)
     elif name=="square": pen.rectangle((3,3,9,9),outline=color,width=2)
     else: pen.ellipse((2,2,10,10),outline=color,width=2)
-for ch,color,edge in [("A","#74e985","#c7ffb3"),("B","#ff7a69","#ffc09b"),("X","#61bbff","#bceaff")]:
+for ch,color,edge in [("A","#74e985","#c7ffb3"),("B","#ff7a69","#ffc09b"),("X","#61bbff","#bceaff"),("Y","#ffcd48","#fff7a4")]:
     button("xbox_"+ch,13)
     disk(color,edge)
     letters(ch,ink)
-for name in ["L1","R1","LB","RB","LT","L2"]:
+for name in ["L1","R1","LB","RB","LT","L2","RT","R2"]:
     button(name,19)
     pts=[(3,0),(15,0),(18,3),(18,10),(16,12),(2,12),(0,10),(0,3)]
-    if name in ["L2","LT"]:
+    if name in ["L2","LT","R2","RT"]:
         pts=[(3,0),(13,0),(18,5),(18,11),(17,12),(1,12),(0,11),(0,3)]
+    if name in ["R2","RT"]: pts=[(18-x,y) for x,y in pts]
     pen.polygon([(x,y+1) for x,y in pts],"#405779")
     pen.polygon(pts,"#d7e8f3",outline="#f9f9ed")
     pen.line((2,11,16,11),rim)
     letters(name,ink)
 
+for name in ("R3","RS"):
+    button(name,17)
+    pen.ellipse((0,1,16,13),fill="#425b7c",outline=rim)
+    pen.ellipse((0,0,16,12),fill="#223753",outline=white)
+    letters(name,white)
 button("menu",13)
 disk("#243655",rim)
 for y in (4,6,8): pen.line((3,y,9,y),white)

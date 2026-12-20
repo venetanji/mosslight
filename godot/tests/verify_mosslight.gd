@@ -103,7 +103,11 @@ func verify_prompts(h):
         if layout!="keyboard":
             assert(pad.glyph("jump")==("cross" if layout=="ps" else "xbox_A"))
             assert(pad.glyph("attack")==("square" if layout=="ps" else "xbox_X"))
-            assert(pad.glyph("skill")==("circle" if layout=="ps" else "xbox_B"))
+            assert(pad.glyph("form")==("circle" if layout=="ps" else "xbox_B"))
+            assert(pad.glyph("view")==("triangle" if layout=="ps" else "xbox_Y"))
+            assert(pad.glyph("dash")==("R2" if layout=="ps" else "RT"))
+            assert(pad.glyph("parry")==("R1" if layout=="ps" else "RB"))
+            assert(pad.glyph("skill")==("R3" if layout=="ps" else "RS"))
             assert(pad.glyph("door")=="stick_up")
         for form in range(4):
             var text=h.Run.FORMS[form]+" absorbed  /  "+h.Run.TRAITS[form]
@@ -160,7 +164,7 @@ func controller(h):
     await tap(h,JOY_BUTTON_START)
     assert(h.pad.layout()=="ps" and g.mode=="play")
     h.pad.family="xbox"
-    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="RB")
+    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="xbox_B")
     var initial=g.pos
     await motion(h,JOY_AXIS_LEFT_X,.1)
     assert(g.pos==initial)
@@ -183,18 +187,38 @@ func controller(h):
     await tap(h,JOY_BUTTON_LEFT_SHOULDER)
     assert(g.weapon==0)
     g.forms=[0,1]
-    await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
     await tap(h,JOY_BUTTON_B)
-    assert(g.form==1 and g.dive>0)
+    assert(g.form==1 and g.dive==0)
+    await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+    assert(g.form==1 and g.guard>0 and g.dive==0)
+    g.guard=0
+    g.ability_cd=0
+    await tap(h,JOY_BUTTON_RIGHT_STICK)
+    assert(g.dive>0 and g.mode=="play")
     await tap(h,JOY_BUTTON_START)
     assert(g.mode=="pause")
     await tap(h,JOY_BUTTON_START)
-    await tap(h,JOY_BUTTON_BACK)
+    await tap(h,JOY_BUTTON_Y)
     assert(g.mode=="play" and g.top)
+    await tap(h,JOY_BUTTON_A)
+    assert(g.hop>0 and g.dash==0)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.5)
+    assert(g.dash==0)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.9)
+    assert(g.dash>0 and g.dash_dir==Vector2.RIGHT)
+    for i in range(40): await physics_frame
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.93)
+    assert(g.dash==0)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    await tap(h,JOY_BUTTON_Y)
+    assert(not g.top)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.8)
+    assert(g.dash>0 and g.speed.x>250)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    await tap(h,JOY_BUTTON_Y)
     for f in g.active: f.hp=0
     var room=g.cave.path[1]
     g.pos=g.cave.doors[0][room]
-    await tap(h,JOY_BUTTON_Y)
     assert(g.checkpoint==0)
     await motion(h,JOY_AXIS_LEFT_Y,-1.0)
     assert(g.checkpoint==room)

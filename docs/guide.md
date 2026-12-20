@@ -4,7 +4,7 @@
 
 ## First steps
 
-The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and use the view button (V, Create or View). The game remembers completion on this device when local storage is available. The run itself still resets on reload.
+The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and use the view button (V, △ or Y). The game remembers completion on this device when local storage is available. The run itself still resets on reload.
 
 Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
 
@@ -30,22 +30,30 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
 | Move | Left stick or D-pad | Left stick or D-pad | WASD or arrows |
-| Jump or overhead dash | ✕ | A | Space |
+| Jump | ✕ | A | Space |
+| Dash | R2 | RT | Shift |
+| Parry | R1 | RB | L |
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | Stick or D-pad up | Stick or D-pad up | Enter |
 | Attack | Hold □ | Hold X | Hold J |
-| Form skill | ○ | B | K |
-| Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
-| Open fusion | L2 or R3 | LT or right stick click | X |
+| Duskwing dive | R3 | Right stick click | K |
+| Cycle weapon / form | L1 / ○ | LB / B | Q / E |
+| Open fusion | L2 | LT | X |
 | Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
 | Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
-| Switch view | Create or touchpad click | View | V or F6 |
+| Switch view | △, Create or touchpad click | Y or View | V or F6 |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
 | Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
 | Retry boss or continue after victory | ✕ | A | Enter |
 
-Triangle and Y are reserved. Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+
+## Dash and parry
+
+Tap the right trigger to dash in the direction you face. Release it before the next dash. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+
+Tap the right bumper just before contact to knock a regular enemy back or return a projectile. A standard parry lasts 0.18 seconds. Ironhorn holds its guard longer. Duskwing keeps the parry and can dive by pressing the right stick. Dive and parry share a cooldown.
 
 ## Jump height
 
@@ -122,7 +130,9 @@ python -m tools.sound
 python -m tools.foley
 ```
 
-Each species has six-frame idle, run and strike actions with a shared foot pivot, four palettes, east, north and south rows and a mirrored west view. The actor generator draws discrete pixel poses directly. The attack hit window is stored with each animation in its pack manifest.
+The slime and the five non-bat enemies have 24-frame idle and movement cycles. Every species has four palettes, east, north and south rows and a mirrored west view. Strike actions use six timing keys with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
+
+The eight alternate landmarks in `grotto.png` were generated in BFL Studio with FLUX 3.1 Image using the original `landmarks.png` as a reference. The four original landmarks and eight variations are included in the game. A room keeps its selection through camera moves and return visits. The seed, depth, room and side determine which plants and ruins appear. This selection does not consume gameplay random numbers. Hanging moss shares a 64-phase sprite sheet. The overhead renderer draws the tile floor and its shadows into a texture once per room entry, then moves that texture with the camera.
 
 This is a short keyboard and controller prototype. Progress lasts for the current session. There are no disk saves, party battles or touchscreen controls.
 
@@ -134,17 +144,26 @@ Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEA
 
 ## Audio and transitions
 
-The two instrumental takes of *Mosslight – Dewfall* were generated with Suno. The first plays in the caves and the second in active guardian encounters. Both are stereo Ogg Vorbis loops with a four-second overlap at the seam. Pause and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
+The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second crossfade at the seam. Music continues across doors on a floor. Guardians keep their themes in every boss order and the exploration music returns when a guardian falls. Pause and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
+
+| Encounter | Track | Loop length |
+| --- | --- | --- |
+| Dewfall | Dewfall Lanterns | 82 s |
+| Blue Ruins | Tide under Glass | 95 s |
+| Sporeheart | The Breathing Wood | 99 s |
+| Vesper | Vesper in Freefall | 99 s |
+| Cairn | The Mountain Strikes | 80 s |
+| Queen Morella | Morella’s Wild Waltz | 96 s |
 
 Suno also generated the victory and defeat stingers and the source sounds for doors, jumps, blades, magic, impacts and three creature calls. The edited clips are included in `godot/sound`. Run `tools.sound` to rebuild the synthesized effects, then `tools.foley` to layer them with the included clips. The game plays 35 distinct effects. Sound generation and playback are separate, so playing requires no Suno connection.
 
 Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Each attack pattern has a separate release cue. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
 
-Room entry reveals the new scene over 260 ms while accepting input. Lethal damage freezes the fight and plays a 1.2-second dissolve. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
+Room entry reveals the new scene over 260 ms while accepting input. Defeated monsters shed wings, shells, caps, claws or petals and release motes that fly to the player. A finishing blow pays out immediately. Lethal damage freezes the fight for a 1.2-second animation as the slime collapses and a sprout rises from the puddle. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
 
 
 ## Flight animation
 
-Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Bat wings use 96 separately drawn poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Other monsters retain their own animation rates.
+Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Bat wings use 96 separately drawn poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Each wing outline grows from the filled membrane at that pose, keeping the edge connected through turns.
 
 A FLUX 3.1 Video take in BFL Studio supplied the motion reference, using the game's original violet bat. The 24 fps take extended the wingtips past its edges. The joint positions in `tools/actors.py` reconstruct a complete beat from frames 48 through 63 with the cropped tips extended. The generator interpolates elbow, fingertip and wingtip positions, then redraws the membranes, outlines and highlights on the pixel grid. Faces animate separately so a screech can begin during any wing pose.
