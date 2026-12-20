@@ -12,7 +12,7 @@ Explore three floors of nine rooms each. Every seed shuffles the guardians, path
 
 Switch between platforming and overhead combat in the same run. Changing view returns you to the room entrance and keeps your discoveries, health, gear and enemy damage. Runs last for the current session. Refreshing the page starts over.
 
-**Use a keyboard or gamepad.** Click the game for focus and audio. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -25,6 +25,8 @@ Switch between platforming and overhead combat in the same run. Changing view re
 | Enter a door | Enter | Up | Up |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
+
+Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. Doors open with a quick iris effect, and the score changes in a guardian’s chamber. If you dissolve, you can retry immediately.
 
 [See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 

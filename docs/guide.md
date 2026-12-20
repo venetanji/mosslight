@@ -108,13 +108,14 @@ Winning gives three XP, heals the slime, and transforms it into the newly unlock
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and door latch. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
 - `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
 - `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.
-- `godot/game/mosslight.gd` renders a 400 × 240 scene, reads v1 atlases through `godot/pack.gd` and plays Bellfall Vale's synthesized sounds. Equipment draws separately from the body. Regenerate the PNGs, manifests and sounds from the repository root with the dependencies in `requirements.txt`.
+- `godot/game/mosslight.gd` renders a 400 × 240 scene, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the PNGs, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.
 
 ```sh
 python -m tools.actors
 python -m tools.caves
 python -m tools.icons
 python -m tools.sound
+python -m tools.foley
 ```
 
 Each species has six-frame idle, run and strike actions with a shared foot pivot, four palettes, east, north and south rows and a mirrored west view. The actor generator draws discrete pixel poses directly. The attack hit window is stored with each animation in its pack manifest.
@@ -126,3 +127,13 @@ This is a short keyboard and controller prototype. Progress lasts for the curren
 `tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across three floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise all six boss permutations.
 
 Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEAD was `1c20993ef387` and [demo HEAD](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer) was `64e8cd6dd149`. The installed engine and original samples remain unchanged. See [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Audio and transitions
+
+The two instrumental takes of *Mosslight – Dewfall* were generated with Suno. The first plays in the caves and the second in active guardian encounters. Both are stereo Ogg Vorbis loops with a four-second overlap at the seam. Pause and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
+
+Suno also generated the victory and defeat stingers and the source sounds for doors, jumps, blades, magic, impacts and three creature calls. The edited clips are included in `godot/sound`. Run `tools.sound` to rebuild the synthesized effects, then `tools.foley` to layer them with the included clips. The game plays 35 distinct effects. Sound generation and playback are separate, so playing requires no Suno connection.
+
+Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Each attack pattern has a separate release cue. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
+
+Room entry reveals the new scene over 260 ms while accepting input. Lethal damage freezes the fight and plays a 1.2-second dissolve. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.

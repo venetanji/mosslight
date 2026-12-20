@@ -1,0 +1,173 @@
+extends SceneTree
+
+const DT=1.0/60
+var view
+var out=ProjectSettings.globalize_path("res://../work/hit/")
+
+func _initialize(): call_deferred("run")
+
+func snap(id):
+    if DisplayServer.get_name()=="headless": return
+    view.queue_redraw()
+    await process_frame
+    await RenderingServer.frame_post_draw
+    assert(root.get_texture().get_image().save_png(out+id+".png")==OK)
+
+func tick(count):
+    for i in range(count): view.advance(Vector2.ZERO,false,DT)
+
+func check_contact(top):
+    view.start(4826,top)
+    var g=view.game
+    var f=g.active[0]
+    g.pos=f.pos-Vector2(29,0)
+    var start=g.pos
+    var hp=f.hp
+    view.command(KEY_J)
+    for i in range(24):
+        tick(1)
+        if f.hp<hp: break
+    assert(f.hp<hp and f.recoil.x>0 and g.recoil.x<0 and g.sparks.size()==1)
+    var contact=f.pos
+    var prefix="top" if top else "side"
+    await snap(prefix+"-contact")
+    tick(2)
+    assert(f.pos==contact and g.pos==start)
+    tick(5)
+    assert(f.pos.x>contact.x and g.pos.x<start.x)
+    await snap(prefix+"-recoil")
+    tick(12)
+    assert(g.sparks.is_empty())
+    g.enter_room(0)
+    assert(g.recoil==Vector2.ZERO and g.hit_pause==0)
+    var direction=Vector2.DOWN if top else Vector2.LEFT
+    g.guard=.1
+    g.damage(1,1,direction)
+    assert(g.hp==g.max_hp and g.recoil==Vector2.ZERO)
+    g.guard=0
+    g.damage(1,1,direction)
+    var push=g.recoil.length()
+    start=g.pos
+    g.damage(3,1,-direction)
+    assert(g.hp==g.max_hp-1 and g.recoil.dot(direction)>0)
+    tick(3)
+    assert(g.pos==start)
+    tick(4)
+    assert((g.pos-start).dot(direction)>6)
+    await snap(prefix+"-hurt")
+    tick(35)
+    if top: assert(g.cave.walkable(0,g.pos))
+    else: assert(g.ground)
+    g.enter_room(0)
+    g.form=2
+    g.damage(1,1,direction)
+    assert(g.recoil.length()<push)
+
+func check_audio():
+    var score=view.score
+    for player in score.effects.values():
+        assert(player.stream!=null and player.stream.get_length()>.1)
+    view.start(4826,false)
+    var g=view.game
+    view.command(KEY_SPACE)
+    tick(1)
+    assert(score.effects.leap.playing)
+    tick(50)
+    assert(g.ground and score.effects.land.playing)
+    view.start(4826,false)
+    g=view.game
+    g.weapon=3
+    view.command(KEY_J)
+    tick(1)
+    assert(score.effects.wand.playing)
+    tick(12)
+    assert(score.effects.magic.playing)
+    for kind in [1,2,3]:
+        view.start(4826,true)
+        g=view.game
+        var f=g.active[0]
+        f.kind=kind
+        f.scale=.8
+        g.start_tell(f)
+        var voice=score.effects[g.KINDS[kind]]
+        assert(voice.playing and voice.pitch_scale>1)
+        f.scale=1.8
+        g.start_tell(f)
+        assert(voice.pitch_scale<1)
+        for pattern in ["Rush","Slam","Fan","Bolt"]:
+            f.pattern=pattern
+            g.release(f)
+            assert(score.effects[pattern.to_lower()].playing)
+    view.command(KEY_M)
+    g.start_tell(g.active[0])
+    assert(not score.effects.cap.playing)
+    view.command(KEY_M)
+
+func run():
+    DirAccess.make_dir_recursive_absolute(out)
+    view=load("res://game/mosslight.tscn").instantiate()
+    view.intro_file=""
+    root.add_child(view)
+    view.set_physics_process(false)
+    view.pad.select(-1)
+    root.size=Vector2i(400,240)
+    await process_frame
+    check_audio()
+    await check_contact(false)
+    await check_contact(true)
+    view.start(4826,false)
+    var g=view.game
+    var score=view.score
+    tick(40)
+    assert(score.themes.dewfall.playing and score.themes.dewfall.stream.loop)
+    var dest=g.cave.path[1]
+    g.pos=g.cave.doors[0][dest]
+    view.command(KEY_ENTER)
+    assert(view.opening==0 and g.checkpoint==0)
+    for foe in g.active: foe.hp=0
+    view.command(KEY_ENTER)
+    assert(view.opening>0 and g.checkpoint==dest and score.effects.door.playing)
+    tick(6)
+    await snap("reveal")
+    tick(12)
+    assert(view.opening==0)
+    g.enter_room(g.Cavern.BOSS)
+    tick(42)
+    assert(score.themes.sentinel.playing and not score.themes.dewfall.playing)
+    var boss=g.active[0]
+    g.pos=boss.pos-Vector2(35,0)
+    g.hit(boss,3,1,Vector2.RIGHT,true)
+    assert(boss.hp==boss.max_hp and boss.recoil==Vector2.ZERO and g.recoil.x<0)
+    await snap("shield")
+    g.damage(50,1,Vector2.LEFT)
+    var clock=g.elapsed
+    assert(g.mode=="lost" and score.effects.loss.playing and not score.themes.sentinel.playing)
+    tick(8)
+    await snap("squash")
+    tick(16)
+    await snap("burst")
+    tick(23)
+    await snap("fade")
+    tick(27)
+    assert(g.elapsed==clock and view.loss_time==view.LOSS_TIME)
+    await snap("lost")
+    view.command(KEY_ENTER)
+    tick(1)
+    assert(g.mode=="play" and view.loss_time==0 and not score.effects.loss.playing)
+    g.damage(50,1,Vector2.LEFT)
+    tick(2)
+    view.command(KEY_ENTER)
+    assert(g.mode=="play" and g.hp==g.max_hp and view.loss_time==0)
+    view.command(KEY_M)
+    tick(1)
+    for sound in score.effects.values()+score.themes.values(): assert(not sound.playing)
+    view.command(KEY_M)
+    tick(1)
+    assert(score.themes.sentinel.playing)
+    score.silence()
+    OS.delay_msec(200)
+    view.queue_free()
+    await process_frame
+    await process_frame
+    print("PASS recoil, guard, shield, hit pause, room reveal, music, loss and instant retry")
+    quit()

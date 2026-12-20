@@ -52,12 +52,40 @@ with sync_playwright() as p:
     page.on("pageerror",lambda error: errors.append(str(error)))
     page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
     page.on("response",lambda r: errors.append(f"{r.status} {r.url}") if r.status>=400 else None)
+    # Meter the final Web Audio signal, including the browser's autoplay policy.
+    page.add_init_script("""
+        const connect = AudioNode.prototype.connect;
+        const meters = [];
+        AudioNode.prototype.connect = function(target, ...rest) {
+            if (target === this.context.destination) {
+                const meter = this.context.createAnalyser();
+                connect.call(this, meter);
+                meters.push(meter);
+            }
+            return connect.call(this, target, ...rest);
+        };
+        window.audioPeak = () => {
+            const samples = new Float32Array(2048);
+            let peak = 0;
+            for (const meter of meters) {
+                meter.getFloatTimeDomainData(samples);
+                for (const x of samples) peak = Math.max(peak, Math.abs(x));
+            }
+            return peak;
+        };
+    """)
     page.goto(url,timeout=90000)
     assert page.title()=="Mosslight"
     page.wait_for_selector("#status",state="detached",timeout=90000)
     canvas=page.locator("canvas")
     canvas.focus()
     wait_for("platform",lambda img: playing(img) and slime(img,(48,150,80,186)) and move_prompt(img))
+    canvas.click()
+    page.wait_for_function("audioPeak() > 0.001", timeout=15000)
+    page.keyboard.press("m")
+    page.wait_for_function("audioPeak() < 0.00001", timeout=5000)
+    page.keyboard.press("m")
+    page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
     wait_for("pause",lambda img: mint(img,(140,19,260,36))>200)
     page.keyboard.press("v")  # Skip basics from pause.
@@ -71,4 +99,4 @@ with sync_playwright() as p:
     wait_for("returning",lambda img: playing(img) and slime(img,(48,150,80,186)) and not move_prompt(img))
     assert not errors, errors[:10]
     browser.close()
-    print("PASS browser intro, pause, skip, view change, fusion and returning player",url)
+    print("PASS browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)

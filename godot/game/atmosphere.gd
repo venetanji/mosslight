@@ -124,3 +124,66 @@ func obstacle(v,g,cam):
     v.draw_circle(p.round(),7,Color("c23745"))
     v.draw_circle(p.round(),4,Color("ff9d50"))
     v.icon(6,p-Vector2(4,4))
+
+func contacts(v,g,origin):
+    for spark in g.sparks:
+        var t=spark.age/.18
+        var p=(spark.point-origin).round()
+        v.glow(p,34*(1-t),Color(spark.color,.8*(1-t)))
+        if t<.45:
+            for i in range(4):
+                var ray=Vector2.from_angle(.34+i*PI/2)
+                var tip=p+ray*(15 if i%2 else 9)*(1-t)
+                v.draw_line(p,tip.round(),Color(v.IVORY),2)
+        for i in range(-3,4):
+            var d=spark.dir.rotated(i*.36)
+            var reach=26+cos(i*3)*8
+            var tail=reach*(1-(1-t)*(1-t))
+            var a=(p+d*tail).round()
+            var b=(p+d*(tail+10*(1-t))).round()
+            v.draw_line(a,b,Color(spark.color,1-t*t),2 if t<.55 else 1)
+            v.box(b.x,b.y,1,1,Color(1,1,.86,1-t))
+
+# Pixel-stepped iris from the new doorway. Its center follows movement.
+func reveal(v,center,t):
+    var extent=Vector2(maxf(center.x,400-center.x),maxf(center.y,240-center.y))
+    var radius=(extent.length()+10)*t
+    for y in range(0,240,4):
+        var d=radius*radius-pow(y+2-center.y,2)
+        if d<=0:
+            v.box(0,y,400,4,v.INK)
+            continue
+        var span=floorf(sqrt(d)/4)*4
+        var left=center.x-span
+        var right=center.x+span
+        if left>0:
+            v.box(0,y,left,4,v.INK)
+            v.box(left-2,y,2,4,"509785")
+        if right<400:
+            v.box(right,y,400-right,4,v.INK)
+            v.box(right,y,2,4,"509785")
+
+func dissolve(v,g,p,t):
+    v.box(0,0,400,240,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
+    if t<.22:
+        var squash=smoothstep(.045,.22,t)
+        v.glow(p-Vector2(0,9),46,"66ffccb0")
+        v.sprite(g.form,3,g.face,p,"idle",0,Vector2(1+.5*squash,1-.8*squash),true)
+        return
+    var u=(t-.22)/.98
+    var center=p-Vector2(0,5)
+    if u<.42:
+        v.draw_arc(center,5+u*76,0,TAU,24,Color(.58,1,.88,1-u/.42),2)
+    for i in range(22):
+        var f=minf(1,u*(1.15+.11*(i%5)))
+        var vel=Vector2.from_angle(-.18-2.78*i/21)*(53+11*(i%4))
+        var q=center+vel*f+Vector2(0,76*f*f)
+        var size=ceilf((1-f)*4)
+        if size>0:
+            v.box(q.x,q.y,size,size,Color(Color(v.AQUA if i%3 else v.IVORY),1-f*f))
+    var soul=center+Vector2(sin(u*8)*4,-u*58)
+    var alpha=1-smoothstep(.45,1,u)
+    v.glow(soul,32,Color(.28,1,.8,alpha))
+    for i in range(-3,4):
+        var w=3-abs(i)
+        v.box(soul.x-w,soul.y+i,w*2+1,1,Color(1,1,.87,alpha))

@@ -15,6 +15,8 @@ const WEAPONS=[
     {name="Briar pike",parts=[2,3],power=5,reach=68,rate=.83,cooldown=1.14,color="ffbd64"},
     {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"}]
 signal sound(cue)
+signal room_entered
+signal creature(kind,scale)
 var cast
 var world_seed
 var depth=1
@@ -71,6 +73,9 @@ var bolts=[]
 var drops=[]
 var cleared=false
 var shake=0.0
+var recoil=Vector2.ZERO
+var hit_pause=0.0
+var sparks=[]
 var phase=0.0
 var moving=false
 var attack_buffer=0.0
@@ -129,6 +134,10 @@ func enter_room(room):
         if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
             pos=cave.doors[room][previous]
     speed=Vector2.ZERO
+    recoil=Vector2.ZERO
+    hit_pause=0
+    shake=0
+    sparks.clear()
     face=Vector2.RIGHT
     buffer=0
     coyote=.1
@@ -152,7 +161,7 @@ func enter_room(room):
     bolts.clear()
     drops.clear()
     timeout=0
-    sound.emit("guard")
+    room_entered.emit()
 
 func room_clear():
     for f in active:
@@ -183,7 +192,7 @@ func use_door():
         if not cleared: return
         elif depth==3:
             mode="won"
-            sound.emit("bell")
+            sound.emit("clear")
         else:
             depth+=1
             load_floor()
@@ -253,7 +262,7 @@ func ability():
         ability_cd=1.05
         dive_dir=face
         invincible=maxf(invincible,dive)
-        sound.emit("cast")
+        sound.emit("dive")
     elif form==2:
         guard=.46
         ability_cd=1.2
@@ -266,7 +275,7 @@ func change_form(next):
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
     tell(FORMS[form])
-    sound.emit("cast")
+    sound.emit("shift")
 
 func can_fuse(index):
     for part in WEAPONS[index].parts:
@@ -289,7 +298,14 @@ func fuse(index):
 
 func step(dir,attacking,dt,jump_held=false):
     if mode!="play": return
+    # Keep button buffers intact while the contact frame is held.
+    if hit_pause>0:
+        hit_pause=maxf(0,hit_pause-dt)
+        return
     elapsed+=dt
+    for spark in sparks.duplicate():
+        spark.age+=dt
+        if spark.age>=.18: sparks.erase(spark)
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
     hurt=maxf(0,hurt-dt)
@@ -323,7 +339,7 @@ func step(dir,attacking,dt,jump_held=false):
         strike=0.0
         struck.clear()
         attack_buffer=0
-        sound.emit("slash")
+        sound.emit(["whip","blade","pike","wand"][weapon])
     attack_buffer=maxf(0,attack_buffer-dt)
     if awake and checkpoint in cave.traps: hazard_clock+=dt
     if strike>=0: swing(dt)
@@ -331,7 +347,7 @@ func step(dir,attacking,dt,jump_held=false):
     if awake and checkpoint in cave.traps:
         var thorn=cave.thorn(checkpoint,hazard_clock)
         if thorn.distance_to(pos-Vector2(0,9))<17 and (top or impact_time<=0):
-            damage(1,0)
+            damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
     if mode=="lost": return
     for f in active:
@@ -346,6 +362,8 @@ func step(dir,attacking,dt,jump_held=false):
     effects(dt)
 
 func move(dir,dt,jump_held=false):
+    var drift=recoil
+    recoil*=exp(-12*dt)
     if not top:
         if dir.y>0 and buffer>0 and ground and pos.y<Cavern.FLOOR_Y:
             pos.y+=3
@@ -368,10 +386,10 @@ func move(dir,dt,jump_held=false):
             recharge=.6
             invincible=maxf(invincible,dash+.07)
             buffer=0
-            sound.emit("jump")
+            sound.emit("dash")
         speed=dash_dir*293 if dash>0 else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
-        pos=cave.slide(checkpoint,pos,speed*dt)
+        pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
     coyote=.095 if ground else maxf(0,coyote-dt)
@@ -382,7 +400,7 @@ func move(dir,dt,jump_held=false):
         speed.y=-LIFT
         buffer=0
         coyote=0
-        sound.emit("jump")
+        sound.emit("leap" if jumped==1 else "flutter")
         burst(pos,"7af7bb",6)
     if jump_time>=0:
         released=released or not jump_held
@@ -400,11 +418,12 @@ func move(dir,dt,jump_held=false):
     if dive>0: speed.x=dive_dir.x*405
     elif absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos
-    pos+=speed*dt
+    pos+=(speed+drift)*dt
     pos.x=clampf(pos.x,12,cave.rooms[checkpoint].end.x-12)
     var floor_y=cave.landing(checkpoint,prev,pos)
     ground=floor_y!=-INF
     if ground:
+        if speed.y>205: sound.emit("land")
         pos.y=floor_y
         speed.y=0
         jumped=0
@@ -429,6 +448,7 @@ func check_spikes():
         invincible=0
         guard=0
         damage(1,0)
+        recoil=Vector2.ZERO
         if mode=="lost": return
         pos=Vector2(Cavern.SPIKE_X-48,Cavern.FLOOR_Y)
         speed=Vector2.ZERO
@@ -444,6 +464,7 @@ func pogoing():
     return not top and strike>=0 and aim==Vector2.DOWN
 
 func rebound(point):
+    recoil=Vector2.ZERO
     speed.y=-REBOUND
     jump_time=-1
     jumped=1  # Refresh exactly one Duskwing air jump.
@@ -455,7 +476,7 @@ func rebound(point):
     impact_time=.12
     shake=.04
     burst(point,"92ffe6",12)
-    sound.emit("guard")
+    sound.emit("bounce")
 
 func down_cut(dt):
     strike+=dt*21
@@ -503,6 +524,7 @@ func swing(dt):
     if not Actions.in_window(anim,int(strike),"hit"): return
     var power=weapon_power()
     if (weapon==3 or form==3) and not "cast" in struck:
+        sound.emit("magic")
         struck.append("cast")
         bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power})
     for f in active:
@@ -513,25 +535,61 @@ func swing(dt):
             struck.append(f)
             if f.boss and f.state=="windup" and f.pattern=="Fault" and 1 not in forms:
                 expose(f)
-            hit(f,power,attack_type())
+            hit(f,power,attack_type(),aim,true)
 
-func damage(n,kind):
-    if invincible>0 or guard>0 or mode!="play": return
+func impact(point,direction,color):
+    sparks.append({point=point,dir=direction,age=0.0,color=Color(color)})
+
+func push_direction(incoming):
+    if not top: incoming.y=0
+    return incoming.normalized() if incoming.length_squared()>0 else -face
+
+func damage(n,kind,incoming=Vector2.ZERO):
+    if invincible>0 or mode!="play": return
+    var push=push_direction(incoming)
+    var point=pos-Vector2(0,10)-push*7
+    if guard>0:
+        impact(point,-push,"8affe3")
+        sound.emit("block")
+        return
     var taken=Combat.damage(n,kind,form)
     hp=maxi(0,hp-(ceili(taken*.5) if form==2 else taken))
     invincible=.76
     hurt=.22
     shake=.12
+    hit_pause=3.0/60
+    impact(point,push,"ff715b")
+    burst(point,"ff765d",12)
+    if hp==0:
+        mode="lost"
+        sound.emit("loss")
+        return
     sound.emit("hurt")
-    burst(pos,"ff765d",12)
-    if hp==0: mode="lost"
+    if incoming!=Vector2.ZERO:
+        recoil=push*(108 if form==2 else 222)
+        dive=0
+        if not top:
+            speed.x=0
+            if ground:
+                speed.y=-86 if form==2 else -130
+                ground=false
+                jump_time=-1
 
-func hit(f,power,kind):
+func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
     if f.hp<=0: return
-    if f.boss and f.stun<=0:
+    var shield=f.boss and f.stun<=0
+    if incoming!=Vector2.ZERO:
+        var push=push_direction(incoming)
+        var point=f.pos-Vector2(0,11*f.scale)-push*7*f.scale
+        impact(point,-push if shield else push,"d7a6ff" if shield else "ffba58")
+        if melee:
+            hit_pause=maxf(hit_pause,2.0/60)
+            if hurt<=0: recoil=-push*(99 if shield else 64)
+        if not shield: f.recoil=push*(32 if f.boss else 170/f.scale)
+    if shield:
         f.feedback="Shield"
         f.feedback_time=.36
-        sound.emit("guard")
+        sound.emit("block")
         return
     var dealt=Combat.damage(power,kind,f.kind)
     var before=f.hp
@@ -549,10 +607,11 @@ func hit(f,power,kind):
     f.feedback=("Resist " if dealt<power else "Weak " if dealt>power else "")+str(before-f.hp)
     f.feedback_time=.45
     f.flash=.12
-    shake=.055
+    shake=maxf(shake,.055)
     burst(f.pos-Vector2(0,12),"ffca71",8)
-    sound.emit("hit")
+    sound.emit("smack" if dealt==power else "weak" if dealt>power else "resist")
     if f.hp>0: return
+    sound.emit("absorb")
     if room_clear():
         bolts.clear()
         if checkpoint==cave.vault:
@@ -589,6 +648,7 @@ func start_tell(f):
         f.turn+=1
     f.pattern=f.combo.pop_front()
     f.wind=Combat.windup(f,depth)
+    creature.emit(KINDS[f.kind],f.scale)
     f.state="windup"
     f.clock=0
     f.contacts.clear()
@@ -604,12 +664,13 @@ func expose(f):
     f.feedback=""
     bolts.clear()
     burst(f.pos-Vector2(0,18),"75ffe8",26)
-    sound.emit("bell")
+    sound.emit("shatter")
     tell("Shield broken")
 
 func release(f):
     f.state="strike"
     f.clock=0
+    sound.emit(f.pattern.to_lower())
     if f.pattern in Combat.TRIAL:
         if f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
             expose(f)
@@ -619,16 +680,14 @@ func release(f):
             # These tests cannot be bypassed by ordinary invincibility.
             invincible=0
             guard=0
-            damage(3,f.kind)
+            damage(3,f.kind,pos-f.pos)
     elif f.pattern in ["Bolt","Fan"]:
         var aim=f.aim
         for angle in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
             bolts.append({pos=f.pos,vel=aim.rotated(angle)*(102+depth*13),
                 ttl=2.4,owner=f,kind=f.kind,power=2})
-        sound.emit("cast")
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
-        sound.emit("hit")
 
 func monster(f,dt):
     f.flash=maxf(0,f.flash-dt)
@@ -657,12 +716,12 @@ func monster(f,dt):
             var radius=62 if f.pattern=="Slam" else 14+10*f.scale
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
-                damage(2,f.kind)
+                damage(2,f.kind,f.aim if f.pattern=="Rush" else delta)
             for i in range(active.size()):
                 var other=active[i]
                 if other!=f and other.hp>0 and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
                     f.contacts.append(i)
-                    hit(other,2,f.kind)
+                    hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
             f.state="idle"
             f.cool=.16 if f.combo else .74-depth*.09
@@ -676,6 +735,8 @@ func monster(f,dt):
             start_tell(f)
         elif target.length()>32 and not f.boss:
             velocity=f.aim*([0,52,33,26][f.kind]+depth*4)
+    velocity+=f.recoil
+    f.recoil*=exp(-12*dt)
     if top:
         f.pos=cave.slide(checkpoint,f.pos,velocity*dt)
         var room=cave.rooms[checkpoint]
@@ -698,14 +759,14 @@ func effects(dt):
             bolts.erase(b)
             continue
         if b.owner!=null and pos.distance_to(b.pos)<14:
-            damage(b.power,b.kind)
+            damage(b.power,b.kind,b.vel)
             bolts.erase(b)
             if mode=="lost": return
             continue
         for f in active:
             if f.hp>0 and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
                 bolts.erase(b)
-                hit(f,b.power,b.kind)
+                hit(f,b.power,b.kind,b.vel)
                 break
     for p in particles.duplicate():
         p.pos+=p.vel*dt

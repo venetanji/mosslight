@@ -150,7 +150,7 @@ func add_foe(room,kind,depth,extra=false):
     if top and not boss: home.y+=26 if extra else -12
     foes.append({kind=kind,skin=(depth-1 if boss else roll(0,2)),
         room=room,scale=1.8 if boss else [.8,1.0,1.2][size_index],
-        boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,
+        boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,
         clock=0.0,cool=.42 if extra else .0,state="idle",aim=Vector2.LEFT,
         phase=0.0,pattern="",combo=[],wind=0.0,stun=0.0,turn=0,
         feedback="",feedback_time=0.0,contacts=[]})

@@ -12,11 +12,14 @@ const INK="080e21"
 var art={}
 var buttons=JSON.parse_string(FileAccess.get_file_as_string("res://game/buttons.json"))
 var cast=[]
-var sounds={}
+const REVEAL_TIME=.26
+const LOSS_TIME=1.2
+var opening=0.0
+var loss_time=0.0
+var score=preload("res://game/score.gd").new()
 var game
 var cam=Vector2.ZERO
 var origin=Vector2.ZERO
-var muted=false
 var pad_check=false
 # Tests can leave this empty to avoid reading or changing player preferences.
 var intro_file="user://basics-v1"
@@ -37,12 +40,7 @@ func _ready():
     for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
-    for cue in ["jump","slash","guard","hit","hurt","bell","feather","cast"]:
-        var player=AudioStreamPlayer.new()
-        player.stream=load("res://sound/"+cue+".wav")
-        player.volume_db=-12
-        add_child(player)
-        sounds[cue]=player
+    score.attach(self)
     fx.attach(self)
     Input.joy_connection_changed.connect(controller_changed)
     var ids=Input.get_connected_joypads()
@@ -64,8 +62,13 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
+    opening=0
+    loss_time=0
+    score.silence()
     game=Run.new(cast,number,top)
     game.sound.connect(play_cue)
+    game.room_entered.connect(arrive)
+    game.creature.connect(score.voice)
     if intro: begin_intro()
     cam=target_camera()
     queue_redraw()
@@ -107,8 +110,17 @@ func update_intro(dt):
 func can_teach():
     return game.depth==1 and game.checkpoint==0 and not game.room_clear() and game.pos.x<=350
 
+func arrive():
+    cam=target_camera()
+    opening=REVEAL_TIME
+    loss_time=0
+    score.cue("door")
+
 func play_cue(cue):
-    if not muted: sounds[cue].play()
+    if cue=="loss":
+        loss_time=0
+        opening=0
+    score.cue(cue)
 
 func controller_changed(id,connected):
     if connected and pad.device<0:
@@ -148,14 +160,13 @@ func command(k):
         if intro: finish_intro()
         else: begin_intro()
         game.mode="play"
-    elif k==KEY_M: muted=not muted
+    elif k==KEY_M:
+        score.muted=not score.muted
+        if score.muted: score.silence()
     elif k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
     elif k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
     else:
-        var prev=game.cave
-        var room=game.checkpoint
         game.action(k)
-        if prev!=game.cave or room!=game.checkpoint: cam=target_camera()
     queue_redraw()
 
 func axis(a,b):
@@ -184,7 +195,12 @@ func target_camera():
     return Vector2(x,minf(0,game.pos.y-(90 if game.checkpoint==Cavern.BOSS else 119)))
 
 func advance(move,attack,dt,jump_held=false):
+    score.update(game,dt)
+    if game.mode=="lost" and loss_time<LOSS_TIME:
+        loss_time=minf(LOSS_TIME,loss_time+dt)
+        queue_redraw()
     if game.mode!="play": return
+    opening=maxf(0,opening-dt)
     game.step(move,attack,dt,jump_held)
     if intro: update_intro(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
@@ -530,7 +546,8 @@ func hero():
 func world():
     var g=game
     origin=cam.round()
-    if g.shake>0: origin+=Vector2(randi_range(-1,1),randi_range(-1,1))
+    if g.mode=="play" and g.shake>0:
+        origin+=(Vector2(sin(g.shake*141),cos(g.shake*92))*minf(2,g.shake*22)).round()
     fx.update(g,origin)
     if g.top: overhead()
     else: side_view()
@@ -543,7 +560,8 @@ func world():
     if g.top: layers.sort_custom(func(a,b):return a[1].y<b[1].y)
     layers.append([6,g.pos])
     for it in layers:
-        if it[0]==6: hero()
+        if it[0]==6:
+            if g.mode!="lost": hero()
         elif it[0]==5: monster(it[2])
         else: prop(it[0],it[1]-origin)
     fx.obstacle(self,g,origin)
@@ -566,7 +584,9 @@ func world():
         var y=fposmod(j*133-g.elapsed*(6+j%9)-origin.y*.8,240)
         box(x,y,1,1,"fdea8a" if j%3 else "94fee9")
         if j%5==1: glow(Vector2(x,y),8,"ffd57165")
-    if g.hurt>0: box(0,0,400,240,"ff474529")
+    if g.mode=="play":
+        fx.contacts(self,g,origin)
+        if g.hurt>0: box(0,0,400,240,Color(1,.18,.12,g.hurt*.6))
 
 func boss_button(boss):
     var g=game
@@ -714,14 +734,14 @@ func menu():
         elif can_teach():
             label_at(200,170,"{view} "+("Skip basics" if intro else "Replay basics"),GOLD,1,true)
         else:
-            label_at(200,170,"{mute} Sound "+("off" if muted else "on"),DIM,1,true)
+            label_at(200,170,"{mute} Sound "+("off" if score.muted else "on"),DIM,1,true)
         box(38,182,324,1,"334964")
         label_at(200,190,"{restart} Restart    {new} New cave",DIM,1,true)
         label_at(200,208,"{pause} Resume",AQUA,1,true)
         if pad.layout()=="keyboard" or pad.preference!="auto":
             label_at(40,208,"{F2} Icons",DIM)
         if can_teach() or (g.checkpoint==Cavern.BOSS and not g.cleared):
-            label_at(275,208,"{mute} Sound "+("off" if muted else "on"),DIM)
+            label_at(275,208,"{mute} Sound "+("off" if score.muted else "on"),DIM)
     else:
         panel(42,26,316,188)
         var won=g.mode=="won"
@@ -735,5 +755,10 @@ func menu():
 
 func _draw():
     world()
-    if game.mode=="play": hud()
+    var center=(game.pos-origin).round()
+    if game.mode=="play":
+        hud()
+        if opening>0: fx.reveal(self,center-Vector2(0,10),1-opening/REVEAL_TIME)
+    elif game.mode=="lost" and loss_time<LOSS_TIME:
+        fx.dissolve(self,game,center,loss_time)
     else: menu()

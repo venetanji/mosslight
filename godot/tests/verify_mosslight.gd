@@ -44,7 +44,8 @@ func run():
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
     await controller(h)
-    for player in h.sounds.values(): player.stop()
+    h.set_physics_process(false)
+    h.score.silence()
     OS.delay_msec(150)
     h.queue_free()
     await process_frame

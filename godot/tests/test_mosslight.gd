@@ -159,8 +159,13 @@ func boss_fight(prefix):
                 if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0: press(KEY_K)
                 if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
             elif not g.top and g.form!=2:
-                if delta.length()<63: dir=Vector2(-signf(delta.x),0)
-                if left<.26 and g.ground: press(KEY_SPACE)
+                if f.pattern in ["Bolt","Fan"]:
+                    # Run behind the locked shot and jump over its spawn.
+                    dir=Vector2(-signf(f.aim.x),0)
+                    if left<.22 and g.ground: press(KEY_SPACE)
+                else:
+                    if delta.length()<63: dir=Vector2(-signf(delta.x),0)
+                    if left<.26 and g.ground: press(KEY_SPACE)
             elif left<.11 and g.ground and g.dash_window<=0:
                 if g.form==2 and g.ability_cd<=0: press(KEY_K)
                 elif g.recharge==0: press(KEY_SPACE)
@@ -446,7 +451,7 @@ func run():
     root.add_child(scene)
     scene.set_physics_process(false)
     scene.pad.select(-1)
-    scene.muted=true  # Route playback advances many seconds per rendered frame.
+    scene.score.muted=true  # Route playback advances many seconds per rendered frame.
     await physics_frame
     DirAccess.make_dir_recursive_absolute(out+"movie")
     geometry()
@@ -463,7 +468,7 @@ func run():
         quit(1)
         return
     print("PASS Mosslight routes, both boss phases, retries, resistances, cooldowns, fusion and 192 paired layouts. Frames ",frames)
-    for player in scene.sounds.values(): player.stop()
+    scene.score.silence()
     scene.queue_free()
     await process_frame
     await process_frame

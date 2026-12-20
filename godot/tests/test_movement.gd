@@ -143,7 +143,7 @@ func run():
     root.add_child(scene)
     scene.set_physics_process(false)
     scene.pad.select(-1)
-    scene.muted=true
+    scene.score.muted=true
     capture=DisplayServer.get_name()!="headless"
     if capture:
         root.size=Vector2i(400,240)

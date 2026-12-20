@@ -13,6 +13,7 @@ run_test() {
     grep -Fq "$result" "$log"
 }
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
+run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path godot --script res://tests/test_mosslight.gd
 run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
     godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_mosslight.gd
