@@ -43,6 +43,8 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
+Starting at level 3, a gold lightning bolt marks faster enemies. Watch for two coral bolts from level 9. [Compare weapons in the forge](docs/guide.md#compare-weapons) to find the right reach, attack speed and damage type for the next fight.
+
 Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, you can retry immediately.
 
 Each of the three floors and three guardians has its own theme. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.

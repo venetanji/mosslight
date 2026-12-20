@@ -89,7 +89,7 @@ func attacking():
     return held.get(JOY_BUTTON_X,false)
 
 func scroll(delta):
-    choice=1+posmod(choice-1+delta,3)
+    choice=posmod(choice+delta,4)
 
 func handle(event,mode):
     if event.device!=device:
@@ -138,7 +138,7 @@ func handle(event,mode):
         match b:
             JOY_BUTTON_DPAD_UP: scroll(-1)
             JOY_BUTTON_DPAD_DOWN: scroll(1)
-            JOY_BUTTON_A: return KEY_1+choice-1
+            JOY_BUTTON_A: return KEY_Q if choice==0 else KEY_1+choice-1
             JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_RIGHT_STICK: return KEY_X
         return 0
     if mode=="pause" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6

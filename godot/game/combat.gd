@@ -39,12 +39,24 @@ static func sequence(f,depth,rng):
     if f.boss: moves.append(TRIAL[f.kind])
     return moves
 
+# Rotate the first promotion through the pack without consuming combat RNG.
+# A room keeps the same mix when revisited or projected into the other view.
+static func rank_for(f,level,seed_number):
+    if f.boss or level<3: return 0
+    var order=posmod(f.slot+seed_number+f.room*7,f.count)
+    if level>=9 and order<1+floori((level-9)/6.0): return 2
+    return 1 if order<1+floori((level-3)/3.0) else 0
+
+static func recovery(f,depth):
+    var gap=.16 if f.combo else .74-depth*.09
+    return gap*[1.0,.82,.65][f.rank]
+
 static func windup(f,depth):
     if f.pattern in TRIAL:
         return (1.65 if f.turn==1 else 1.24) if f.pattern=="Fault" else (1.4 if f.turn==1 else 1.05)
     var duration=.82 if f.pattern=="Slam" else .66
     if f.boss and f.hp*2<=f.max_hp: duration-=.08
-    return duration-.055*(depth-1)
+    return maxf(.42,(duration-.055*(depth-1))*[1.0,.88,.76][f.rank])
 
 static func lesson(depth,top):
     match depth:

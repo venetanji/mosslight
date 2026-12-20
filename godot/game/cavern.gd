@@ -299,7 +299,7 @@ func add_foe(room,kind,depth,slot,count,variant):
     var size_index=roll(0,2)
     var hp=([0,22,32,42][depth] if boss else 3+depth+size_index)
     var home=Vector2(268,128 if top else FLOOR_Y)
-    foes.append({kind=kind,slot=slot,count=count,variant=variant,
+    foes.append({kind=kind,slot=slot,count=count,variant=variant,rank=0,
         sprite=kind+3 if variant else kind,skin=(depth-1 if boss else roll(0,2)),
         room=room,scale=1.8 if boss else [.8,1.0,1.2][size_index],
         boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,

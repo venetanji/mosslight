@@ -756,6 +756,53 @@ func checks():
     press(KEY_R)
     assert(scene.game.world_seed==4826 and scene.game.hp==6)
 
+func rank_checks():
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        var room=g.cave.path[1]
+        g.level=9
+        g.enter_room(room)
+        var ranks=[]
+        for f in g.active: ranks.append(f.rank)
+        assert(ranks.count(2)==1 and ranks.count(1)==2)
+        g.level=30
+        g.pos=g.cave.shrines[room][0]
+        g.shift_at(0)
+        assert(g.top!=top)
+        for f in g.active: assert(f.rank==ranks[f.slot])
+        g.enter_room(0)
+        g.enter_room(room)
+        for f in g.active: assert(f.rank==ranks[f.slot])
+        g.enter_room(Cavern.BOSS)
+        assert(g.active[0].rank==0)
+    for expected in [[1,3,0],[3,2,0],[6,1,0],[9,0,1],[15,0,2],[21,0,3]]:
+        scene.start(4826,false)
+        g=scene.game
+        g.level=expected[0]
+        g.enter_room(g.cave.path[1])
+        var ranks=[]
+        for f in g.active: ranks.append(f.rank)
+        assert(ranks.count(0)==expected[1])
+        assert(ranks.count(2)==expected[2])
+    var foe=g.active[0]
+    for pattern in ["Rush","Bolt","Slam","Fan"]:
+        foe.pattern=pattern
+        var previous=INF
+        var gap=INF
+        for rank in range(3):
+            foe.rank=rank
+            var wind=g.Combat.windup(foe,3)
+            assert(wind>=.42 and wind<previous)
+            previous=wind
+            foe.state="strike"
+            foe.clock=.38
+            g.awake=true
+            g.monster(foe,1.0/60)
+            assert(foe.cool<gap and foe.cool>0)
+            gap=foe.cool
+    print("PASS level-based enemy ranks, faster tells and recovery, persistent packs and unchanged bosses")
+
 func combat_rules():
     for kind in [1,2,3]:
         assert(g.Combat.damage(4,g.Combat.RESISTS[kind],kind)==2)
@@ -774,6 +821,13 @@ func combat_rules():
     g.bolts.append({pos=b.pos,vel=Vector2.ZERO,owner=a,kind=a.kind,power=4,ttl=1.0})
     await step()
     assert(b.hp==b.max_hp-expected and a.hp==a.max_hp)
+    # Previewing a row must use the same damage and projectile rules as a swing.
+    for i in range(4):
+        assert(g.weapon_power(i)==[2,2,4,2][i])
+        assert(g.fires_shot(i)==(i==3))
+    g.form=3
+    assert(g.attack_type(0)==3 and g.fires_shot(1))
+    g.form=0
     # Equip changes, the forge and a shrine shift must not give a free second attack.
     g.bag=[0,1,1,1]
     press(KEY_X)
@@ -781,7 +835,10 @@ func combat_rules():
     await step(Vector2.ZERO,true)
     var original=g.cooldown
     assert(original>1)
+    var remaining=g.bag.duplicate()
+    press(KEY_X)
     press(KEY_Q)
+    assert(g.mode=="play" and g.weapon==0 and g.bag==remaining and g.cooldown==original)
     press(KEY_X)
     press(KEY_2)
     g.pos=g.cave.shrines[duo][0]
@@ -945,6 +1002,7 @@ func run():
     await passage_checks()
     await tutorial_checks()
     await checks()
+    rank_checks()
     await combat_rules()
     movie="movie" in OS.get_cmdline_user_args()
     for arg in OS.get_cmdline_user_args():

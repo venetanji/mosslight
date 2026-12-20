@@ -89,6 +89,7 @@ var invincible=0.0
 var hurt=0.0
 var checkpoint=0
 var notice=""
+var notice_part=0
 var timeout=0.0
 var particles=[]
 var bolts=[]
@@ -222,7 +223,9 @@ func enter_room(room):
     poison=0
     shift_cd=0
     for f in cave.foes:
-        if f.room==room: active.append(f)
+        if f.room!=room: continue
+        if room not in visited: f.rank=Combat.rank_for(f,level,world_seed)
+        active.append(f)
     if room not in visited: visited.append(room)
     pos=cave.spawn(room)
     if room!=previous and previous in cave.doors[room]:
@@ -352,7 +355,8 @@ func use_door():
             load_floor()
             sound.emit("bell")
 
-func tell(msg,duration=1.15):
+func tell(msg,duration=1.15,part=0):
+    notice_part=part
     notice=msg
     timeout=duration
 
@@ -362,7 +366,8 @@ func action(key):
             mode="pause" if mode=="play" else "play"
         return
     if mode=="forge":
-        if key in [KEY_1,KEY_2,KEY_3]: fuse(key-KEY_1+1)
+        if key==KEY_Q: fuse(0)
+        elif key in [KEY_1,KEY_2,KEY_3]: fuse(key-KEY_1+1)
         if key==KEY_X: mode="play"
         return
     if mode=="lost" and checkpoint==Cavern.BOSS and key==KEY_ENTER:
@@ -720,7 +725,7 @@ func check_ridge():
         hp=mini(max_hp,hp+1)
         burst(pos,"ffd286",18)
         sound.emit("feather")
-        tell("+1 Wing")
+        tell("+1",1.15,1)
     if pos.y==route.roost.position.y and absf(pos.x-route.roost.get_center().x)<34 and checkpoint not in wing_loot:
         wing_loot[checkpoint]=true
         hp=max_hp
@@ -862,15 +867,18 @@ func down_cut(dt):
             hit(f,weapon_power(),attack_type())
         return
 
-func attack_type():
-    return weapon if weapon else form
+func attack_type(index=weapon):
+    return index if index else form
 
 func level_bonus():
     return mini(3,floori((level-1)/3.0))
 
-func weapon_power():
-    var power=WEAPONS[weapon].power+level_bonus()
-    return maxi(2,power-1) if weapon else power
+func weapon_power(index=weapon):
+    var power=WEAPONS[index].power+level_bonus()
+    return maxi(2,power-1) if index else power
+
+func fires_shot(index=weapon):
+    return index==3 or form==3
 
 func swing(dt):
     if pogoing():
@@ -884,7 +892,7 @@ func swing(dt):
         return
     if not Actions.in_window(anim,int(strike),"hit"): return
     var power=weapon_power()
-    if (weapon==3 or form==3) and not "cast" in struck:
+    if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
         bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power})
@@ -1006,7 +1014,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
         bag[f.kind]+=1
         drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
         if timeout<=0 or not notice.begins_with("Level"):
-            tell("+1 "+PARTS[f.kind])
+            tell("+1",1.15,f.kind)
     if checkpoint==cave.vault and room_clear():
         tell("+1 max HP")
 
@@ -1098,7 +1106,7 @@ func monster(f,dt):
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
             f.state="idle"
-            f.cool=.16 if f.combo else .74-depth*.09
+            f.cool=Combat.recovery(f,depth)
             f.clock=0
     else:
         var target=delta

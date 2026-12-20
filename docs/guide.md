@@ -39,8 +39,8 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Duskwing dive | R2 + □ | RT + X | Shift + J or K |
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Open fusion | L2 | LT | X |
-| Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
-| Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
+| Select a weapon | Up or down | Up or down | Q for the whip, 1 / 2 / 3 for recipes |
+| Confirm / close fusion | ✕ / ○ | A / B | Weapon key / X or Esc |
 | Shift at a violet shrine | △ | Y | Enter |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
@@ -138,6 +138,17 @@ Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush 
 
 Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
+At level 3, one enemy in each new room gets a gold lightning bolt. More join every three levels. At level 9, one of the faster enemies gets two coral bolts. Another gets promoted every six levels. A room keeps its ranks through a level-up, a return visit or a shrine shift. Guardians keep their original timing.
+
+![Ordinary, one-bolt and two-bolt enemies](../preview/tempo.png)
+
+| Mark | Shorter warning | Shorter rest between attacks |
+| --- | ---: | ---: |
+| One gold bolt | 12% | 18% |
+| Two coral bolts | Up to 24% | 35% |
+
+Even the fastest warning lasts at least 420 ms. A bolt flashes white while an enemy prepares to strike.
+
 A mint up chevron beside a damage number means you hit a weakness. A coral down chevron means the target resisted the hit. Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
 | Family | Attack type | Resists | Weak against |
@@ -146,14 +157,20 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 | Beetle / Crystal crab / Ironhorn | Horn | Wing | Spore |
 | Mushroom / Thorn bud / Morel | Spore | Horn | Wing |
 
-The slime absorbs a part from every ordinary foe it defeats. Each recipe consumes one of each listed part to unlock a permanent weapon for this run. Switching weapons does not cancel recovery. Each fused weapon loses one point of damage before resistances, to a minimum of two. The starting whip keeps its base damage.
+## Compare weapons
 
-| Weapon | Parts | Seconds between swings | Effect |
-| --- | --- | ---: | --- |
-| Gel whip | Starting weapon | 0.78 | Neutral as a slime. Takes the current form's attack type when transformed. |
-| Wingblade | Wing + horn | 0.58 | Fast Wing cuts |
-| Briar pike | Horn + spore | 1.14 | Long Horn thrust |
-| Star wand | Wing + spore | 1.02 | Spore melee hit and projectile |
+Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. Combine one of each pictured part to keep that weapon for the run. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
+
+![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
+
+**Hit** shows power at your current level before matchups. The mint and coral arrows compare each weapon with the nearest enemy. More blue bars mean longer melee reach. More gold bars mean faster attacks. A pink arrow means each swing also fires a projectile. Morel adds this effect to every weapon.
+
+| Weapon | Parts | Level 1 hit | Recovery | Attack type |
+| --- | --- | ---: | ---: | --- |
+| Gel whip | Starting weapon | 2 | 780 ms | Current form |
+| Wingblade | Wing + horn | 2 | 580 ms | Wing |
+| Briar pike | Horn + spore | 4 | 1140 ms | Horn |
+| Star wand | Wing + spore | 2 | 1020 ms | Spore |
 
 Every regular defeat grants one XP. Three XP raise the level, restore up to two hearts and increase maximum health up to ten hearts plus vault rewards. Damage increases every three levels up to a bonus of three. Floating hearts restore two HP.
 

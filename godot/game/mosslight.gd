@@ -75,7 +75,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall"]:
+    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -1091,6 +1091,13 @@ func monster(f):
         for other in game.active:
             if other.hp>0 and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
         if near: icon(6,q-Vector2(4,24))
+    if f.rank:
+        var rank_color=GOLD if f.rank==1 else "ff8066"
+        for j in range(f.rank):
+            var left=q.x-22-j*6
+            var y=q.y-6
+            mark("speed",left,y+1,INK)
+            mark("speed",left,y,IVORY if wind else rank_color)
     if f.boss: shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
@@ -1351,6 +1358,11 @@ func hud():
     for i in range(3):
         var step=floori(width/3.0)
         box(11+i*step,19,step-2,2,AQUA if i<g.xp else "344362")
+    if g.gear.size()>1:
+        var center=width+31
+        box(center-17,7,35,16,"071024da")
+        weapon_art(g.weapon,center,15,29)
+        width+=37
     if score.muted:
         var x=width+19
         box(x-5,8,19,14,"071024cd")
@@ -1360,7 +1372,10 @@ func hud():
             box(x+6+i,12+i,1,1,"ff8767")
             box(x+6+i,16-i,1,1,"ff8767")
     if g.timeout>0:
-        label_at(11,26,g.notice,GOLD)
+        if g.notice_part:
+            part_icon(g.notice_part,11,26)
+            label_at(23,26,"+1",GOLD)
+        else: label_at(11,26,g.notice,GOLD)
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         var boss=g.cave.foes.back()
         label_at(VIEW.x/2,8,Run.BOSSES[boss.kind],AQUA if boss.stun>0 else IVORY,1,true)
@@ -1401,35 +1416,123 @@ func nearest_foe():
         if f.hp>0 and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
     return foe
 
+# Eight-pixel marks share the part icons' grid and the lettering's baseline.
+const MARKS={
+    "hit":[3,7,14,92,120,48,88,128],
+    "reach":[0,0,36,66,255,66,36,0],
+    "speed":[14,28,56,126,28,24,48,32],
+    "check":[0,1,3,134,204,120,48,0],
+    "lock":[60,102,66,255,231,231,255,126],
+    "up":[0,24,60,102,195,129,0,0],
+    "down":[0,0,129,195,102,60,24,0],
+    "gel":[8,24,60,126,254,190,126,60],
+    "shot":[4,6,3,255,3,6,4,0]
+}
+
+func mark(id,x,y,col):
+    var rows=MARKS[id]
+    for row in range(8):
+        var bits=rows[row]
+        for bit in range(8):
+            if bits&(128>>bit): box(x+bit,y+row,1,1,col)
+
+func part_icon(kind,x,y):
+    if kind: icon(kind+1,Vector2(x,y))
+    else: mark("gel",x,y,AQUA)
+
+func weapon_art(i,x,y,width):
+    var length=[37,47,69,35][i]
+    var h=mini(16,roundi(16.0*width/length))
+    var w=mini(length,width)
+    draw_texture_rect_region(art.weapons,Rect2(roundf(x-w*.5),y-floori(h*.5),w,h),Rect2(0,16*i,length,16))
+
+func rating(x,y,value,tint):
+    for n in range(5):
+        box(x+n*6,y,4,7,tint if n<value else "2a3956")
+
+func weapon_stats(i,x,y):
+    var w=Run.WEAPONS[i]
+    var kind=game.attack_type(i)
+    part_icon(kind,x,y)
+    label_at(x+35,y,str(game.weapon_power(i)),IVORY,1,true)
+    # Rate melee reach and swing frequency separately from the ranged shot.
+    var reach=inverse_lerp(Run.WEAPONS[3].reach,Run.WEAPONS[2].reach,w.reach)
+    rating(x+58,y,clampi(1+ceili(4*reach),1,5),"8acfff")
+    var speed=inverse_lerp(Run.WEAPONS[2].cooldown,Run.WEAPONS[1].cooldown,w.cooldown)
+    rating(x+104,y,clampi(roundi(1+4*speed),1,5),GOLD)
+    if game.fires_shot(i): mark("shot",x+136,y,"ffabed")
+
+func equipment():
+    var g=game
+    panel(8,24,384,202)
+    label_at(200,41,"Forge",AQUA,2,true)
+    label_at(23,42,"LV "+str(g.level),GOLD)
+    for i in range(1,4):
+        var x=273+(i-1)*37
+        part_icon(i,x,42)
+        label_at(x+12,42,str(g.bag[i]),IVORY if g.bag[i]>0 else DIM)
+    box(21,58,358,1,"334964")
+    for title in [[125,"Weapon"],[180,"Type"],[211,"Hit"],[249,"Reach"],[295,"Speed"],[355,"Parts"]]:
+        label_at(title[0],65,title[1],DIM,1,true)
+    var foe=nearest_foe()
+    for i in range(4):
+        var y=86+30*i
+        var w=Run.WEAPONS[i]
+        var have=i in g.gear
+        var ready=have or g.can_fuse(i)
+        var selected=pad.layout()!="keyboard" and pad.choice==i
+        box(18,y-9,364,26,"203954" if selected else "101e35" if i%2==0 else "0c172d")
+        if selected:
+            box(18,y-9,2,26,AQUA)
+            label_at(26,y,">",AQUA)
+        elif pad.layout()=="keyboard":
+            label_at(24,y,"{weapon}" if i==0 else "{"+str(i)+"}")
+        weapon_art(i,68,y+4,48)
+        label_at(100,y,w.name,w.color if ready else DIM)
+        weapon_stats(i,176,y)
+        if foe:
+            var kind=g.attack_type(i)
+            if kind==Combat.WEAK[foe.kind]: mark("up",220,y,AQUA)
+            if kind==Combat.RESISTS[foe.kind]: mark("down",220,y,"ff997b")
+        if have:
+            if g.weapon==i: mark("check",350,y,AQUA)
+            else: icon(6,Vector2(350,y))
+        else:
+            for j in range(2):
+                var part=w.parts[j]
+                var x=334+19*j
+                part_icon(part,x,y)
+                if g.bag[part]==0: box(x,y+10,8,1,"ff786e")
+            label_at(345,y,"+",AQUA if ready else DIM)
+            if not ready: mark("lock",367,y,"ff8976")
+    box(21,195,358,1,"334964")
+    var choose="{weapon} {1} {2} {3}" if pad.layout()=="keyboard" else "{scroll}    {confirm}"
+    label_at(200,206,choose+" Fuse / Equip      {back} Back",AQUA,1,true)
+
+func equipped_line():
+    var g=game
+    var i=g.weapon
+    weapon_art(i,72,146,43)
+    label_at(101,142,Run.WEAPONS[i].name,Run.WEAPONS[i].color)
+    weapon_stats(i,174,142)
+    mark("hit",194,142,IVORY)
+    mark("reach",220,142,"8acfff")
+    mark("speed",267,142,GOLD)
+    var foe=nearest_foe()
+    if foe:
+        icon(6,Vector2(118,156))
+        label_at(132,156,Run.BOSSES[foe.kind] if foe.boss else Run.KINDS[foe.sprite],DIM)
+        mark("up",224,156,AQUA)
+        part_icon(Combat.WEAK[foe.kind],236,156)
+        mark("down",258,156,"ff997b")
+        part_icon(Combat.RESISTS[foe.kind],270,156)
+
 func menu():
     var g=game
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
     draw_set_transform((VIEW-Vector2(400,240))*.5)
     if g.mode=="forge":
-        panel(42,26,316,188)
-        label_at(200,42,"Assimilate",AQUA,2,true)
-        for i in range(1,4):
-            var part=Run.PARTS[i]+" "+str(g.bag[i])
-            icon(i+1,Vector2(78+(i-1)*92,70))
-            label_at(91+(i-1)*92,70,part)
-            var y=93+29*(i-1)
-            var w=Run.WEAPONS[i]
-            var have=i in g.gear
-            var tint=GOLD if have or g.can_fuse(i) else DIM
-            if pad.layout()=="keyboard":
-                label_at(60,y+5,"{"+str(i)+"}")
-            elif pad.choice==i:
-                box(54,y-4,292,25,"20354f")
-                box(54,y-4,2,25,AQUA)
-                label_at(63,y+5,">",AQUA)
-                if have or g.can_fuse(i): tint=AQUA
-            label_at(83,y,w.name,tint)
-            label_at(171,y,Run.PARTS[w.parts[0]]+" + "+Run.PARTS[w.parts[1]],IVORY)
-            label_at(295,y,"Equip" if have else "Fuse" if g.can_fuse(i) else "Need",tint)
-            label_at(83,y+11,["","Wing / Fast cuts","Horn / Long reach","Spore / Magic shot"][i],DIM)
-            label_at(296,y+11,"%.2fS"%w.cooldown,DIM)
-        var choose="{1} {2} {3} Choose" if pad.layout()=="keyboard" else "{scroll} Select    {confirm} Choose"
-        label_at(200,191,choose+"    {back} Back",AQUA,1,true)
+        equipment()
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
@@ -1445,11 +1548,7 @@ func menu():
                 label_at(40+column*82,66+row*18,rows[row][column],IVORY)
         box(38,118,324,1,"334964")
         label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],AQUA,1,true)
-        label_at(200,142,Run.WEAPONS[g.weapon].name+" / "+Combat.TYPES[g.attack_type()]+" / %.2fS"%Run.WEAPONS[g.weapon].cooldown,IVORY,1,true)
-        var foe=nearest_foe()
-        if foe:
-            var matchup="Resists "+Combat.TYPES[Combat.RESISTS[foe.kind]]+"   /   Weak to "+Combat.TYPES[Combat.WEAK[foe.kind]]
-            label_at(200,155,matchup,DIM,1,true)
+        equipped_line()
         if g.checkpoint==Cavern.BOSS and not g.cleared:
             label_at(200,170,g.lesson(),GOLD,1,true)
         elif can_teach():

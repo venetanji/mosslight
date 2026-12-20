@@ -55,6 +55,7 @@ func run():
     assert(g.mode=="forge")
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
+    await forge_inputs(h)
     await parry_inputs(h)
     await dive_inputs(h)
     await controller(h)
@@ -161,6 +162,24 @@ func movement(h):
         assert(g.speed.y<0 and g.hp==g.max_hp)
         g.enter_room(0)
     print("PASS live keyboard and controller jump release, downward strike and spike rebound")
+
+func forge_inputs(h):
+    h.start(4826,false)
+    h.pad.select(7)
+    var g=h.game
+    g.bag=[0,1,1,0]
+    for expected in [1,0]:
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.91)
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.0)
+        if expected==0:
+            await tap(h,JOY_BUTTON_DPAD_UP)
+            assert(h.pad.choice==0)
+            await tap(h,JOY_BUTTON_DPAD_UP)
+            assert(h.pad.choice==3)
+            await tap(h,JOY_BUTTON_DPAD_DOWN)
+        await tap(h,JOY_BUTTON_A)
+        assert(g.mode=="play" and g.weapon==expected and g.bag==[0,0,0,0])
+    print("PASS four forge rows, wraparound, ingredient costs and re-equipping the whip")
 
 func parry_inputs(h):
     for layout in ["ps","xbox"]:
