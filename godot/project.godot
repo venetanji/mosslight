@@ -8,9 +8,9 @@ boot_splash/bg_color=Color(0.025, 0.05, 0.105, 1)
 boot_splash/show_image=false
 
 [display]
-window/size/viewport_width=400
-window/size/viewport_height=240
-window/size/window_width_override=1200
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"

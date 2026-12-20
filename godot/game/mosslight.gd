@@ -3,6 +3,7 @@ extends Node2D
 const Run=preload("res://game/run.gd")
 const Combat=preload("res://game/combat.gd")
 const Cavern=preload("res://game/cavern.gd")
+const VIEW=Cavern.VIEW
 const Pack=preload("res://pack.gd")
 const IVORY="fff1c4"
 const GOLD="ffc56b"
@@ -33,11 +34,11 @@ var pad=preload("res://game/pad.gd").new()
 func _ready():
     var win=get_window()
     win.title="Mosslight"
-    win.content_scale_size=Vector2i(400,240)
+    win.content_scale_size=Vector2i(VIEW)
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks"]:
+    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks","effects","ward"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -185,14 +186,18 @@ func _physics_process(dt):
     var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping()
     advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held)
 
+# Center short rooms, keeping both arena boundaries in view.
+func camera_axis(focus,lo,hi,span):
+    if hi-lo<=span: return (lo+hi-span)*.5
+    return clampf(focus-span*.5,lo,hi-span)
+
 func target_camera():
     var room=game.cave.rooms[game.checkpoint]
     if game.top:
-        if game.checkpoint==Cavern.BOSS: return Vector2.ZERO
-        return Vector2(clampf(game.pos.x-200,room.position.x-10,room.end.x-390),
-            clampf(game.pos.y-128,room.position.y-57,room.end.y-193))
-    var x=clampf(game.pos.x-200,0,room.size.x-400)
-    return Vector2(x,minf(0,game.pos.y-(90 if game.checkpoint==Cavern.BOSS else 119)))
+        return Vector2(camera_axis(game.pos.x,room.position.x-10,room.end.x+10,VIEW.x),
+            camera_axis(game.pos.y-14,room.position.y-48,room.end.y+20,VIEW.y))
+    var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
+    return Vector2(x,minf(Cavern.FLOOR_Y-VIEW.y+80,game.pos.y-VIEW.y*.48))
 
 func advance(move,attack,dt,jump_held=false):
     score.update(game,dt)
@@ -271,7 +276,7 @@ func side_view():
     fx.middle(self,game,origin)
     for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
-        if p.x>400 or p.x+r.size.x<0: continue
+        if p.x>VIEW.x or p.x+r.size.x<0: continue
         for i in range(int(r.size.x/16)):
             var q=p+Vector2(i*16,-5)
             if r.size.y<80:
@@ -286,7 +291,7 @@ func spike_lane():
     var left=Cavern.SPIKE_X-origin.x
     var right=game.cave.spike_end-origin.x
     var base=Cavern.FLOOR_Y-origin.y
-    if left>478: return
+    if left>VIEW.x+78: return
     var secured=game.spike_reward
     var tone=AQUA if secured else "ff7858"
     # Raised teeth and the points used for hit tests share the same tip line.
@@ -318,10 +323,10 @@ func spike_lane():
 
 func overhead():
     var cells=game.cave.cells[game.checkpoint]
-    box(0,0,400,240,"090f23")
+    box(0,0,VIEW.x,VIEW.y,"090f23")
     var first=Vector2i((origin/16).floor())
-    for j in range(-2,17):
-        for i in range(-1,27):
+    for j in range(-2,ceili(VIEW.y/16)+1):
+        for i in range(-1,ceili(VIEW.x/16)+1):
             var at=first+Vector2i(i,j)
             var p=Vector2(at*16)-origin
             var style=posmod(at.x+at.y*7,4)
@@ -381,7 +386,7 @@ func doors():
 
 func minimap():
     var c=game.cave
-    var start=Vector2(355,12)
+    var start=Vector2(VIEW.x-45,12)
     var gap=Vector2(16,9)
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
@@ -413,7 +418,7 @@ func prop(id,p):
             var q=p+Vector2(sin(i*47+age)*35,-span*(.26+age*.63))
             box(q.x,q.y,2,2,Color(Color(col),sin(age*PI)))
         return
-    if p.x< -36 or p.x>436 or p.y< -4 or p.y>305: return
+    if p.x< -36 or p.x>VIEW.x+36 or p.y< -4 or p.y>VIEW.y+65: return
     draw_texture_rect_region(art.props,Rect2(p.round()-Vector2(31,60),Vector2(64,64)),Rect2(id*64,0,64,64))
     if id==2:
         var t=game.elapsed*10+p.x+origin.x
@@ -452,57 +457,60 @@ func shadow(p,r):
     draw_circle(Vector2.ZERO,r,Color("060a1c99"))
     draw_set_transform(Vector2.ZERO)
 
+# Six frames per row, shared by warning poses and their released attacks.
+func effect(row,p,frame,ratio=1.0,angle=0.0,tint=Color.WHITE):
+    draw_set_transform(p.round(),angle,Vector2.ONE*ratio)
+    draw_texture_rect_region(art.effects,Rect2(-16,-16,32,32),Rect2(32*(int(frame)%6),32*row,32,32),tint)
+    draw_set_transform(Vector2.ZERO)
+
 func monster(f):
     var p=(f.pos-origin).round()
-    if p.x< -160 or p.x>560 or p.y< -100 or p.y>400: return
+    if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
     shadow(p,13*f.scale)
     var wind=f.state=="windup"
-    var attack=f.state=="strike"
-    var move="strike" if attack or wind else "run" if f.pos.distance_to(f.home)>3 else "idle"
-    var frame=1 if wind else mini(5,int(f.clock*16)) if attack else int(f.phase)
+    var move="run" if f.pos.distance_to(f.home)>3 else "idle"
+    var frame=int(f.phase)
+    match f.state:
+        "windup":
+            move="windup"
+            frame=mini(5,int(f.clock/f.wind*6))
+        "strike":
+            move="strike"
+            frame=mini(5,2+int(f.clock*11))
+        "open":
+            move="stagger"
+            frame=int(f.clock*8)
     if f.kind==1: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
-        var tint=AQUA if f.stun>0 else "da91ff"
-        glow(center,69,tint+"6a")
-        if f.stun<=0: draw_arc(center,37,0,TAU,32,Color("d59affa0"),2)
-    if wind:
-        var tint=Color("ff8860cd")
-        var q0=p-Vector2(0,8)
-        if f.pattern=="Slam": draw_arc(p,62,0,TAU,40,tint,2)
-        elif f.pattern in ["Rush","Bolt","Fan"]:
-            for a in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
-                var d=f.aim.rotated(a)
-                var dist=77 if f.pattern=="Rush" else 144
-                for i in range(14,dist,7): draw_line(q0+d*i,q0+d*(i+3),tint,1)
-        elif f.pattern=="Pulse":
-            if game.top: draw_arc(p,15+f.clock/f.wind*54,0,TAU,32,tint,2)
-            else: box(0,Cavern.FLOOR_Y-3,400,3,"ff8d63")
-        elif f.pattern=="Bloom":
-            draw_arc(q0,78-55*f.clock/f.wind,0,TAU,32,tint,2)
-        elif f.pattern=="Fault":
-            draw_line(q0,game.pos-origin-Vector2(0,8),Color("ffbf7999"),2)
+        glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
+        if f.stun<=0:
+            effect(7,center,game.elapsed*10,2.2,0,Color("d69cffcf"))
+    if wind: fx.warning(self,game,f,p,origin)
+    if f.state=="strike" and f.pattern=="Rush":
+        for j in range(1,4):
+            effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,.8-j*.15))
     sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,f.flash>.05)
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     var q=p-Vector2(0,h)
-    if p.x<0 or p.x>400 or p.y<0 or p.y>280: return
+    if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
     if game.active.size()>1:
         var near=true
         for other in game.active:
             if other.hp>0 and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
         if near: icon(6,q-Vector2(4,24))
-    if f.boss: icon(5,q-Vector2(8,11),2)
-    elif f.hp<f.max_hp:
+    if f.boss and f.stun<=0: icon(5,q-Vector2(8,18),2)
+    elif not f.boss and f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
     if wind and f.pattern not in Combat.TRIAL:
         glow(p-Vector2(0,15),36,"fc413672")
         var y=maxf(24,q.y-(16 if f.boss else 6))
-        var x=clampf(q.x,23,377)
+        var x=clampf(q.x,23,VIEW.x-23)
         box(x-13,y,26,2,INK)
         box(x-13,y,26*f.clock/f.wind,2,"ff7959")
     if f.feedback_time>0:
-        label_at(clampf(p.x,32,368),maxf(47,p.y-21-25*(.45-f.feedback_time)),f.feedback,GOLD,1,true)
+        label_at(clampf(p.x,32,VIEW.x-32),maxf(47,p.y-21-25*(.45-f.feedback_time)),f.feedback,GOLD,1,true)
 
 func hero():
     var g=game
@@ -513,7 +521,15 @@ func hero():
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
     var frame=g.strike if attacking else g.phase if g.moving else g.elapsed*7
-    sprite(g.form,3,dir,p,"strike" if attacking else "run" if g.moving else "idle",frame,1,blink or g.hurt>.1)
+    var move="strike" if attacking else "run" if g.moving else "idle"
+    if g.guard>0:
+        move="guard"
+        frame=clampi(int((1-g.guard/(.39 if g.form==0 else .46))*6),0,5)
+    elif g.dive>0:
+        move="dive"
+        frame=clampi(int((1-g.dive/.29)*6),0,5)
+        dir=g.dive_dir
+    sprite(g.form,3,dir,p,move,frame,1,blink or g.hurt>.1)
     if g.impact_time>0:
         var q=(g.impact_point-origin).round()
         var t=1.0-g.impact_time/.12
@@ -529,9 +545,12 @@ func hero():
         box(p.x-11,p.y+8,22,3,INK)
         box(p.x-10,p.y+9,20*(1-g.ability_cd/1.2),1,AQUA)
     if g.guard>0:
-        draw_arc(p-Vector2(0,10),21,0,TAU,24,Color(GOLD),3)
+        effect(7,p-Vector2(0,12),frame,1.55)
     if g.dive>0:
-        for j in range(1,5): glow(p-g.dive_dir*j*7-Vector2(0,12),19,"92efffe0")
+        for j in range(1,5):
+            var trail=p-g.dive_dir*j*10-Vector2(0,12)
+            glow(trail,19,"92efff88")
+            effect(6,trail,frame,1.1-.16*j,g.dive_dir.angle(),Color(.5,1,.84,1-.17*j))
     if g.form:
         icon(6,p-Vector2(4,39 if g.form==1 else 35))
     if g.top and g.recharge>0:
@@ -565,11 +584,21 @@ func world():
     fx.update(g,origin)
     if g.top: overhead()
     else: side_view()
+    if g.checkpoint==Cavern.BOSS:
+        var y=0 if g.top else Cavern.FLOOR_Y-origin.y-280
+        for side in [-1,1]:
+            var x=0 if side<0 else VIEW.x
+            draw_texture_rect(art.ward,Rect2(x if side<0 else x-120,y,-side*120,360),false)
+            var gem=Vector2(x-side*57,y+151)
+            var hue=Combat.TINT[g.cave.boss_kind]
+            glow(gem,49+sin(g.elapsed*3)*6,hue+"83")
+            effect([0,6,7,8][g.cave.boss_kind],gem,g.elapsed*7,.75)
     var layers=[]
     for item in g.cave.props[g.checkpoint]:
         if item[0]>=4: prop(item[0],item[1]-origin)
         else: layers.append(item)
     doors()
+    fx.release(self,g,origin)
     if g.checkpoint==Cavern.BOSS: layers.append([3,g.cave.gate])
     for f in g.active:
         if f.hp>0: layers.append([5,f.pos,f])
@@ -591,19 +620,18 @@ func world():
     for b in g.bolts:
         var p=b.pos-origin-Vector2(0,10)
         glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
-        draw_circle(p.round(),4,Color(Combat.TINT[b.kind]))
-        draw_circle(p.round(),2,Color(IVORY))
+        effect(0 if b.owner==null else b.kind,p,g.elapsed*16,1,b.vel.angle())
     for part in g.particles:
         draw_rect(Rect2((part.pos-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
-    for j in range(64):
-        var x=fposmod(93*j+sin(g.elapsed+j)*4-origin.x*.78,400)
-        var y=fposmod(j*133-g.elapsed*(6+j%9)-origin.y*.8,240)
+    for j in range(128):
+        var x=fposmod(93*j+sin(g.elapsed+j)*4-origin.x*.78,VIEW.x)
+        var y=fposmod(j*133-g.elapsed*(6+j%9)-origin.y*.8,VIEW.y)
         box(x,y,1,1,"fdea8a" if j%3 else "94fee9")
         if j%5==1: glow(Vector2(x,y),8,"ffd57165")
     if g.mode=="play":
         fx.contacts(self,g,origin)
-        if g.hurt>0: box(0,0,400,240,Color(1,.18,.12,g.hurt*.6))
+        if g.hurt>0: box(0,0,VIEW.x,VIEW.y,Color(1,.18,.12,g.hurt*.6))
 
 func boss_button(boss):
     var g=game
@@ -631,7 +659,7 @@ func interaction():
             var boss=g.cave.foes.back()
             var button=boss_button(boss)
             if button!="":
-                var height=[0,34,25,32][boss.kind]*boss.scale+24
+                var height=[0,34,25,32][boss.kind]*boss.scale+31
                 return [button,boss.pos-Vector2(0,height)]
             return []
         if g.pos.distance_to(g.cave.gate)<34:
@@ -646,11 +674,11 @@ func interaction():
 
 func show_control(action,anchor,caption=""):
     var p=(anchor-origin).round()
-    if p.x<0 or p.x>400 or p.y>240: return
+    if p.x<0 or p.x>VIEW.x or p.y>VIEW.y: return
     var msg="{"+action+"}"+caption
     var half=ceilf(label_width(label_parts(msg))*.5)+4
-    var x=clampf(p.x,half,400-half)
-    var y=clampf(p.y+roundf(1.5*sin(game.elapsed*4)),11,227)
+    var x=clampf(p.x,half,VIEW.x-half)
+    var y=clampf(p.y+roundf(1.5*sin(game.elapsed*4)),11,VIEW.y-13)
     if caption!="":
         box(x-half,y-9,half*2,18,"081227ec")
         box(x-2,y+9,5,1,INK)
@@ -671,20 +699,20 @@ func hud():
         label_at(11,26,g.notice,GOLD)
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         var boss=g.cave.foes.back()
-        label_at(200,8,Run.BOSSES[boss.kind],AQUA if boss.stun>0 else IVORY,1,true)
-        box(147,17,106,6,INK)
-        box(148,18,104,4,"461f42")
-        box(148,18,104.0*boss.hp/boss.max_hp,4,"ff6275")
-        if boss.stun>0: box(148,23,104*boss.stun/3.05,2,AQUA)
-        elif boss.state=="windup": box(148,23,104*boss.clock/boss.wind,2,GOLD)
+        label_at(VIEW.x/2,8,Run.BOSSES[boss.kind],AQUA if boss.stun>0 else IVORY,1,true)
+        box(VIEW.x/2-53,17,106,6,INK)
+        box(VIEW.x/2-52,18,104,4,"461f42")
+        box(VIEW.x/2-52,18,104.0*boss.hp/boss.max_hp,4,"ff6275")
+        if boss.stun>0: box(VIEW.x/2-52,23,104*boss.stun/3.05,2,AQUA)
+        elif boss.state=="windup": box(VIEW.x/2-52,23,104*boss.clock/boss.wind,2,GOLD)
     elif g.visited.size()>1 or g.room_clear(): minimap()
     # A single edge pip points to the next fight in a long chamber.
     if not intro and g.checkpoint!=Cavern.BOSS:
         var foe=nearest_foe()
         if foe:
             var target=foe.pos-origin-Vector2(0,12)
-            if not Rect2(0,0,400,240).has_point(target):
-                var tip=target.clamp(Vector2(10,49),Vector2(390,220))
+            if not Rect2(0,0,VIEW.x,VIEW.y).has_point(target):
+                var tip=target.clamp(Vector2(10,49),VIEW-Vector2(10,20))
                 var direction=(target-tip).normalized()
                 var normal=direction.orthogonal()
                 glow(tip,14,"ff764273")
@@ -699,7 +727,7 @@ func hud():
         var target=g.pos-Vector2(0,39)
         if action=="attack":
             var foe=nearest_foe()
-            if foe and (foe.pos-origin).x>32 and (foe.pos-origin).x<368:
+            if foe and (foe.pos-origin).x>32 and (foe.pos-origin).x<VIEW.x-32:
                 target=foe.pos-Vector2(0,50)
         show_control(action,target,caption[action])
 
@@ -711,7 +739,8 @@ func nearest_foe():
 
 func menu():
     var g=game
-    box(0,0,400,240,"05091ba5")
+    box(0,0,VIEW.x,VIEW.y,"05091ba5")
+    draw_set_transform((VIEW-Vector2(400,240))*.5)
     if g.mode=="forge":
         panel(42,26,316,188)
         label_at(200,42,"Assimilate",AQUA,2,true)
@@ -780,6 +809,8 @@ func menu():
         if not won and g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)
         if won: label_at(200,159,"{confirm} Keep forms and gear",AQUA,1,true)
         label_at(200,182,"{restart} Replay     {new} New cave",IVORY,1,true)
+
+    draw_set_transform(Vector2.ZERO)
 
 func _draw():
     world()

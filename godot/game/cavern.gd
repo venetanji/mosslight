@@ -1,5 +1,7 @@
 extends RefCounted
 
+const VIEW=Vector2(640,360)
+
 # Both projections use the same tree. Coordinates within each room are local.
 const BOSS=8
 const FLOOR_Y=184

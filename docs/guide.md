@@ -73,7 +73,7 @@ Touching a hostile body costs one heart and knocks you away. Smaller enemies als
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
 
-Dotted lines show where a Rush, Bolt or Fan will go. Step away from a Slam circle. Ordinary chambers hold two or three foes. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
+Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. Ordinary chambers hold two or three foes. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
 Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
@@ -96,7 +96,7 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. A purple ring blocks damage. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. Armored plates protect the guardian until you counter its move. Stars appear above a stunned guardian. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Winning gives three XP, heals the slime, and transforms it into the newly unlock
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and door latch. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
 - `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
 - `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.
-- `godot/game/mosslight.gd` renders a 400 × 240 scene, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the PNGs, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.
+- `godot/game/mosslight.gd` renders a 640 × 360 scene with 3× pixel scaling at 1920 × 1080, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the PNGs, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.
 
 ```sh
 python -m tools.actors

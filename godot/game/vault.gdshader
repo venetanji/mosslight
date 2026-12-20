@@ -11,7 +11,7 @@ float streak(float x, float y, float t) {
 }
 
 void fragment() {
-    vec2 pixel = floor(UV * vec2(400.0,240.0));
+    vec2 pixel = floor(UV / SCREEN_PIXEL_SIZE);
     vec2 p = pixel + floor(scroll);
     float shore = 147.0;
     bool water = p.y >= shore;
@@ -22,9 +22,10 @@ void fragment() {
         uv.y = shore - d*1.2 + floor(ripples*2.0);
         uv.x += floor(ripples*(1.6+d*.10));
     }
-    // The upper cave continues through reflected rows as the camera climbs.
-    uv.y = abs(uv.y);
+    // Stretch the ceiling up to the new roof. Keep water anchored at the shore.
+    uv.y = floor(max(0.0, shore - (shore - uv.y)*0.59));
     vec3 col = texture(cavern, (uv+0.5)/vec2(600.0,240.0)).rgb;
+    col *= smoothstep(-172.0,-75.0,p.y)*0.85+0.15;
     float beam = 0.5+0.5*sin(uv.x*.090+uv.y*.042+seconds*.57);
     col += vec3(.037,.115,.105)*pow(beam,6.0)*smoothstep(.15,.6,col.g);
     if (water) {

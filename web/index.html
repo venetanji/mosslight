@@ -12,7 +12,7 @@
     * {box-sizing:border-box}
     body {margin:0; min-height:100dvh; display:grid; place-items:center;
       background: radial-gradient(ellipse at 50% 42%, #14303a, transparent 75%)}
-    main {width:min(1200px, 96vw, calc((100dvh - 68px)*5/3))}
+    main {width:min(1920px, 96vw, calc((100dvh - 68px)*16/9))}
     header, nav, a, button, h1 {display:flex; align-items:center; gap:10px}
     header {justify-content:space-between}
     header {height:56px}
@@ -24,16 +24,16 @@
     button:hover,a:hover {color:#97ffda}
     svg {height:17px;width:17px;stroke:currentColor;stroke-width:1.7;fill:none}
     section {position:relative;box-shadow:0 0 0 1px #385262,0 20px 70px #0005; background:#080e1b}
-    canvas {display:block;width:100%;aspect-ratio:5/3;outline:none}
+    canvas {display:block;width:100%;aspect-ratio:16/9;outline:none}
     section:fullscreen {display:grid;place-items:center;background:#040712}
-    section:fullscreen canvas {width:min(100vw, 166.6667vh)}
+    section:fullscreen canvas {width:min(100vw, 177.7778vh)}
     kbd {font:12px monospace;color:#ebefd9;border:1px solid #547087;border-bottom-width:2px;padding:1px 5px;border-radius:4px}
     #status {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;
        font:bold 15px monospace;letter-spacing:2px;color:#97ffda;text-align:center;background:#080e1b}
     progress {accent-color:#71f1c7;height:9px;width:180px}
     @media(max-width:720px){main {width:98vw} header {padding:0 8px} nav {gap:12px}
       nav a,button {font-size:0;gap:0} h1 {font-size:18px} .shortcut {display:none}}
-    @media(max-height:470px) and (orientation:landscape){header{display:none}main{width:min(100vw,166.6667dvh)}}
+    @media(max-height:470px) and (orientation:landscape){header{display:none}main{width:min(100vw,177.7778dvh)}}
   </style>
 </head>
 <body>
@@ -50,7 +50,7 @@
     </nav>
   </header>
   <section>
-    <canvas width="1200" height="720" id="canvas" tabindex="0" aria-label="Mosslight game. Keyboard or gamepad required. Press P for controls."></canvas>
+    <canvas width="1280" height="720" id="canvas" tabindex="0" aria-label="Mosslight game. Keyboard or gamepad required. Press P for controls."></canvas>
     <div id="status" role="status"><img alt="" src="index.icon.png" width="80" height="80">
       <div id="message">Loading Mosslight</div><progress></progress>
       <noscript>Enable JavaScript to play.</noscript>

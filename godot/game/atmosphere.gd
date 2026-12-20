@@ -1,12 +1,14 @@
 extends RefCounted
 
+const VIEW=preload("res://game/cavern.gd").VIEW
+const SHORE_OFFSET=76
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
 var fire=[]
 
 func attach(view):
     for layer in [backdrop,light]:
-        layer.size=Vector2(400,240)
+        layer.size=VIEW
         layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
         layer.z_index=-1 if layer==backdrop else 1
         layer.material=ShaderMaterial.new()
@@ -24,7 +26,7 @@ func update(g,cam):
         var tone=[Vector3.ONE,Vector3(.7,.82,1.2),Vector3(1.24,.65,1.1)][g.depth-1]
         var light_tint=[Vector3(1.27,.85,.82),Vector3(.96,.81,1.23),Vector3(1.1,1.09,.87),Vector3(.8,1.14,.81)]
         if room!=g.Cavern.BOSS: tone*=light_tint[g.cave.layouts[room]]
-        var offset=Vector2((room*48)%159,0)+cam*Vector2(.23,.21)
+        var offset=Vector2((room*48)%159,-SHORE_OFFSET)+cam*Vector2(.23,.21)
         backdrop.material.set_shader_parameter("seconds",t)
         backdrop.material.set_shader_parameter("tone",tone)
         backdrop.material.set_shader_parameter("scroll",offset)
@@ -32,7 +34,7 @@ func update(g,cam):
     fire.clear()
     for prop in g.cave.props[room]:
         if prop[0]==2: fire.append(prop[1]-cam-Vector2(0,44))
-    fire.sort_custom(func(a,b):return a.distance_squared_to(Vector2(200,120))<b.distance_squared_to(Vector2(200,120)))
+    fire.sort_custom(func(a,b):return a.distance_squared_to(VIEW*.5)<b.distance_squared_to(VIEW*.5))
     mat.set_shader_parameter("fire_a",fire[0])
     mat.set_shader_parameter("fire_b",fire[1])
     mat.set_shader_parameter("source",g.pos-cam-Vector2(0,13))
@@ -84,14 +86,14 @@ func middle(v,g,cam):
     var t=g.elapsed
     # Three speeds separate distant water, suspended moss and walkable stone.
     var scroll=(cam*Vector2(.55,.42)).round()
-    for i in range(14):
-        var p=Vector2(fposmod(i*39-13-scroll.x,546)-35,0)
+    for i in range(19):
+        var p=Vector2(fposmod(i*39-13-scroll.x,741)-35,0)
         var length=17+posmod(i*67+g.checkpoint*17,51)
         moss(v,p,length,t,false)
-    var pool_y=147-floorf(cam.y*.21)
-    for i in range(3):
-        var x=[122,244,370][i]-(g.checkpoint*48)%159-floorf(cam.x*.23)
-        if x< -16 or x>416: continue
+    var pool_y=147+SHORE_OFFSET-floorf(cam.y*.21)
+    for i in range(6):
+        var x=[122,244,370,722,844,970][i]-(g.checkpoint*48)%159-floorf(cam.x*.23)
+        if x< -16 or x>VIEW.x+16: continue
         steam(v,Vector2(x,pool_y),t+i)
         for j in range(13):
             var age=fposmod(t*1.6+j*.078,1.0)
@@ -99,9 +101,9 @@ func middle(v,g,cam):
 
 func foreground(v,g,cam):
     var t=g.elapsed
-    for i in range(7):
-        var x=fposmod(i*97+37-cam.x*1.22,510)-35
-        if x>41 and x<358: continue
+    for i in range(8):
+        var x=fposmod(i*97+37-cam.x*1.22,776)-35
+        if x>41 and x<VIEW.x-42: continue
         moss(v,Vector2(x,-8),72+(i*19)%38,t,true)
     for p in fire:
         for j in range(8):
@@ -118,15 +120,69 @@ func obstacle(v,g,cam):
     for y in range(lo,hi,5):
         v.box(p.x-1,y-cam.y,2,2,"ffae6288")
     v.glow(p,33,"ff332e8c")
-    for j in range(8):
-        var n=Vector2.from_angle(j*TAU/8+g.hazard_clock*2)
-        var q=p+n*13
-        v.draw_line(p,q.round(),Color("2a152c"),5)
-        v.draw_line(p,q.round(),Color("ff9a60"),2)
-    v.draw_circle(p.round(),9,Color("281730"))
-    v.draw_circle(p.round(),7,Color("c23745"))
-    v.draw_circle(p.round(),4,Color("ff9d50"))
-    v.icon(6,p-Vector2(4,4))
+    v.effect(5,p,g.hazard_clock*12)
+
+# Telegraphs follow simulation time. They freeze with the actor during hit stop.
+func warning(v,g,f,p,cam):
+    var t=f.clock/f.wind
+    var beat=f.clock*14
+    var target=g.pos-cam
+    var warm=Color(1.4,.88,.68,.55+.45*t)
+    match f.pattern:
+        "Slam":
+            for i in range(12):
+                var dir=Vector2.from_angle(i*TAU/12)
+                v.effect(4,p+dir*64,1,.84,dir.angle()+PI/2,warm)
+        "Pulse":
+            # A flock assembling along the floor marks the jump height.
+            if g.top:
+                for j in range(12):
+                    var dir=Vector2.from_angle(j*TAU/12)
+                    v.effect(1,target+dir*(100-t*79),beat+j,1.1,(-dir).angle(),warm)
+            else:
+                for j in range(10):
+                    var q=Vector2(20+j*40,g.Cavern.FLOOR_Y-12)-cam
+                    q.y+=sin(beat+j)*4
+                    v.effect(1,q,beat+j,1+t*.35,0,warm)
+        "Bloom":
+            for j in range(7):
+                var a=j*TAU/7.0+t*2
+                var q=target-Vector2(0,13)+Vector2.from_angle(a)*(83-60*t)
+                v.effect(8,q,beat+j,.55+.43*t,0,warm)
+        "Fault":
+            var dir=target-p
+            for j in range(1,9):
+                var q=p+dir*j/9.0
+                q.y-=4+sin(beat+j)*2
+                v.effect(2,q,beat,.7,(-dir).angle(),warm)
+        "Rush","Bolt","Fan":
+            var rush=f.pattern=="Rush"
+            for a in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
+                var dir=f.aim.rotated(a)
+                for i in range(18,83 if rush else 145,18):
+                    var q=p-Vector2(0,10)+dir*(i+fmod(beat,3)*3)
+                    v.effect(2 if rush else f.kind,q,beat,.64 if rush else .49,dir.angle(),warm)
+
+func release(v,g,cam):
+    for burst in g.flashes:
+        var t=burst.age/.34
+        var p=burst.pos-cam
+        var tint=Color(1,1,1,1-t*t)
+        var frame=mini(5,int(t*6))
+        if burst.pattern=="Pulse" and not g.top:
+            for j in range(16):
+                var q=Vector2(13+j*25,g.Cavern.FLOOR_Y-12)-cam
+                v.effect(1,q+Vector2(0,sin(j+t*7)*4),frame+j,1.6,0,tint)
+        elif burst.pattern=="Fault":
+            for j in range(10):
+                var q=p.lerp(burst.target-cam,j/9.0)
+                v.effect(4,q-Vector2(0,14),frame,1,0,tint)
+        else:
+            var row={"Slam":4,"Bloom":8,"Pulse":1}[burst.pattern]
+            for j in range(12):
+                var dir=Vector2.from_angle(j*TAU/12)
+                var q=p+dir*(32+13*t if row==4 else 20+75*t)
+                v.effect(row,q,frame,1.15,dir.angle()+PI/2 if row==4 else dir.angle(),tint)
 
 func contacts(v,g,origin):
     for spark in g.sparks:
@@ -149,12 +205,12 @@ func contacts(v,g,origin):
 
 # Pixel-stepped iris from the new doorway. Its center follows movement.
 func reveal(v,center,t):
-    var extent=Vector2(maxf(center.x,400-center.x),maxf(center.y,240-center.y))
+    var extent=Vector2(maxf(center.x,VIEW.x-center.x),maxf(center.y,VIEW.y-center.y))
     var radius=(extent.length()+10)*t
-    for y in range(0,240,4):
+    for y in range(0,int(VIEW.y),4):
         var d=radius*radius-pow(y+2-center.y,2)
         if d<=0:
-            v.box(0,y,400,4,v.INK)
+            v.box(0,y,VIEW.x,4,v.INK)
             continue
         var span=floorf(sqrt(d)/4)*4
         var left=center.x-span
@@ -162,12 +218,12 @@ func reveal(v,center,t):
         if left>0:
             v.box(0,y,left,4,v.INK)
             v.box(left-2,y,2,4,"509785")
-        if right<400:
-            v.box(right,y,400-right,4,v.INK)
+        if right<VIEW.x:
+            v.box(right,y,VIEW.x-right,4,v.INK)
             v.box(right,y,2,4,"509785")
 
 func dissolve(v,g,p,t):
-    v.box(0,0,400,240,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
+    v.box(0,0,VIEW.x,VIEW.y,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
     if t<.22:
         var squash=smoothstep(.045,.22,t)
         v.glow(p-Vector2(0,9),46,"66ffccb0")

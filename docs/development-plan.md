@@ -38,7 +38,7 @@ Each biome needs its own silhouette, lighting palette, foreground occlusion rule
 
 ## Room and hazard rules
 
-- Start with a mix of short connectors, combat rooms and 800–1200 × 480–720 pixel traversal rooms at the current 400 × 240 camera scale. Give tall rooms look-ahead, intermediate landings, a camera preview of the next obstacle and a return path. Avoid blind jumps and bottomless pits.
+- Start with a mix of short connectors, combat rooms and 800–1200 × 480–720 pixel traversal rooms at the current 640 × 360 camera scale. Give tall rooms look-ahead, intermediate landings, a camera preview of the next obstacle and a return path. Avoid blind jumps and bottomless pits.
 - Author reusable room pieces with entrances, safe footing, hazard bounds, a movement requirement and a matching overhead route. Combine elevators, crumbling ledges, pendulums, conveyors, timed shutters and wall switches. Introduce one new timing rule at a time.
 - **Deadly spikes** have a bright serrated silhouette and an audible warning before retractable rows extend. Contact kills the current attempt. Restore at the last safe shrine under the default rules. Show a harmless demonstration before the first lethal crossing.
 - **Acid** bubbles before rising, breaks ordinary platforms and deals repeated damage after a short escape window. A marked vent accepts a Morel seed and grows a safe pad for a visible interval. Prevent damage boosting through a required seal by placing a growth switch on the far bank.

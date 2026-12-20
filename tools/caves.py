@@ -320,9 +320,52 @@ def landmarks():
         rect(x-3,y-7,4,1,"a0e47a")
     save("landmarks")
 
+def ward():
+    """Ruined columns frame the compact arena without implying a walkable floor."""
+    canvas(120,360)
+    rng.seed(1097)
+    for x in [8,48]:
+        for y in range(-9,370,25):
+            z=rand(-2,2)
+            w=rand(19,23)
+            rect(x+z,y,w,25,"0b132a")
+            rect(x+w-3+z,y,3,24,"203957")
+            rect(x+w-1+z,y,1,22,"29516b")
+            rect(x+4+z,y,5,22,"101e37")
+            rect(x-2+z,y,w+4,3,"142942")
+            rect(x-2+z,y+2,w+4,1,"070f21")
+            if rand(0,1): vine(x+w+z,y,rand(17,50),"0d2539","24635f")
+    for i in range(9):
+        x=57+i*7
+        y=79-int(math.sqrt(i)*20)
+        rect(x,y-88,8,88,"0c152d")
+        rect(x,y-4,8,4,"152744")
+        rect(x,y,8,2,"1d4151")
+        vine(x+rand(1,6),y,rand(17,73),"0d343d","267365")
+    # A stone shrine with a narrow, inset lantern.
+    for y in (102,195,224,259):
+        rect(35,y,47,10,"090f21")
+        rect(36,y,45,4,"1f3451")
+        rect(40,y,37,1,"3e5a73")
+        rect(72,y+3,8,5,"122236")
+        vine(80,y,rand(14,32),"114049","29746a")
+    for r,col in [(29,"0a142b"),(26,"31516a"),(23,"182643"),(18,"0a162e"),(10,"304364"),(7,"5477a3"),(4,"98eee4")]:
+        poly(col,(57-r,151),(57,151-r*3//2),(57+r,151),(57,151+r*3//2))
+    for i in range(7):
+        r=rand(6,24)
+        x=rand(0,101)
+        y=rand(266,335)
+        poly("0a182e",(x-r,360),(x-r+2,y+22),(x,y),(x+r,y+26),(x+r,360))
+        line("24506a",(x,y),(x+r,y+26),(x+r,360))
+    for i in range(12):
+        x=rand(0,50)
+        vine(x,0,rand(28,156),"0c2538","1e5256")
+    save("ward")
+
 if __name__=="__main__":
     backdrop()
     tiles()
     objects()
     seal()
     landmarks()
+    ward()

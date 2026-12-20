@@ -149,7 +149,7 @@ func run():
     root.add_child(view)
     view.set_physics_process(false)
     view.pad.select(-1)
-    root.size=Vector2i(400,240)
+    root.size=Vector2i(640,360)
     await process_frame
     check_audio()
     check_overlap(false)

@@ -8,6 +8,6 @@ if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' work/render/test.log; then exit 1; fi
 if [[ "${1:-}" == movie ]]; then
   count=$(awk '/PASS Mosslight/{print $NF}' work/render/test.log)
   ffmpeg -v error -y -framerate 15 -i work/render/movie/%05d.png -frames:v "$count" \
-    -vf 'scale=1200:720:flags=neighbor' -c:v libx264 -pix_fmt yuv420p -threads 4 \
+    -vf 'scale=1920:1080:flags=neighbor' -c:v libx264 -pix_fmt yuv420p -threads 4 \
     -preset veryfast -crf 18 -movflags +faststart preview/mosslight.mp4
 fi

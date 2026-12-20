@@ -17,7 +17,7 @@ errors = []
 def shot(name):
     data = canvas.screenshot(timeout=15000)
     (out / (name+".png")).write_bytes(data)
-    return Image.open(io.BytesIO(data)).convert("RGB").resize((400,240),Image.Resampling.NEAREST)
+    return Image.open(io.BytesIO(data)).convert("RGB").resize((640,360),Image.Resampling.NEAREST)
 
 def wait_for(name, predicate):
     deadline = time.monotonic()+18
@@ -42,14 +42,14 @@ def slime(image, rect):
 
 def move_prompt(image):
     # The first tutorial speech bubble has a dark plate above the player.
-    area=image.crop((36,138,92,151))
+    area=image.crop((36,234,92,247))
     return sum(n for n,(r,g,b) in area.getcolors(2048)
                if r>210 and g>205 and b>145)>25
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM"),
                               args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
-    page=browser.new_page(viewport={"width":1250,"height":850})
+    page=browser.new_page(viewport={"width":1920,"height":1080})
     page.on("pageerror",lambda error: errors.append(str(error)))
     page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
     page.on("response",lambda r: errors.append(f"{r.status} {r.url}") if r.status>=400 else None)
@@ -85,7 +85,12 @@ with sync_playwright() as p:
     page.wait_for_selector("#status",state="detached",timeout=90000)
     canvas=page.locator("canvas")
     canvas.focus()
-    wait_for("platform",lambda img: playing(img) and slime(img,(48,150,80,186)) and move_prompt(img))
+    wait_for("platform",lambda img: playing(img) and slime(img,(48,246,80,282)) and move_prompt(img))
+    page.locator("#full").click()
+    page.wait_for_function("document.fullscreenElement !== null")
+    wait_for("fullscreen",lambda img: playing(img) and move_prompt(img))
+    assert Image.open(out / "fullscreen.png").size==(1920,1080)
+    page.evaluate("document.exitFullscreen()")
     canvas.click()
     page.wait_for_function("audioPeak() > 0.001", timeout=15000)
     page.keyboard.press("m")
@@ -93,16 +98,16 @@ with sync_playwright() as p:
     page.keyboard.press("m")
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
-    wait_for("pause",lambda img: mint(img,(140,19,260,36))>200)
+    wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
     page.keyboard.press("v")
-    wait_for("overhead",lambda img: playing(img) and slime(img,(80,90,128,132)))
+    wait_for("overhead",lambda img: playing(img) and slime(img,(143,145,179,180)))
     page.keyboard.press("x")
-    wait_for("fusion",lambda img: mint(img,(135,41,265,58))>200)
+    wait_for("fusion",lambda img: mint(img,(255,101,385,118))>200)
     page.reload(timeout=90000)
     page.wait_for_selector("#status",state="detached",timeout=90000)
-    wait_for("returning",lambda img: playing(img) and slime(img,(48,150,80,186)) and not move_prompt(img))
+    wait_for("returning",lambda img: playing(img) and slime(img,(48,246,80,282)) and not move_prompt(img))
     assert not errors, errors[:10]
     browser.close()
-    print("PASS versioned pack, browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)
+    print("PASS 1080p fullscreen, versioned pack, browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)

@@ -76,6 +76,7 @@ var shake=0.0
 var recoil=Vector2.ZERO
 var hit_pause=0.0
 var sparks=[]
+var flashes=[]
 var phase=0.0
 var moving=false
 var attack_buffer=0.0
@@ -138,6 +139,7 @@ func enter_room(room):
     hit_pause=0
     shake=0
     sparks.clear()
+    flashes.clear()
     face=Vector2.RIGHT
     buffer=0
     coyote=.1
@@ -303,6 +305,9 @@ func step(dir,attacking,dt,jump_held=false):
         hit_pause=maxf(0,hit_pause-dt)
         return
     elapsed+=dt
+    for effect in flashes.duplicate():
+        effect.age+=dt
+        if effect.age>=.34: flashes.erase(effect)
     for spark in sparks.duplicate():
         spark.age+=dt
         if spark.age>=.18: sparks.erase(spark)
@@ -673,6 +678,10 @@ func release(f):
     f.state="strike"
     f.clock=0
     sound.emit(f.pattern.to_lower())
+    # A successful counter can replace the strike state on this very tick.
+    if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
+        var center=pos-Vector2(0,12) if f.pattern in ["Pulse","Bloom"] else f.pos
+        flashes.append({pattern=f.pattern,pos=center,target=pos,age=0.0})
     if f.pattern in Combat.TRIAL:
         if f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
             expose(f)

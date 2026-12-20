@@ -146,7 +146,7 @@ func run():
     scene.score.muted=true
     capture=DisplayServer.get_name()!="headless"
     if capture:
-        root.size=Vector2i(400,240)
+        root.size=Vector2i(640,360)
         DirAccess.make_dir_recursive_absolute(out)
     check_jumps()
     contacts()

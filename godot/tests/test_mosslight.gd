@@ -151,6 +151,7 @@ func boss_fight(prefix):
     var dive=f.kind==2 and 1 in g.forms
     if dive: shift_to(1)
     if f.kind==3: shift_to(2 if 2 in g.forms else 0)
+    var pictured=false
     var lesson=false
     var saw_phase_two=false
     var hits=0
@@ -164,9 +165,10 @@ func boss_fight(prefix):
             if f.hp*2<=f.max_hp and f.pattern not in g.Combat.TRIAL: saw_phase_two=true
             var left=f.wind-f.clock
             if f.pattern in g.Combat.TRIAL:
-                if not lesson:
+                lesson=true
+                if render and not pictured and f.clock>=f.wind*.5:
+                    pictured=true
                     await snap(prefix+"-boss"+str(g.depth))
-                    lesson=true
                 if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SPACE)
                 if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0: press(KEY_K)
                 if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
@@ -472,6 +474,36 @@ func combat_rules():
         g.active[0].hp=1
     assert(patterns.size()>4)
 
+func animation_checks():
+    assert(scene.get_window().content_scale_size==Vector2i(640,360))
+    assert(scene.art.effects.get_size()==Vector2(192,288))
+    for i in range(scene.cast.size()):
+        var actions=scene.cast[i].actions
+        if i>0: assert(actions.windup.frames==6 and not actions.windup.loop)
+        if i in [1,2,3]: assert(actions.stagger.loop)
+        if i in [0,2]: assert(actions.guard.frames==6)
+        if i==1: assert(actions.dive.frames==6)
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        g.enter_room(Cavern.BOSS)
+        var room=g.cave.rooms[Cavern.BOSS]
+        var screen=Rect2(scene.target_camera(),Cavern.VIEW)
+        assert(screen.has_point(g.pos) and screen.has_point(g.cave.gate))
+        assert(is_equal_approx(screen.get_center().x,room.get_center().x))
+        var boss=g.active.back()
+        boss.pattern="Pulse"
+        if top: g.dash_window=.2
+        else: g.pos.y-=50
+        g.release(boss)
+        assert(boss.state=="open" and g.flashes.size()==1)
+        g.hit_pause=.1
+        g.step(Vector2.ZERO,false,.05)
+        assert(g.flashes[0].age==0)
+        g.enter_room(0)
+        assert(g.flashes.is_empty())
+    print("PASS widescreen cameras, animation packs, counter effects and room reset")
+
 func run():
     render=DisplayServer.get_name()!="headless"
     scene=load("res://game/mosslight.tscn").instantiate()
@@ -482,6 +514,7 @@ func run():
     scene.score.muted=true  # Route playback advances many seconds per rendered frame.
     await physics_frame
     DirAccess.make_dir_recursive_absolute(out+"movie")
+    animation_checks()
     geometry()
     await tutorial_checks()
     await checks()
@@ -489,7 +522,7 @@ func run():
     movie="movie" in OS.get_cmdline_user_args()
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--glyphs="): override_layout=true
-    if render: root.size=Vector2i(400,240)
+    if render: root.size=Vector2i(640,360)
     await full_run(false)
     await full_run(true)
     if failed:
