@@ -25,6 +25,7 @@ void fragment() {
     // Stretch the ceiling up to the new roof. Keep water anchored at the shore.
     uv.y = floor(max(0.0, shore - (shore - uv.y)*0.59));
     vec3 col = texture(cavern, (uv+0.5)/vec2(600.0,240.0)).rgb;
+    float channel=smoothstep(.36,.61,col.g)*smoothstep(.07,.20,col.b-col.r);
     col *= smoothstep(-172.0,-75.0,p.y)*0.85+0.15;
     float beam = 0.5+0.5*sin(uv.x*.090+uv.y*.042+seconds*.57);
     col += vec3(.037,.115,.105)*pow(beam,6.0)*smoothstep(.15,.6,col.g);
@@ -34,8 +35,9 @@ void fragment() {
         if (p.y==shore) {col+=vec3(.05,.32,.31);}
     } else {
         // Waterfall motion follows the bright mineral channels of the atlas.
-        float stream=step(.42,col.g)*step(.08,col.b-col.r)*step(76.0,uv.y);
-        col+=stream*vec3(.13,.24,.21)*step(.84,sin(uv.y*.37-seconds*6.0+floor(uv.x*.36)*21.0));
+        float stream=channel*smoothstep(76.0,90.0,uv.y);
+        float flow=sin(uv.y*.24-seconds*5.3+sin(floor(uv.x*.4)*.81)*2.2);
+        col+=stream*vec3(.09,.18,.17)*smoothstep(-.45,.98,flow);
     }
     COLOR=vec4(col*tone,1.0);
 }

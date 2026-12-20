@@ -103,7 +103,7 @@ def cap():
     pen.rounded_rectangle((0,0,r,11),2,fill="#263958",outline=rim)
     pen.line((2,0,r-2,0),white)
 
-for key in ["J","K","L","Q","E","X","P","M","R","N","1","2","3","V","F2"]:
+for key in ["J","K","L","Q","E","X","P","M","R","N","1","2","3","V","F2","F","4"]:
     button(key,17 if len(key)>1 else 13)
     cap()
     letters(key,white)

@@ -1,0 +1,304 @@
+extends RefCounted
+
+# Owned by the run. Only placement and spells in flight expire at a doorway.
+const COST=[2,4,3,3]
+const NAMES=["Nectar","Vault key","Nova","Flurry"]
+const HUES=["ff8e9c","ffd680","8efde7","ffaeeb"]
+const NOVA=0
+const FLURRY=1
+const RADIUS=114
+const REACH=88
+const INTERVAL=.105
+const CAST_TIME=.62
+var keys=0
+var charges=[0,0]
+var selected=NOVA
+var _spot=null
+var _sprite
+var _remaining=0.0
+var _spell=NOVA
+var _kind=0
+var _power=0
+var _swings=0
+var _center=Vector2.ZERO
+var _slashes=[]
+
+func reset_room():
+    _spot=null
+    _remaining=0.0
+    _slashes.clear()
+
+func present(g):
+    return g.checkpoint==g.cave.path[2] and g.room_clear()
+
+# The central lane is continuous in both projections. Search it once per
+# visit, leaving enough room to trade without touching a door, shrine or trap.
+func position(g):
+    if _spot!=null: return _spot
+    var c=g.cave
+    var room=g.checkpoint
+    var bounds=c.rooms[room]
+    var sites=c.shrines[room]+c.doors[room].values()
+    var best=-INF
+    for x in range(int(bounds.position.x)+48,int(bounds.end.x)-48,8):
+        var p=Vector2(x,128 if g.top else c.FLOOR_Y)
+        if g.top and not c.walkable(room,p): continue
+        if not g.top and not c.clear_body(room,p): continue
+        var gap=120.0
+        for site in sites: gap=minf(gap,p.distance_to(site))
+        if room in c.traps:
+            gap=minf(gap,absf(x-c.traps[room].x+(26 if g.top else 0)))
+        for pool in c.pools[room]:
+            gap=minf(gap,p.distance_to(p.clamp(pool.rect.position,pool.rect.end)))
+        if gap<64: continue
+        for item in c.props[room]:
+            gap=minf(gap,p.distance_to(item[1])-(32 if item[0]>=4 else 0))
+        var score=gap-p.distance_to(c.spawn(room))*.09
+        if score>best:
+            best=score
+            _spot=p
+    return _spot
+
+func near(g):
+    if not present(g) or g.recovery_time>0: return false
+    var p=position(g)
+    return p!=null and p.distance_to(g.pos)<=30
+
+func has_stock():
+    return charges[NOVA]+charges[FLURRY]>0
+
+func cycle():
+    if charges[1-selected]>0: selected=1-selected
+
+func available(g,slot):
+    if slot==0 and g.hp==g.max_hp: return false
+    return g.bag[1]+g.bag[2]+g.bag[3]>=COST[slot]
+
+func trade(g,index):
+    if g.mode!="shop" or index<1 or index>4 or not near(g): return false
+    var slot=index-1
+    if not available(g,slot):
+        g.sound.emit("block")
+        return false
+    for unit in COST[slot]:
+        var most=1
+        for i in [2,3]:
+            if g.bag[i]>g.bag[most]: most=i
+        g.bag[most]-=1
+    match slot:
+        0: g.hp=mini(g.hp+3,g.max_hp)
+        1: keys+=1
+        _:
+            selected=slot-2
+            charges[selected]+=2
+    g.sound.emit("bell")
+    return true
+
+func targets(g,radius):
+    var foes=[]
+    for f in g.active:
+        if f.hp>0 and f.pos.distance_to(g.pos)<=radius: foes.append(f)
+    return foes
+
+func cast(g):
+    if g.mode!="play" or _remaining>0 or g.recovery_time>0 or g.hit_pause>0 or g.hurt>0: return false
+    if charges[selected]<=0: return false
+    var foes=targets(g,RADIUS if selected==NOVA else REACH)
+    if foes.is_empty(): return false
+    g.awake=true
+    _spell=selected
+    _remaining=CAST_TIME
+    _kind=g.attack_type()
+    charges[selected]-=1
+    if charges[selected]==0: cycle()
+    _center=g.pos-Vector2(0,10)
+    g.sound.emit("magic")
+    if _spell==NOVA:
+        g.burst(_center,HUES[2],18)
+        for f in foes: g.hit(f,4+g.level_bonus(),_kind,f.pos-g.pos)
+    else:
+        _swings=0
+        _power=2+floori(g.level_bonus()/2.0)
+        strike(g,foes)
+    return true
+
+# Reacquire a living target for each cut. No references survive a kill, and
+# switching gear in the forge cannot change the type of a spell mid-flight.
+func strike(g,foes):
+    _swings+=1
+    if foes.is_empty(): return
+    var target=foes.front()
+    for f in foes:
+        if f.pos.distance_squared_to(g.pos)<target.pos.distance_squared_to(g.pos): target=f
+    var angle=[-.88,.81,-.35,.39][_swings-1]
+    _slashes.append({at=target.pos-Vector2(0,11*target.scale),angle=angle,time=_remaining})
+    g.hit(target,_power,_kind,target.pos-g.pos)
+    g.sound.emit("blade")
+
+func step(g,dt):
+    if _remaining<=0 or g.mode!="play": return
+    _remaining=maxf(0,_remaining-dt)
+    if _spell==FLURRY:
+        while _swings<4 and CAST_TIME-_remaining>=_swings*INTERVAL:
+            strike(g,targets(g,REACH))
+    if _remaining<=0: _slashes.clear()
+
+# A midnight cloak, a berry-red parasol, a pack and a brass lantern.
+const PALETTE={
+    "#":"130f29","b":"352547","v":"635079","p":"a17e9b",
+    "r":"872855","m":"d44263","R":"ff795e","P":"ffcf9e",
+    "g":"285265","t":"329783","a":"83df9d","w":"edffd1",
+    "o":"a35b35","y":"e59246","Y":"ffe381","s":"54404e"}
+const PEDDLER=[
+    "                   ###",
+    "               ### #a#",
+    "               #ta##t#",
+    "                ##gt#",
+    "             #####g#####",
+    "           ##mRRRPRRRRmm##",
+    "          #mRRPwwPRRRRPPmm#",
+    "         #mRRPwwwPRmmmPwwRm#",
+    "        #mRmmmPPmmmmmmmPPmmm#",
+    "       #mRPmmmmmrrrmmmrrrmmrm#",
+    "      #mPPmmmrrr##########rrrm#",
+    "     #mrmrr##bbvvvppppvvvb##rm#",
+    "     #r##bvvpvppPPPPPPpppvvb##r#",
+    "     ##bvvppppv########pppvvbb##",
+    "      ##bbvvv#gb######bg#vvbb#",
+    "        #####gt########tg####  ###",
+    "        #oy#gtg########gt#    #YYy#",
+    "       #oYy#gt##aw##aw##t#   #Yo#Y#",
+    "      #oyoy#gt##aa##aa##t#   #y##o#",
+    "     #oyyoy#bg##########g#    #oy#",
+    "     #yoyyo#v#tggggggggt#v#   #yo#",
+    "     #ooyoo#bv#atttttta#vb#  ##YY##",
+    "     #yyyy#bvvv##tYYt##vvvb# #yYYy#",
+    "     #oYYo#bvppvb#Yo#bvppvb# #YwwY#",
+    "    #boyy#bvvvbbv####vbbvvvb##YwwY#",
+    "    #booo#bvb#PP#vvvv#PP#bvb##YwwY#",
+    "    #oooo#bbb#yy#vppv#yy#bbb##yYYy#",
+    "    #yYYy#bbv####vppv####vbb# #yo#",
+    "    #oyyo#bvvbbvvvppvvvbbvvb###yo#",
+    "    #oooo#bvvbbvvbYYbvvbbvvb#Pyyo#",
+    "     #oo#bbvbbvbb#YY#bbvbbvb#yyyo#",
+    "     ###bvvbbvbbvv##vvbbvbbvb##yo#",
+    "       #bvvbbvbvvb##bvvbvbbvb##yo#",
+    "      #vbbbbbbvvbb##bbvvbbbbbv#yo#",
+    "     #vppvvvvvvbbb##bbbvvvvvvp#yo#",
+    "     ##bbbbbbbb###  ###bbbbbb##yo#",
+    "       ###ooyy#        #yyoo# #oo#",
+    "        ######          ####  ####"]
+
+func sprite():
+    if _sprite==null:
+        var image=Image.create(36,PEDDLER.size(),false,Image.FORMAT_RGBA8)
+        for y in PEDDLER.size():
+            var row=PEDDLER[y]
+            for x in row.length():
+                if row[x]!=" ": image.set_pixel(x,y,Color(PALETTE[row[x]]))
+        _sprite=ImageTexture.create_from_image(image)
+    return _sprite
+
+func draw(v):
+    var g=v.game
+    if present(g) and position(g)!=null:
+        var p=(position(g)-v.origin).round()
+        v.shadow(p,19)
+        var lamp=p+Vector2(13,-14)
+        v.glow(lamp,46,"ff96446e")
+        v.draw_texture(sprite(),p-Vector2(19,38))
+        if fposmod(v.visual_time,3.8)<.12:
+            v.box(p.x-3,p.y-21,6,2,"130f29")
+            v.box(p.x-3,p.y-20,2,1,"83df9d")
+            v.box(p.x+1,p.y-20,2,1,"83df9d")
+        v.glow(lamp,16+sin(v.visual_time*5)*3,"fff38cad")
+        for i in 4:
+            var t=fposmod(i*.25+v.visual_time*.5,1)
+            v.box(lamp.x+sin(t*6+i)*4,lamp.y-4-t*24,1,1,"ffe381")
+
+func draw_spells(v):
+    if _remaining<=0: return
+    var t=(CAST_TIME-_remaining)/CAST_TIME
+    if _spell==NOVA:
+        var p=_center-v.origin
+        v.glow(p,RADIUS,Color(.31,1,.81,.54*(1-t)))
+        for i in 12:
+            var angle=i*TAU/12.0+t*.28
+            var tip=p+Vector2.from_angle(angle)*RADIUS*(1-pow(1-t,4))
+            v.effect(0,tip,t*6,1.5,angle,Color(.63,1,.86,1-t))
+            v.effect(7,p.lerp(tip,.86),t*6+1,1.1,angle+PI*.5,Color(.64,1,.9,1-t))
+    else:
+        for slash in _slashes:
+            var age=(slash.time-_remaining)/.19
+            if age>=1: continue
+            v.draw_set_transform((slash.at-v.origin).round(),slash.angle,Vector2.ONE*1.25)
+            v.draw_texture_rect_region(v.art.swings,Rect2(-51,-50,102,100),v.swing_cell(1,1+age*4,false,slash.angle>0),Color(1,.75,.94,1-age*age))
+            v.draw_set_transform(Vector2.ZERO)
+
+const GLYPHS=[
+    [0,0,0,0,0,0,0,0],
+    [112,136,136,116,8,20,10,4],
+    [24,90,60,231,231,60,90,24],
+    [19,38,77,26,52,104,208,160]]
+
+func glyph(v,i,x,y,size=1):
+    if i==0:
+        v.icon(0,Vector2(x,y),size)
+        return
+    for row in 8:
+        for bit in 8:
+            if GLYPHS[i][row]&(128>>bit):
+                v.box(x+bit*size,y+row*size,size,size,HUES[i])
+
+func hud(v):
+    if not keys and not has_stock(): return
+    var x=10
+    var y=40
+    if has_stock():
+        v.box(x-3,y-4,53,16,"080d22d9")
+        v.label_at(x,y,"{cast}")
+        glyph(v,selected+2,x+20,y)
+        v.label_at(x+32,y,str(charges[selected]),v.IVORY if _remaining<=0 else v.DIM)
+        if _remaining>0: v.box(x,y+10,46*(1-_remaining/CAST_TIME),1,HUES[selected+2])
+        x+=55
+    if keys:
+        v.box(x-3,y-4,30,16,"080d22d9")
+        glyph(v,1,x,y)
+        v.label_at(x+12,y,str(keys),v.GOLD)
+
+func menu(v):
+    var g=v.game
+    var keyboard=v.pad.layout()=="keyboard"
+    v.panel(8,24,384,202)
+    v.label_at(200,39,"Market",v.AQUA,2,true)
+    v.draw_texture(sprite(),Vector2(21,28))
+    for i in range(1,4):
+        var x=273+(i-1)*37
+        v.part_icon(i,x,42)
+        v.label_at(x+12,42,str(g.bag[i]),v.IVORY if g.bag[i] else v.DIM)
+    v.box(61,58,318,1,"334964")
+    v.label_at(273,64,"Bag",v.DIM,1,true)
+    v.label_at(351,64,"Any parts",v.DIM,1,true)
+    var owned=["%d/%d"%[g.hp,g.max_hp],str(keys),str(charges[0]),str(charges[1])]
+    var details=["+3 HP","Open vault","2 casts / Area","2 casts / 4 hits"]
+    for i in 4:
+        var y=86+30*i
+        var chosen=not keyboard and v.pad.choice==i+1
+        var ready=available(g,i)
+        v.box(18,y-9,364,26,"203954" if chosen else "101e35" if i%2==0 else "0c172d")
+        if chosen:
+            v.box(18,y-9,2,26,v.AQUA)
+            v.label_at(26,y,">",v.AQUA)
+        elif keyboard: v.label_at(24,y,"{"+str(i+1)+"}")
+        glyph(v,i,51,y-4,2)
+        v.label_at(78,y,NAMES[i],HUES[i])
+        v.label_at(146,y,details[i],v.IVORY if ready else v.DIM)
+        v.label_at(273,y,owned[i],v.IVORY,1,true)
+        if i==selected+2 and has_stock(): v.mark("check",298,y,v.AQUA)
+        if i==0 and g.hp==g.max_hp: v.mark("check",347,y,v.AQUA)
+        else:
+            v.label_at(351,y,str(COST[i]),v.GOLD if ready else "ff8976",1,true)
+            if not ready: v.mark("lock",367,y,"ff8976")
+    v.box(21,195,358,1,"334964")
+    var buy="{1} {2} {3} {4}" if keyboard else "{scroll}  {confirm}"
+    v.label_at(200,206,buy+" Buy    {cast} Equip    {back} Back",v.AQUA,1,true)

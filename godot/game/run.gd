@@ -7,8 +7,13 @@ const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
 const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot"]
 const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
-const BOSSES=["","Vesper","Cairn","Queen Morella"]
-const FLOORS=["","Dewfall","Blue Ruins","Sporeheart"]
+const BOSSES=["","Vesper","Cairn","Queen Morella","Rimeheart","Kilnhorn"]
+const LAST_FLOOR=5
+var market=preload("res://game/market.gd").new()
+
+func region_name():
+    return Cavern.Regions.NAMES[cave.region(checkpoint)]
+
 const WEAPONS=[
     {name="Gel whip",parts=[],power=2,reach=38,rate=1.0,cooldown=.78,color="72ffc4"},
     {name="Wingblade",parts=[1,2],power=3,reach=48,rate=1.48,cooldown=.58,color="a8ecff"},
@@ -162,6 +167,7 @@ func shift_at(index):
     cave=other_cave
     other_cave=from
     top=cave.top
+    market.reset_room()
     # Transfer each actor, including its live combo, stun, cooldown and phase.
     # Only the home coordinates belong to the projection. In overhead rooms
     # the horizontal central lane is guaranteed to be walkable.
@@ -210,6 +216,7 @@ func shift_at(index):
     sound.emit("shift")
 
 func enter_room(room):
+    market.reset_room()
     var previous=checkpoint
     checkpoint=room
     door_cooldown=DOOR_COOLDOWN if top and room!=previous else 0.0
@@ -271,6 +278,8 @@ func enter_room(room):
     bolts.clear()
     drops.clear()
     timeout=0
+    if room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
+        tell(region_name(),1.55)
     room_entered.emit()
 
 func room_clear():
@@ -282,6 +291,7 @@ func in_gallery():
     return top and checkpoint==cave.passage and cave.gallery.has_point(pos)
 
 func sealed(to):
+    if top and checkpoint==cave.ascent and to==cave.summit_exit and to not in visited: return true
     return checkpoint==cave.passage and to==cave.beyond and to not in visited and not in_gallery()
 
 func door_position(to):
@@ -295,6 +305,7 @@ func near_door():
     return -1
 
 func required_form(to):
+    if to==cave.vault and market.keys>0 and cave.locks[to] not in forms: return -1
     return -1 if to in visited else cave.locks.get(to,-1)
 
 func blocked(to):
@@ -305,6 +316,7 @@ func blocked(to):
 func exit_state(room,to):
     if room==checkpoint and not room_clear(): return "fight"
     if to in visited: return "visited"
+    if top and room==cave.ascent and to==cave.summit_exit: return "amber"
     if room==cave.passage and to==cave.beyond and not in_gallery(): return "amber"
     var need=required_form(to)
     if need>=0 and form!=need: return "change" if need in forms else "locked"
@@ -330,11 +342,16 @@ func next_exit():
     return first.get(Cavern.BOSS,-1) if cleared else -1
 
 func lesson():
+    if depth==4: return "{dash} Escape the ice before it breaks"
+    if depth==5: return "{attack} Hit twice while the horns flare"
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
     if cave.boss_kind==3 and 2 not in forms: return "Slime / {parry} Brace when bloom flashes"
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
+    if market.near(self):
+        mode="shop"
+        return
     var shrine=shrine_index()
     if shrine>=0:
         shift_at(shrine)
@@ -342,12 +359,18 @@ func use_door():
     var to=near_door()
     if to>=0:
         if sealed(to) and room_clear():
+            if checkpoint==cave.ascent:
+                tell("Shift at the shrine and climb")
+                return
             tell("Climb to the amber shrine" if not top else "Find the amber shrine above the climb")
             return
-        if door_cooldown<=0 and room_clear() and not blocked(to): enter_room(to)
+        if door_cooldown<=0 and room_clear() and not blocked(to):
+            if to==cave.vault and to not in visited and cave.locks[to] not in forms:
+                market.keys-=1
+            enter_room(to)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
         if not cleared: return
-        elif depth==3:
+        elif depth==LAST_FLOOR:
             mode="won"
             sound.emit("clear")
         else:
@@ -362,10 +385,16 @@ func tell(msg,duration=1.15,part=0):
 
 func action(key):
     if key in [KEY_P,KEY_ESCAPE]:
-        if mode in ["play","pause","forge"]:
+        if mode in ["play","pause","forge","shop"]:
             mode="pause" if mode=="play" else "play"
         return
+    if mode=="shop":
+        if key==KEY_F: market.cycle()
+        if key in [KEY_1,KEY_2,KEY_3,KEY_4]: market.trade(self,key-KEY_1+1)
+        if key==KEY_X: mode="play"
+        return
     if mode=="forge":
+        if key==KEY_F: market.cycle()
         if key==KEY_Q: fuse(0)
         elif key in [KEY_1,KEY_2,KEY_3]: fuse(key-KEY_1+1)
         if key==KEY_X: mode="play"
@@ -407,6 +436,7 @@ func action(key):
             if forms.size()==1: tell("No other form")
             else:
                 change_form(forms[(forms.find(form)+1)%forms.size()])
+        KEY_F: market.cast(self)
         KEY_K: ability()
         KEY_ENTER: use_door()
 
@@ -557,6 +587,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     for f in active:
         if f.hp>0: monster(f,dt)
         if mode=="lost": return
+    market.step(self,dt)
     var fruit=cave.food[checkpoint]
     if fruit!=null and hp<max_hp and pos.distance_to(fruit)<21:
         hp=mini(max_hp,hp+2)
@@ -956,6 +987,11 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
             if hurt<=0: recoil=-push*(99 if shield else 64)
         if not shield: f.recoil=push*(32 if f.boss else 170/f.scale)
     if shield:
+        if f.pattern=="Kiln" and f.state=="windup":
+            f.hits+=1
+            if f.hits>=2:
+                expose(f)
+                return
         # Pulse the shield in place of a damage number.
         f.feedback=""
         f.feedback_time=.36
@@ -985,7 +1021,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
     sound.emit("smack" if dealt==power else "weak" if dealt>power else "resist")
     if f.hp>0: return
     # Capture only presentation data. Rewards and exits unlock on the hit.
-    deaths.append({pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,face=f.aim.x,
+    deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,face=f.aim.x,
         push=f.recoil.normalized(),start=elapsed,duration=.96 if f.boss else .58,boss=f.boss})
     sound.emit("absorb")
     if room_clear():
@@ -1005,9 +1041,14 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
         tell("Level %d"%level)
     if f.boss:
         cleared=true
-        if not f.kind in forms: forms.append(f.kind)
-        change_form(f.kind)
-        tell(FORMS[form]+" absorbed",1.6)
+        if depth<=3:
+            if not f.kind in forms: forms.append(f.kind)
+            change_form(f.kind)
+            tell(FORMS[form]+" absorbed",1.6)
+        else:
+            market.charges[1]+=2
+            market.selected=1
+            tell("Flurry +2",1.6)
         bolts.clear()
         hp=max_hp
     else:
@@ -1020,10 +1061,12 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
 
 func start_tell(f):
     if f.combo.is_empty():
-        f.combo=Combat.sequence(f,depth,rng)
+        f.combo=Combat.sequence(f,mini(3,depth) if not f.boss else depth,rng)
         f.turn+=1
     f.pattern=f.combo.pop_front()
-    f.wind=Combat.windup(f,depth)
+    f.mark=pos
+    f.hits=0
+    f.wind=Combat.windup(f,mini(3,depth) if not f.boss else depth)
     creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
     f.state="windup"
     f.clock=0
@@ -1046,13 +1089,16 @@ func expose(f):
 func release(f):
     f.state="strike"
     f.clock=0
-    sound.emit(f.pattern.to_lower())
+    sound.emit({"Rime":"pulse","Kiln":"slam"}.get(f.pattern,f.pattern.to_lower()))
     # A successful counter can replace the strike state on this very tick.
     if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
         var center=pos-Vector2(0,12) if f.pattern in ["Pulse","Bloom"] else f.pos
+        if f.pattern=="Rime": center=f.mark
         flashes.append({pattern=f.pattern,pos=center,target=pos,age=0.0})
     if f.pattern in Combat.TRIAL:
-        if f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
+        if f.pattern=="Rime" and pos.distance_to(f.mark)>54:
+            expose(f)
+        elif f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
             expose(f)
         elif f.pattern=="Bloom" and guard>0 and (form==2 or (form==0 and 2 not in forms)):
             expose(f)
@@ -1064,7 +1110,7 @@ func release(f):
     elif f.pattern in ["Bolt","Fan"]:
         var aim=f.aim
         for angle in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
-            bolts.append({pos=f.pos,vel=aim.rotated(angle)*(102+depth*13),
+            bolts.append({pos=f.pos,vel=aim.rotated(angle)*(102+mini(depth,3)*13),
                 ttl=2.4,owner=f,kind=f.kind,power=2})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
@@ -1093,7 +1139,7 @@ func monster(f,dt):
             expose(f)
         elif f.clock>=f.wind: release(f)
     elif f.state=="strike":
-        if f.pattern=="Rush" and f.clock<.31: velocity=f.aim*(215+depth*18)
+        if f.pattern=="Rush" and f.clock<.31: velocity=f.aim*(215+mini(depth,3)*18)
         if f.pattern in ["Rush","Slam"] and f.clock<(.31 if f.pattern=="Rush" else .14):
             var radius=62 if f.pattern=="Slam" else 14+10*f.scale
             if delta.length()<radius and -1 not in f.contacts:
@@ -1106,7 +1152,7 @@ func monster(f,dt):
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
             f.state="idle"
-            f.cool=Combat.recovery(f,depth)
+            f.cool=Combat.recovery(f,mini(3,depth) if not f.boss else depth)
             f.clock=0
     else:
         var target=delta
@@ -1116,7 +1162,7 @@ func monster(f,dt):
         if f.cool<=0 and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif target.length()>32 and not f.boss:
-            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
+            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+mini(depth,3)*4)
     if f.sprite==4 and top and f.state=="idle":
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":

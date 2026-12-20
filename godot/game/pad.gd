@@ -3,6 +3,7 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
+    JOY_BUTTON_BACK:KEY_F, JOY_BUTTON_TOUCHPAD:KEY_F,
     JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_L, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
     JOY_BUTTON_RIGHT_SHOULDER:KEY_E, JOY_BUTTON_START:KEY_P
@@ -22,6 +23,7 @@ const GLYPHS={
     "weapon":    ["Q","L1","LB"],
     "form":      ["E","R1","RB"],
     "fuse":      ["X","L2","LT"],
+    "cast":      ["F","create","view"],
     "view":      ["V","create","view"],
     "pause":     ["P","menu","menu"],
     "mute":      ["M","square","xbox_X"],
@@ -88,7 +90,10 @@ func jumping():
 func attacking():
     return held.get(JOY_BUTTON_X,false)
 
-func scroll(delta):
+func scroll(delta,mode):
+    if mode=="shop":
+        choice=1+posmod(choice-1+delta,4)
+        return
     choice=posmod(choice+delta,4)
 
 func handle(event,mode):
@@ -125,19 +130,20 @@ func handle(event,mode):
         else:
             stick.y=value
             if absf(value)<.35: nav=0
-            if mode=="forge" and absf(value)>.65 and nav==0:
+            if mode in ["forge","shop"] and absf(value)>.65 and nav==0:
                 nav=signi(roundi(value))
-                scroll(nav)
+                scroll(nav,mode)
         return 0
     var b=event.button_index
     if event.pressed and held.get(b,false): return 0
     held[b]=event.pressed
     if not event.pressed: return 0
     showing=true
-    if mode=="forge":
+    if mode in ["forge","shop"]:
+        if b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F
         match b:
-            JOY_BUTTON_DPAD_UP: scroll(-1)
-            JOY_BUTTON_DPAD_DOWN: scroll(1)
+            JOY_BUTTON_DPAD_UP: scroll(-1,mode)
+            JOY_BUTTON_DPAD_DOWN: scroll(1,mode)
             JOY_BUTTON_A: return KEY_Q if choice==0 else KEY_1+choice-1
             JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_RIGHT_STICK: return KEY_X
         return 0

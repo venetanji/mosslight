@@ -19,10 +19,10 @@ func attach(view):
 
 func update(g,cam,player,t):
     var room=g.checkpoint
-    backdrop.visible=not g.top
+    backdrop.visible=not g.top and room==0 and g.cave.region(room)==0
     light.visible=g.mode=="play"
-    if not g.top:
-        var tone=[Vector3.ONE,Vector3(.7,.82,1.2),Vector3(1.24,.65,1.1)][g.depth-1]
+    if backdrop.visible:
+        var tone=Vector3.ONE
         var light_tint=[Vector3(1.27,.85,.82),Vector3(.96,.81,1.23),Vector3(1.1,1.09,.87),Vector3(.8,1.14,.81)]
         if room!=g.Cavern.BOSS: tone*=light_tint[g.cave.layouts[room]]
         var offset=Vector2((room*48)%159,-SHORE_OFFSET)+cam*Vector2(.23,.21)
@@ -123,6 +123,18 @@ func warning(v,g,f,p,cam):
     var target=g.pos-cam
     var warm=Color(1.4,.88,.68,.55+.45*t)
     match f.pattern:
+        "Rime":
+            var center=f.mark-cam
+            for j in range(12):
+                var dir=Vector2.from_angle(j*TAU/12)
+                v.effect(1,center+dir*54,beat+j,.62+t*.32,(-dir).angle(),Color(.6,1,1,.55+t*.45))
+                v.effect(1,center+dir*(52-48*t),beat+j,.62,(-dir).angle())
+        "Kiln":
+            for side in [-1,1]:
+                if f.hits>0 and side<0: continue
+                var horn=p+Vector2(20*side,-38)
+                v.glow(horn,20+t*18,"ff744faa")
+                v.effect(4,horn,beat,1+t,side*.6,warm)
         "Slam":
             for i in range(12):
                 var dir=Vector2.from_angle(i*TAU/12)
@@ -172,7 +184,7 @@ func release(v,g,cam):
                 var q=p.lerp(burst.target-cam,j/9.0)
                 v.effect(4,q-Vector2(0,14),frame,1,0,tint)
         else:
-            var row={"Slam":4,"Bloom":8,"Pulse":1}[burst.pattern]
+            var row={"Slam":4,"Bloom":8,"Pulse":1,"Rime":1,"Kiln":4}[burst.pattern]
             for j in range(12):
                 var dir=Vector2.from_angle(j*TAU/12)
                 var q=p+dir*(32+13*t if row==4 else 20+75*t)
@@ -230,7 +242,9 @@ func absorb(v,d):
     var color=Color(["f094ff","ff9051","60e7ff","89ffca"][d.skin])
     var strength=1-smoothstep(.12,.8,t)
     v.glow(source,42*d.scale,Color(color,strength*.65))
-    fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
+    if d.get("native",-1)>=0:
+        v.fauna(d.native,4 if t<.18 else 5,p,d.face,d.scale*(1-.46*t*t),Color(1,1,1,1-smoothstep(.5,.86,t)))
+    else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)
     for i in range(11 if d.boss else 5):

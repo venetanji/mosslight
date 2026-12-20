@@ -2,13 +2,15 @@
 
 [**Play in your browser**](https://venetanji.github.io/mosslight/) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
-You wake up as a slime with a whip and six hearts. The bat you defeat drops a wing. The beetle drops a horn. Fuse them into a blade, then face the guardian that can teach you to fly.
+You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 
 ![Mosslight in platform and overhead views, with the same cave seed](preview/views.png)
 
 ## The playable prototype
 
-Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
+Explore five floors of nine rooms each. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order and give you forms. Rimeheart and Kilnhorn guard the final two floors.
+
+[![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
 Each floor deals [seven different chambers](preview/chambers.jpg). Sprint across a broken viaduct, climb either branch of the canopy or follow a hairpin around a wall of rock overhead. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
@@ -22,7 +24,9 @@ Wall-jump between vine-covered walls, sprint across gaps and watch for briars ha
 
 Look for **gold stars** on unexplored exits and **blue checks** on doors you have used. Pause to see the larger map and symbol key. Moving gold dots guide you back toward an open branch.
 
-An amber seal marks one exit on each floor. Climb to the matching shrine in platform view, shift into the overhead passage and weave through the hazards. Reaching the next room opens a shortcut for the return trip.
+Two routes on each floor require a particular view. Climb to a summit door in platform view. At a different summit, shift into the isolated overhead passage and weave through hazards. An amber crystal points to the shift. Reaching the far room opens a shortcut for the return trip.
+
+Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
@@ -39,7 +43,8 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Duskwing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
 | Fuse parts | X | L2 | LT |
-| Enter a door | Enter | △ | Y |
+| Use a door or trade | Enter | △ | Y |
+| Cast spell / cycle in menus | F | Create or touchpad | View |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
@@ -47,7 +52,7 @@ Starting at level 3, a gold lightning bolt marks faster enemies. Watch for two c
 
 Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, you can retry immediately.
 
-Each of the three floors and three guardians has its own theme. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.
+The five floors share three exploration themes and three guardian themes. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.
 
 [See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 
@@ -66,7 +71,7 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 
 | Command | What it checks or builds |
 | --- | --- |
-| `tools/check.sh` | Both routes, 192 paired layouts, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
+| `tools/check.sh` | Both routes, 320 paired layouts, markets, spells, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
@@ -81,4 +86,4 @@ For the browser check, install `pip install -r requirements-web.txt` in a virtua
 - [Web shell](web/index.html) provides loading, focus, fullscreen and the guide.
 - [Third-party notices](THIRD_PARTY_NOTICES.md) cover the engine and example code.
 
-The [roadmap](docs/development-plan.md) describes future outdoor biomes, environmental hazards and persistent unlocks. The current build is the cave expedition.
+The [roadmap](docs/development-plan.md) covers regional movement skills, environmental hazards and persistent unlocks.

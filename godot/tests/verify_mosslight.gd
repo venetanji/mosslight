@@ -452,6 +452,7 @@ func crystal_depth(h):
     g.elapsed=2.0
     h.cam=Vector2(-150,-24)
     h.scenery.pieces.clear()
+    f.native=-1 # Use the beetle whose cheek pixels are sampled below.
     f.sprite=2
     f.skin=0
     f.scale=1.0

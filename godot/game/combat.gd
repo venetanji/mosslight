@@ -4,7 +4,7 @@ extends RefCounted
 const TYPES=["Gel","Wing","Horn","Spore"]
 const RESISTS=[0,3,1,2]
 const WEAK=[0,2,3,1]
-const TRIAL=["","Pulse","Fault","Bloom"]
+const TRIAL=["","Pulse","Fault","Bloom","Rime","Kiln"]
 const TINT=["72ffc4","a8ecff","ffbd64","ffa2f5"]
 
 static func damage(power,attack,target):
@@ -20,6 +20,13 @@ static func sequence(f,depth,rng):
     if f.variant:
         options=[[],["Fan","Rush"],["Slam","Rush"],["Fan","Bolt"]][f.kind].duplicate()
     if depth>=2: options.append(["","Fan","Bolt","Slam"][f.kind])
+    if f.boss and depth>3:
+        options=["Bolt","Fan","Rush"] if depth==4 else ["Slam","Rush","Bolt"]
+        depth=3
+    elif f.get("native",-1)>=0:
+        # Regional packs favor particular ranges independently of drop type.
+        options=[["Fan","Bolt"],["Rush","Slam"],["Bolt","Rush"],["Fan","Slam"],["Slam","Bolt"]][f.native%5].duplicate()
+        if f.native%2: options.append("Rush" if "Rush" not in options else "Fan")
     var count=1
     if f.boss:
         if f.turn==0: count=0
@@ -36,7 +43,7 @@ static func sequence(f,depth,rng):
         choices.erase(last)
         last=choices[rng.randi_range(0,choices.size()-1)]
         moves.append(last)
-    if f.boss: moves.append(TRIAL[f.kind])
+    if f.boss: moves.append(TRIAL[f.get("guardian",f.kind)])
     return moves
 
 # Rotate the first promotion through the pack without consuming combat RNG.
@@ -52,6 +59,8 @@ static func recovery(f,depth):
     return gap*[1.0,.82,.65][f.rank]
 
 static func windup(f,depth):
+    if f.pattern=="Kiln": return 2.35
+    if f.pattern=="Rime": return 1.18
     if f.pattern in TRIAL:
         return (1.65 if f.turn==1 else 1.24) if f.pattern=="Fault" else (1.4 if f.turn==1 else 1.05)
     var duration=.82 if f.pattern=="Slam" else .66

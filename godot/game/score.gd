@@ -54,7 +54,7 @@ func cue(name):
 func theme_for(game):
     if game.checkpoint==game.Cavern.BOSS and not game.cleared:
         return GUARDIANS[game.cave.boss_kind-1]
-    return FLOORS[game.depth-1]
+    return FLOORS[(game.depth-1)%FLOORS.size()]
 
 func update(game,dt):
     if muted or game.mode in ["lost","won"]: return

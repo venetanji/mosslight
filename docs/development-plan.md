@@ -8,11 +8,11 @@ A good run leaves a question in the player's mind. *What was beyond that wall of
 
 Combine the dungeon puzzles of a Zelda-style adventure, the interconnected traversal of a metroidvania and the changing routes and builds of a roguelite. Keep the slime's transformations at the center of exploration, combat and discovery.
 
-**Today** the game has two views, three cave floors, three guardian forms, four weapons, six regular monster types, four terrain layouts independent of the scenery, contact knockback, randomized room graphs, form seals, optional vaults and moving thorn wheels. Violet shrines link matching landmarks without restarting encounters. The generator carves shafts, running jumps, spike trenches and Duskwing reward pockets into solid rock. Metal takes a rebound strike. Crystals and briars on floors and ceilings deal contact damage. Overhead approaches pair pits, poison or lava with beds of spikes, crystals or briars. An amber shrine links a ridge to an isolated overhead passage on each floor. The ordinary arch opens after the first crossing. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
+**Today** the game has two views, five floors, twenty biomes, five guardians, three unlockable forms, four weapons, six original enemies, twenty regional monsters, seven chamber families with variable dimensions, contact knockback, randomized room graphs, form seals, optional vaults and moving thorn wheels. Violet shrines link matching landmarks without restarting encounters. The generator carves shafts, running jumps, spike trenches and Duskwing reward pockets into solid rock. Metal takes a rebound strike. Crystals and briars on floors and ceilings deal contact damage. Overhead approaches pair pits, poison or lava with beds of spikes, crystals or briars. An amber shrine links a ridge to an isolated overhead passage on each floor. A second required ascent puts the exit at the top of a platform route. Both crossings unlock on return. A travelling merchant exchanges parts for healing, keys and spells. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
 
-**Next playtest** — check whether players can recognize a room on their return, follow the map from a dead end, connect the amber seal with the high shrine, find the shortcut on the way back and have enough time to recover from a missed jump. Compare where players fall on the three, four and five obstacle routes.
+**Next playtest** — compare shopping rates, spell usage and survival on the last two floors. Check whether players can recognize a room on their return, follow the map from a dead end, connect the amber seal with the high shrine, find the shortcut on the way back and have enough time to recover from a missed jump. Compare where players fall on the three, four and five obstacle routes.
 
-**Target** a 25–40 minute expedition from the dark nursery to daylight. Visit the cave and two of several outdoor regions, then open the summit. Make each region a small looping dungeon with a landmark, two branches, a dedicated arena, a shortcut home and an optional challenge. Everything below is planned work.
+**Target** a 25–40 minute expedition from the dark nursery to daylight. Give the outdoor regions their own movement puzzles, then open the summit. Make each region a small looping dungeon with a landmark, two branches, a dedicated arena, a shortcut home and an optional challenge. Everything below is planned work.
 
 ## First playable milestone — one complete return trip
 
@@ -25,7 +25,7 @@ Combine the dungeon puzzles of a Zelda-style adventure, the interconnected trave
 
 ## Regions and boss rewards
 
-These are candidate regions and abilities. Each guardian must be beatable with the base kit when drawn first. A room in the guardian's region previews the obstacle. Only the reward route and later regions may require the new form.
+The [field guide](../preview/biomes.png) shows the current regions. The following table proposes future guardian pairings and abilities. Each guardian must be beatable with the base kit when drawn first. A room in the guardian's region previews the obstacle. Only the reward route and later regions may require the new form.
 
 | Region | Guardian lesson | Form and permanent skill for that run | Barrier and overhead equivalent |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ Version the save format. Write at shrines and on return to camp. Have browser an
 
 ## Automated test strategy
 
-**Running today** — [movement and spike tests](../godot/tests/test_movement.gd), [route suite](../godot/tests/test_mosslight.gd), [input suite](../godot/tests/verify_mosslight.gd), [browser checks](../tools/test_web.py) and [Pages workflow](../.github/workflows/pages.yml). The route tests cover 64 seeds across three floors in both views, all six orderings in geometry checks and a full scripted expedition per view. The browser test inspects the rendered canvas after real key presses. Simulated input does not verify physical controller pairing.
+**Running today** — [movement and spike tests](../godot/tests/test_movement.gd), [route suite](../godot/tests/test_mosslight.gd), [merchant and spells](../godot/tests/test_market.gd), [input suite](../godot/tests/verify_mosslight.gd), [browser checks](../tools/test_web.py) and [Pages workflow](../.github/workflows/pages.yml). The route tests cover 64 seeds across five floors in both views, all six orderings in geometry checks and a full scripted expedition per view. The browser test inspects the rendered canvas after real key presses. Simulated input does not verify physical controller pairing.
 
 **Add as each feature lands**
 

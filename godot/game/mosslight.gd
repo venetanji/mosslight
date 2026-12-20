@@ -75,7 +75,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall"]:
+    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","fauna","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -193,7 +193,7 @@ func _input(event):
         k=pad.handle(event,game.mode)
         if previous!=pad.layout(): queue_redraw()
         if not k:
-            if game.mode=="forge": queue_redraw()
+            if game.mode in ["forge","shop"]: queue_redraw()
             return
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_F2:
@@ -220,6 +220,7 @@ func command(k):
     elif k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
     else:
         game.action(k)
+        if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
     queue_redraw()
 
 func axis(a,b):
@@ -326,8 +327,25 @@ func panel(x,y,w,h):
         box(u,y+3,1,h-6,"405471")
         for v in [y+1,y+h-3]: box(u-1,v,3,2,"d29554")
 
+func region_id():
+    return game.cave.region(game.checkpoint)
+
+func hue():
+    return Color(Cavern.Regions.HUE[region_id()])
+
+func skyline():
+    # Pan within a single illustration, keeping atlas boundaries out of view.
+    var id=region_id()
+    var room=game.cave.rooms[game.checkpoint]
+    var center=origin+VIEW*.5-room.position
+    var ratio=(center/room.size).clamp(Vector2.ZERO,Vector2.ONE)
+    var offset=Vector2(id%4*512,id/4*288)+(ratio*Vector2(96,54)).round()
+    draw_texture_rect_region(art.worlds,Rect2(Vector2.ZERO,VIEW),Rect2(offset,Vector2(416,234)),Color("aab1c8"))
+    box(0,0,VIEW.x,VIEW.y,"07132c38")
+
 func side_view():
     var c=game.cave
+    if region_id()!=0 or game.checkpoint!=0: skyline()
     scenery.parallax(self,origin)
     fx.middle(self,game,origin)
     # Stone covers the roots and hook pivots, including during a swing.
@@ -371,7 +389,7 @@ func draw_bedrock():
     var air=c.cells[room]
     var start=-floor_layer.position
     var end=start+Vector2(floor_cache.size)
-    var tint=[Color("829ac5"),Color("888def"),Color("c285c1")][game.depth-1]
+    var tint=Color("829ac5").lerp(hue(),.57)
     for j in range(floori((start.y-Cavern.FLOOR_Y)/16),ceili((end.y-Cavern.FLOOR_Y)/16)):
         for i in range(floori(start.x/16),ceili(end.x/16)):
             var at=Vector2i(i,j)
@@ -563,8 +581,8 @@ func draw_floor():
     var bounds=Rect2(-floor_layer.position,Vector2(floor_cache.size))
     var first=Vector2i((bounds.position/16).floor())
     var last=Vector2i((bounds.end/16).ceil())
-    var tint=[Color.WHITE,Color("a9afff"),Color("ffaddb")][game.depth-1]
-    floor_layer.draw_rect(bounds,Color("090f23"))
+    var tint=Color.WHITE.lerp(hue(),.72)
+
     for j in range(first.y,last.y):
         for i in range(first.x,last.x):
             var at=Vector2i(i,j)
@@ -585,11 +603,12 @@ func draw_floor():
                 if cells.has(at+Vector2i.DOWN): row=128
                 elif cells.has(at+Vector2i.DOWN*2): row=112
                 elif not (cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT)):
-                    color=Color("515972")
+                    color=Color("51597280")
                 floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(column*16,row,16,16),color)
                 if row==128: floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
 
 func overhead():
+    skyline()
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
     if game.in_gallery():
         var r=game.cave.gallery
@@ -624,7 +643,7 @@ func overhead():
         return
     var pond=game.cave.pond(game.checkpoint)
     fx.spring(self,pond-origin,game.elapsed)
-    var tint=["1cc5cb2e","696efa52","b944c649"][game.depth-1]
+    var tint=Cavern.Regions.HUE[region_id()]+"42"
     glow(Cavern.CENTER-origin,154,tint)
     if game.checkpoint in [0,Cavern.BOSS]: draw_texture(art.seal,Cavern.CENTER-origin-Vector2(48,48))
     else:
@@ -852,10 +871,18 @@ func minimap(paused=false):
         var q=p.lerp(dest,.26+.48*fposmod(game.elapsed*1.4,1)).round()
         box(q.x-2,q.y-2,5,5,INK)
         box(q.x-1,q.y-1,3,3,GOLD)
+    var trader=c.path[2]
+    if trader in game.visited and (trader!=game.checkpoint or game.room_clear()):
+        var place=start+Vector2(c.grid[trader])*gap
+        box(place.x-4,place.y-4,9,8,INK)
+        game.market.glyph(self,1,place.x-3,place.y-4)
     if paused or next<0: return
     # One small beacon on the way out of a cleared room, even if the arch
     # is a screen away. It also leads out of a completed dead end.
     var target=game.door_position(next)-origin-Vector2(0,39)
+    if game.sealed(next):
+        var index=0 if game.top else 2
+        target=c.shrines[game.checkpoint][index]-origin-Vector2(0,39)
     var tip=target.clamp(Vector2(10,10),VIEW-Vector2(10,12))
     if tip==target and next not in game.visited: return
     if tip==target: tip.x+=17
@@ -876,7 +903,7 @@ func pause_map():
     minimap(true)
     box(519,163,94,1,"324761")
     var rows=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
-        ["locked","Form locked"],["change","Change form"],["amber","High shrine"]]
+        ["locked","Form locked"],["change","Change form"],["amber","Shift view"]]
     for i in range(rows.size()):
         var y=176+17*i
         exit_mark(Vector2(524,y),rows[i][0])
@@ -903,21 +930,19 @@ func landmark(p,style,variant):
     var t=visual_time+(p.x+origin.x)*.07
     var key=variant*4+style
     if key>=4: col=["ff9758","e789ff","5fefff","ffb946","ff923b","87ecff","ffad40","ff77d8"][key-4]
-    if key in [3,7,8,11]:
-        # Connected horizontal strips flex from a fixed root.
-        for i in range(8):
-            var sway=roundf(sin(t*1.6+i*.37)*(7-i)*.36)
-            var part=Rect2(rect.position+Vector2(sway,i*span/8),Vector2(span,span/8))
-            paint_prop(texture,part,Rect2(src.position+Vector2(0,i*14),Vector2(112,14)),p.y-2,Color("c1c6dd"))
+    if key==3 or (style==3 and region_id() in [0,4,9,13,18]):
+        var frame=59-absi(59-posmod(floori(t*15),118))
+        paint_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"))
     else:
         paint_prop(texture,rect,src,p.y-2,Color("c1c6dd"))
     var strength=.5+.5*sin(t*2.5)
     glow(p-Vector2(0,span*.64),span*.57,Color(Color(col),.19+.14*strength))
     if key==6:
-        for i in range(7):
-            var age=fposmod(t*1.3+i*.143,1)
-            var q=p+Vector2(-4+sin(i*9)*2,-43+age*age*42)*scale_px
-            box(q.x,q.y,1,2+age*4,Color(.53,.95,1,.9-age*.7))
+        for i in range(5):
+            var age=fposmod(t*1.05+i*.40,1)
+            var q=p+Vector2(-6+i,-43)*scale_px
+            box(q.x,q.y,1,41*scale_px,Color(.36,.84,1,.23))
+            box(q.x,q.y+age*32*scale_px,1,8*scale_px,Color(.66,.96,1,.58*sin(PI*age)))
     elif key in [5,8,10]:
         var spots={5:[Vector2(0,-47)],8:[Vector2(20,-63)],10:[Vector2(-17,-53),Vector2(19,-53)]}
         for spot in spots[key]:
@@ -1054,6 +1079,11 @@ func shield_mark(f,p):
             box(x-1,y-3,3,1,glint)
             box(x,y-4,1,3,glint)
 
+func fauna(id,pose,p,face,ratio,tint):
+    draw_set_transform(p.round(),0,Vector2(-1 if face<0 else 1,1)*ratio)
+    draw_texture_rect_region(art.fauna,Rect2(-24,-40,48,48),Rect2(pose*48,id*48,48,48),tint)
+    draw_set_transform(Vector2.ZERO)
+
 func monster(f):
     var p=(display_position(f)-origin).round()
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
@@ -1082,8 +1112,18 @@ func monster(f):
     if f.state=="strike" and f.pattern=="Rush":
         for j in range(1,4):
             effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,.8-j*.15))
-    sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
+    if f.native>=0:
+        var pose=1 if move=="run" and int(f.phase)%6<3 else 0
+        if wind: pose=2
+        elif move=="strike": pose=3
+        elif f.flash>0 or move=="stagger": pose=4
+        h=36*f.scale
+        if pose<2 and f.native in [2,5,7,8,10,14,16]:
+            p.y-=4+roundf(sin(visual_time*4+f.slot)*3)
+        fauna(f.native,pose,p,f.aim.x,f.scale,tint)
+    else:
+        sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var q=p-Vector2(0,h)
     if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
     if game.active.size()>1:
@@ -1253,7 +1293,8 @@ func world():
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
     var sites=g.cave.shrines[g.checkpoint]
     for i in range(sites.size()):
-        shrine_art(sites[i]-origin,g.shift_ready(i),i==2)
+        var shift_here=g.top and i==0 and (g.sealed(g.cave.beyond) or g.sealed(g.cave.summit_exit))
+        shrine_art(sites[i]-origin,g.shift_ready(i),i==2 or shift_here)
     doors()
     fx.release(self,g,origin)
     for death in g.deaths: fx.absorb(self,death)
@@ -1261,6 +1302,7 @@ func world():
         if item[0]<4: prop(item[0],item[1]-origin)
     if g.checkpoint==Cavern.BOSS: prop(3,g.cave.gate-origin)
     cover.paint(self)
+    g.market.draw(self)
     var foes=g.active
     if g.top:
         foes=foes.duplicate()
@@ -1268,6 +1310,7 @@ func world():
     for f in foes:
         if f.hp>0: monster(f)
     if g.mode!="lost": hero()
+    g.market.draw_spells(self)
     fx.obstacle(self,g,origin)
     fx.foreground(self,g,origin)
     for food in [g.cave.food[g.checkpoint]]:
@@ -1282,20 +1325,50 @@ func world():
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
-    for j in range(128):
-        var x=fposmod(93*j+sin(g.elapsed+j)*4-origin.x*.78,VIEW.x)
-        var y=fposmod(j*133-g.elapsed*(6+j%9)-origin.y*.8,VIEW.y)
-        box(x,y,1,1,"fdea8a" if j%3 else "94fee9")
-        if j%5==1: glow(Vector2(x,y),8,"ffd57165")
+    weather()
     if g.mode=="play":
         fx.contacts(self,g,origin)
         if g.hurt>0: box(0,0,VIEW.x,VIEW.y,Color(1,.18,.12,g.hurt*.6))
+
+func weather():
+    var style=Cavern.Regions.WEATHER[region_id()]
+    var color=hue()
+    var wind=[0,7,0,11,-40,-17,57][style]
+    var fall=[-7,-21,-16,22,182,18,-6][style]
+    var t=visual_time
+    var count=72 if game.top else 114
+    for j in count:
+        var speed=.74+(j%8)*.09
+        var drift=sin(t*speed+j*21)*5 if style!=Cavern.Regions.RAIN else 0
+        var x=fposmod(93*j+drift+t*wind*speed-origin.x*.78,VIEW.x)
+        var y=fposmod(j*133+t*fall*speed-origin.y*.8,VIEW.y)
+        var alpha=.26+.32*speed
+        match style:
+            Cavern.Regions.RAIN:
+                box(x,y,1,4,Color(color,.32))
+                box(x-1,y+4,1,3,Color(color,.25))
+            Cavern.Regions.BUBBLES:
+                box(x,y,1,1,Color(color,alpha))
+                if j%5==0:
+                    box(x+1,y-1,2,1,Color(color,.45))
+                    box(x+3,y,1,2,Color(color,.35))
+                    box(x+1,y+2,2,1,Color(color,.3))
+            Cavern.Regions.PETALS:
+                box(x,y,2,1,Color(color,alpha))
+                box(x+signf(drift),y+1,2,1,Color(color,.38))
+            _:
+                var d=2 if j%5==0 and style==Cavern.Regions.SNOW else 1
+                box(x,y,d,d,Color(color.lerp(Color.WHITE,.36),alpha))
+                if j%5==1: glow(Vector2(x,y),8,Color(color,.4))
 
 func boss_button(boss):
     var g=game
     if boss.state!="windup" or boss.pattern not in Combat.TRIAL: return ""
     var left=boss.wind-boss.clock
     match boss.pattern:
+        "Rime":
+            if g.pos.distance_to(boss.mark)<=54: return "dash"
+        "Kiln": return "attack"
         "Pulse":
             if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-23): return ""
             if left<(.39 if g.top else .73): return "dash" if g.top else "jump"
@@ -1312,6 +1385,7 @@ func boss_button(boss):
 # Exactly one contextual control, anchored to the object it acts on.
 func interaction():
     var g=game
+    if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
     if g.wall!=0 and g.wall_lessons<2:
         return ["jump",g.pos-Vector2(g.wall*19,32)]
     var index=g.shrine_index()
@@ -1351,6 +1425,7 @@ func show_control(action,anchor,caption=""):
 
 func hud():
     var g=game
+    g.market.hud(self)
     var width=g.max_hp*10
     box(7,7,width+6,16,"071024c0")
     for i in range(g.max_hp):
@@ -1378,7 +1453,7 @@ func hud():
         else: label_at(11,26,g.notice,GOLD)
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         var boss=g.cave.foes.back()
-        label_at(VIEW.x/2,8,Run.BOSSES[boss.kind],AQUA if boss.stun>0 else IVORY,1,true)
+        label_at(VIEW.x/2,8,Run.BOSSES[boss.guardian],AQUA if boss.stun>0 else IVORY,1,true)
         box(VIEW.x/2-53,17,106,6,INK)
         box(VIEW.x/2-52,18,104,4,"461f42")
         box(VIEW.x/2-52,18,104.0*boss.hp/boss.max_hp,4,"ff6275")
@@ -1507,7 +1582,12 @@ func equipment():
             if not ready: mark("lock",367,y,"ff8976")
     box(21,195,358,1,"334964")
     var choose="{weapon} {1} {2} {3}" if pad.layout()=="keyboard" else "{scroll}    {confirm}"
-    label_at(200,206,choose+" Fuse / Equip      {back} Back",AQUA,1,true)
+    if g.market.has_stock():
+        var spell=g.market.selected
+        g.market.glyph(self,spell+2,262,206)
+        label_at(200,206,choose+" Equip    {cast} Spell       {back} Back",AQUA,1,true)
+    else:
+        label_at(200,206,choose+" Fuse / Equip      {back} Back",AQUA,1,true)
 
 func equipped_line():
     var g=game
@@ -1521,7 +1601,7 @@ func equipped_line():
     var foe=nearest_foe()
     if foe:
         icon(6,Vector2(118,156))
-        label_at(132,156,Run.BOSSES[foe.kind] if foe.boss else Run.KINDS[foe.sprite],DIM)
+        label_at(132,156,Run.BOSSES[foe.guardian] if foe.boss else (Cavern.Regions.SPECIES[foe.native] if foe.native>=0 else Run.KINDS[foe.sprite]),DIM)
         mark("up",224,156,AQUA)
         part_icon(Combat.WEAK[foe.kind],236,156)
         mark("down",258,156,"ff997b")
@@ -1531,18 +1611,20 @@ func menu():
     var g=game
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
     draw_set_transform((VIEW-Vector2(400,240))*.5)
-    if g.mode=="forge":
+    if g.mode=="shop":
+        g.market.menu(self)
+    elif g.mode=="forge":
         equipment()
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
-        var title="%02d / %s    LV %d    Seed %d"%[g.depth,Run.FLOORS[g.depth],g.level,g.world_seed]
+        var title="%02d / %s    LV %d    Seed %d"%[g.depth,g.region_name(),g.level,g.world_seed]
         label_at(200,42,title,GOLD,1,true)
         box(38,56,324,1,"334964")
         var rows=[
             ["{move} Move","{jump} Jump","{dash} Dash","{door} Door"],
             ["{attack} Strike","{parry} Parry","{form} Form","{door} Shift"],
-            ["{weapon} Weapon","{fuse} Fuse","{skill} Dive" if g.form==1 else "", ""]]
+            ["{weapon} Weapon","{fuse} Fuse","{skill} Dive" if g.form==1 else "", "{cast} Cast"]]
         for row in range(rows.size()):
             for column in range(4):
                 label_at(40+column*82,66+row*18,rows[row][column],IVORY)
@@ -1566,7 +1648,7 @@ func menu():
         panel(42,26,316,188)
         var won=g.mode=="won"
         label_at(200,53,"Dawn breaks" if won else "Dissolved",GOLD,2,true)
-        label_at(200,85,"All three forms absorbed" if won else "Lost in "+Run.FLOORS[g.depth],IVORY,1,true)
+        label_at(200,85,"Five guardians defeated" if won else "Lost in "+g.region_name(),IVORY,1,true)
         label_at(200,107,"Level %d   /   %d weapons fused"%[g.level,g.gear.size()-1],AQUA,1,true)
         label_at(200,141,"Seed "+str(g.world_seed),DIM,1,true)
         if not won and g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)

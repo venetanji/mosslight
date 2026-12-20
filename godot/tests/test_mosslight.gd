@@ -189,6 +189,12 @@ func use_passage():
     await cross_gallery()
 
 func travel_to(room):
+    if g.sealed(room) and g.checkpoint==g.cave.ascent:
+        await return_to_center()
+        await walk(g.cave.shrines[g.checkpoint][0])
+        for tick in range(70): await step()
+        press(KEY_ENTER)
+        assert(not g.top)
     if g.sealed(room): await use_passage()
     var door=g.door_position(room)
     if g.top:
@@ -246,6 +252,7 @@ func fight():
             elif left<.22 and g.ground: press(KEY_SPACE)
             if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
         if left<.15 and g.form==2 and g.ability_cd==0: press(KEY_K)
+        if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
         await step(move,near)
         if g.mode=="lost": break
     if not g.room_clear() or g.hp<=0: await fail("fight")
@@ -262,9 +269,10 @@ func fight():
 
 func boss_fight(prefix):
     var f=g.active[0]
-    assert(g.active.size()==1 and f.boss and f.kind not in g.forms)
-    var dive=f.kind==2 and 1 in g.forms
+    assert(g.active.size()==1 and f.boss and (g.depth>3 or f.kind not in g.forms))
+    var dive=f.guardian==2 and 1 in g.forms
     if dive: shift_to(1)
+    if g.depth>3: shift_to(2)
     if f.kind==3: shift_to(2 if 2 in g.forms else 0)
     var pictured=false
     var lesson=false
@@ -284,11 +292,16 @@ func boss_fight(prefix):
                 if render and not pictured and f.clock>=f.wind*.5:
                     pictured=true
                     await snap(prefix+"-boss"+str(g.depth))
-                if f.kind==1 and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
+                if f.pattern=="Rime":
+                    if g.pos.distance_to(f.mark)<72: dir=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
+                    else: dir=Vector2.ZERO
+                    if g.pos.distance_to(f.mark)<15 and g.recharge==0: press(KEY_SHIFT)
+                if f.pattern=="Kiln" and near and g.market.has_stock(): press(KEY_F)
+                if f.pattern=="Pulse" and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
                 if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
                     press(KEY_SHIFT)
                     press(KEY_J)
-                if f.kind==3 and left<.24 and g.ability_cd==0: press(KEY_K)
+                if f.pattern=="Bloom" and left<.24 and g.ability_cd==0: press(KEY_K)
             elif not g.top and g.form!=2:
                 if f.pattern in ["Bolt","Fan"]:
                     # Run behind the locked shot and jump over its spawn.
@@ -306,7 +319,7 @@ func boss_fight(prefix):
         if f.stun>0 and hits==0:
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
-        var fault=f.pattern=="Fault" and f.state=="windup" and not dive
+        var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and not dive
         await step(dir,near and (f.stun>.15 or fault))
         if g.mode=="lost": break
     if f.hp>0 or not lesson or not saw_phase_two or hits==0 or g.hp<=0: await fail("boss")
@@ -331,7 +344,7 @@ func full_run(top):
         press(KEY_P)
         await snap(prefix+"-pause")
         press(KEY_P)
-    for depth in range(1,4):
+    for depth in range(1,g.LAST_FLOOR+1):
         assert(g.depth==depth)
         var path=g.cave.path
         for i in range(path.size()-1):
@@ -340,7 +353,7 @@ func full_run(top):
             await fight()
             if i==2:
                 var recipe=g.Combat.WEAK[g.cave.boss_kind]
-                assert(g.can_fuse(recipe))
+                assert(g.can_fuse(recipe) if depth<=3 else recipe in g.gear)
                 press(KEY_X)
                 scene.pad.choice=recipe
                 await snap(prefix+"-forge")
@@ -349,6 +362,15 @@ func full_run(top):
                     for j in range(62): await step()
                 press(KEY_1+recipe-1)
                 assert(g.weapon==recipe)
+                if depth>=3:
+                    if g.top: await return_to_center()
+                    else: await descend()
+                    await walk(g.market.position(g))
+                    press(KEY_ENTER)
+                    assert(g.mode=="shop")
+                    press(KEY_3)
+                    assert(g.market.charges[0]>=2)
+                    press(KEY_X)
             filming=movie and depth==1 and i==1
             if not top and g.top:
                 await return_to_center()
@@ -360,7 +382,7 @@ func full_run(top):
         filming=movie and (top==(depth==2))
         if filming: print("LESSON ",depth," ",frames)
         await boss_fight(prefix)
-        assert(g.cleared and g.form==g.cave.boss_kind)
+        assert(g.cleared and (depth>3 or g.form==g.cave.boss_kind))
         await snap(prefix+"-form"+str(depth))
         filming=false
         if depth==1:
@@ -376,10 +398,12 @@ func full_run(top):
     for i in range(36): await step()
     press(KEY_ENTER)
     assert(g.mode=="play" and g.depth==1 and g.forms.size()==4 and g.gear.size()==4)
+    var next_form=g.forms[(g.forms.find(g.form)+1)%g.forms.size()]
+    var next_weapon=g.gear[(g.gear.find(g.weapon)+1)%g.gear.size()]
     press(KEY_E)
-    assert(g.form==0)
+    assert(g.form==next_form)
     press(KEY_Q)
-    assert(g.weapon==0)
+    assert(g.weapon==next_weapon)
 
 func vault_trip():
     var c=g.cave
@@ -567,9 +591,21 @@ func chamber_checks():
 func geometry():
     var orders={}
     for number in range(64):
-        for depth in range(1,4):
+        var biomes={}
+        for depth in range(1,g.LAST_FLOOR+1):
             var side=Cavern.new(number,depth,false)
             var top=Cavern.new(number,depth,true)
+            assert(side.biomes==top.biomes)
+            assert(side.ascent!=side.passage and side.ascent==top.ascent)
+            assert(side.doors[side.ascent][side.summit_exit]==side.ridges[side.ascent].perch)
+            var residents={}
+            for f in side.foes:
+                if not f.boss and f.native>=0:
+                    assert(side.region(f.room)==f.native)
+                    residents[f.native]=true
+            for id in side.biomes:
+                assert(id not in biomes and id in residents)
+                biomes[id]=true
             assert(side.grid==top.grid and side.links==top.links)
             assert(side.passage==top.passage and side.beyond==top.beyond)
             assert(top.path[top.path.find(top.passage)+1]==top.beyond and top.beyond!=Cavern.BOSS)
@@ -579,7 +615,7 @@ func geometry():
             orders[str(side.order)]=true
             assert(side.order==top.order and side.locks==top.locks)
             assert(side.vault not in side.path and side.locks[side.vault]==side.boss_kind)
-            assert(side.foes.back().kind==side.order[depth-1])
+            assert(side.foes.back().guardian==(side.order[depth-1] if depth<=3 else depth))
             for j in side.path:
                 if j in side.locks: assert(side.order.find(side.locks[j])<depth-1)
             for j in side.traps:
@@ -612,7 +648,7 @@ func geometry():
                 assert(f.sprite==f.kind+(3 if f.variant else 0))
                 population[f.room]+=1
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
-            assert(population[0]==depth and population[Cavern.BOSS]==1)
+            assert(population[0]==mini(depth,3) and population[Cavern.BOSS]==1)
             for i in range(9):
                 placement_checks(side,number,depth,i)
                 placement_checks(top,number,depth,i)
@@ -623,7 +659,7 @@ func geometry():
                 for site in side.shrines[i]:
                     assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
                 if i>0 and i<Cavern.BOSS:
-                    assert(population[i]==2+depth)
+                    assert(population[i]==2+mini(depth,3))
                     if i in side.shafts:
                         assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
                         assert(side.terraces[i].size()==[1,4,6,8][side.profile[i]])
@@ -675,7 +711,7 @@ func geometry():
                     assert(side.landing(i,Vector2(x,182),Vector2(x,188))==184)
 
     assert(orders.size()==6)
-    print("PASS scenery support and doorway clearance across 3456 room views")
+    print("PASS scenery support and doorway clearance across 5760 room views")
 
 func tutorial_checks():
     for top in [false,true]:
@@ -1013,7 +1049,7 @@ func run():
     if failed:
         quit(1)
         return
-    print("PASS Mosslight routes, both boss phases, retries, resistances, cooldowns, fusion and 192 paired layouts. Frames ",frames)
+    print("PASS Mosslight routes, both boss phases, retries, resistances, cooldowns, fusion and 320 paired layouts. Frames ",frames)
     scene.score.silence()
     scene.queue_free()
     await process_frame

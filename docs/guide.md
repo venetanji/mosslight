@@ -38,6 +38,9 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Attack | Hold □ | Hold X | Hold J |
 | Duskwing dive | R2 + □ | RT + X | Shift + J or K |
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
+| Talk to merchant | △ | Y | Enter |
+| Buy | Up or down, then ✕ | Up or down, then A | 1 to 4 |
+| Cast / cycle spell in shop or forge | Create or touchpad | View | F |
 | Open fusion | L2 | LT | X |
 | Select a weapon | Up or down | Up or down | Q for the whip, 1 / 2 / 3 for recipes |
 | Confirm / close fusion | ✕ / ○ | A / B | Weapon key / X or Esc |
@@ -59,9 +62,11 @@ A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks
 
 ## Amber passages
 
-One room on the route to each guardian has an arch sealed with an amber crystal. Clear the room and climb the platform route to the matching shrine at the summit. Press △, Y or Enter there to enter a separate overhead passage. Its entrance has no connection to the ordinary overhead floor. Use the same shrine to return if you need to.
+On every floor one exit requires a platform ascent. In overhead view, follow the amber marker to a shrine, shift and climb to the summit door. After you use it, the overhead exit unlocks too.
 
-Cross three hazard beds on the first floor, four on the second and five on the third. Steer around the alternating walls between jumps. A form seal on the far door still requires the matching shape. Passing through opens the original arch in both views for the rest of that floor.
+A different room on the route to each guardian has an arch sealed with an amber crystal in both views. Clear the room and climb the platform route to the matching shrine at the summit. Press △, Y or Enter there to enter a separate overhead passage. Its entrance has no connection to the ordinary overhead floor. Use the same shrine to return if you need to.
+
+Cross three hazard beds on the first floor, four on the second and five on each later floor. Steer around the alternating walls between jumps. A form seal on the far door still requires the matching shape. Passing through opens the original arch in both views for the rest of that floor.
 
 ## Wall climbs and crossings
 
@@ -101,7 +106,20 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
+The five floors contain [20 regions](../preview/biomes.png). The run starts in Dewfall. Every floor deals three regions along the main path and a fourth on its branches. Entering a new region changes the landscape, local species, palette, weather and some overhead hazards. Pause to see the region name.
+
+Clear the third room of the main path on each floor to reveal the merchant. A gold key on the map marks the shop. Approach the lantern and use the door button. Purchases spend the most plentiful part first. Keys and charges carry across rooms and floors.
+
+| Item | Parts | Use |
+| --- | ---: | --- |
+| Nectar | 2 | Restore three hearts. |
+| Vault key | 4 | Open a spring vault before earning its form. The key is spent on entry only if the form is missing. |
+| Nova | 3 | Two casts. Hit all enemies within 114 pixels. |
+| Flurry | 3 | Two casts. Each cut targets the nearest living foe within 88 pixels, up to four hits. |
+
+Buying a spell equips it. Use the cast button in the shop or forge to change spells. An empty cast with no nearby enemy costs nothing.
+
+Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
 
 | Mark | Meaning |
 | --- | --- |
@@ -114,7 +132,7 @@ Each floor has nine rooms. Regular rooms hold three enemies on the first floor, 
 
 When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
-Each floor uses all seven chamber layouts once, in addition to the entrance and guardian arena. The seed changes the order, orientation and spacing. The entrance teaches wall jumps, and every door out of it leads to a different kind of climb.
+Each floor draws from seven types of chamber in addition to the entrance and guardian arena. The seed changes the width, height, turns, branches, ledge spacing and hazard placements. The entrance teaches wall jumps, and every door out of it leads to a different kind of climb.
 
 | Chamber | Platform route | Overhead route |
 | --- | --- | --- |
@@ -126,7 +144,7 @@ Each floor uses all seven chamber layouts once, in addition to the entrance and 
 | Canopy | Climb either branch to the crown. | Find the narrow opening between chambers. |
 | Stair | Follow the rising ledges across the room. | Turn twice along the stepped passage. |
 
-The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
+The first three guardians appear in a shuffled order. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
 In side view, look for exits at ground level and at the summit. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
 
@@ -183,10 +201,14 @@ Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and 
 | Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
 | Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and extends the parry window. |
 | Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and parry with the 0.39-second brace available during this duel. | Morel adds a Spore shot to melee attacks. |
+| Rimeheart | Escape the ring of ice before it bursts. Dash toward open space. | Two Flurry charges. |
+| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. | Two Flurry charges and passage to a new run. |
 
-Winning gives three XP, heals the slime, and transforms it into the newly unlocked body. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
+Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. The last two grant Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 
 ## Source and limits
+
+BFL Studio generated the backgrounds in `worlds.png`, the regional enemies and two guardians in `fauna.png`, and a willow motion clip. Each species has six poses. Eight mixed poses use edits of other frames belonging to the same monster. The willow uses 60 keyed frames played forward and back. Art runs locally from the packed atlases. The opening cave keeps its animated water shader.
 
 - `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers start as solid rock. The generator digs the rooms, shafts and gaps on a 16-pixel grid. Collision and the cached rock artwork use those same cells. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and single-press interactions. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
@@ -212,13 +234,13 @@ This is a short keyboard and controller prototype. Progress lasts for the curren
 
 ## Verification and reuse
 
-`tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across three floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise all six boss permutations.
+`tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
 
 Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEAD was `1c20993ef387` and [demo HEAD](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer) was `64e8cd6dd149`. The installed engine and original samples remain unchanged. See [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Audio and transitions
 
-The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second crossfade at the seam. Music continues across doors on a floor. Guardians keep their themes in every boss order and the exploration music returns when a guardian falls. Pause and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
+The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second crossfade at the seam. Music continues across doors on a floor. Guardians keep their themes in every boss order and the exploration music returns when a guardian falls. The final two floors and guardians reuse the first two exploration and guardian tracks. Pause, the shop and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
 
 | Encounter | Track | Loop length |
 | --- | --- | --- |
