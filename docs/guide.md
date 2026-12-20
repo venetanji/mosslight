@@ -2,6 +2,12 @@
 
 [Compare both views](../preview/views.png) · [Play in your browser](https://venetanji.github.io/mosslight/)
 
+## First steps
+
+The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and use the view button (V, Create or View). The game remembers completion on this device when local storage is available. The run itself still resets on reload.
+
+Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
+
 ## Try the same cave twice
 
 From the project root, run either command with Godot 4.8 installed.
@@ -11,7 +17,7 @@ From the project root, run either command with Godot 4.8 installed.
 ./play.sh --seed=4826 --top
 ```
 
-Omit the seed for a new cave. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The preview uses 4826 and shows PlayStation icons in the platformer and Xbox icons overhead. Both layouts work in both views.
+Omit the seed for a new cave. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
 ## Controller and keyboard
 
@@ -25,7 +31,6 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | --- | --- | --- | --- |
 | Move | Left stick or D-pad | Left stick or D-pad | WASD or arrows |
 | Jump or overhead dash | ✕ | A | Space |
-| Airborne pogo | Down + □ | Down + X | S or ↓ + J |
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | Stick or D-pad up | Stick or D-pad up | Enter |
 | Attack | Hold □ | Hold X | Hold J |
@@ -42,7 +47,7 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 
 Triangle and Y are reserved. Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
 
-## Jump height and pogo timing
+## Jump height
 
 In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasing during the rise shortens the arc. This also works for Duskwing's second jump. You can steer or reverse direction in the air. Jumping just before landing or just after leaving a ledge still counts.
 
@@ -54,18 +59,9 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 | 15 ticks, 250 ms | 67 px |
 | 27 ticks or more, 450 ms | 81 px |
 
-**Try it in the first room of each floor.** In platform view, walk right past the doors until you see the red spikes. Take off from the safe stone, keep moving right, then hold Down and tap Attack as you descend. Tap again on each descent. The blade has to connect. A bright mint flash marks a successful bounce.
-
-![Chaining downward strikes across the long spike bed](../preview/pogo.gif)
-
-- Strike an enemy, a moving thorn wheel or the spike tips from above to rebound. A hit restores Duskwing's air jump. A shielded boss still requires its own counter.
-- A downward strike can bounce during weapon recovery. Its damage follows the normal weapon cooldown. A missed swing gives no lift.
-- Hitting the spikes with your body costs one heart and sends you to the near bank. Reach the far bank to collect one wing, horn and spore. The spikes retract for the return trip. The cache pays out once per floor, even if you switch views.
-- The crossing is optional. The overhead view keeps directional attacks and its fixed dash.
-
 ## Explore and backtrack
 
-Each floor has nine rooms. The map starts with your position and only reveals rooms you visit. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors, then approach a sealed arch to see which shape it requires. Once you cross it, you can return in any shape.
+Each floor has nine rooms. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
 
 The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
@@ -75,7 +71,7 @@ In side view, climb to reach northbound exits. There are solid floors under ever
 
 Dotted lines show where a Rush, Bolt or Fan will go. Step away from a Slam circle. Monsters choose one move in Dewfall, up to two in the Blue Ruins and up to three in Sporeheart. Their timing gets faster. Later rooms can contain two different families. Try leading one into the other's charge or shot.
 
-The lower right shows the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
+Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
 | Family | Attack type | Resists | Weak against |
 | --- | --- | --- | --- |
@@ -96,7 +92,7 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. A purple ring blocks damage. Follow its cue, then attack during the mint opening. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. A purple ring blocks damage. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |

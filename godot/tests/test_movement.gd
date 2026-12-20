@@ -139,6 +139,7 @@ func crossing(depth,weapon):
 
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
+    scene.intro_file=""
     root.add_child(scene)
     scene.set_physics_process(false)
     scene.pad.select(-1)

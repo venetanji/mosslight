@@ -11,6 +11,7 @@ func key(code, down=true):
 
 func run():
     var h=load('res://game/mosslight.tscn').instantiate()
+    h.intro_file=""
     root.add_child(h)
     h.pad.select(-1)  # Keep the automated route isolated from physical input.
     await process_frame

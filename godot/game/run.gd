@@ -57,6 +57,7 @@ var dash=0.0
 var dash_dir=Vector2.ZERO
 var recharge=0.0
 var awake=false
+var practicing=false
 var strike=-1.0
 var struck=[]
 var elapsed=0.0
@@ -115,6 +116,7 @@ func load_floor(switching=false):
 func enter_room(room):
     var previous=checkpoint
     checkpoint=room
+    if room!=0 or depth!=1: practicing=false
     active=[]
     hazard_clock=0.0
     for f in cave.foes:
@@ -150,8 +152,6 @@ func enter_room(room):
     bolts.clear()
     drops.clear()
     timeout=0
-    if room==Cavern.BOSS and not cleared:
-        tell(lesson(),3.0)
     sound.emit("guard")
 
 func room_clear():
@@ -178,11 +178,9 @@ func lesson():
 func use_door():
     var to=near_door()
     if to>=0:
-        if not room_clear(): tell("Clear this room to open the doors")
-        elif blocked(to): tell("Needs "+FORMS[required_form(to)])
-        else: enter_room(to)
+        if room_clear() and not blocked(to): enter_room(to)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
-        if not cleared: tell("Defeat "+BOSSES[cave.boss_kind]+" to open the gate")
+        if not cleared: return
         elif depth==3:
             mode="won"
             sound.emit("bell")
@@ -191,7 +189,7 @@ func use_door():
             load_floor()
             sound.emit("bell")
 
-func tell(msg,duration=2.0):
+func tell(msg,duration=1.15):
     notice=msg
     timeout=duration
 
@@ -218,7 +216,7 @@ func action(key):
         world_seed=(world_seed*17+42)%9000+1000
         mode="play"
         load_floor()
-        tell("New cave / Forms and gear retained")
+        tell("New cave")
         return
     if mode!="play": return
     match key:
@@ -231,14 +229,14 @@ func action(key):
             attack_buffer=.14
         KEY_X: mode="forge"
         KEY_Q:
-            if gear.size()==1: tell("Collect parts / {fuse} Fuse")
+            if gear.size()==1: tell("No other weapon")
             else:
                 strike=-1
                 weapon=gear[(gear.find(weapon)+1)%gear.size()]
                 tell(WEAPONS[weapon].name)
                 sound.emit("guard")
         KEY_E:
-            if forms.size()==1: tell("Defeat a boss to absorb a form")
+            if forms.size()==1: tell("No other form")
             else:
                 change_form(forms[(forms.find(form)+1)%forms.size()])
         KEY_K: ability()
@@ -260,14 +258,14 @@ func ability():
         guard=.46
         ability_cd=1.2
         sound.emit("guard")
-    else: tell("{form} Choose Duskwing or Ironhorn")
+    else: tell("No active skill")
 
 func change_form(next):
     dive=0
     guard=0
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
-    tell(FORMS[form]+"  /  "+TRAITS[form])
+    tell(FORMS[form])
     sound.emit("cast")
 
 func can_fuse(index):
@@ -285,7 +283,7 @@ func fuse(index):
     weapon=index
     strike=-1
     mode="play"
-    tell(WEAPONS[index].name+" equipped")
+    tell(WEAPONS[index].name)
     burst(pos,WEAPONS[index].color,18)
     sound.emit("feather")
 
@@ -315,6 +313,7 @@ func step(dir,attacking,dt,jump_held=false):
     var ready=(attacking or attack_buffer>0) and cooldown<=0
     if downward: ready=attack_buffer>0 and pogo_lock<=0
     if ready and strike<0 and dive<=0 and guard<=0:
+        practicing=false
         if downward:
             pogo_lock=.30
             aim=Vector2.DOWN
@@ -424,7 +423,7 @@ func check_spikes():
         for i in range(1,4): bag[i]+=1
         burst(pos,"ffcf78",22)
         sound.emit("bell")
-        tell("Spike cache / +1 of each part",2.4)
+        tell("+1 each part")
     elif pos.x>=Cavern.SPIKE_X-5 and pos.x<=cave.spike_end+5 and pos.y>=Cavern.SPIKE_TIP:
         burst(pos,"ff645b",14)
         invincible=0
@@ -440,7 +439,6 @@ func check_spikes():
         attack_buffer=0
         strike=-1
         dive=0
-        tell("Jump then {down}+{attack} just above the tips")
 
 func pogoing():
     return not top and strike>=0 and aim==Vector2.DOWN
@@ -545,7 +543,7 @@ func hit(f,power,kind):
         f.state="idle"
         f.cool=.7
         f.combo.clear()
-        tell("Phase 2 / Watch the chain",1.4)
+        tell("Phase 2")
     else:
         f.hp=maxi(0,f.hp-dealt)
     f.feedback=("Resist " if dealt<power else "Weak " if dealt>power else "")+str(before-f.hp)
@@ -569,23 +567,21 @@ func hit(f,power,kind):
         max_hp=mini(10+vaults,max_hp+1)
         hp=mini(max_hp,hp+2)
         sound.emit("feather")
-        tell("Level %d  /  +2 HP"%level)
+        tell("Level %d"%level)
     if f.boss:
         cleared=true
         if not f.kind in forms: forms.append(f.kind)
         change_form(f.kind)
-        tell(FORMS[form]+" absorbed  /  "+TRAITS[form],3.0)
+        tell(FORMS[form]+" absorbed",1.6)
         bolts.clear()
         hp=max_hp
     else:
         bag[f.kind]+=1
         drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
         if timeout<=0 or not notice.begins_with("Level"):
-            var ready=can_fuse(1) or can_fuse(2) or can_fuse(3)
-            tell("+1 "+PARTS[f.kind]+("   /   {fuse} Fuse" if ready else " absorbed"),1.45)
-
+            tell("+1 "+PARTS[f.kind])
     if checkpoint==cave.vault and room_clear():
-        tell("Spring vault / +1 max HP and full heal",3.0)
+        tell("+1 max HP")
 
 func start_tell(f):
     if f.combo.is_empty():
@@ -609,7 +605,7 @@ func expose(f):
     bolts.clear()
     burst(f.pos-Vector2(0,18),"75ffe8",26)
     sound.emit("bell")
-    tell("Shield broken / {attack} Strike",1.0)
+    tell("Shield broken")
 
 func release(f):
     f.state="strike"
@@ -624,7 +620,6 @@ func release(f):
             invincible=0
             guard=0
             damage(3,f.kind)
-            tell(lesson(),1.6)
     elif f.pattern in ["Bolt","Fan"]:
         var aim=f.aim
         for angle in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
@@ -638,7 +633,7 @@ func release(f):
 func monster(f,dt):
     f.flash=maxf(0,f.flash-dt)
     f.feedback_time=maxf(0,f.feedback_time-dt)
-    if not awake: return
+    if not awake or practicing: return
     # Do not start attacks below the camera when arriving on a high ledge.
     if not top and not f.boss and f.state=="idle" and f.pos.y-pos.y>85: return
     f.cool=maxf(0,f.cool-dt)

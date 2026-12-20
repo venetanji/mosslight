@@ -19,15 +19,14 @@ Switch between platforming and overhead combat in the same run. Changing view re
 | Move | WASD or arrows | Left stick or D-pad | Left stick or D-pad |
 | Jump or dash | Space | ✕ | A |
 | Strike | Hold J | Hold □ | Hold X |
-| Pogo in midair | Down + J | Down + □ | Down + X |
 | Use form skill | K | ○ | B |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
 | Fuse parts | X | L2 | LT |
 | Enter a door | Enter | Up | Up |
 
-**Try the spike run.** Hold jump to go higher. In the first room, head right past the doors. Hold Down and tap Attack on each descent to rebound across the spikes. [Watch the crossing and see jump heights](docs/guide.md#jump-height-and-pogo-timing).
+The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
-[See all commands, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
+[See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 
 ## Run locally
 
@@ -44,11 +43,11 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 
 | Command | What it checks or builds |
 | --- | --- |
-| `tools/check.sh` | Both routes, 192 paired layouts, jump heights, 12 spike crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
+| `tools/check.sh` | Both routes, 192 paired layouts, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
-| `python tools/test_web.py` | Uses Playwright to verify rendered gameplay, pause, resume, view switching and fusion. Accepts an optional deployed URL. |
+| `python tools/test_web.py` | Uses Playwright to verify the first visit, pause, tutorial dismissal, view switching, fusion and reload. Accepts an optional deployed URL. |
 
 For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 

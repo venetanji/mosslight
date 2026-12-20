@@ -18,6 +18,11 @@ var cam=Vector2.ZERO
 var origin=Vector2.ZERO
 var muted=false
 var pad_check=false
+# Tests can leave this empty to avoid reading or changing player preferences.
+var intro_file="user://basics-v1"
+var intro=false
+var practiced={}
+var intro_delay=0.0
 var verified={}
 var fx=preload("res://game/atmosphere.gd").new()
 var pad=preload("res://game/pad.gd").new()
@@ -48,6 +53,7 @@ func _ready():
             pad.preference=arg.trim_prefix("--glyphs=")
         if arg.begins_with("--seed="): number=int(arg.trim_prefix("--seed="))
     pad_check="--pad-check" in OS.get_cmdline_user_args()
+    intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
     start(number,"--top" in OS.get_cmdline_user_args())
     if pad_check:
         print("Pad check: ",Input.get_joy_name(pad.device) if pad.device>=0 else "waiting for controller")
@@ -60,8 +66,46 @@ func confirm_input(action):
 func start(number,top):
     game=Run.new(cast,number,top)
     game.sound.connect(play_cue)
+    if intro: begin_intro()
     cam=target_camera()
     queue_redraw()
+
+func begin_intro():
+    intro=true
+    practiced.clear()
+    intro_delay=0
+    # Let a new player practice movement before waking the first foe.
+    game.practicing=not game.awake and not game.room_clear()
+
+func finish_intro():
+    intro=false
+    game.practicing=false
+    if not intro_file.is_empty():
+        var flag=FileAccess.open(intro_file,FileAccess.WRITE)
+        if flag:
+            flag.store_string("done")
+            flag.close()
+
+func intro_action():
+    if not intro or intro_delay>0: return ""
+    for action in ["move","jump","attack"]:
+        if not practiced.has(action): return action
+    return ""
+
+func update_intro(dt):
+    if not can_teach():
+        finish_intro()
+        return
+    intro_delay=maxf(0,intro_delay-dt)
+    var before=practiced.size()
+    if game.moving: practiced.move=true
+    if game.jump_time>=0 or game.dash>0: practiced.jump=true
+    if game.strike>=0: practiced.attack=true
+    if practiced.size()==3: finish_intro()
+    elif practiced.size()!=before: intro_delay=.28
+
+func can_teach():
+    return game.depth==1 and game.checkpoint==0 and not game.room_clear() and game.pos.x<=350
 
 func play_cue(cue):
     if not muted: sounds[cue].play()
@@ -69,7 +113,6 @@ func play_cue(cue):
 func controller_changed(id,connected):
     if connected and pad.device<0:
         pad.select(id)
-        game.tell("Controller connected")
     elif not connected and pad.device==id:
         var active=pad.showing
         pad.select(-1)
@@ -101,7 +144,11 @@ func _input(event):
     command(k)
 
 func command(k):
-    if k==KEY_M: muted=not muted
+    if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
+        if intro: finish_intro()
+        else: begin_intro()
+        game.mode="play"
+    elif k==KEY_M: muted=not muted
     elif k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
     elif k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
     else:
@@ -139,6 +186,7 @@ func target_camera():
 func advance(move,attack,dt,jump_held=false):
     if game.mode!="play": return
     game.step(move,attack,dt,jump_held)
+    if intro: update_intro(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
     queue_redraw()
 
@@ -251,7 +299,6 @@ func spike_lane():
         for i in range(3):
             icon(i+2,cache+Vector2(12*i-16,-12+sin(game.elapsed*4+i)*3))
         icon(6,cache-Vector2(4,29))
-        label_at(left-34,base-47,"Pogo >",GOLD,1,true)
 
 func overhead():
     var cells=game.cave.cells[game.checkpoint]
@@ -318,9 +365,8 @@ func doors():
 
 func minimap():
     var c=game.cave
-    panel(164,5,72,38)
-    var start=Vector2(179,13)
-    var gap=Vector2(21,11)
+    var start=Vector2(355,12)
+    var gap=Vector2(16,9)
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
         for j in c.links[i]:
@@ -333,8 +379,8 @@ func minimap():
                 draw_line(p,p.lerp(dest,.55),Color(tint),2)
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
-        box(p.x-5,p.y-4,10,8,INK)
-        box(p.x-4,p.y-3,8,6,AQUA if i==game.checkpoint else "6989a8")
+        box(p.x-4,p.y-3,8,6,INK)
+        box(p.x-3,p.y-2,6,4,AQUA if i==game.checkpoint else "6989a8")
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
         elif i==game.checkpoint: box(p.x-1,p.y-1,2,2,IVORY)
 
@@ -421,11 +467,10 @@ func monster(f):
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
     if wind and f.pattern not in Combat.TRIAL:
         glow(p-Vector2(0,15),36,"fc413672")
-        var y=maxf(45,q.y-(23 if f.boss else 14))
+        var y=maxf(24,q.y-(16 if f.boss else 6))
         var x=clampf(q.x,23,377)
-        label_at(x,y,f.pattern,"ffae79",1,true)
-        box(x-17,y+9,34,2,INK)
-        box(x-17,y+9,34*f.clock/f.wind,2,"ff7959")
+        box(x-13,y,26,2,INK)
+        box(x-13,y,26*f.clock/f.wind,2,"ff7959")
     if f.feedback_time>0:
         label_at(clampf(p.x,32,368),maxf(47,p.y-21-25*(.45-f.feedback_time)),f.feedback,GOLD,1,true)
 
@@ -447,6 +492,12 @@ func hero():
             var ray=Vector2.from_angle(j*TAU/8)
             draw_line((q+ray*t*23).round(),(q+ray*(12+t*14)).round(),Color(AQUA if j%2 else IVORY),2)
         draw_arc(q,5+t*15,0,TAU,16,Color(IVORY),1)
+    if g.cooldown>0:
+        box(p.x-11,p.y+5,22,3,INK)
+        box(p.x-10,p.y+6,20*(1-g.cooldown/g.recovery),1,GOLD)
+    if g.ability_cd>0:
+        box(p.x-11,p.y+8,22,3,INK)
+        box(p.x-10,p.y+9,20*(1-g.ability_cd/1.2),1,AQUA)
     if g.guard>0:
         draw_arc(p-Vector2(0,10),21,0,TAU,24,Color(GOLD),3)
     if g.dive>0:
@@ -517,96 +568,98 @@ func world():
         if j%5==1: glow(Vector2(x,y),8,"ffd57165")
     if g.hurt>0: box(0,0,400,240,"ff474529")
 
+func boss_button(boss):
+    var g=game
+    if boss.state!="windup" or boss.pattern not in Combat.TRIAL: return ""
+    var left=boss.wind-boss.clock
+    match boss.pattern:
+        "Pulse":
+            if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-23): return ""
+            if left<(.39 if g.top else .73): return "jump"
+        "Fault":
+            if 1 not in g.forms: return "attack"
+            if g.form!=1: return "form"
+            if g.pos.distance_to(boss.pos)<=139: return "skill"
+        "Bloom":
+            var need=2 if 2 in g.forms else 0
+            if g.form!=need: return "form"
+            if g.guard<=left and left<(.45 if need else .38): return "skill"
+    return ""
+
+# Exactly one contextual control, anchored to the object it acts on.
+func interaction():
+    var g=game
+    if g.checkpoint==Cavern.BOSS:
+        if not g.cleared:
+            var boss=g.cave.foes.back()
+            var button=boss_button(boss)
+            if button!="":
+                var height=[0,34,25,32][boss.kind]*boss.scale+24
+                return [button,boss.pos-Vector2(0,height)]
+            return []
+        if g.pos.distance_to(g.cave.gate)<34:
+            return ["door",g.cave.gate-Vector2(0,64)]
+    if not g.room_clear(): return []
+    var to=g.near_door()
+    if to<0: return []
+    var point=g.cave.doors[g.checkpoint][to]-Vector2(0,55)
+    if not g.blocked(to): return ["door",point]
+    if g.required_form(to) in g.forms: return ["form",point]
+    return []
+
+func show_control(action,anchor,caption=""):
+    var p=(anchor-origin).round()
+    if p.x<0 or p.x>400 or p.y>240: return
+    var msg="{"+action+"}"+caption
+    var half=ceilf(label_width(label_parts(msg))*.5)+4
+    var x=clampf(p.x,half,400-half)
+    var y=clampf(p.y+roundf(1.5*sin(game.elapsed*4)),11,227)
+    if caption!="":
+        box(x-half,y-9,half*2,18,"081227ec")
+        box(x-2,y+9,5,1,INK)
+        box(x-1,y+10,3,1,INK)
+    else: glow(Vector2(x,y),16,"6bfad762")
+    label_at(x,y-3,msg,IVORY,1,true)
+
 func hud():
     var g=game
-    panel(7,7,116,34)
+    var width=g.max_hp*10
+    box(7,7,width+6,16,"071024c0")
     for i in range(g.max_hp):
-        icon(0 if i<g.hp else 1,Vector2(15+i*(8 if g.max_hp>10 else 10),14))
-    label_at(15,27,"LV "+str(g.level),GOLD)
+        icon(0 if i<g.hp else 1,Vector2(11+i*10,10))
     for i in range(3):
-        box(44+23*i,27,22,6,"223450")
-        if i<g.xp:
-            box(44+23*i,27,22,6,"219678")
-            box(44+23*i,27,22,3,AQUA)
-    panel(281,7,112,34)
-    label_at(337,14,"%02d / %s"%[g.depth,Run.FLOORS[g.depth]],IVORY,1,true)
-    label_at(337,27,"{view} "+("Overhead" if g.top else "Platform"),AQUA,1,true)
-    var boss=g.cave.foes.back()
-    var arena=g.checkpoint==Cavern.BOSS
-    if arena and not g.cleared:
-        panel(131,7,139,34)
-        label_at(201,13,Run.BOSSES[boss.kind]+(" / OPEN" if boss.stun>0 else ""),AQUA if boss.stun>0 else GOLD,1,true)
-        box(140,24,120,5,"461f42")
-        box(140,24,120.0*boss.hp/boss.max_hp,5,"ff6275")
-        if boss.stun>0: box(140,32,120*boss.stun/3.05,3,AQUA)
-        elif boss.state=="windup":
-            box(140,32,120*boss.clock/boss.wind,3,GOLD)
-    elif not arena: minimap()
-    var msg=""
-    var to=g.near_door()
-    if arena and not g.cleared and not g.awake:
-        msg=g.lesson()
-    elif arena and g.cleared and g.pos.distance_to(g.cave.gate)<34:
-        msg="{door} "+("Reach daylight" if g.depth==3 else "Descend")
-    elif arena and boss.state=="windup" and boss.pattern in Combat.TRIAL:
-        var left=boss.wind-boss.clock
-        var need=1 if boss.kind==2 and 1 in g.forms else 2 if boss.kind==3 and 2 in g.forms else 0
-        if boss.kind==1:
-            if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-23): msg="Hold steady"
-            elif left<(.39 if g.top else .75): msg="{jump} Now"
-            else: msg=g.lesson()
-        elif g.form!=need and (boss.kind==3 or need!=0):
-            msg="{form} Switch to "+Run.FORMS[need]
-        elif boss.kind==2:
-            if not need: msg=g.lesson()
-            elif g.pos.distance_to(boss.pos)>139: msg="Move closer / Face Cairn"
-            else: msg="{skill} Now / Dive into Cairn"
-        elif g.guard>left: msg="Hold steady"
-        elif left<(.45 if need else .38): msg="{skill} Now / Guard"
-        else: msg=g.lesson()
-    elif g.has_spikes() and g.pos.x>493 and to<0:
-        msg="{down}+{attack} Pogo   /   Tap on each descent"
-    elif g.room_clear() and to>=0:
-        if g.blocked(to):
-            var form=g.required_form(to)
-            msg=("{form} Switch to " if form in g.forms else "Return as ")+Run.FORMS[form]
-        else: msg="{door} "+(Run.BOSSES[boss.kind] if to==Cavern.BOSS else "Use door")
-    elif g.timeout>0: msg=g.notice
-    elif arena and g.cleared: msg="Gate to descend / Left door to explore"
-    elif g.has_spikes() and g.room_clear() and g.pos.y>Cavern.FLOOR_Y-40:
-        msg="Spike cache >   {down}+{attack} Pogo in air"
-    elif not arena and g.room_clear():
-        msg="Follow arrows   {door} Use door"
-        if not g.top: msg="Climb shelves   {down}+{jump} Drop   {door} Use door"
-    elif not arena and g.checkpoint==0 and not g.awake:
-        msg="{move} Move   {jump} "+("Dash" if g.top else "Jump")+"   {attack} Attack   {pause} Help"
-    if msg:
-        var w=label_width(label_parts(msg))+22
-        assert(w<=396,"Hint exceeds viewport: "+msg)
-        var y=46 if g.pos.y-origin.y>113 or (g.has_spikes() and g.pos.x>493) else 180
-        panel(200-w*.5,y,w,22)
-        label_at(200,y+7,msg,AQUA,1,true)
-    panel(7,203,386,35)
-    label_at(14,210,"{form} "+Run.FORMS[g.form],AQUA)
-    label_at(95,210,"{weapon} "+Run.WEAPONS[g.weapon].name,IVORY)
-    box(95,226,85,3,"283350")
-    box(95,226,85*(1-g.cooldown/g.recovery),3,GOLD)
-    if g.form in [1,2] or (arena and boss.kind==3 and not g.form and 2 not in g.forms):
-        label_at(14,225,"{skill} "+("Dive" if g.form==1 else "Guard"),DIM if g.ability_cd>0 else GOLD)
-        if g.ability_cd>0: box(69,228,14*g.ability_cd/1.2,2,GOLD)
-    else: label_at(14,225,"{pause} Help",DIM)
-    for x in [87,187,280]: box(x,211,1,20,"2e435f")
-    for i in range(1,4):
-        icon(i+1,Vector2(165+i*29,217))
-        label_at(175+i*29,217,str(g.bag[i]))
+        var step=floori(width/3.0)
+        box(11+i*step,19,step-2,2,AQUA if i<g.xp else "344362")
+    if g.timeout>0:
+        label_at(11,26,g.notice,GOLD)
+    if g.checkpoint==Cavern.BOSS and not g.cleared:
+        var boss=g.cave.foes.back()
+        label_at(200,8,Run.BOSSES[boss.kind],AQUA if boss.stun>0 else IVORY,1,true)
+        box(147,17,106,6,INK)
+        box(148,18,104,4,"461f42")
+        box(148,18,104.0*boss.hp/boss.max_hp,4,"ff6275")
+        if boss.stun>0: box(148,23,104*boss.stun/3.05,2,AQUA)
+        elif boss.state=="windup": box(148,23,104*boss.clock/boss.wind,2,GOLD)
+    elif g.visited.size()>1 or g.room_clear(): minimap()
+    var cue=interaction()
+    if cue:
+        show_control(cue[0],cue[1])
+    elif intro:
+        var action=intro_action()
+        if action=="": return
+        var caption={"move":" Move","jump":" Dash" if g.top else " Jump","attack":" Strike"}
+        var target=g.pos-Vector2(0,39)
+        if action=="attack":
+            var foe=nearest_foe()
+            if foe and (foe.pos-origin).x>32 and (foe.pos-origin).x<368:
+                target=foe.pos-Vector2(0,50)
+        show_control(action,target,caption[action])
+
+func nearest_foe():
     var foe=null
-    for f in g.active:
-        if f.hp>0 and (foe==null or f.pos.distance_to(g.pos)<foe.pos.distance_to(g.pos)): foe=f
-    if foe:
-        label_at(290,212,"Resist "+Combat.TYPES[Combat.RESISTS[foe.kind]],DIM)
-        label_at(290,223,"Weak   "+Combat.TYPES[Combat.WEAK[foe.kind]],GOLD)
-    else:
-        label_at(290,217,"{fuse} Fuse",GOLD)
+    for f in game.active:
+        if f.hp>0 and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
+    return foe
 
 func menu():
     var g=game
@@ -639,8 +692,8 @@ func menu():
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
-        var hint="Clear rooms / Find the crown" if g.top else "Hold {jump} for height    {down}+{attack} Air pogo"
-        label_at(200,42,hint,IVORY,1,true)
+        var title="%02d / %s    LV %d    Seed %d"%[g.depth,Run.FLOORS[g.depth],g.level,g.world_seed]
+        label_at(200,42,title,GOLD,1,true)
         box(38,56,324,1,"334964")
         var rows=[
             ["{move} Move","{jump} "+("Dash" if g.top else "Jump"),"{door} Door"],
@@ -652,13 +705,23 @@ func menu():
         box(38,118,324,1,"334964")
         label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],AQUA,1,true)
         label_at(200,142,Run.WEAPONS[g.weapon].name+" / "+Combat.TYPES[g.attack_type()]+" / %.2fS"%Run.WEAPONS[g.weapon].cooldown,IVORY,1,true)
-        label_at(200,158,"Seed "+str(g.world_seed)+"     {mute} Sound "+("off" if muted else "on"),GOLD,1,true)
-        box(38,174,324,1,"334964")
-        label_at(200,184,"{restart} Restart     {new} New cave",DIM,1,true)
-        label_at(200,205,"{pause} Resume",AQUA,1,true)
+        var foe=nearest_foe()
+        if foe:
+            var matchup="Resists "+Combat.TYPES[Combat.RESISTS[foe.kind]]+"   /   Weak to "+Combat.TYPES[Combat.WEAK[foe.kind]]
+            label_at(200,155,matchup,DIM,1,true)
+        if g.checkpoint==Cavern.BOSS and not g.cleared:
+            label_at(200,170,g.lesson(),GOLD,1,true)
+        elif can_teach():
+            label_at(200,170,"{view} "+("Skip basics" if intro else "Replay basics"),GOLD,1,true)
+        else:
+            label_at(200,170,"{mute} Sound "+("off" if muted else "on"),DIM,1,true)
+        box(38,182,324,1,"334964")
+        label_at(200,190,"{restart} Restart    {new} New cave",DIM,1,true)
+        label_at(200,208,"{pause} Resume",AQUA,1,true)
         if pad.layout()=="keyboard" or pad.preference!="auto":
-            label_at(40,205,"{F2} Icons",DIM)
-            label_at(302,205,{"auto":"Auto","ps":"PS","xbox":"Xbox"}[pad.preference],DIM)
+            label_at(40,208,"{F2} Icons",DIM)
+        if can_teach() or (g.checkpoint==Cavern.BOSS and not g.cleared):
+            label_at(275,208,"{mute} Sound "+("off" if muted else "on"),DIM)
     else:
         panel(42,26,316,188)
         var won=g.mode=="won"

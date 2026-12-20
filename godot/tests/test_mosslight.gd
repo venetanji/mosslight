@@ -304,6 +304,55 @@ func geometry():
 
     assert(orders.size()==6)
 
+func tutorial_checks():
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        scene.begin_intro()
+        assert(scene.intro_action()=="move")
+        await snap("intro-top" if top else "intro")
+        var enemy=g.active[0]
+        var start=enemy.pos
+        for tick in range(24): await step(Vector2.RIGHT)
+        assert(scene.intro_action()=="jump" and enemy.pos==start)
+        await snap("intro-dash" if top else "intro-jump")
+        press(KEY_SPACE)
+        for tick in range(22): await step()
+        assert(scene.intro_action()=="attack" and enemy.pos==start)
+        await snap("intro-strike")
+        press(KEY_J)
+        await step()
+        assert(not scene.intro and not g.practicing and scene.intro_action()=="")
+        press(KEY_P)
+        press(KEY_F6)
+        assert(scene.intro and not g.practicing and g.mode=="play" and g.top==top)
+        press(KEY_P)
+        press(KEY_F6)
+        assert(not scene.intro and g.mode=="play" and g.top==top)
+        var to=g.cave.path[1]
+        g.pos=g.cave.doors[0][to]
+        assert(scene.interaction().is_empty())
+        for f in g.active: f.hp=0
+        assert(scene.interaction()[0]=="door")
+        g.cave.locks[to]=1
+        assert(scene.interaction().is_empty())
+        g.forms.append(1)
+        assert(scene.interaction()[0]=="form")
+        g.form=1
+        assert(scene.interaction()[0]=="door")
+        g.enter_room(Cavern.BOSS)
+        assert(scene.interaction().is_empty())
+        var boss=g.active[0]
+        boss.state="windup"
+        boss.pattern="Pulse"
+        boss.wind=1.4
+        boss.clock=1.2
+        assert(scene.interaction()[0]=="jump")
+        g.cleared=true
+        g.pos=g.cave.gate
+        assert(scene.interaction()[0]=="door")
+    print("PASS guided intro, replay, skip, open and sealed doors, boss and gate cues")
+
 func checks():
     scene.start(4826,false)
     g=scene.game
@@ -393,6 +442,7 @@ func combat_rules():
 func run():
     render=DisplayServer.get_name()!="headless"
     scene=load("res://game/mosslight.tscn").instantiate()
+    scene.intro_file=""
     root.add_child(scene)
     scene.set_physics_process(false)
     scene.pad.select(-1)
@@ -400,6 +450,7 @@ func run():
     await physics_frame
     DirAccess.make_dir_recursive_absolute(out+"movie")
     geometry()
+    await tutorial_checks()
     await checks()
     await combat_rules()
     movie="movie" in OS.get_cmdline_user_args()
