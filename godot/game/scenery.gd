@@ -213,28 +213,36 @@ func parallax(v,origin):
                 var band=Rect2(src.position+Vector2(0,61-3*i),Vector2(64,3))
                 v.draw_texture_rect_region(v.art.fragments,reflection,band,Color(.24,.42,.72,.42-.07*i))
 
-func draw(v,origin,t):
+func draw(v,origin,t,cover=null):
     for item in pieces:
         var q=item.corner-origin
         var size=item.size
         if q.x>v.VIEW.x or q.y>v.VIEW.y or q.x< -size or q.y< -size: continue
-        var id=item.id
-        var phase=t*1.8+item.phase
-        if overhead and size>=18:
-            v.draw_texture_rect(v.art.light,Rect2(q.x-size*.18,q.y+size*.81,size*1.36,size*.4),false,Color("06091cb3"))
-        if id in [12,14]:
-            var swing=sin(phase)*SWAY
-            v.draw_set_transform(q+Vector2(floorf(size*.5),0),swing,Vector2(item.flip,1))
-            v.draw_texture_rect_region(v.art.fragments,Rect2(-size*.5,0,size,size),item.src,item.tint)
-            v.draw_set_transform(Vector2.ZERO)
-            q.x-=swing*size*.64
+        if cover!=null and v.covers_hero(item.corner+Vector2(size*.5,size),size,size):
+            cover.append(item)
         else:
-            v.draw_texture_rect_region(v.art.fragments,Rect2(q,Vector2(size*item.flip,size)),item.src,item.tint)
-        if id in GLOW and size>=24:
-            var center=q+Vector2(size*.5,size*(.64 if id==14 else .5))
-            v.glow(center,size*(.66+.12*sin(phase)),Color(GLOW[id]+"72"))
-        elif id in [2,15] and size>=25:
-            for j in range(3):
-                var age=fposmod(t*.41+item.phase+j*.36,1)
-                var mote=q+Vector2((.48+.34*sin(phase+j*4))*size,size*(.7-age*.84))
-                v.box(mote.x,mote.y,2,1,Color(1,.78,.51,sin(PI*age)))
+            draw_piece(v,item,origin,t)
+
+func draw_piece(v,item,origin,t):
+    var q=item.corner-origin
+    var size=item.size
+    var id=item.id
+    var phase=t*1.8+item.phase
+    if overhead and size>=18:
+        v.draw_texture_rect(v.art.light,Rect2(q.x-size*.18,q.y+size*.81,size*1.36,size*.4),false,Color("06091cb3"))
+    if id in [12,14]:
+        var swing=sin(phase)*SWAY
+        v.draw_set_transform(q+Vector2(floorf(size*.5),0),swing,Vector2(item.flip,1))
+        v.draw_texture_rect_region(v.art.fragments,Rect2(-size*.5,0,size,size),item.src,item.tint)
+        v.draw_set_transform(Vector2.ZERO)
+        q.x-=swing*size*.64
+    else:
+        v.draw_texture_rect_region(v.art.fragments,Rect2(q,Vector2(size*item.flip,size)),item.src,item.tint)
+    if id in GLOW and size>=24:
+        var center=q+Vector2(size*.5,size*(.64 if id==14 else .5))
+        v.glow(center,size*(.66+.12*sin(phase)),Color(GLOW[id]+"72"))
+    elif id in [2,15] and size>=25:
+        for j in range(3):
+            var age=fposmod(t*.41+item.phase+j*.36,1)
+            var mote=q+Vector2((.48+.34*sin(phase+j*4))*size,size*(.7-age*.84))
+            v.box(mote.x,mote.y,2,1,Color(1,.78,.51,sin(PI*age)))

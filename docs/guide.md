@@ -49,6 +49,8 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 
 In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To return, press △, Y or Enter again once the door icon reappears. You can hold the stick in any direction without activating the arch.
 
+In overhead view, [your silhouette shows through tall crystals and plants](../preview/crystal.gif) when you walk behind them. Your feet determine which side you’re on, even during a jump.
+
 ## Shift shrines
 
 Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of violet shrines.

@@ -958,7 +958,7 @@ func prop(id,p):
 func flight_frame(seconds):
     return posmod(floori(seconds*144.0+.00001),96)
 
-func flight(skin,dir,p,action,frame,ratio,flash,offset):
+func flight(skin,dir,p,action,frame,ratio,color,offset):
     if ratio>1.5: ratio=2.0
     var beat=flight_frame(visual_time+offset)
     var facing=0
@@ -966,7 +966,6 @@ func flight(skin,dir,p,action,frame,ratio,flash,offset):
     var mouth=0
     if action=="windup": mouth=clampi(int(frame),0,5)
     elif action=="strike": mouth=clampi(8-int(frame)*2,0,5)
-    var color=Color(2.5,2.5,2.5) if flash else Color.WHITE
     var eye=p-Vector2(0,(19.5+cos(beat*TAU/96.0)*1.4)*ratio)
     draw_set_transform(eye.round(),0,Vector2(-1 if dir.x<0 else 1,1)*ratio)
     var wing=Rect2(beat%16*64,(skin*6+floori(beat/16.0))*64,64,64)
@@ -975,9 +974,10 @@ func flight(skin,dir,p,action,frame,ratio,flash,offset):
     draw_texture_rect_region(art.flight,Rect2(-16,-16,32,32),head,color)
     draw_set_transform(Vector2.ZERO)
 
-func sprite(kind,skin,dir,p,action,frame,ratio,flash,offset=0.0):
+func sprite(kind,skin,dir,p,action,frame,ratio,flash,offset=0.0,opacity=1.0):
+    var tint=Color(2.5,2.5,2.5,opacity) if flash else Color(1,1,1,opacity)
     if kind==1 and action in ["idle","run","windup","strike"] and not (ratio is Vector2):
-        flight(skin,dir,p,action,frame,ratio,flash,offset)
+        flight(skin,dir,p,action,frame,ratio,tint,offset)
         return
     var m=cast[kind].actions[action]
     var facing="w" if dir.x<0 else "e"
@@ -988,7 +988,7 @@ func sprite(kind,skin,dir,p,action,frame,ratio,flash,offset=0.0):
     if action in ["idle","run"]: frame*=m.frames/6.0
     var src=Rect2(Vector2(int(frame)%int(m.frames),clip.row)*cell,cell)
     draw_set_transform(p.round(),0,Vector2(-1 if clip.flip else 1,1)*ratio)
-    draw_texture_rect_region(m.tex,Rect2(-pivot,cell),src,Color(2.5,2.5,2.5) if flash else Color.WHITE)
+    draw_texture_rect_region(m.tex,Rect2(-pivot,cell),src,tint)
     draw_set_transform(Vector2.ZERO)
 
 func shadow(p,r):
@@ -1051,16 +1051,8 @@ func monster(f):
     if f.feedback_time>0:
         label_at(clampf(p.x,32,VIEW.x-32),maxf(47,p.y-21-25*(.45-f.feedback_time)),f.feedback,GOLD,1,true)
 
-func hero():
+func hero_trails(p):
     var g=game
-    var p=(visual_pos-origin).round()
-    if g.ground or g.hop>0: shadow(p,14)
-    if g.recovery_time>0:
-        var lift=g.recovery_time/Run.RECOVERY
-        for i in range(-2,3):
-            box(p.x+i*6,p.y-5-(1-lift)*22+i*i*2,1,5,Color(.6,1,.87,lift))
-        glow(p,26,Color(.29,1,.76,lift*.6))
-    if g.hop>0: p.y-=roundf(3+20*sin(PI*g.hop/Run.HOP_TIME))
     if g.sprinting:
         for i in range(5):
             var u=fposmod(visual_time*3.7+i*.39,1.0)
@@ -1071,6 +1063,21 @@ func hero():
             var trail=p-g.dash_dir*(8+j*8)-Vector2(0,10)
             effect(6,trail,visual_time*21,1.3-j*.21,g.dash_dir.angle(),Color(.43,1,.85,.86-j*.2))
     glow(p-Vector2(0,9),48,"53ffb33c")
+
+enum HeroPass { NORMAL, BEHIND, GHOST }
+
+func hero(layer=HeroPass.NORMAL):
+    var g=game
+    var p=(visual_pos-origin).round()
+    if layer!=HeroPass.GHOST:
+        if g.ground or g.hop>0: shadow(p,14)
+        if g.recovery_time>0:
+            var lift=g.recovery_time/Run.RECOVERY
+            for i in range(-2,3):
+                box(p.x+i*6,p.y-5-(1-lift)*22+i*i*2,1,5,Color(.6,1,.87,lift))
+            glow(p,26,Color(.29,1,.76,lift*.6))
+    if g.hop>0: p.y-=roundf(3+20*sin(PI*g.hop/Run.HOP_TIME))
+    if layer!=HeroPass.GHOST: hero_trails(p)
     var blink=g.invincible>0 and int(g.elapsed*12)%3==0
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
@@ -1091,7 +1098,9 @@ func hero():
             box(x-1,p.y-18-trail,2,3,Color(.55,1,.74,1-trail/24))
         sprite(0,3,-dir,p+Vector2(g.wall,0),"idle",frame,Vector2(.77,1.27),blink)
     else:
-        sprite(g.form,3,dir,p,move,frame,1,blink or g.hurt>.1)
+        var alpha=.45 if layer==HeroPass.GHOST else 1.0
+        sprite(g.form,3,dir,p,move,frame,1,blink or g.hurt>.1,0.0,alpha)
+    if layer==HeroPass.BEHIND: return
     if g.poison>0:
         box(p.x-11,p.y-28,22,4,INK)
         box(p.x-10,p.y-27,20*minf(1,g.poison/.48),2,"baf54b")
@@ -1137,10 +1146,22 @@ func swing_cell(weapon,t,down,rising=false):
     var index=start+clampi(floori(count*t/6.0),0,count-1)
     return Rect2(index%20*102,floori(index/20.0)*100,102,100)
 
-func landscape():
+# Use the feet for depth even during a hop. This is just a broad phase.
+# The scenery's own transparent pixels determine the exact silhouette.
+func covers_hero(base,width,height):
+    if not game.top or game.mode=="lost": return false
+    var delta=base-visual_pos
+    var radius=32 if game.form==1 else 18
+    return delta.y>0 and delta.y<height+6 and absf(delta.x)<width*.5+radius
+
+func landscape(cover=null):
     for item in game.cave.props[game.checkpoint]:
-        if item[0]>=4: prop(item[0],item[1]-origin+Vector2.DOWN*2)
-    scenery.draw(self,origin,visual_time)
+        if item[0]<4: continue
+        if cover!=null and covers_hero(item[1],80,80):
+            cover.append(item)
+        else:
+            prop(item[0],item[1]-origin+Vector2.DOWN*2)
+    scenery.draw(self,origin,visual_time,cover)
 
 func world():
     var g=game
@@ -1160,11 +1181,21 @@ func world():
             glow(gem,49+sin(g.elapsed*3)*6,hue+"83")
             effect([0,6,7,8][g.cave.boss_kind],gem,g.elapsed*7,.75)
     var layers=[]
+    var cover=[]
     for item in g.cave.props[g.checkpoint]:
-        if item[0]<4: layers.append(item)
+        if item[0]>=4: continue
+        if covers_hero(item[1],64,60): cover.append(item)
+        else: layers.append(item)
     if g.top:
-        landscape()
+        landscape(cover)
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
+    if not cover.is_empty():
+        # Paint the solid pose underneath, then repeat only the pose at low
+        # opacity above the cover. Uncovered pixels keep their original color.
+        hero(HeroPass.BEHIND)
+        for item in cover:
+            if item is Dictionary: scenery.draw_piece(self,item,origin,visual_time)
+            else: prop(item[0],item[1]-origin+Vector2.DOWN*(2 if item[0]>=4 else 0))
     var sites=g.cave.shrines[g.checkpoint]
     for i in range(sites.size()):
         shrine_art(sites[i]-origin,g.shift_ready(i),i==2)
@@ -1176,12 +1207,10 @@ func world():
         if f.hp>0: layers.append([5,f.pos,f])
     # Give the player's silhouette priority over large attacking enemies.
     if g.top: layers.sort_custom(func(a,b):return a[1].y<b[1].y)
-    layers.append([6,g.pos])
     for it in layers:
-        if it[0]==6:
-            if g.mode!="lost": hero()
-        elif it[0]==5: monster(it[2])
+        if it[0]==5: monster(it[2])
         else: prop(it[0],it[1]-origin)
+    if g.mode!="lost": hero(HeroPass.NORMAL if cover.is_empty() else HeroPass.GHOST)
     fx.obstacle(self,g,origin)
     fx.foreground(self,g,origin)
     for food in [g.cave.food[g.checkpoint]]:

@@ -58,6 +58,7 @@ func run():
     await controller(h)
     await retry_audio(h)
     h.set_physics_process(false)
+    await crystal_depth(h)
     h.score.silence()
     OS.delay_msec(150)
     h.queue_free()
@@ -360,3 +361,31 @@ func retry_audio(h):
         await tap(h,JOY_BUTTON_X)
         assert(not h.score.muted)
     print("PASS late attacks preserve loss and retry music, pause mute works on both controller layouts")
+
+func crystal_depth(h):
+    if DisplayServer.get_name()=="headless": return
+    root.size=Vector2i(640,360)
+    h.start(4826,true)
+    var g=h.game
+    for f in g.active: f.hp=0
+    g.pos=Vector2(170,114)
+    g.elapsed=2.0
+    h.cam=Vector2(-150,-24)
+    h.scenery.pieces.clear()
+    var samples=[]
+    # Hold the pose and lighting fixed. Slide the blue crystal from behind
+    # the player to a partial overlap with its tip across one eye.
+    for offset in [-2,42]:
+        g.cave.props[0]=[[5,g.pos+Vector2.DOWN*offset]]
+        h.queue_redraw()
+        await process_frame
+        await RenderingServer.frame_post_draw
+        samples.append(root.get_texture().get_image())
+    var front=samples[0]
+    var behind=samples[1]
+    var eye=behind.get_pixel(320,130)
+    var cheek=behind.get_pixel(311,130)
+    assert(front.get_pixel(320,130).g<.22)
+    assert(eye.g>.31 and eye.g<.65 and eye.b>eye.g)
+    assert(absf(cheek.g-front.get_pixel(311,130).g)<.09 and cheek.g>.52)
+    print("PASS partial crystal cover, visible silhouette and solid foreground")
