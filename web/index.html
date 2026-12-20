@@ -70,7 +70,10 @@
   async function launch() {
     const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED});
     if (missing.length) throw Error('This browser needs ' + missing.join(', '));
-    const engine = new Engine($GODOT_CONFIG);
+    const config = $GODOT_CONFIG;
+    // The release build versions this URL and its matching fileSizes entry.
+    config.mainPack = 'index.pck';
+    const engine = new Engine(config);
     await engine.startGame({canvas, onProgress(done, total) {
       if (total) meter.value = done / total;
     }});

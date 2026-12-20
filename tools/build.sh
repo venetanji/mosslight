@@ -16,3 +16,7 @@ godot --headless --path godot --export-release Web ../build/index.html >work/exp
 if grep -E 'SCRIPT ERROR|ERROR:' work/{import,export}.log; then exit 1; fi
 cp THIRD_PARTY_NOTICES.md docs/godot-copyright.txt build/
 test -s build/index.wasm && test -s build/index.pck && grep -q 'Loading Mosslight' build/index.html
+
+# Pages caches HTML and the game independently. Give each pack its own cache key.
+pack_hash=$(sha256sum build/index.pck | cut -c1-16)
+sed -i "s/index[.]pck/index.pck?v=$pack_hash/g" build/index.html

@@ -1,4 +1,5 @@
 """Smoke test a local export or a deployed Pages URL using real keyboard input."""
+import hashlib
 import io
 import os
 import sys
@@ -74,7 +75,12 @@ with sync_playwright() as p:
             return peak;
         };
     """)
-    page.goto(url,timeout=90000)
+    # A cached pack from a previous release can run successfully with the wrong assets.
+    with page.expect_response(lambda r: "index.pck" in r.url, timeout=90000) as pack:
+        page.goto(url,timeout=90000)
+    payload = pack.value.body()
+    version = hashlib.sha256(payload).hexdigest()[:16]
+    assert pack.value.url.endswith("index.pck?v=" + version), pack.value.url
     assert page.title()=="Mosslight"
     page.wait_for_selector("#status",state="detached",timeout=90000)
     canvas=page.locator("canvas")
@@ -99,4 +105,4 @@ with sync_playwright() as p:
     wait_for("returning",lambda img: playing(img) and slime(img,(48,150,80,186)) and not move_prompt(img))
     assert not errors, errors[:10]
     browser.close()
-    print("PASS browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)
+    print("PASS versioned pack, browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)
