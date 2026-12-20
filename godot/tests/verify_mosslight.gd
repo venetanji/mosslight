@@ -427,25 +427,41 @@ func crystal_depth(h):
     root.size=Vector2i(640,360)
     h.start(4826,true)
     var g=h.game
-    for f in g.active: f.hp=0
-    g.pos=Vector2(170,114)
+    var f=g.active[0]
+    g.active=[f]
+    var at=Vector2(170,114)
     g.elapsed=2.0
     h.cam=Vector2(-150,-24)
     h.scenery.pieces.clear()
-    var samples=[]
-    # Hold the pose and lighting fixed. Slide the blue crystal from behind
-    # the player to a partial overlap with its tip across one eye.
-    for offset in [-2,42]:
-        g.cave.props[0]=[[5,g.pos+Vector2.DOWN*offset]]
-        h.queue_redraw()
-        await process_frame
-        await RenderingServer.frame_post_draw
-        samples.append(root.get_texture().get_image())
-    var front=samples[0]
-    var behind=samples[1]
-    var eye=behind.get_pixel(320,130)
-    var cheek=behind.get_pixel(311,130)
-    assert(front.get_pixel(320,130).g<.22)
-    assert(eye.g>.31 and eye.g<.65 and eye.b>eye.g)
-    assert(absf(cheek.g-front.get_pixel(311,130).g)<.09 and cheek.g>.52)
-    print("PASS partial crystal cover, visible silhouette and solid foreground")
+    f.sprite=2
+    f.skin=0
+    f.scale=1.0
+    f.aim=Vector2.LEFT
+    f.phase=0
+    f.home=at
+    for enemy in [false,true]:
+        g.pos=Vector2(75,114) if enemy else at
+        f.pos=at if enemy else Vector2(75,114)
+        var samples=[]
+        # A damage flash changes exposed eyes and cheeks, never the hidden shape.
+        for i in range(4):
+            g.cave.props[0]=[[5,at+Vector2.DOWN*(-2 if i in [0,3] else 42)]]
+            g.invincible=.1 if i==2 else 0
+            f.flash=g.invincible
+            h.queue_redraw()
+            await process_frame
+            await RenderingServer.frame_post_draw
+            samples.append(root.get_texture().get_image())
+        var front=samples[0]
+        var behind=samples[1]
+        var flash=samples[2]
+        var hidden=behind.get_pixel(320,130)
+        assert(hidden==flash.get_pixel(320,130))
+        assert(hidden.r>.48 and hidden.r>hidden.g if enemy else hidden.g>.67 and hidden.g>hidden.r)
+        assert(front.get_pixel(320,130).g<.22)
+        assert(samples[3].get_pixel(320,130)==front.get_pixel(320,130))
+        # A transparent gap at the left edge keeps the original art and hit flash.
+        var cheek=behind.get_pixel(311,130)
+        assert(cheek==front.get_pixel(311,130))
+        assert(flash.get_pixel(311,130).g>cheek.g+.1)
+    print("PASS player and monster silhouettes, masked hit flashes, transparent gaps and depth reversal")

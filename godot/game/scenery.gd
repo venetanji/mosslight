@@ -213,15 +213,12 @@ func parallax(v,origin):
                 var band=Rect2(src.position+Vector2(0,61-3*i),Vector2(64,3))
                 v.draw_texture_rect_region(v.art.fragments,reflection,band,Color(.24,.42,.72,.42-.07*i))
 
-func draw(v,origin,t,cover=null):
+func draw(v,origin,t):
     for item in pieces:
         var q=item.corner-origin
         var size=item.size
         if q.x>v.VIEW.x or q.y>v.VIEW.y or q.x< -size or q.y< -size: continue
-        if cover!=null and v.covers_hero(item.corner+Vector2(size*.5,size),size,size):
-            cover.append(item)
-        else:
-            draw_piece(v,item,origin,t)
+        draw_piece(v,item,origin,t)
 
 func draw_piece(v,item,origin,t):
     var q=item.corner-origin
@@ -237,7 +234,7 @@ func draw_piece(v,item,origin,t):
         v.draw_set_transform(Vector2.ZERO)
         q.x-=swing*size*.64
     else:
-        v.draw_texture_rect_region(v.art.fragments,Rect2(q,Vector2(size*item.flip,size)),item.src,item.tint)
+        v.paint_prop(v.art.fragments,Rect2(q,Vector2(size*item.flip,size)),item.src,q.y+size,item.tint)
     if id in GLOW and size>=24:
         var center=q+Vector2(size*.5,size*(.64 if id==14 else .5))
         v.glow(center,size*(.66+.12*sin(phase)),Color(GLOW[id]+"72"))

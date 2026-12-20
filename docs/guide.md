@@ -49,7 +49,7 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 
 In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To return, press △, Y or Enter again once the door icon reappears. You can hold the stick in any direction without activating the arch.
 
-In overhead view, [your silhouette shows through tall crystals and plants](../preview/crystal.gif) when you walk behind them. Your feet determine which side you’re on, even during a jump.
+When you or a monster walk behind crystals or plants in overhead view, [the hidden parts appear as a silhouette](../preview/crystal.gif). Yours is mint and enemies appear in coral. The position of your feet determines depth, even during a jump.
 
 ## Shift shrines
 
