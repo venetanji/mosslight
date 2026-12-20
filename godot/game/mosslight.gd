@@ -1060,7 +1060,7 @@ func hero():
         for i in range(-2,3):
             box(p.x+i*6,p.y-5-(1-lift)*22+i*i*2,1,5,Color(.6,1,.87,lift))
         glow(p,26,Color(.29,1,.76,lift*.6))
-    if g.hop>0: p.y-=roundf(23*sin(PI*g.hop/.42))
+    if g.hop>0: p.y-=roundf(3+20*sin(PI*g.hop/Run.HOP_TIME))
     if g.sprinting:
         for i in range(5):
             var u=fposmod(visual_time*3.7+i*.39,1.0)

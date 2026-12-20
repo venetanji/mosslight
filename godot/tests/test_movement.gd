@@ -64,8 +64,9 @@ func check_jumps():
     g.action(KEY_SPACE)
     g.step(Vector2.ZERO,false,DT,false)
     assert(g.top and g.hop>0 and not g.ground and g.dash==0)
+    assert(g.above_hazard() and not g.above_enemy())
     for i in range(10): g.step(Vector2.ZERO,false,DT,false)
-    assert(g.above_hazard())
+    assert(g.above_hazard() and g.above_enemy())
     for i in range(18): g.step(Vector2.ZERO,false,DT,false)
     assert(g.ground and g.hop==0)
     g.action(KEY_SHIFT)
@@ -215,23 +216,51 @@ func traversal():
                     g.check_pools(.4)
                 if pool.kind==Cavern.PIT or pool.kind>=Cavern.SPIKES: assert(g.pos==safe)
                 assert(g.hp==g.max_hp-(2 if pool.kind==Cavern.LAVA else 1))
-                for direction in [-1,1]:
-                    var axis=Vector2.RIGHT if pool.rect.size.y>pool.rect.size.x else Vector2.DOWN
-                    g.pos=pool.rect.get_center()-axis*direction*23
-                    g.recovery_time=0
-                    g.invincible=0
-                    g.hp=g.max_hp
-                    g.hurt=0
-                    g.hit_pause=0
-                    g.recoil=Vector2.ZERO
-                    g.action(KEY_SPACE)
-                    for tick in range(27):
-                        g.move(axis*direction,DT)
-                        g.check_pools(DT)
-                        g.hop=maxf(0,g.hop-DT)
-                    assert(g.hp==g.max_hp and g.poison==0)
+                var axis=Vector2.RIGHT if pool.rect.size.y>pool.rect.size.x else Vector2.DOWN
+                for direction in [axis,-axis]:
+                    hop_across(room,pool.rect,direction,1,0)
+                    hop_across(room,pool.rect,direction,1,4)
+                    hop_across(room,pool.rect,direction,13,0)
+                    # Gallery buttresses leave less room on the approach.
+                    if axis==Vector2.DOWN: hop_across(room,pool.rect,direction,22,0)
     assert(kinds.size()==6)
     print("PASS 24 shaft climbs and two-way jumps across all six overhead hazards")
+
+func hop_across(room,rect,dir,lead,delay):
+    g.enter_room(room)
+    for f in g.active: f.hp=0
+    g.hp=g.max_hp
+    var half=absf(dir.dot(rect.size))*.5
+    g.pos=rect.get_center()-dir*(half+lead)
+    g.action(KEY_SPACE)
+    for tick in range(30):
+        g.step(Vector2.ZERO if tick<delay else dir,false,DT)
+        assert(g.hp==g.max_hp and g.poison==0 and g.recovery_time==0,
+            "Hop from %dpx, delay %d, tick %d, dir %s across %s"%[lead,delay,tick,dir,rect])
+        if g.ground: break
+    assert(g.ground and dir.dot(g.pos-rect.get_center())>half,"hop %s %s %s -> %s"%[rect,lead,dir,g.pos])
+
+func hop_landing():
+    fresh()
+    g.action(KEY_ENTER)
+    g.enter_room(1)
+    for f in g.active: f.hp=0
+    var bed=g.cave.pools[1][1].rect
+    g.pos=bed.get_center()-Vector2.DOWN*(bed.size.y*.5+1)
+    g.action(KEY_SPACE)
+    g.action(KEY_SHIFT)
+    g.step(Vector2.DOWN,false,DT)
+    assert(g.dash>0 and g.above_hazard() and g.hp==g.max_hp)
+    for i in range(30): g.step(Vector2.ZERO,false,DT)
+    assert(g.ground and g.pos.y>bed.end.y and g.hp==g.max_hp)
+    # Stopping over the spikes must still hurt, even with a second jump queued.
+    g.pos=bed.get_center()+Vector2.DOWN*(bed.size.y*.5+1)
+    g.action(KEY_SPACE)
+    for tick in range(30):
+        if tick==23: g.action(KEY_SPACE)
+        g.step(Vector2.UP if tick<5 else Vector2.ZERO,false,DT)
+        if g.recovery_time>0: break
+    assert(g.recovery_time>0 and g.hp==g.max_hp-1)
 
 func ridge_contacts():
     # Both kinds of hanging patch clear a tap but interrupt a full jump.
@@ -346,6 +375,7 @@ func run():
     check_jumps()
     held_dash()
     traversal()
+    hop_landing()
     ridge_contacts()
     recovery()
     contacts()

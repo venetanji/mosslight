@@ -69,7 +69,7 @@ Silver teeth sit on a riveted metal strip. A downward strike rebounds off the ti
 
 The far bank gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the exit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
-In overhead rooms, the north and south approaches have a pool and a narrow gap in the rock lined with metal spikes, briars or crystals. Jump across raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
+In overhead rooms, the north and south approaches have a pool and a narrow gap in the rock lined with metal spikes, briars or crystals. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
 
 A pit or raised hazard costs one heart and puts you back on dry ground. After a fall or a failed spike crossing, movement pauses for 0.32 seconds after the hit. Steer away or release and move again. Release and squeeze the trigger again to resume sprinting.
 

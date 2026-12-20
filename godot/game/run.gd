@@ -72,6 +72,7 @@ var impact_time=0.0
 var impact_point=Vector2.ZERO
 var down_buffer=false
 var dash_buffer=0.0
+const HOP_TIME=.42
 var hop=0.0
 const DASH_SPEED=293.0
 var dash=0.0
@@ -523,7 +524,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     # Resolve a live blade before a body touching the same obstacle.
     if awake and checkpoint in cave.traps:
         var thorn=cave.thorn(checkpoint,hazard_clock)
-        if thorn.distance_to(pos-Vector2(0,9))<17 and (not top or not above_hazard()) and (top or impact_time<=0):
+        if thorn.distance_to(pos-Vector2(0,9))<17 and not above_hazard() and (top or impact_time<=0):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
     if top: check_pools(dt)
@@ -581,8 +582,9 @@ func move(dir,dt,jump_held=false,dash_held=false):
         if not moving: phase+=dt*12
         moving=true
     if top:
-        if buffer>0 and hop<=0 and dash<=0:
-            hop=.42
+        # Resolve the landing before consuming another buffered jump.
+        if buffer>0 and ground:
+            hop=HOP_TIME
             buffer=0
             sound.emit("leap")
         ground=hop<=0
@@ -771,7 +773,11 @@ func check_pools(dt):
     if safe: safe_ground=pos
 
 func above_hazard():
-    return top and hop>.085 and hop<.335
+    return top and hop>0
+
+func above_enemy():
+    # Only the high part of the arc clears an enemy's body.
+    return top and hop>.085 and hop<HOP_TIME-.085
 
 func start_recovery():
     recovery=WEAPONS[weapon].cooldown
@@ -1105,7 +1111,7 @@ func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
     if f.hp<=0 or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0: return
-    if dive>0 or dash>0 or above_hazard() or not awake or practicing: return
+    if dive>0 or dash>0 or above_enemy() or not awake or practicing: return
     var delta=pos-f.pos
     var width=8+8*f.scale
     var height=width*.78 if top else 13*f.scale
