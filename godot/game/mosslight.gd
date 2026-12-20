@@ -1002,6 +1002,52 @@ func effect(row,p,frame,ratio=1.0,angle=0.0,tint=Color.WHITE):
     draw_texture_rect_region(art.effects,Rect2(-16,-16,32,32),Rect2(32*(int(frame)%6),32*row,32,32),tint)
     draw_set_transform(Vector2.ZERO)
 
+const SHIELD_WIDTH=[1,4,7,7,7,7,7,7,7,6,6,5,4,3,1]
+const SHIELD_SEAM=[0,0,1,1,0,0,-1,-1,0,1,1,0,0,0,0]
+
+# The two halves share a zigzag seam. The opening animation uses the
+# boss clock so an immediate damage number can't cancel the break.
+func shield_mark(f,p):
+    var broken=f.stun>0
+    if broken and f.clock>=.5: return
+    var t=f.clock*2 if broken else 0.0
+    var pulse=clampf(f.feedback_time/.36,0,1) if f.feedback.is_empty() else 0.0
+    var gap=roundi(1+8*t) if broken else 0
+    var y=roundi(p.y-5*sin(t*PI)+6*t*t-2*pulse)
+    var alpha=1.0-smoothstep(.25,1.0,t)
+    var ink=Color(Color(INK),alpha)
+    var rim=Color(AQUA if broken else "d4afff").lerp(Color.WHITE,pulse)
+    var fill=Color("287778" if broken else "6835b3").lerp(Color("ffca68"),pulse)
+    glow(p,15+9*pulse,Color(rim,(.3+.55*pulse)*alpha))
+    for side in [-1,1]:
+        var x=roundi(p.x)+side*gap
+        var light=side<0
+        var edge=Color(Color(IVORY) if light else rim,alpha)
+        var plate=Color(fill.lightened(.18) if light else fill.darkened(.29),alpha)
+        # Raised top edge, straight sides and a tapered point.
+        for row in range(SHIELD_WIDTH.size()):
+            var w=SHIELD_WIDTH[row]
+            var seam=SHIELD_SEAM[row]
+            var start=seam if light else seam+1
+            var left=x-w if light else x+start
+            var length=w+start if light else w-start+1
+            box(left,y+row-7,length,1,ink)
+            if row==0 or row==14: continue
+            box(left+int(light),y+row-7,length-1,1,edge)
+            if row>=4 and row<=11:
+                box(left+3*int(light),y+row-7,length-3,1,plate)
+    if not broken:
+        for j in range(-3,4):
+            var w=roundi((3-abs(j))*.66)
+            box(p.x-w,y+j,2*w+1,1,IVORY)
+    if broken or pulse>0:
+        var glint=Color(Color(IVORY),alpha if broken else minf(1,pulse*3))
+        var spread=gap if broken else roundi(5*(1-pulse))
+        for side in [-1,1]:
+            var x=p.x+side*(11+spread)
+            box(x-1,y-3,3,1,glint)
+            box(x,y-4,1,3,glint)
+
 func monster(f):
     var p=(display_position(f)-origin).round()
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
@@ -1038,18 +1084,36 @@ func monster(f):
         for other in game.active:
             if other.hp>0 and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
         if near: icon(6,q-Vector2(4,24))
-    if f.boss and f.stun<=0: icon(5,q-Vector2(8,18),2)
-    elif not f.boss and f.hp<f.max_hp:
+    if f.boss: shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
+    elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
     if wind and f.pattern not in Combat.TRIAL:
         glow(p-Vector2(0,15),36,"fc413672")
-        var y=maxf(24,q.y-(16 if f.boss else 6))
+        var y=maxf(24,q.y+(1 if f.boss else -6))
         var x=clampf(q.x,23,VIEW.x-23)
         box(x-13,y,26,2,INK)
         box(x-13,y,26*f.clock/f.wind,2,"ff7959")
-    if f.feedback_time>0:
-        label_at(clampf(p.x,32,VIEW.x-32),maxf(47,p.y-21-25*(.45-f.feedback_time)),f.feedback,GOLD,1,true)
+    if f.feedback_time>0 and not f.feedback.is_empty():
+        damage_mark(f,q)
+
+func damage_mark(f,anchor):
+    # Keep numbers clear of hit flashes and the shield, including on a
+    # strike that triggers the phase change and restores the shield.
+    var offset=31 if f.boss else 20
+    var x=roundi(anchor.x+offset if anchor.x+offset<VIEW.x-14 else anchor.x-offset)
+    var y=roundi(maxf(47,anchor.y-5-25*(.45-f.feedback_time)))
+    var sign_y=-f.effectiveness
+    var tint=GOLD
+    var width=f.feedback.length()*6+(9 if sign_y else 0)
+    var left=x-width/2
+    box(left-2,y-1,width+3,10,"080e21dc")
+    if sign_y:
+        tint=AQUA if sign_y<0 else "ff997b"
+        for j in range(-3,4):
+            box(left+3+j,y+3+sign_y*(2-abs(j)),1,2,tint)
+        left+=9
+    plain(left,y,f.feedback,tint,1)
 
 func hero_trails(p):
     var g=game

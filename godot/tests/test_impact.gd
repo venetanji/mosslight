@@ -148,6 +148,25 @@ func check_deaths(top):
         g.enter_room(0)
         assert(g.deaths.is_empty())
 
+func check_shield_feedback():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        g.enter_room(g.Cavern.BOSS)
+        var boss=g.active[0]
+        var original=boss.hp
+        g.hit(boss,2,0)
+        assert(boss.hp==original and boss.feedback.is_empty() and boss.feedback_time>0)
+        g.expose(boss)
+        assert(boss.feedback_time==0 and g.timeout==0 and boss.stun>0)
+        for attack in [g.Combat.WEAK[boss.kind],g.Combat.RESISTS[boss.kind],0]:
+            var before=boss.hp
+            g.hit(boss,2,attack)
+            assert(boss.feedback==str(before-boss.hp))
+            assert(boss.effectiveness==signi(before-boss.hp-2))
+        assert(boss.stun>0 and boss.clock==0)
+    print("PASS shield pulse, wordless break and damage modifiers in both views")
+
 func check_parry():
     for top in [false,true]:
         for form in range(4):
@@ -216,6 +235,7 @@ func run():
     await process_frame
     check_audio()
     check_parry()
+    check_shield_feedback()
     check_deaths(false)
     check_deaths(true)
     check_overlap(false)

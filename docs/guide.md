@@ -134,7 +134,7 @@ Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush 
 
 Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
-Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
+A mint up chevron beside a damage number means you hit a weakness. A coral down chevron means the target resisted the hit. Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
 | Family | Attack type | Resists | Weak against |
 | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. Armored plates protect the guardian until you counter its move. Stars appear above a stunned guardian. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. Stars appear above a stunned guardian. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |

@@ -929,7 +929,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
             if hurt<=0: recoil=-push*(99 if shield else 64)
         if not shield: f.recoil=push*(32 if f.boss else 170/f.scale)
     if shield:
-        f.feedback="Shield"
+        # Pulse the shield in place of a damage number.
+        f.feedback=""
         f.feedback_time=.36
         sound.emit("block")
         return
@@ -948,7 +949,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
         tell("Phase 2")
     else:
         f.hp=maxi(0,f.hp-dealt)
-    f.feedback=("Resist " if dealt<power else "Weak " if dealt>power else "")+str(before-f.hp)
+    f.feedback=str(before-f.hp)
+    f.effectiveness=signi(dealt-power)
     f.feedback_time=.45
     f.flash=.12
     shake=maxf(shake,.055)
@@ -1009,10 +1011,10 @@ func expose(f):
     f.stun=3.05 if f.hp*2>f.max_hp else 2.55
     f.combo.clear()
     f.feedback=""
+    f.feedback_time=0
     bolts.clear()
     burst(f.pos-Vector2(0,18),"75ffe8",26)
     sound.emit("shatter")
-    tell("Shield broken")
 
 func release(f):
     f.state="strike"

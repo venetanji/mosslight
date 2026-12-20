@@ -305,7 +305,7 @@ func add_foe(room,kind,depth,slot,count,variant):
         boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,
         clock=0.0,cool=slot*.26,state="idle",aim=Vector2.LEFT,
         phase=0.0,pattern="",combo=[],wind=0.0,stun=0.0,turn=0,
-        feedback="",feedback_time=0.0,contacts=[]})
+        feedback="",effectiveness=0,feedback_time=0.0,contacts=[]})
 
 func spawn(room):
     if room==BOSS: return Vector2(76,128 if top else FLOOR_Y)
