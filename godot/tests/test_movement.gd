@@ -70,6 +70,29 @@ func check_jumps():
     g.step(Vector2.RIGHT,false,DT,false)
     assert(g.top and g.dash>0 and g.speed.y==0 and not g.has_spikes())
 
+func held_dash():
+    for top in [false,true]:
+        fresh()
+        if top: g.action(KEY_V)
+        var start=g.pos
+        g.action(KEY_SHIFT)
+        for j in range(62):
+            g.step(Vector2.ZERO,false,DT,false,true)
+            assert(g.speed==Vector2.RIGHT*g.DASH_SPEED)
+        assert(g.sprinting and g.dash_window==0 and g.invincible==0 and g.recharge==0)
+        assert(absf(g.pos.x-start.x-g.DASH_SPEED*62*DT)<.1)
+        g.step(Vector2.LEFT,false,DT,false,true)
+        assert(g.speed.x==-g.DASH_SPEED)
+        g.action(KEY_SPACE)
+        g.step(Vector2.ZERO,false,DT,true,true)
+        assert(g.speed.x==-g.DASH_SPEED and not g.ground)
+        g.step(Vector2.ZERO,false,DT,true,false)
+        assert(g.speed.x==0 and not g.sprinting)
+        g.step(Vector2.RIGHT,false,DT,true,true)
+        g.damage(1,0,Vector2.LEFT)
+        assert(g.hp==g.max_hp-1)
+    print("PASS held dash, steering, jump, release and finite dodge window")
+
 func contacts():
     # A press over bare floor cannot bounce. A missed spike costs one heart.
     fresh()
@@ -159,6 +182,7 @@ func run():
         root.size=Vector2i(640,360)
         DirAccess.make_dir_recursive_absolute(out)
     check_jumps()
+    held_dash()
     contacts()
     for depth in range(1,4):
         for weapon in range(4): await crossing(depth,weapon)

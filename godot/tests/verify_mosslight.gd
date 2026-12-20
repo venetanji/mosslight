@@ -202,19 +202,28 @@ func controller(h):
     assert(g.mode=="play" and g.top)
     await tap(h,JOY_BUTTON_A)
     assert(g.hop>0 and g.dash==0)
+    for f in g.active: f.hp=0
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.5)
     assert(g.dash==0)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.9)
     assert(g.dash>0 and g.dash_dir==Vector2.RIGHT)
     for i in range(40): await physics_frame
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.93)
-    assert(g.dash==0)
+    assert(g.dash==0 and g.sprinting and g.speed.x==g.DASH_SPEED)
+    assert(g.invincible==0 and g.dash_window==0)
+    await motion(h,JOY_AXIS_LEFT_X,-1)
+    assert(g.speed.x==-g.DASH_SPEED)
+    await motion(h,JOY_AXIS_LEFT_X,0)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    assert(not g.sprinting and g.speed==Vector2.ZERO)
     await tap(h,JOY_BUTTON_Y)
     assert(not g.top)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.8)
     assert(g.dash>0 and g.speed.x>250)
+    for i in range(22): await physics_frame
+    assert(g.sprinting and g.speed.x==g.DASH_SPEED)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    assert(not g.sprinting and g.speed.x==0)
     await tap(h,JOY_BUTTON_Y)
     for f in g.active: f.hp=0
     var room=g.cave.path[1]
@@ -228,7 +237,43 @@ func controller(h):
     assert(g.checkpoint==room)
     await motion(h,JOY_AXIS_LEFT_Y,0)
     await tap(h,JOY_BUTTON_DPAD_UP)
-    assert(g.checkpoint==0)
+    assert(g.checkpoint==room and g.door_cooldown>0)
+    for i in range(35): await physics_frame
+    await tap(h,JOY_BUTTON_DPAD_UP)
+    assert(g.checkpoint==0 and g.door_cooldown>0)
+    await bottom_door(h)
     h.controller_changed(7,false)
     assert(g.mode=="pause" and not h.pad.attacking())
     print("PASS controller events, dead zone, forge, combat, form, view, neutral latch, up doors and disconnect")
+
+func bottom_door(h):
+    var g=h.game
+    var c=g.cave
+    for f in c.foes: f.hp=0
+    for lower in range(c.BOSS):
+        for upper in c.links[lower]:
+            if upper==c.BOSS or c.grid[upper].y>=c.grid[lower].y: continue
+            g.enter_room(upper)
+            g.enter_room(lower)
+            for i in range(36): await physics_frame
+            g.pos=c.doors[lower][upper]
+            await motion(h,JOY_AXIS_LEFT_Y,-1)
+            var entry=c.doors[upper][lower]
+            assert(g.checkpoint==upper and entry.y>c.CENTER.y and g.near_door()==lower)
+            assert(g.door_cooldown>0 and h.interaction().is_empty())
+            await motion(h,JOY_AXIS_LEFT_Y,0)
+            h.command(KEY_ENTER)
+            assert(g.checkpoint==upper)
+            await motion(h,JOY_AXIS_LEFT_Y,-1)
+            for i in range(39): await physics_frame
+            assert(g.checkpoint==upper and g.pos.y<entry.y-50 and g.door_cooldown==0)
+            # A press begun during the cooldown must never fire on expiry.
+            g.pos=entry
+            for i in range(3): await physics_frame
+            assert(g.checkpoint==upper and h.interaction()[0]=="door")
+            await motion(h,JOY_AXIS_LEFT_Y,0)
+            await tap(h,JOY_BUTTON_DPAD_UP)
+            assert(g.checkpoint==lower and g.door_cooldown>0)
+            print("PASS bottom entrance cooldown, early re-press, movement and deliberate return")
+            return
+    assert(false,"Missing vertical link")

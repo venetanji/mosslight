@@ -57,6 +57,7 @@ var stick=Vector2.ZERO
 var held={}
 var trigger=false
 var dash_held=false
+var dash_latched=false
 var choice=1
 var nav=0
 var door_latched=false
@@ -69,6 +70,7 @@ func select(id):
     held.clear()
     trigger=false
     dash_held=false
+    dash_latched=false
     nav=0
     door_latched=false
 
@@ -103,11 +105,14 @@ func handle(event,mode):
     if event is InputEventJoypadMotion:
         var value=event.axis_value
         if event.axis==JOY_AXIS_TRIGGER_RIGHT:
-            if value<.3: dash_held=false
-            if value>.65 and not dash_held:
-                dash_held=true
+            if value<.3:
+                dash_held=false
+                dash_latched=false
+            if value>.65 and not dash_latched:
+                dash_latched=true
                 showing=true
-                if mode=="play": return KEY_SHIFT
+                dash_held=mode=="play"
+                if dash_held: return KEY_SHIFT
             return 0
         if event.axis==JOY_AXIS_TRIGGER_LEFT:
             if value<.3: trigger=false
@@ -154,5 +159,6 @@ func use_door(game):
     if y>-.7 or door_latched or game.mode!="play": return false
     var gate=game.checkpoint==game.Cavern.BOSS and game.cleared and game.pos.distance_to(game.cave.gate)<34
     if not gate and (not game.room_clear() or game.near_door()<0): return false
+    # Consume an early repeat until neutral, but still pass Up through to movement.
     door_latched=true
-    return true
+    return gate or game.door_cooldown<=0

@@ -10,13 +10,15 @@ You wake up as a slime with a whip and six hearts. The bat you defeat drops a wi
 
 Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
 
-Climb mushroom towers, follow crystal stairs and watch for paired enemies beneath the willows. Look for a dripping aqueduct, a mask with glowing eyes and lanterns among the roots. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+Climb past swaying lamps and crystal gardens or weave between islands in the overhead view. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its gills before a strike. Fullscreen at 1080p shows the entire 640 × 360 view with each pixel scaled to a 3 × 3 block.
 
 Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samples flight at up to 144 poses per second and draws movement between physics ticks.
 
 Switch between platforming and overhead combat in the same run. Changing view returns you to the room entrance and keeps your discoveries, health, gear and enemy damage. Runs last for the current session. Refreshing the page starts over.
+
+Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
 **Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 

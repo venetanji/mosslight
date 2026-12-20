@@ -47,11 +47,11 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
 | Retry boss or continue after victory | ✕ | A | Enter |
 
-Pushing up again requires releasing up first. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To go back, release Up and press it again when the door icon returns. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
 
 ## Dash and parry
 
-Tap the right trigger to dash in the direction you face. Release it before the next dash. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
 
 Tap the right bumper just before contact to knock a regular enemy back or return a projectile. A standard parry lasts 0.18 seconds. Ironhorn holds its guard longer. Duskwing keeps the parry and can dive by pressing the right stick. Dive and parry share a cooldown.
 
@@ -69,7 +69,7 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-Each floor has nine rooms. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
+Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,440 pixels with eight to ten ledges on the main climb. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
 
 The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
@@ -77,7 +77,7 @@ In side view, climb to reach northbound exits. There are solid floors under ever
 
 ## Read the fight
 
-Touching a hostile body costs one heart and knocks you away. Smaller enemies also recoil. Guarding, dashing, diving and countering a guardian give you safe ways through. During the first lesson enemies wait until you strike.
+Touching a hostile body costs one heart and knocks you away. Smaller enemies also recoil. Guarding, timing a dodge, diving and countering a guardian give you safe ways through. During the first lesson enemies wait until you strike.
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
 
@@ -131,6 +131,8 @@ python -m tools.foley
 ```
 
 The slime and the five non-bat enemies have 24-frame idle and movement cycles. Every species has four palettes, east, north and south rows and a mirrored west view. Strike actions use six timing keys with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
+
+The 16 pieces in `fragments.png` came from a BFL Studio FLUX 3.1 Image pass using `grotto.png` as a reference. Each tile measures 64 × 64 pixels. The room generator combines rocks, plants and ruins into clusters, hangs lamps beneath platforms and reflects distant arches in the water. Both Studio sheets ship as finished art and are independent of the sprite generators.
 
 The eight alternate landmarks in `grotto.png` were generated in BFL Studio with FLUX 3.1 Image using the original `landmarks.png` as a reference. The four original landmarks and eight variations are included in the game. A room keeps its selection through camera moves and return visits. The seed, depth, room and side determine which plants and ruins appear. This selection does not consume gameplay random numbers. Hanging moss shares a 64-phase sprite sheet. The overhead renderer draws the tile floor and its shadows into a texture once per room entry, then moves that texture with the camera.
 

@@ -12,6 +12,7 @@ const DIM="93b0ca"
 const INK="080e21"
 var floor_cache=SubViewport.new()
 var floor_layer=Node2D.new()
+var scenery=preload("res://game/scenery.gd").new()
 var art={}
 var buttons=JSON.parse_string(FileAccess.get_file_as_string("res://game/buttons.json"))
 var cast=[]
@@ -73,7 +74,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fall"]:
+    for id in ["tiles","props","light","vault","icons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -113,6 +114,7 @@ func start(number,top):
     game.room_entered.connect(arrive)
     game.creature.connect(score.voice)
     if intro: begin_intro()
+    scenery.compose(game)
     refresh_floor()
     cam=target_camera()
     queue_redraw()
@@ -157,6 +159,7 @@ func can_teach():
 
 func arrive():
     sampled=false
+    scenery.compose(game)
     refresh_floor()
     cam=target_camera()
     opening=REVEAL_TIME
@@ -230,8 +233,9 @@ func _physics_process(dt):
         move=pad.movement()
         if pad_check and move!=Vector2.ZERO: confirm_input("movement")
     var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping()
+    var dash_held=Input.is_key_pressed(KEY_SHIFT) or pad.dash_held
     remember_tick()
-    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held)
+    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held,dash_held)
 
 # Center short rooms, keeping both arena boundaries in view.
 func camera_axis(focus,lo,hi,span):
@@ -246,14 +250,14 @@ func target_camera():
     var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
     return Vector2(x,minf(Cavern.FLOOR_Y-VIEW.y+80,game.pos.y-VIEW.y*.48))
 
-func advance(move,attack,dt,jump_held=false):
+func advance(move,attack,dt,jump_held=false,dash_held=false):
     score.update(game,dt)
     if game.mode=="lost" and loss_time<LOSS_TIME:
         loss_time=minf(LOSS_TIME,loss_time+dt)
         queue_redraw()
     if game.mode!="play": return
     opening=maxf(0,opening-dt)
-    game.step(move,attack,dt,jump_held)
+    game.step(move,attack,dt,jump_held,dash_held)
     if intro: update_intro(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
     queue_redraw()
@@ -320,11 +324,14 @@ func panel(x,y,w,h):
 
 func side_view():
     var c=game.cave
+    scenery.parallax(self,origin)
     fx.middle(self,game,origin)
     for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
-        if p.x>VIEW.x or p.x+r.size.x<0: continue
-        for i in range(int(r.size.x/16)):
+        if p.x>VIEW.x or p.x+r.size.x<0 or p.y>VIEW.y+5 or p.y< -120: continue
+        var first=maxi(0,floori(-p.x/16))
+        var end=mini(int(r.size.x/16),ceili((VIEW.x-p.x)/16))
+        for i in range(first,end):
             var q=p+Vector2(i*16,-5)
             if r.size.y<80:
                 tile(q,i%4,64,32)
@@ -647,7 +654,12 @@ func hero():
     var p=(visual_pos-origin).round()
     if g.ground or g.hop>0: shadow(p,14)
     if g.hop>0: p.y-=roundf(23*sin(PI*g.hop/.42))
-    if g.dash>0:
+    if g.sprinting:
+        for i in range(5):
+            var u=fposmod(visual_time*3.7+i*.39,1.0)
+            var q=p-Vector2(0,10)-g.dash_dir*(8+u*29)+g.dash_dir.orthogonal()*(i*4-8)
+            draw_line(q.round(),(q-g.dash_dir*(2+u*9)).round(),Color(.46,1,.9,.83*(1-u)),1)
+    elif g.dash>0:
         for j in range(1,4):
             var trail=p-g.dash_dir*(8+j*8)-Vector2(0,10)
             effect(6,trail,visual_time*21,1.3-j*.21,g.dash_dir.angle(),Color(.43,1,.85,.86-j*.2))
@@ -728,6 +740,7 @@ func world():
     for item in g.cave.props[g.checkpoint]:
         if item[0]>=4: prop(item[0],item[1]-origin)
         else: layers.append(item)
+    scenery.draw(self,origin,visual_time)
     doors()
     fx.release(self,g,origin)
     for death in g.deaths: fx.absorb(self,death)
@@ -796,7 +809,7 @@ func interaction():
             return []
         if g.pos.distance_to(g.cave.gate)<34:
             return ["door",g.cave.gate-Vector2(0,64)]
-    if not g.room_clear(): return []
+    if g.door_cooldown>0 or not g.room_clear(): return []
     var to=g.near_door()
     if to<0: return []
     var point=g.cave.doors[g.checkpoint][to]-Vector2(0,55)

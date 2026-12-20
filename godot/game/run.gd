@@ -57,7 +57,9 @@ var impact_point=Vector2.ZERO
 var down_buffer=false
 var dash_buffer=0.0
 var hop=0.0
+const DASH_SPEED=293.0
 var dash=0.0
+var sprinting=false
 var dash_dir=Vector2.ZERO
 var recharge=0.0
 var awake=false
@@ -94,6 +96,8 @@ var dive_dir=Vector2.ZERO
 var visited=[]
 var vaults=0
 var hazard_clock=0.0
+const DOOR_COOLDOWN=.55
+var door_cooldown=0.0
 var active=[]
 var rng=RandomNumberGenerator.new()
 
@@ -126,6 +130,7 @@ func load_floor(switching=false):
 func enter_room(room):
     var previous=checkpoint
     checkpoint=room
+    door_cooldown=DOOR_COOLDOWN if top and room!=previous else 0.0
     if room!=0 or depth!=1: practicing=false
     active=[]
     hazard_clock=0.0
@@ -154,6 +159,7 @@ func enter_room(room):
     pogo_lock=0
     down_buffer=false
     dash_buffer=0
+    sprinting=false
     hop=0
     dash=0
     dash_window=0
@@ -196,7 +202,7 @@ func lesson():
 func use_door():
     var to=near_door()
     if to>=0:
-        if room_clear() and not blocked(to): enter_room(to)
+        if door_cooldown<=0 and room_clear() and not blocked(to): enter_room(to)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
         if not cleared: return
         elif depth==3:
@@ -312,7 +318,7 @@ func fuse(index):
     burst(pos,WEAPONS[index].color,18)
     sound.emit("feather")
 
-func step(dir,attacking,dt,jump_held=false):
+func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if mode!="play": return
     # Keep button buffers intact while the contact frame is held.
     if hit_pause>0:
@@ -327,6 +333,7 @@ func step(dir,attacking,dt,jump_held=false):
     for spark in sparks.duplicate():
         spark.age+=dt
         if spark.age>=.18: sparks.erase(spark)
+    door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
     hurt=maxf(0,hurt-dt)
@@ -339,10 +346,10 @@ func step(dir,attacking,dt,jump_held=false):
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
     hop=maxf(0,hop-dt)
-    if dash_buffer>0 or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
+    if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
-    move(dir,dt,jump_held)
+    move(dir,dt,jump_held,dash_held)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
     dash_buffer=maxf(0,dash_buffer-dt)
@@ -385,7 +392,7 @@ func step(dir,attacking,dt,jump_held=false):
         sound.emit("feather")
     effects(dt)
 
-func move(dir,dt,jump_held=false):
+func move(dir,dt,jump_held=false,dash_held=false):
     # Give the impulse a few frames to separate bodies even with the stick held.
     if hurt>.14 and recoil.length_squared()>1: dir=Vector2.ZERO
     var drift=recoil
@@ -412,13 +419,20 @@ func move(dir,dt,jump_held=false):
         invincible=maxf(invincible,dash+.07)
         dash_buffer=0
         sound.emit("dash")
+    # Only the initial press grants dodge frames and the Pulse counter.
+    # Holding carries speed in the last facing direction even at neutral.
+    sprinting=dash_held and dash<=0 and dive<=0 and guard<=0 and hurt<=.14
+    if sprinting:
+        dash_dir=face
+        if not moving: phase+=dt*12
+        moving=true
     if top:
         if buffer>0 and hop<=0 and dash<=0:
             hop=.42
             buffer=0
             sound.emit("leap")
         ground=hop<=0
-        speed=dash_dir*293 if dash>0 else face*107 if moving else Vector2.ZERO
+        speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
@@ -446,7 +460,7 @@ func move(dir,dt,jump_held=false):
         jump_time+=dt
         if speed.y>=0: jump_time=-1
     speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
-    if dash>0: speed.x=dash_dir.x*293
+    if dash>0 or sprinting: speed.x=dash_dir.x*DASH_SPEED
     elif dive>0: speed.x=dive_dir.x*405
     elif absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos

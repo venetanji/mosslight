@@ -56,11 +56,11 @@ func _init(world_seed,depth,overhead):
         var layout=(room+style)%4
         layouts.append(layout)
         var kind=families[step] if step in [0,1,2] else roll(1,3)
-        var count=2+int(depth==3 or (depth==2 and layout%2==1))
-        if room==0: count=1 if depth==1 else 2
+        var count=2+depth
+        if room==0: count=depth
         for slot in range(count):
             var family=(kind-1+slot)%3+1
-            var variant=slot==1 or (slot==0 and room!=0 and layout==3)
+            var variant=slot in [1,3] or (slot==0 and room!=0 and layout==3) or (slot==4 and layout%2==0)
             add_foe(room,family,depth,slot,count,variant)
     add_foe(BOSS,boss_kind,depth,0,1,false)
     layouts.append(0)
@@ -77,13 +77,13 @@ func _init(world_seed,depth,overhead):
         var room=rooms[f.room]
         var left=spawn(f.room).x+150
         var right=room.end.x-102
-        if f.room==0 and not top: right=SPIKE_X-109
+        if f.room==0: right=room.end.x-62 if top else SPIKE_X-109
         var fraction=float(f.slot)/maxi(1,f.count-1)
         var x=lerpf(left,right,fraction)
         # A close pair guards the arch. Other rooms spread fights across the floor.
         if f.room!=0 and layouts[f.room]==3 and f.slot==1:
             x=left+184
-        var y=128+[-12,24,-20][f.slot] if top else FLOOR_Y
+        var y=128+[-12,24,-20,29,-24][f.slot] if top else FLOOR_Y
         f.home=Vector2(x,y)
         f.pos=f.home
     gate=Vector2(336,128 if top else FLOOR_Y)
@@ -191,10 +191,11 @@ func spawn(room):
 
 func make_ledge(i):
     var style=layouts[i]
-    var width=[704,832,928,768][style]
+    var width=[1088,1264,1440,1200][style]
     if i==0: width=spike_end+96
     if i==BOSS: width=400
-    var count=[6,5,7,5][style]
+    var count=[6,5,7,5][style] if i==0 else [9,8,10,8][style]
+    if i==BOSS: count=6
     rooms.append(Rect2(0,-count*64,width,FLOOR_Y+count*64))
     props[i]=[[2,Vector2(98,FLOOR_Y)],[0,Vector2(310,FLOOR_Y)]]
     if i==BOSS:
@@ -210,7 +211,8 @@ func make_ledge(i):
         props[i].append([4+style,Vector2(width-185,FLOOR_Y)])
         if i in traps: traps[i].x=width-242
     # Switchback shafts, rising stairs, a double bend and a stepped arch.
-    var routes=[[0,1,0,1,0,1],[0,1,2,3,4],[0,1,2,1,0,1,2],[0,1,2,1,0]]
+    var routes=[[0,1,0,1,0,1,2,3,2],[0,1,2,3,4,5,6,7],
+        [0,1,2,1,0,1,2,3,2,1],[0,1,2,1,0,1,2,3]]
     var height=0
     for j in range(count):
         height+=roll(53,63)
@@ -223,11 +225,17 @@ func make_ledge(i):
     food.append(ladders[i][1].position+Vector2(48,-11))
     if i!=0:
         # A second ascent carries the player over a moving thorn.
-        for j in range(3+style%2):
+        for j in range(5+style%2):
             var x=east-110-j*(45 if style==1 else 75)
-            var y=FLOOR_Y-[54,109,155,204][j]
+            var y=FLOOR_Y-[54,109,155,204,261,316][j]
             terraces[i].append(Rect2(x-48,y,96,25))
         props[i].append([2,terraces[i][1].position+Vector2(64,0)])
+        # Low stepping stones break up the long central span.
+        for j in range(3):
+            var x=east*.56+(j-1)*101
+            terraces[i].append(Rect2(x-48,FLOOR_Y-[53,108,55][j],96,25))
+        props[i].append([2,terraces[i][-2].position+Vector2(32,0)])
+        props[i].append([4+(style+2)%4,Vector2(east*.66,FLOOR_Y)])
     for to in links[i]:
         var d=grid[to]-grid[i]
         var floor_x=36 if d.x<0 else east-36 if d.x>0 else east*.5
@@ -240,8 +248,8 @@ func carve(i,rect):
 
 func make_map(i):
     var style=layouts[i]
-    var w=[18,20,22,19][style] if i!=BOSS else 11
-    var h=[11,10,12,13][style] if i!=BOSS else 5
+    var w=[26,29,32,28][style] if i!=BOSS else 11
+    var h=[16,15,17,18][style] if i!=BOSS else 5
     var rect=Rect2i(12-w,8-h,w*2,h*2)
     if i==0: rect=Rect2i(-2,1,32,16)
     rooms.append(Rect2(rect.position*16,rect.size*16))
@@ -274,6 +282,14 @@ func make_map(i):
             if i!=0:
                 var edge=Vector2(192+sx*(w-3)*16,128+sy*(h-3)*16)
                 props[i].append([2,edge])
+                # Carve a second set of islands, keeping the central cross open.
+                var island=Vector2i(12+sx*(w-8),8+sy*(h-7))
+                var half=Vector2i(2+style%2,1+int(sx==sy))
+                for x in range(island.x-half.x,island.x+half.x+1):
+                    for y in range(island.y-half.y,island.y+half.y+1):
+                        cells[i].erase(Vector2i(x,y))
+                var foot=Vector2(island*16)+Vector2(8,(half.y+1)*16)
+                props[i].append([4+posmod(style+sx+int(sy>0),4),foot])
     food.append(Vector2(144,174))
     for to in links[i]:
         var d=grid[to]-grid[i]

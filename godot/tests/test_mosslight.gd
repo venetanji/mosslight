@@ -43,7 +43,7 @@ func fail(reason):
     await create_timer(2.0).timeout
 
 func walk(target):
-    for i in range(600):
+    for i in range(800):
         var delta=target-g.pos
         if not g.top: delta.y=0
         if delta.length()<3: return
@@ -183,6 +183,9 @@ func boss_fight(prefix):
             elif left<.11 and g.ground and g.dash_window<=0:
                 if g.form==2 and g.ability_cd<=0: press(KEY_K)
                 elif g.recharge==0: press(KEY_SHIFT)
+        # Cross the charge during the jump and keep clear of the body on landing.
+        if not g.top and f.pattern=="Rush" and f.state=="strike" and g.form!=2:
+            dir=Vector2(-signf(f.aim.x),0)
         if f.stun>0 and hits==0:
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
@@ -313,13 +316,13 @@ func geometry():
                 assert(f.sprite==f.kind+(3 if f.variant else 0))
                 population[f.room]+=1
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
-            assert(population[Cavern.BOSS]==1)
+            assert(population[0]==depth and population[Cavern.BOSS]==1)
             for i in range(9):
                 if i>0 and i<Cavern.BOSS:
-                    assert(population[i] in [2,3])
-                    assert(side.rooms[i].size.x>=704 and side.ladders[i].size()>=5)
-                    assert(top.rooms[i].size.x>=576 and top.rooms[i].size.y>=320)
-                    assert(side.terraces[i].size()>=3)
+                    assert(population[i]==2+depth)
+                    assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()>=8)
+                    assert(top.rooms[i].size.x>=832 and top.rooms[i].size.y>=480)
+                    assert(side.terraces[i].size()>=8)
                 assert(top.walkable(i,top.spawn(i)))
                 for j in top.doors[i]:
                     assert(top.walkable(i,top.doors[i][j]))
@@ -503,6 +506,29 @@ func flight_checks():
         assert(scene.visual_pos==g.pos and scene.origin==scene.cam.round())
     print("PASS 144 Hz wingbeat, actor interpolation, hit stop and camera reset")
 
+func scenery_checks():
+    assert(scene.art.fragments.get_size()==Vector2(256,256))
+    var used={}
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        for room in range(1,Cavern.BOSS):
+            g.enter_room(room)
+            var first=scene.scenery.pieces.duplicate(true)
+            var rng_state=g.rng.state
+            assert(first.size()>=30)
+            for piece in first:
+                assert(piece.id>=0 and piece.id<16)
+                used[piece.id]=true
+            for item in scene.scenery.distant: used[item.id]=true
+            g.enter_room(0)
+            assert(first!=scene.scenery.pieces)
+            g.enter_room(room)
+            assert(first==scene.scenery.pieces and g.rng.state==rng_state)
+    for id in range(16):
+        assert(used.has(id))
+    print("PASS persistent modular scenery in both views")
+
 func animation_checks():
     assert(scene.get_window().content_scale_size==Vector2i(640,360))
     assert(scene.art.effects.get_size()==Vector2(192,288))
@@ -559,6 +585,7 @@ func run():
     DirAccess.make_dir_recursive_absolute(out+"movie")
     flight_checks()
     animation_checks()
+    scenery_checks()
     geometry()
     await tutorial_checks()
     await checks()
