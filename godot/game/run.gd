@@ -677,7 +677,7 @@ func check_ridge():
     var route=cave.ridges[checkpoint]
     var bed=route.teeth
     var body=Rect2(pos-Cavern.BODY,Cavern.BODY+Vector2(Cavern.BODY.x,0))
-    if body.intersects(bed) or (pos.y==bed.end.y and bed.has_point(pos-Vector2.DOWN)):
+    if bed.has_area() and (body.intersects(bed) or (pos.y==bed.end.y and bed.has_point(pos-Vector2.DOWN))):
         recover_at(bank)
         return
     for hazard in route.hazards:
@@ -705,7 +705,7 @@ func check_ridge():
         burst(pos,"ffd286",18)
         sound.emit("feather")
         tell("+1 Wing")
-    if pos.y==route.roost.position.y and pos.x>route.roost.position.x+16 and checkpoint not in wing_loot:
+    if pos.y==route.roost.position.y and absf(pos.x-route.roost.get_center().x)<34 and checkpoint not in wing_loot:
         wing_loot[checkpoint]=true
         hp=max_hp
         for part in range(1,4): bag[part]+=1

@@ -183,6 +183,7 @@ func traversal():
         fresh(depth)
         for room in range(8):
             g.enter_room(room)
+            if room not in g.cave.shafts: continue
             var shaft=g.cave.shafts[room]
             g.pos=Vector2(shaft.get_center().x,Cavern.BASE)
             var dir=Vector2.RIGHT
@@ -224,7 +225,7 @@ func traversal():
                     # Gallery buttresses leave less room on the approach.
                     if axis==Vector2.DOWN: hop_across(room,pool.rect,direction,22,0)
     assert(kinds.size()==6)
-    print("PASS 24 shaft climbs and two-way jumps across all six overhead hazards")
+    print("PASS shaft climbs and two-way jumps across all six overhead hazards")
 
 func hop_across(room,rect,dir,lead,delay):
     g.enter_room(room)
@@ -243,9 +244,10 @@ func hop_across(room,rect,dir,lead,delay):
 func hop_landing():
     fresh()
     g.action(KEY_ENTER)
-    g.enter_room(1)
+    var room=g.cave.structure.find(Cavern.CHIMNEY,1)
+    g.enter_room(room)
     for f in g.active: f.hp=0
-    var bed=g.cave.pools[1][1].rect
+    var bed=g.cave.pools[room][1].rect
     g.pos=bed.get_center()-Vector2.DOWN*(bed.size.y*.5+1)
     g.action(KEY_SPACE)
     g.action(KEY_SHIFT)

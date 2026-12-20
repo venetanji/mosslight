@@ -57,19 +57,19 @@ A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks
 
 ## Amber passages
 
-One room on the route to each guardian has an arch sealed with an amber crystal. Clear the room and climb the platform route to the matching shrine on the far bank. Press △, Y or Enter there to enter a separate overhead passage. Its entrance has no connection to the ordinary overhead floor. Use the same shrine to return if you need to.
+One room on the route to each guardian has an arch sealed with an amber crystal. Clear the room and climb the platform route to the matching shrine at the summit. Press △, Y or Enter there to enter a separate overhead passage. Its entrance has no connection to the ordinary overhead floor. Use the same shrine to return if you need to.
 
 Cross three hazard beds on the first floor, four on the second and five on the third. Steer around the alternating walls between jumps. A form seal on the far door still requires the matching shape. Passing through opens the original arch in both views for the rest of that floor.
 
 ## Wall climbs and crossings
 
-Jump onto the low shelf, then toward the opening above the shrine. Look for braided green roots and small leaves. Push against a vine-covered wall to slide. Smooth stone gives no grip. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
+In a chimney, jump onto the low shelf, then toward the opening above the shrine. Look for braided green roots and small leaves. Push against a vine-covered wall to slide. Smooth stone gives no grip. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
 
 Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
 
-The far bank gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the exit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
+The summit gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the summit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
-In overhead rooms, the north and south approaches have a pool and a narrow gap in the rock lined with metal spikes, briars or crystals. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
+Overhead routes can bend around rock, squeeze across a bridge or split around an island. Some hazard beds have a dry path around the outside. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
 
 A pit or raised hazard costs one heart and puts you back on dry ground. After a fall or a failed spike crossing, movement pauses for 0.32 seconds after the hit. Steer away or release and move again. Release and squeeze the trigger again to resume sprinting.
 
@@ -95,7 +95,7 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,488 pixels with a carved upper tunnel and a lower fighting chamber. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
+Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
 
 | Mark | Meaning |
 | --- | --- |
@@ -108,11 +108,21 @@ Each floor has nine rooms. Regular rooms hold three enemies on the first floor, 
 
 When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
-The first four regular rooms along the main route include an open chamber, a narrow ravine, a series of stepped ledges and a dense thicket. The order changes with the seed and floor. Shaft positions, ceiling height and platform spacing vary independently of the local scenery.
+Each floor uses all seven chamber layouts once, in addition to the entrance and guardian arena. The seed changes the order, orientation and spacing. The entrance teaches wall jumps, and every door out of it leads to a different kind of climb.
+
+| Chamber | Platform route | Overhead route |
+| --- | --- | --- |
+| Chimney | Climb the vines and cross the upper tunnel. | Jump the two banks in the narrow pass. |
+| Belfry | Zigzag between high landings. | Follow the long bridges to the end chambers. |
+| Viaduct | Sprint across broken spans. | Look for the wings at opposite ends of the hall. |
+| Fold | Double back above a stone shelf. | Round the hairpin and cross the channel. |
+| Basin | Descend into the hollow and climb the other bank. | Take the direct crossing or skirt the islands. |
+| Canopy | Climb either branch to the crown. | Find the narrow opening between chambers. |
+| Stair | Follow the rising ledges across the room. | Turn twice along the stepped passage. |
 
 The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
-In side view, climb to reach northbound exits. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
+In side view, look for exits at ground level and at the summit. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
 
 ## Read the fight
 
@@ -120,7 +130,7 @@ Touching a hostile body costs one heart and knocks you away. Smaller enemies als
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
 
-Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. Ordinary chambers hold two or three foes. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
+Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
 Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 

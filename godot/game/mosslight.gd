@@ -347,7 +347,7 @@ func side_view():
     if game.checkpoint==0: spike_lane()
     if game.checkpoint in c.ridges:
         var route=c.ridges[game.checkpoint]
-        metal_teeth(route.teeth,false)
+        if route.teeth.has_area(): metal_teeth(route.teeth,false)
         for hazard in route.hazards: thorn_patch(hazard)
         if game.checkpoint not in game.summit_loot:
             var q=route.perch-origin-Vector2(0,14+roundf(sin(visual_time*4)*2))

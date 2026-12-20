@@ -42,6 +42,7 @@ func reserve(c,room):
     for pool in c.pools[room]: occupied.append(pool.rect.grow(5))
     if room in c.shafts:
         occupied.append(c.shafts[room].grow(10))
+    if room in c.ridges:
         var route=c.ridges[room]
         for h in route.hazards: occupied.append(h.rect)
         occupied.append(Rect2(route.perch-Vector2(18,28),Vector2(36,28)))
@@ -130,6 +131,18 @@ func compose(g):
     rng.seed=g.world_seed*1543+g.depth*79+room*31+int(g.top)
     var style=c.layouts[room] if not boss else c.boss_kind
     if g.top:
+        if c.structure[room]!=c.CHIMNEY:
+            # Follow the actual banks of the curved and folded rooms. Avoid
+            # planting along the middle of a bridge or in the gallery.
+            var edges=[]
+            for cell in cells:
+                if (cell.y+1)*16>=bounds.end.y or abs(cell.y-8)<4: continue
+                if not cells.has(cell+Vector2i.UP) and cells.has(cell+Vector2i.DOWN):
+                    edges.append(Vector2(cell*16)+Vector2(8,28))
+            var count=[3,6,10,14][shape]
+            while not edges.is_empty() and count>0:
+                var p=edges.pop_at(rng.randi_range(0,edges.size()-1))
+                if cluster(p,pick([style,1,2]),rng.randi_range(18,28)): count-=1
         for item in c.props[room]:
             if item[0]<4: continue
             var p=item[1]

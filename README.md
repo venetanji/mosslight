@@ -10,7 +10,7 @@ You wake up as a slime with a whip and six hearts. The bat you defeat drops a wi
 
 Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
 
-Climb past swaying lamps and crystal gardens or weave between islands in the overhead view. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+Each floor deals [seven different chambers](preview/chambers.jpg). Sprint across a broken viaduct, climb either branch of the canopy or follow a hairpin around a wall of rock overhead. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its gills before a strike. Fullscreen at 1080p shows the entire 640 × 360 view with each pixel scaled to a 3 × 3 block.
 

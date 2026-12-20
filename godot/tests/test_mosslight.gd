@@ -54,6 +54,19 @@ func walk(target):
     await fail("walk to "+str(target))
 
 func climb(room,count=99):
+    if room not in g.cave.shafts:
+        var steps=g.cave.ladders[room]
+        await walk(Vector2(steps[0].get_center().x,Cavern.FLOOR_Y))
+        for shelf in steps.slice(0,count):
+            press(KEY_SPACE)
+            for tick in range(75):
+                var dx=shelf.get_center().x-g.pos.x
+                var run=absf(dx)>3
+                await step(Vector2(signf(dx) if run else 0,0),false,run)
+                if g.ground: break
+            if g.pos.y!=shelf.position.y or absf(g.pos.x-shelf.get_center().x)>shelf.size.x*.5:
+                return await fail("shelf "+str(shelf))
+        return
     var shaft=g.cave.shafts[room]
     var first=g.cave.ladders[room][0]
     var target=first.end.x-19 if first.end.x<shaft.position.x else first.position.x+19
@@ -111,7 +124,7 @@ func descend():
         var shaft=g.cave.shafts[g.checkpoint]
         if g.pos.y<0 and g.pos.x<shaft.end.x+102:
             await walk(Vector2(shaft.get_center().x,g.pos.y))
-    if g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
+    if g.checkpoint in g.cave.shafts and g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
         # A low jump clears the thorn hedge beneath the stone overhang.
         var perch=g.cave.ridges[g.checkpoint].perch
         await walk(perch+Vector2(22,0))
@@ -152,10 +165,16 @@ func cross_gallery():
     await walk(c.far_gate)
     assert(g.near_door()==c.beyond and g.hp==before)
 
+func return_to_center():
+    var c=g.cave
+    var path=c.approaches[g.checkpoint].get(g.near_door(),[])
+    for i in range(path.size()-1,-1,-1): await walk(path[i])
+    await walk(Cavern.CENTER)
+
 func use_passage():
     var room=g.checkpoint
     if g.top:
-        await walk(Cavern.CENTER)
+        await return_to_center()
         await walk(g.cave.shrines[room][0])
         for tick in range(70): await step()
         press(KEY_ENTER)
@@ -173,11 +192,13 @@ func travel_to(room):
     if g.sealed(room): await use_passage()
     var door=g.door_position(room)
     if g.top:
-        if not g.in_gallery(): await walk(Cavern.CENTER)
+        if not g.in_gallery():
+            await return_to_center()
+            for corner in g.cave.approaches[g.checkpoint].get(room,[]): await walk(corner)
     elif door.y<Cavern.FLOOR_Y:
         if g.pos.distance_to(door)>26:
             await descend()
-            await climb(g.checkpoint,3 if door.y==g.cave.shafts[g.checkpoint].position.y else 99)
+            await climb(g.checkpoint,3 if g.checkpoint in g.cave.shafts and door.y==g.cave.shafts[g.checkpoint].position.y else 99)
     else: await descend()
     await walk(door)
     for i in range(14): await step()
@@ -328,7 +349,7 @@ func full_run(top):
                 assert(g.weapon==recipe)
             filming=movie and depth==1 and i==1
             if not top and g.top:
-                await walk(Cavern.CENTER)
+                await return_to_center()
                 await walk(g.cave.shrines[g.checkpoint][0])
                 for tick in range(70): await step()
                 press(KEY_ENTER)
@@ -527,6 +548,20 @@ func shrine_checks():
     assert(boss.stun==.81 and boss.cool==.52 and boss.hp==4 and boss.combo==["Rush","Bolt"])
     print("PASS linked shrines, boss state, projectile lock, timing and no remote switching")
 
+func chamber_checks():
+    scene.start(4826,false)
+    g=scene.game
+    for f in g.cave.foes: f.hp=0
+    for room in range(1,Cavern.BOSS):
+        g.enter_room(room)
+        var ridge=g.cave.ridges[room]
+        await climb(room)
+        await walk(ridge.perch)
+        assert(room in g.summit_loot and g.hp==g.max_hp)
+        await descend()
+        assert(g.ground and g.pos.y==Cavern.FLOOR_Y and g.hp==g.max_hp)
+    print("PASS seven distinct climbs, summit rewards and returns in slime form")
+
 func geometry():
     var orders={}
     for number in range(64):
@@ -558,7 +593,12 @@ func geometry():
                 turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
             assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
             assert(side.layouts==top.layouts and top.foes.size()==side.foes.size())
-            assert(side.profile==top.profile)
+            assert(side.profile==top.profile and side.structure==top.structure)
+            var plans=side.structure.slice(1,Cavern.BOSS)
+            plans.sort()
+            assert(plans==range(7))
+            assert(side.shafts.size()==2)
+            for neighbor in side.links[0]: assert(neighbor not in side.shafts)
             var shapes={}
             for id in side.path.slice(1,5): shapes[side.profile[id]]=true
             assert(shapes.size()==4)
@@ -582,22 +622,36 @@ func geometry():
                     assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
                 if i>0 and i<Cavern.BOSS:
                     assert(population[i]==2+depth)
-                    assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
-                    assert(top.rooms[i].size.x>=832 and top.rooms[i].size.y>=480)
-                    assert(side.terraces[i].size()==[1,4,6,8][side.profile[i]])
+                    if i in side.shafts:
+                        assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
+                        assert(side.terraces[i].size()==[1,4,6,8][side.profile[i]])
+                    else:
+                        assert(side.ladders[i].size()>=7 and side.ridges[i].roost in side.terraces[i])
+                        assert(not side.ridges[i].teeth.has_area())
+                        for ledge in side.ladders[i]+side.terraces[i]:
+                            for x in range(ledge.position.x+6,ledge.end.x-5,8):
+                                assert(side.clear_body(i,Vector2(x,ledge.position.y)))
+                                assert(side.clear_body(i,Vector2(x,ledge.position.y-24)))
+                    assert(top.rooms[i].size.x>=704 and top.rooms[i].size.y>=448)
                 assert(top.walkable(i,top.spawn(i)))
                 for j in top.doors[i]:
                     assert(top.walkable(i,top.doors[i][j]))
                     assert(i in top.links[j])
-                    # A continuous walkable route through both crossing lanes.
-                    for k in range(33):
-                        assert(top.walkable(i,Cavern.CENTER.lerp(top.doors[i][j],k/32.0)))
+                    var from=Cavern.CENTER
+                    for corner in top.approaches[i].get(j,[])+[top.doors[i][j]]:
+                        for k in range(33):
+                            assert(top.walkable(i,from.lerp(corner,k/32.0)))
+                        from=corner
+                    for other in side.doors[i]:
+                        if j==other: continue
+                        assert(side.doors[i][j].distance_to(side.doors[i][other])>54)
+                        assert(top.doors[i][j].distance_to(top.doors[i][other])>54)
                     var exit_pos=side.doors[i][j]
                     assert(side.landing(i,exit_pos-Vector2.DOWN,exit_pos+Vector2.DOWN)==exit_pos.y)
                 if i!=Cavern.BOSS:
                     var ridge=side.ridges[i]
-                    assert(ridge.teeth.size.x>=352 and ridge.spans.size()>=2)
-                    var drop_x=side.rooms[i].end.x-32
+                    if i in side.shafts: assert(ridge.teeth.size.x>=352 and ridge.spans.size()>=2)
+                    var drop_x=side.rooms[i].end.x-32 if i in side.shafts else ridge.perch.x
                     for y in range(int(ridge.perch.y),Cavern.FLOOR_Y,16):
                         assert(side.clear_body(i,Vector2(drop_x,y)),"blocked return chute")
                     for span in ridge.spans:
@@ -611,7 +665,8 @@ func geometry():
                         assert(side.rock(i,pt))
                 var prev=Vector2(side.ladders[i][0].get_center().x,Cavern.FLOOR_Y) if i!=Cavern.BOSS else Vector2.ZERO
                 for shelf in side.ladders[i]:
-                    assert(absf(shelf.get_center().x-prev.x)<=122)
+                    var limit=122 if i in side.shafts else 176
+                    assert(absf(shelf.get_center().x-prev.x)<=limit)
                     assert(prev.y-shelf.position.y<=65)
                     prev=Vector2(shelf.get_center().x,shelf.position.y)
                 for x in range(12,side.rooms[i].end.x,16):
@@ -882,6 +937,7 @@ func run():
     animation_checks()
     scenery_checks()
     geometry()
+    await chamber_checks()
     shrine_checks()
     map_checks()
     await passage_checks()
