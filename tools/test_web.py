@@ -55,6 +55,8 @@ with sync_playwright() as p:
     page.on("response",lambda r: errors.append(f"{r.status} {r.url}") if r.status>=400 else None)
     # Meter the final Web Audio signal, including the browser's autoplay policy.
     page.add_init_script("""
+        // Keep a connected physical pad from moving the slime in this keyboard test.
+        Object.defineProperty(navigator, "getGamepads", {value: () => []});
         const connect = AudioNode.prototype.connect;
         const meters = [];
         AudioNode.prototype.connect = function(target, ...rest) {

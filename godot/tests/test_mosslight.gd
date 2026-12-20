@@ -474,6 +474,35 @@ func combat_rules():
         g.active[0].hp=1
     assert(patterns.size()>4)
 
+func flight_checks():
+    assert(scene.art.flight.get_size()==Vector2(1024,1728))
+    for top in [false,true]:
+        scene.start(4826,top)
+        g=scene.game
+        var start=g.pos
+        var enemy=g.active.front()
+        var home=enemy.pos
+        for tick in range(40):
+            scene.remember_tick()
+            g.elapsed=(tick+1)/60.0
+            g.pos.x+=2
+            enemy.pos.x-=1
+            for frame in range(96):
+                var sample=frame*60.0/144.0
+                if floori(sample)!=tick: continue
+                scene.sample_frame(sample-tick)
+                assert(scene.flight_frame(scene.visual_time)==frame)
+                assert(is_equal_approx(scene.visual_pos.x,start.x+2*sample))
+                assert(is_equal_approx(scene.display_position(enemy).x,home.x-sample))
+        assert(scene.flight_frame(g.elapsed)==0)
+        g.hit_pause=.05
+        scene.sample_frame(.1)
+        assert(scene.visual_pos==g.pos)
+        g.enter_room(Cavern.BOSS)
+        scene.sample_frame(0)
+        assert(scene.visual_pos==g.pos and scene.origin==scene.cam.round())
+    print("PASS 144 Hz wingbeat, actor interpolation, hit stop and camera reset")
+
 func animation_checks():
     assert(scene.get_window().content_scale_size==Vector2i(640,360))
     assert(scene.art.effects.get_size()==Vector2(192,288))
@@ -514,6 +543,7 @@ func run():
     scene.score.muted=true  # Route playback advances many seconds per rendered frame.
     await physics_frame
     DirAccess.make_dir_recursive_absolute(out+"movie")
+    flight_checks()
     animation_checks()
     geometry()
     await tutorial_checks()

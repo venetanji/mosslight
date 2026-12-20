@@ -141,3 +141,10 @@ Suno also generated the victory and defeat stingers and the source sounds for do
 Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Each attack pattern has a separate release cue. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
 
 Room entry reveals the new scene over 260 ms while accepting input. Lethal damage freezes the fight and plays a 1.2-second dissolve. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
+
+
+## Flight animation
+
+Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Bat wings use 96 separately drawn poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Other monsters retain their own animation rates.
+
+A FLUX 3.1 Video take in BFL Studio supplied the motion reference, using the game's original violet bat. The 24 fps take extended the wingtips past its edges. The joint positions in `tools/actors.py` reconstruct a complete beat from frames 48 through 63 with the cropped tips extended. The generator interpolates elbow, fingertip and wingtip positions, then redraws the membranes, outlines and highlights on the pixel grid. Faces animate separately so a screech can begin during any wing pose.

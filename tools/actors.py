@@ -395,7 +395,99 @@ def effects():
         pixel(WHITE,1,-2)
     sheet.save(OUT/"effects.png")
 
+# FLUX 3.1 hover, frames 48..63. Elbow, tip and outer finger relative to
+# the eyes on a 200px review grid. Extend tips beyond the source crop.
+WING_KEYS = [
+    (66,22,90,88,47,46), (60,15,84,91,49,42),
+    (63,6,80,82,48,43),  (67,-5,75,72,54,38),
+    (67,-35,94,54,55,29),(61,-45,104,18,57,23),
+    (49,-59,118,-34,67,9),(44,-69,121,-60,78,-2),
+    (46,-71,122,-97,83,-27),(39,-66,103,-117,90,-31),
+    (36,-62,91,-113,79,-23),(51,-45,117,-91,80,-8),
+    (62,-13,127,-57,84,12),(66,7,125,-24,90,32),
+    (72,25,117,8,83,54),(67,31,105,55,70,59),
+]
+
+def wing_points(t):
+    # Periodic Catmull-Rom keeps joint velocity continuous through the seam.
+    k=math.floor(t)
+    u=t-k
+    keys=(WING_KEYS[j%len(WING_KEYS)] for j in range(k-1,k+3))
+    return [(.5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+
+                  (3*(b-c)+d-a)*u*u*u))/4.65 for a,b,c,d in zip(*keys)]
+
+def flight():
+    # 24 source samples/s x 6 subframes. Six rows per palette, followed
+    # by separate faces so a cue can open the mouth at any wing phase.
+    sheet=Image.new("RGBA",(16*64,27*64))
+    for skin,ramp in enumerate(PALETTES):
+        a,b,c,d,e=("#"+hexcode for hexcode in ramp.split())
+        seen=set()
+        for index in range(96):
+            cell=Image.new("RGBA",(64,64))
+            pen=ImageDraw.Draw(cell)
+            for sign in [-1,1]:
+                # The far wing trails the nearer one by two display frames.
+                ex,ey,tx,ty,fx,fy=wing_points((index+(2 if sign>0 else 0))/6)
+                def point(u,v):
+                    return (32+sign*round(u),32+round(v))
+                root=point(5,1)
+                elbow=point(ex,ey)
+                knuckle=point(ex+.3*(tx-ex),ey+.32*(ty-ey)-1)
+                tip=point(tx,ty)
+                finger=point(fx,fy)
+                joint=point(ex,ey+3)
+                heel=point(6,9)
+                def curve(p,q,sag):
+                    return (round((p[0]+q[0])/2-sign*sag),round((p[1]+q[1])/2-sag))
+                notch=curve(finger,tip,2)
+                inner=curve(heel,finger,2)
+                outline=[root,elbow,knuckle,tip,notch,finger,inner,heel]
+                pen.polygon(outline,a)
+                pen.polygon([root,elbow,knuckle,tip,joint,heel],b)
+                pen.line([finger,joint,heel],fill=INK,width=1)
+                pen.line([root,elbow,knuckle,tip],fill=c,width=5,joint="curve")
+                pen.line([root,elbow,knuckle,tip],fill=d,width=2)
+                pen.line([tip,notch,finger,inner,heel],fill=INK,width=2)
+                pen.line([point(5,-1),point(ex,ey-2),point(ex+.3*(tx-ex),ey+.32*(ty-ey)-3),point(tx,ty-1)],INK,2)
+                pen.line([point(ex,ey),point(ex+1,ey-3)],INK,2)
+                pen.point(elbow,e)
+            left,top,right,bottom=cell.getbbox()
+            assert min(left,top)>0 and max(right,bottom)<64, (index,cell.getbbox())
+            seen.add(cell.tobytes())
+            sheet.paste(cell,(index%16*64,(skin*6+index//16)*64))
+        assert len(seen)==96, len(seen)
+        # Indexed head redrawn from the green-screen take, with a separate
+        # jaw, eyelids and fangs. The rear view hides the entire face.
+        for face in range(3):
+            for pose in range(6):
+                cell=Image.new("RGBA",(32,32))
+                pen=ImageDraw.Draw(cell)
+                for side in (-1,1):
+                    ear=16+side*8
+                    pen.polygon([(ear,4),(ear-side,16),(16,15)],INK)
+                    pen.polygon([(ear-side,7),(ear-side*2,14),(16+side*3,13)],c)
+                    pen.line([(ear-side*2,9),(ear-side*3,12)],'#ff9383',2)
+                pen.ellipse((7,10,25,24),INK)
+                pen.ellipse((8,11,24,23),a)
+                pen.ellipse((9,11,23,19),c)
+                pen.ellipse((12,11,20,13),d)
+                if face!=2:
+                    mid=17 if face==0 else 16
+                    pen.ellipse((mid-7,14,mid+6,22),INK)
+                    jaw=max(0,pose-1)
+                    if jaw:
+                        pen.ellipse((mid-4,17,mid+3,21+jaw),INK)
+                        pen.ellipse((mid-2,20,mid+1,20+jaw),'#fc455c')
+                    for x in [mid-3,mid+3]:
+                        pen.rectangle((x-1,16,x+1,18),'#ff6858')
+                        pen.rectangle((x,16,x+1,17),'#ffef89')
+                        pen.polygon([(x-1,20),(x+1,20),(x,23)],WHITE)
+                sheet.paste(cell,((skin*6+pose)*32,24*64+face*64))
+    sheet.save(OUT/"flight.png")
+
 def build():
+    flight()
     effects()
     icon=sprite("slime",3,"e","idle",0)
     icon=icon.crop(icon.getbbox())

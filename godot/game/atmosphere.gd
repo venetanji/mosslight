@@ -17,9 +17,8 @@ func attach(view):
         view.add_child(layer)
     backdrop.material.set_shader_parameter("cavern",view.art.vault)
 
-func update(g,cam):
+func update(g,cam,player,t):
     var room=g.checkpoint
-    var t=g.elapsed
     backdrop.visible=not g.top
     light.visible=g.mode=="play"
     if not g.top:
@@ -37,7 +36,7 @@ func update(g,cam):
     fire.sort_custom(func(a,b):return a.distance_squared_to(VIEW*.5)<b.distance_squared_to(VIEW*.5))
     mat.set_shader_parameter("fire_a",fire[0])
     mat.set_shader_parameter("fire_b",fire[1])
-    mat.set_shader_parameter("source",g.pos-cam-Vector2(0,13))
+    mat.set_shader_parameter("source",player-cam-Vector2(0,13))
     mat.set_shader_parameter("seconds",t)
     mat.set_shader_parameter("flash",1.0 if g.guard>0 or g.dive>0 or (g.strike>=2 and g.strike<4) else 0.0)
 

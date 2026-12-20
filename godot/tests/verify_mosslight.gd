@@ -1,5 +1,13 @@
 extends SceneTree
 
+# The real pad switches devices on strong input. Keep physical controllers
+# from taking over the synthetic gamepad while the route is running.
+class TestPad extends "res://game/pad.gd":
+    func handle(event,mode):
+        if event.device!=device: return 0
+        return super.handle(event,mode)
+
+
 func _initialize(): call_deferred("run")
 
 func key(code, down=true):
@@ -11,6 +19,7 @@ func key(code, down=true):
 
 func run():
     var h=load('res://game/mosslight.tscn').instantiate()
+    h.pad=TestPad.new()
     h.intro_file=""
     root.add_child(h)
     h.pad.select(-1)  # Keep the automated route isolated from physical input.

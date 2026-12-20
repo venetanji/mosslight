@@ -31,6 +31,39 @@ var verified={}
 var fx=preload("res://game/atmosphere.gd").new()
 var pad=preload("res://game/pad.gd").new()
 
+# Simulation stays at 60 ticks. Only the renderer samples between completed ticks.
+var previous_pos=Vector2.ZERO
+var previous_cam=Vector2.ZERO
+var previous_time=0.0
+var previous_swing=-1.0
+var blend=1.0
+var sampled=false
+var visual_time=0.0
+var visual_pos=Vector2.ZERO
+
+func remember_tick():
+    sampled=true
+    previous_pos=game.pos
+    previous_cam=cam
+    previous_time=game.elapsed
+    previous_swing=game.strike
+    for f in game.active: f.render_from=f.pos
+    for b in game.bolts: b.render_from=b.pos
+    for part in game.particles: part.render_from=part.pos
+
+func sample_frame(alpha):
+    blend=clampf(alpha,0,1) if sampled and game.mode=="play" and game.hit_pause<=0 else 1.0
+    visual_time=lerpf(previous_time,game.elapsed,blend)
+    visual_pos=previous_pos.lerp(game.pos,blend)
+    origin=previous_cam.lerp(cam,blend).round()
+
+func display_position(item):
+    return item.get("render_from",item.pos).lerp(item.pos,blend)
+
+func _process(_dt):
+    if is_physics_processing() and game.mode=="play":
+        queue_redraw()
+
 func _ready():
     var win=get_window()
     win.title="Mosslight"
@@ -38,7 +71,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks","effects","ward"]:
+    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks","effects","ward","flight"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -63,6 +96,7 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
+    sampled=false
     opening=0
     loss_time=0
     score.silence()
@@ -112,6 +146,7 @@ func can_teach():
     return game.depth==1 and game.checkpoint==0 and not game.room_clear() and game.pos.x<=350
 
 func arrive():
+    sampled=false
     cam=target_camera()
     opening=REVEAL_TIME
     loss_time=0
@@ -184,6 +219,7 @@ func _physics_process(dt):
         move=pad.movement()
         if pad_check and move!=Vector2.ZERO: confirm_input("movement")
     var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping()
+    remember_tick()
     advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held)
 
 # Center short rooms, keeping both arena boundaries in view.
@@ -440,7 +476,31 @@ func prop(id,p):
         else:
             icon(5,p-Vector2(4,24))
 
-func sprite(kind,skin,dir,p,action,frame,ratio,flash):
+# One 16-frame wingbeat at 24 fps becomes 96 articulated samples at 144 Hz.
+# Face and wing timing are independent of the six combat event frames.
+func flight_frame(seconds):
+    return posmod(floori(seconds*144.0+.00001),96)
+
+func flight(skin,dir,p,action,frame,ratio,flash,offset):
+    var beat=flight_frame(visual_time+offset)
+    var facing=0
+    if game.top and absf(dir.y)>absf(dir.x): facing=2 if dir.y<0 else 1
+    var mouth=0
+    if action=="windup": mouth=clampi(int(frame),0,5)
+    elif action=="strike": mouth=clampi(8-int(frame)*2,0,5)
+    var color=Color(2.5,2.5,2.5) if flash else Color.WHITE
+    var eye=p-Vector2(0,(19.5+cos(beat*TAU/96.0)*1.4)*ratio)
+    draw_set_transform(eye.round(),0,Vector2(-1 if dir.x<0 else 1,1)*ratio)
+    var wing=Rect2(beat%16*64,(skin*6+floori(beat/16.0))*64,64,64)
+    draw_texture_rect_region(art.flight,Rect2(-32,-32,64,64),wing,color)
+    var head=Rect2((skin*6+mouth)*32,1536+facing*64,32,32)
+    draw_texture_rect_region(art.flight,Rect2(-16,-16,32,32),head,color)
+    draw_set_transform(Vector2.ZERO)
+
+func sprite(kind,skin,dir,p,action,frame,ratio,flash,offset=0.0):
+    if kind==1 and action in ["idle","run","windup","strike"] and not (ratio is Vector2):
+        flight(skin,dir,p,action,frame,ratio,flash,offset)
+        return
     var m=cast[kind].actions[action]
     var facing="w" if dir.x<0 else "e"
     if game.top and absf(dir.y)>absf(dir.x): facing="n" if dir.y<0 else "s"
@@ -464,7 +524,7 @@ func effect(row,p,frame,ratio=1.0,angle=0.0,tint=Color.WHITE):
     draw_set_transform(Vector2.ZERO)
 
 func monster(f):
-    var p=(f.pos-origin).round()
+    var p=(display_position(f)-origin).round()
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
     shadow(p,13*f.scale)
     var wind=f.state=="windup"
@@ -480,7 +540,7 @@ func monster(f):
         "open":
             move="stagger"
             frame=int(f.clock*8)
-    if f.kind==1: p.y+=roundf(sin(f.phase*.65)*3)
+    if f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
         glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
@@ -490,7 +550,7 @@ func monster(f):
     if f.state=="strike" and f.pattern=="Rush":
         for j in range(1,4):
             effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,.8-j*.15))
-    sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,f.flash>.05)
+    sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,f.flash>.05,f.slot*.17)
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     var q=p-Vector2(0,h)
     if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
@@ -514,7 +574,7 @@ func monster(f):
 
 func hero():
     var g=game
-    var p=(g.pos-origin).round()
+    var p=(visual_pos-origin).round()
     if g.ground: shadow(p,14)
     glow(p-Vector2(0,9),48,"53ffb33c")
     var blink=g.invincible>0 and int(g.elapsed*12)%3==0
@@ -558,7 +618,7 @@ func hero():
         box(p.x-9,p.y+4,18*(1-g.recharge/.6),1,AQUA)
     if attacking:
         var w=Run.WEAPONS[g.weapon]
-        var t=g.strike
+        var t=lerpf(previous_swing,g.strike,blend) if previous_swing>=0 and previous_swing<=g.strike else g.strike
         var angle=dir.angle()+clampf((t-2.9)*.95,-1.1,1.14)*(-1 if dir.x<0 else 1)
         var pivot=p-Vector2(0,10)
         if g.pogoing():
@@ -578,10 +638,10 @@ func hero():
 
 func world():
     var g=game
-    origin=cam.round()
+    sample_frame(Engine.get_physics_interpolation_fraction() if is_physics_processing() else 1.0)
     if g.mode=="play" and g.shake>0:
         origin+=(Vector2(sin(g.shake*141),cos(g.shake*92))*minf(2,g.shake*22)).round()
-    fx.update(g,origin)
+    fx.update(g,origin,visual_pos,visual_time)
     if g.top: overhead()
     else: side_view()
     if g.checkpoint==Cavern.BOSS:
@@ -618,11 +678,11 @@ func world():
         glow(p+Vector2(4,4),19,"ff4664ae")
         icon(0,p)
     for b in g.bolts:
-        var p=b.pos-origin-Vector2(0,10)
+        var p=display_position(b)-origin-Vector2(0,10)
         glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
-        effect(0 if b.owner==null else b.kind,p,g.elapsed*16,1,b.vel.angle())
+        effect(0 if b.owner==null else b.kind,p,visual_time*16,1,b.vel.angle())
     for part in g.particles:
-        draw_rect(Rect2((part.pos-origin).round(),Vector2(2,2)),part.color)
+        draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
     for j in range(128):
         var x=fposmod(93*j+sin(g.elapsed+j)*4-origin.x*.78,VIEW.x)
@@ -724,11 +784,11 @@ func hud():
         var action=intro_action()
         if action=="": return
         var caption={"move":" Move","jump":" Dash" if g.top else " Jump","attack":" Strike"}
-        var target=g.pos-Vector2(0,39)
+        var target=visual_pos-Vector2(0,39)
         if action=="attack":
             var foe=nearest_foe()
             if foe and (foe.pos-origin).x>32 and (foe.pos-origin).x<VIEW.x-32:
-                target=foe.pos-Vector2(0,50)
+                target=display_position(foe)-Vector2(0,50)
         show_control(action,target,caption[action])
 
 func nearest_foe():
@@ -814,7 +874,7 @@ func menu():
 
 func _draw():
     world()
-    var center=(game.pos-origin).round()
+    var center=(visual_pos-origin).round()
     if game.mode=="play":
         hud()
         if opening>0: fx.reveal(self,center-Vector2(0,10),1-opening/REVEAL_TIME)
