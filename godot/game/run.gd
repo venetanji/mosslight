@@ -5,7 +5,7 @@ const Combat=preload("res://game/combat.gd")
 const Actions=preload("res://actions.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
 const TRAITS=["Springy body","{skill} Dive / Air jump or long dash","{skill} Guard / Armor","Spore shot"]
-const KINDS=["slime","bat","beetle","cap"]
+const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella"]
 const FLOORS=["","Dewfall","Blue Ruins","Sporeheart"]
@@ -362,6 +362,8 @@ func step(dir,attacking,dt,jump_held=false):
     effects(dt)
 
 func move(dir,dt,jump_held=false):
+    # Give the impulse a few frames to separate bodies even with the stick held.
+    if hurt>.14 and recoil.length_squared()>1: dir=Vector2.ZERO
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
@@ -648,7 +650,7 @@ func start_tell(f):
         f.turn+=1
     f.pattern=f.combo.pop_front()
     f.wind=Combat.windup(f,depth)
-    creature.emit(KINDS[f.kind],f.scale)
+    creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
     f.state="windup"
     f.clock=0
     f.contacts.clear()
@@ -694,7 +696,9 @@ func monster(f,dt):
     f.feedback_time=maxf(0,f.feedback_time-dt)
     if not awake or practicing: return
     # Do not start attacks below the camera when arriving on a high ledge.
-    if not top and not f.boss and f.state=="idle" and f.pos.y-pos.y>85: return
+    if not f.boss and f.state=="idle" and f.recoil.length_squared()<1:
+        if not top and f.pos.y-pos.y>85: return
+        if absf(f.pos.x-pos.x)>205 or (top and absf(f.pos.y-pos.y)>138): return
     f.cool=maxf(0,f.cool-dt)
     f.clock+=dt
     var delta=pos-f.pos
@@ -730,11 +734,15 @@ func monster(f,dt):
         var target=delta
         if not top: target.y=0
         if target.length()>1: f.aim=target.normalized()
-        var reach=128 if f.kind==3 else 74
+        var reach=[0,74,74,128,115,84,148][f.sprite]
         if f.cool<=0 and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif target.length()>32 and not f.boss:
-            velocity=f.aim*([0,52,33,26][f.kind]+depth*4)
+            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
+    if f.sprite==4 and top and f.state=="idle":
+        velocity+=f.aim.orthogonal()*sin(f.phase)*34
+    if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":
+        velocity=-f.aim*94
     velocity+=f.recoil
     f.recoil*=exp(-12*dt)
     if top:
@@ -742,8 +750,26 @@ func monster(f,dt):
         var room=cave.rooms[checkpoint]
         f.pos=f.pos.clamp(room.position+Vector2(16,16),room.end-Vector2(16,16))
     else:
-        f.pos.x=clampf(f.pos.x+velocity.x*dt,22,378)
+        var edge=cave.rooms[checkpoint].end.x-22
+        if has_spikes(): edge=Cavern.SPIKE_X-22
+        f.pos.x=clampf(f.pos.x+velocity.x*dt,22,edge)
+        if f.sprite==4:
+            f.pos.y=f.home.y-6-6*sin(f.phase*.75)
+    body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
+
+func body_contact(f):
+    # Active blades and successful counters resolve first. A stunned guardian
+    # is safe to approach. The player's existing hurt timer handles overlaps.
+    if f.hp<=0 or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0: return
+    if guard>0 or dive>0 or dash>0 or not awake or practicing: return
+    var delta=pos-f.pos
+    var width=8+8*f.scale
+    var height=width*.78 if top else 13*f.scale
+    if Vector2(delta.x/width,delta.y/height).length_squared()>=1: return
+    var away=push_direction(delta)
+    damage(1,0,away)
+    if not f.boss: f.recoil=-away*94/f.scale
 
 func burst(p,color,n):
     for i in range(n):

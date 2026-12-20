@@ -22,6 +22,8 @@ func update(g,cam):
     light.visible=g.mode=="play"
     if not g.top:
         var tone=[Vector3.ONE,Vector3(.7,.82,1.2),Vector3(1.24,.65,1.1)][g.depth-1]
+        var light_tint=[Vector3(1.27,.85,.82),Vector3(.96,.81,1.23),Vector3(1.1,1.09,.87),Vector3(.8,1.14,.81)]
+        if room!=g.Cavern.BOSS: tone*=light_tint[g.cave.layouts[room]]
         var offset=Vector2((room*48)%159,0)+cam*Vector2(.23,.21)
         backdrop.material.set_shader_parameter("seconds",t)
         backdrop.material.set_shader_parameter("tone",tone)
@@ -30,6 +32,7 @@ func update(g,cam):
     fire.clear()
     for prop in g.cave.props[room]:
         if prop[0]==2: fire.append(prop[1]-cam-Vector2(0,44))
+    fire.sort_custom(func(a,b):return a.distance_squared_to(Vector2(200,120))<b.distance_squared_to(Vector2(200,120)))
     mat.set_shader_parameter("fire_a",fire[0])
     mat.set_shader_parameter("fire_b",fire[1])
     mat.set_shader_parameter("source",g.pos-cam-Vector2(0,13))
@@ -82,7 +85,7 @@ func middle(v,g,cam):
     # Three speeds separate distant water, suspended moss and walkable stone.
     var scroll=(cam*Vector2(.55,.42)).round()
     for i in range(14):
-        var p=Vector2(i*39-13,0)-scroll
+        var p=Vector2(fposmod(i*39-13-scroll.x,546)-35,0)
         var length=17+posmod(i*67+g.checkpoint*17,51)
         moss(v,p,length,t,false)
     var pool_y=147-floorf(cam.y*.21)

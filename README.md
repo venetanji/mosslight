@@ -10,6 +10,8 @@ You wake up as a slime with a whip and six hearts. The bat you defeat drops a wi
 
 Explore three floors of nine rooms each. Every seed shuffles the guardians, paths and shape locks. The map appears as you explore. Beat each guardian to absorb its body, then decide whether to descend or backtrack to a sealed spring.
 
+Climb mushroom towers, follow crystal stairs and watch for paired enemies beneath the willows. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+
 Switch between platforming and overhead combat in the same run. Changing view returns you to the room entrance and keeps your discoveries, health, gear and enemy damage. Runs last for the current session. Refreshing the page starts over.
 
 **Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.

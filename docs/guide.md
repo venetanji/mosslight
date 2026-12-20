@@ -69,15 +69,19 @@ In side view, climb to reach northbound exits. There are solid floors under ever
 
 ## Read the fight
 
-Dotted lines show where a Rush, Bolt or Fan will go. Step away from a Slam circle. Monsters choose one move in Dewfall, up to two in the Blue Ruins and up to three in Sporeheart. Their timing gets faster. Later rooms can contain two different families. Try leading one into the other's charge or shot.
+Touching a hostile body costs one heart and knocks you away. Smaller enemies also recoil. Guarding, dashing, diving and countering a guardian give you safe ways through. During the first lesson enemies wait until you strike.
+
+Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
+
+Dotted lines show where a Rush, Bolt or Fan will go. Step away from a Slam circle. Ordinary chambers hold two or three foes. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
 Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
 | Family | Attack type | Resists | Weak against |
 | --- | --- | --- | --- |
-| Bat / Duskwing | Wing | Spore | Horn |
-| Beetle / Ironhorn | Horn | Wing | Spore |
-| Mushroom / Morel | Spore | Horn | Wing |
+| Bat / Lantern moth / Duskwing | Wing | Spore | Horn |
+| Beetle / Crystal crab / Ironhorn | Horn | Wing | Spore |
+| Mushroom / Thorn bud / Morel | Spore | Horn | Wing |
 
 The slime absorbs a part from every ordinary foe it defeats. Each recipe consumes one of each listed part to unlock a permanent weapon for this run. Switching weapons does not cancel recovery. Each fused weapon loses one point of damage before resistances, to a minimum of two. The starting whip keeps its base damage.
 
@@ -104,7 +108,7 @@ Winning gives three XP, heals the slime, and transforms it into the newly unlock
 
 ## Source and limits
 
-- `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. The side view has solid floors and three or four one-way shelves in each ordinary room. The top view uses tiled chambers and obstacles. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
+- `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers span 704–928 pixels, with five to seven primary shelves and a second climb at the far end. Overhead chambers use 576–704 pixel widths, corner obstacles and open crossing lanes. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and door latch. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
 - `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
 - `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.

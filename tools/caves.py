@@ -253,8 +253,76 @@ def seal():
             poly("50c4b959",radial(30),radial(34,-.07),radial(38),radial(34,.07))
     save("seal")
 
+def landmarks():
+    """Four 112px landmarks for the side and overhead projections."""
+    canvas(448,112)
+    # A ring of stepped, phosphorescent mushroom caps.
+    for x,y,w in [(55,25,40),(22,67,18),(87,59,21),(65,84,14)]:
+        rect(x-5,y,11,110-y,"13213e")
+        rect(x-4,y,5,108-y,"685272")
+        rect(x-4,y,2,98-y,"de805e")
+        for dx in range(-w,w+1):
+            f=math.sqrt(1-(dx/w)**2)
+            h=int(w*f*.52)
+            base=y+int(w*f*.15)
+            rect(x+dx,y-h,1,base-y+h+5,"2c1e43")
+            rect(x+dx,y-h+2,1,base-y+h,"883456")
+            rect(x+dx,y-h+2,1,int(h*.6),"c75158")
+            rect(x+dx,y-h+1,1,2,"ff9864")
+            rect(x+dx,base,1,3,"f39c64" if dx%4 else "a14b61")
+            if dx%5==1 and h>4:
+                line("fc8662",(x+dx,base+2),(x+int(dx*.2),base+6))
+        for j in range(w//3):
+            k=rand(-w*2//3,w*2//3)
+            rect(x+k,y-rand(1,w//3),rand(1,3),2,"ffe89a")
+    # Amethyst teeth.
+    for x,h,lean,w in [(154,72,-17,13),(167,97,8,14),(184,62,17,12),(145,40,-17,8),(177,45,2,11)]:
+        tip=(x+lean,109-h)
+        a=(x-w+lean,128-h)
+        b=(x+w+lean,128-h)
+        ridge=(x+lean+2,138-h)
+        poly("201c49",tip,a,(x-w,109),(x+w,109),b)
+        poly("624cb8",tip,a,(x,109),ridge)
+        poly("343672",ridge,(x,109),(x+w,109),b)
+        poly("ae86ec",tip,b,ridge)
+        line("f1c2fc",a,tip,b)
+        line("b993fb",a,ridge,(x,107))
+        line("6562bf",b,(x+w,109))
+    # Shattered shrine with an inlaid sun and hanging roots.
+    for x,y in [(249,63),(312,53),(280,18)]:
+        for j in range(y,110,13):
+            rect(x-12,j,25,13,"0d1a35")
+            rect(x-11,j,22,11,"244563")
+            rect(x-11,j,4,11,"3b6981")
+            rect(x+6,j,5,11,"162f53")
+            rect(x-11,j,21,1,"56818b")
+        rect(x-16,y-4,33,6,"3e6d76")
+        rect(x-14,y-7,29,3,"578979")
+        for u in [-11,10,13]: vine(x+u,y,rand(10,44),"144155","3b9668")
+    for r,col in [(22,"0e1a32"),(20,"a58059"),(18,"283454"),(13,"dfa05c"),(11,"14243c")]:
+        pen.ellipse((280-r,49-r,280+r,49+r),fill="#"+col)
+    poly("ffdc83",(280,41),(285,49),(280,57),(275,49))
+    for j in range(12):
+        a=j*math.pi/6
+        rect(279+int(16*math.cos(a)),48+int(16*math.sin(a)),2,2,"ffc965")
+    # Twisted trunk, luminous willow leaves and trailing moss.
+    poly("0e2539",(354,111),(383,83),(373,58),(391,31),(348,18),(408,24),
+         (434,8),(417,36),(393,60),(404,82),(432,111))
+    for j in range(7):
+        x=383+j*3
+        line("225353",(x-14,108),(x+4,81),(x-6,57),(x+14,28))
+    for j in range(42):
+        x=rand(348,434)
+        y=rand(8,25)+int(abs(x-391)*.23)
+        vine(x,y,rand(13,65),"175454","419f72")
+        for k,col in enumerate(["10344a","22685e","359574"]):
+            pen.ellipse((x-10,y-7,x+10,y+7-k*4),fill="#"+col)
+        rect(x-3,y-7,4,1,"a0e47a")
+    save("landmarks")
+
 if __name__=="__main__":
     backdrop()
     tiles()
     objects()
     seal()
+    landmarks()

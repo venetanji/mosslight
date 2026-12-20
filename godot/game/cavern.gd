@@ -19,6 +19,8 @@ var links=[]
 var path=[]
 var doors=[]
 var ladders=[]
+var terraces=[]
+var layouts=[]
 var rooms=[]
 var cells=[]
 var props=[]
@@ -44,19 +46,44 @@ func _init(world_seed,depth,overhead):
         var tmp=families[i]
         families[i]=families[j]
         families[j]=tmp
+    # Draw encounters before carving. Switching perspective must keep foe IDs,
+    # drops and variants even though each projection consumes different rolls.
+    var style=roll(0,3)
     for room in range(BOSS):
         var step=path.find(room)
-        add_foe(room,families[step] if step in [0,1,2] else roll(1,3),depth)
-        if step>=3 and (depth==3 or (depth==2 and step%2==1)):
-            add_foe(room,foes.back().kind%3+1,depth,true)
-    add_foe(BOSS,boss_kind,depth)
+        var layout=(room+style)%4
+        layouts.append(layout)
+        var kind=families[step] if step in [0,1,2] else roll(1,3)
+        var count=2+int(depth==3 or (depth==2 and layout%2==1))
+        if room==0: count=1 if depth==1 else 2
+        for slot in range(count):
+            var family=(kind-1+slot)%3+1
+            var variant=slot==1 or (slot==0 and room!=0 and layout==3)
+            add_foe(room,family,depth,slot,count,variant)
+    add_foe(BOSS,boss_kind,depth,0,1,false)
+    layouts.append(0)
     for i in range(9):
         props.append([])
         doors.append({})
         ladders.append([])
+        terraces.append([])
         cells.append({})
         if top: make_map(i)
         else: make_ledge(i)
+    for f in foes:
+        if f.boss: continue
+        var room=rooms[f.room]
+        var left=spawn(f.room).x+150
+        var right=room.end.x-102
+        if f.room==0 and not top: right=SPIKE_X-109
+        var fraction=float(f.slot)/maxi(1,f.count-1)
+        var x=lerpf(left,right,fraction)
+        # A close pair guards the arch. Other rooms spread fights across the floor.
+        if f.room!=0 and layouts[f.room]==3 and f.slot==1:
+            x=left+184
+        var y=128+[-12,24,-20][f.slot] if top else FLOOR_Y
+        f.home=Vector2(x,y)
+        f.pos=f.home
     gate=Vector2(336,128 if top else FLOOR_Y)
     doors[BOSS][links[BOSS][0]]=Vector2(48,gate.y)
 
@@ -142,45 +169,67 @@ func maze():
             path.push_front(node)
         if north and south: return
 
-func add_foe(room,kind,depth,extra=false):
+func add_foe(room,kind,depth,slot,count,variant):
     var boss=room==BOSS
     var size_index=roll(0,2)
     var hp=([0,22,32,42][depth] if boss else 3+depth+size_index)
-    var home=Vector2(268 if boss else 300 if extra else 214,128 if top else FLOOR_Y)
-    if top and not boss: home.y+=26 if extra else -12
-    foes.append({kind=kind,skin=(depth-1 if boss else roll(0,2)),
+    var home=Vector2(268,128 if top else FLOOR_Y)
+    foes.append({kind=kind,slot=slot,count=count,variant=variant,
+        sprite=kind+3 if variant else kind,skin=(depth-1 if boss else roll(0,2)),
         room=room,scale=1.8 if boss else [.8,1.0,1.2][size_index],
         boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,
-        clock=0.0,cool=.42 if extra else .0,state="idle",aim=Vector2.LEFT,
+        clock=0.0,cool=slot*.26,state="idle",aim=Vector2.LEFT,
         phase=0.0,pattern="",combo=[],wind=0.0,stun=0.0,turn=0,
         feedback="",feedback_time=0.0,contacts=[]})
 
 func spawn(room):
-    return Vector2(76 if room==BOSS else 64,128 if top else FLOOR_Y)
+    if room==BOSS: return Vector2(76,128 if top else FLOOR_Y)
+    if top and room!=0: return Vector2(rooms[room].position.x+72,128)
+    return Vector2(64,128 if top else FLOOR_Y)
 
 func make_ledge(i):
-    var width=400 if i==BOSS else spike_end+96 if i==0 else 512
-    rooms.append(Rect2(0,-192,width,FLOOR_Y+192))
+    var style=layouts[i]
+    var width=[704,832,928,768][style]
+    if i==0: width=spike_end+96
+    if i==BOSS: width=400
+    var count=[6,5,7,5][style]
+    rooms.append(Rect2(0,-count*64,width,FLOOR_Y+count*64))
     props[i]=[[2,Vector2(98,FLOOR_Y)],[0,Vector2(310,FLOOR_Y)]]
     if i==BOSS:
         props[i].append([2,Vector2(28,FLOOR_Y)])
         food.append(null)
         return
+    props[i].append([4+style,Vector2(143,FLOOR_Y)])
     props[i].append([1,Vector2(274,FLOOR_Y)])
     props[i].append([2,Vector2(433,FLOOR_Y)])
-    var sign_dir=1 if roll(0,1) else -1
+    var east=512 if i==0 else width
+    if i!=0:
+        props[i].append([2,Vector2(width-112,FLOOR_Y)])
+        props[i].append([4+style,Vector2(width-185,FLOOR_Y)])
+        if i in traps: traps[i].x=width-242
+    # Switchback shafts, rising stairs, a double bend and a stepped arch.
+    var routes=[[0,1,0,1,0,1],[0,1,2,3,4],[0,1,2,1,0,1,2],[0,1,2,1,0]]
     var height=0
-    var count=roll(3,4)
     for j in range(count):
-        height+=roll(55,64)
-        var x=240+sign_dir*roll(38,48)
-        ladders[i].append(Rect2(x-48,FLOOR_Y-height,96,25))
-        sign_dir*=-1
-    var perch=ladders[i].back().position+Vector2(48,0)
+        height+=roll(53,63)
+        var x=202+routes[style][j]*(52 if i==0 else 78)+roll(-5,5)
+        var span=128 if j==count-1 or (style==3 and j==2) else 96
+        ladders[i].append(Rect2(x-span/2,FLOOR_Y-height,span,25))
+        if j==count-1 or j==2:
+            props[i].append([style%2,Vector2(x-36,FLOOR_Y-height)])
+    var perch=ladders[i].back().position+Vector2(64,0)
     food.append(ladders[i][1].position+Vector2(48,-11))
+    if i!=0:
+        # A second ascent carries the player over a moving thorn.
+        for j in range(3+style%2):
+            var x=east-110-j*(45 if style==1 else 75)
+            var y=FLOOR_Y-[54,109,155,204][j]
+            terraces[i].append(Rect2(x-48,y,96,25))
+        props[i].append([2,terraces[i][1].position+Vector2(64,0)])
     for to in links[i]:
         var d=grid[to]-grid[i]
-        doors[i][to]=perch if d.y<0 else Vector2(256+220*d.x,FLOOR_Y)
+        var floor_x=36 if d.x<0 else east-36 if d.x>0 else east*.5
+        doors[i][to]=perch if d.y<0 else Vector2(floor_x,FLOOR_Y)
 
 func carve(i,rect):
     for x in range(rect.position.x,rect.end.x):
@@ -188,28 +237,48 @@ func carve(i,rect):
             cells[i][Vector2i(x,y)]=roll(0,3)
 
 func make_map(i):
-    var w=11 if i==BOSS else roll(13,14)
-    var rect=Rect2i(12-w,3,w*2,10) if i==BOSS else Rect2i(12-w,1,w*2,14)
+    var style=layouts[i]
+    var w=[18,20,22,19][style] if i!=BOSS else 11
+    var h=[11,10,12,13][style] if i!=BOSS else 5
+    var rect=Rect2i(12-w,8-h,w*2,h*2)
+    if i==0: rect=Rect2i(-2,1,32,16)
     rooms.append(Rect2(rect.position*16,rect.size*16))
-    carve(i,rect.grow(-1))
-    carve(i,Rect2i(rect.position+Vector2i(2,0),rect.size-Vector2i(4,0)))
-    carve(i,Rect2i(rect.position+Vector2i(0,2),rect.size-Vector2i(0,4)))
+    carve(i,rect)
+    for x in [rect.position.x,rect.end.x-1]:
+        for y in [rect.position.y,rect.end.y-1]:
+            cells[i].erase(Vector2i(x,y))
     for side in [-1,1]:
         var x=192+side*80
         props[i].append([2,Vector2(x,70)])
         props[i].append([1,Vector2(x+side*23,201)])
-        if i==BOSS: continue
-        var y=128+side*(48 if i%2 else -48)
-        var spot=Vector2(x,y)
-        cells[i].erase(Vector2i(spot/16))
-        props[i].append([0,spot+Vector2(8,12)])
     if i==BOSS:
         food.append(null)
         return
+    # Preserve the two crossing lanes. Carve alcoves around the four corners.
+    for sx in [-1,1]:
+        for sy in [-1,1]:
+            var size=[Vector2i(5,2),Vector2i(2,4),Vector2i(4,3),Vector2i(3,2)][style]
+            var offset=Vector2i(6+int(sx==sy)*3,4+int(style==3))
+            if i==0: size=Vector2i(2,1)
+            elif style==1 and sy>0: size=Vector2i(5,2)
+            var at=Vector2i(12,8)+Vector2i(sx,sy)*offset
+            if sx<0: at.x-=size.x-1
+            if sy<0: at.y-=size.y-1
+            for x in range(at.x,at.x+size.x):
+                for y in range(at.y,at.y+size.y):
+                    cells[i].erase(Vector2i(x,y))
+            var base=Vector2(at*16)+Vector2(size.x*8,size.y*16)
+            props[i].append([4+style if sy<0 else style%2,base])
+            if i!=0:
+                var edge=Vector2(192+sx*(w-3)*16,128+sy*(h-3)*16)
+                props[i].append([2,edge])
     food.append(Vector2(144,174))
     for to in links[i]:
         var d=grid[to]-grid[i]
-        doors[i][to]=Vector2(192+d.x*(16*w-22),128+d.y*91)
+        var p=Vector2(192,128)
+        if d.x!=0: p.x=rect.position.x*16+24 if d.x<0 else rect.end.x*16-24
+        if d.y!=0: p.y=rect.position.y*16+24 if d.y<0 else rect.end.y*16-24
+        doors[i][to]=p
 
 func walkable(room,p):
     for offset in [Vector2(-6,-4),Vector2(6,-4),Vector2(6,4),Vector2(-6,4)]:
@@ -225,8 +294,8 @@ func slide(room,p,delta):
 
 func landing(room,prev,p):
     if p.y<prev.y: return -INF
-    for shelf in ladders[room]:
+    for shelf in ladders[room]+terraces[room]:
         var y=shelf.position.y
-        if prev.y<=y and p.y>=y and absf(p.x-shelf.get_center().x)<53:
+        if prev.y<=y and p.y>=y and absf(p.x-shelf.get_center().x)<shelf.size.x*.5+5:
             return y
     return FLOOR_Y if p.y>=FLOOR_Y else -INF

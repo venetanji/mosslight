@@ -43,15 +43,15 @@ func fail(reason):
     await create_timer(2.0).timeout
 
 func walk(target):
-    for i in range(300):
+    for i in range(600):
         var delta=target-g.pos
         if not g.top: delta.y=0
         if delta.length()<3: return
         await step(delta.normalized())
     await fail("walk to "+str(target))
 
-func climb(room):
-    for shelf in g.cave.ladders[room]:
+func climb(room,count=99):
+    for shelf in g.cave.ladders[room].slice(0,count):
         var goal=shelf.get_center().x
         if g.pos.y<=shelf.position.y: continue
         if absf(g.pos.x-goal)>100:
@@ -81,7 +81,9 @@ func travel_to(room):
     var door=g.cave.doors[g.checkpoint][room]
     if g.top:
         await walk(Cavern.CENTER)
-    elif door.y<Cavern.FLOOR_Y: await climb(g.checkpoint)
+    elif door.y<Cavern.FLOOR_Y:
+        await descend()
+        await climb(g.checkpoint)
     else: await descend()
     await walk(door)
     for i in range(14): await step()
@@ -102,36 +104,46 @@ func travel_to(room):
 
 func fight():
     if not g.top: await descend()
-    var evade=Vector2.ZERO
-    var dodge=0
-    for i in range(1000):
+    for i in range(1800):
         if g.room_clear(): break
-        var f=null
-        for other in g.active:
-            if other.hp>0 and (not f or other.pos.distance_to(g.pos)<f.pos.distance_to(g.pos)): f=other
+        var f=scene.nearest_foe()
         var dir=f.pos-g.pos
-        var near=dir.length()<g.WEAPONS[g.weapon].reach-5
-        var turn=dir.dot(g.face)<0
-        var move=dir.normalized() if not near or turn else Vector2.ZERO
-        if g.top and not near and not g.cave.walkable(g.checkpoint,g.pos+move*3):
-            move=(Cavern.CENTER-g.pos).normalized()
-        if f.state=="windup" and f.wind-f.clock<.46 and dodge==0:
-            evade=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
-            dodge=36
-        if dodge>0:
-            dodge-=1
-            move=evade
-            if g.top and dodge==16: press(KEY_SPACE)
-            if not g.top and dodge==20 and f.pattern=="Rush" and g.ground and g.hp<=3:
+        var reach=g.WEAPONS[g.weapon].reach
+        var gap=dir.length() if g.top else absf(dir.x)
+        var near=gap<reach+3 and (g.top or absf(dir.y)<26)
+        var move=dir.normalized() if gap>reach-6 or dir.dot(g.face)<0 else Vector2.ZERO
+        var left=f.wind-f.clock if f.state=="windup" else INF
+        if g.top:
+            if left<.10 and g.recharge==0:
+                move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
                 press(KEY_SPACE)
-        if g.pos.y<Cavern.FLOOR_Y and not g.top and g.ground:
-            move=Vector2.DOWN
-            press(KEY_SPACE)
-        if g.form==2 and dodge==15: press(KEY_K)
+            elif absf(dir.y)>20 and gap>100: move=Vector2(signf(dir.x),0)
+            if not g.cave.walkable(g.checkpoint,g.pos+move*4):
+                move=Vector2(0,signf(128-g.pos.y))
+        else:
+            move.y=0
+            if not g.ground and dir.y>18 and dir.y<reach+4 and gap<19 and g.speed.y>0 and g.strike<0 and g.pogo_lock==0:
+                move.y=1
+                press(KEY_J)
+            if g.ground and g.pos.y<Cavern.FLOOR_Y:
+                move=Vector2.DOWN
+                press(KEY_SPACE)
+            elif left<.22 and g.ground: press(KEY_SPACE)
+            if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
+        if left<.15 and g.form==2 and g.ability_cd==0: press(KEY_K)
         await step(move,near)
         if g.mode=="lost": break
     if not g.room_clear() or g.hp<=0: await fail("fight")
     for i in range(19): await step()
+    var fruit=g.cave.food[g.checkpoint]
+    if fruit!=null and g.hp<g.max_hp:
+        if g.top:
+            await walk(Cavern.CENTER)
+            await walk(fruit)
+        else:
+            await descend()
+            await climb(g.checkpoint,2)
+            await descend()
 
 func boss_fight(prefix):
     var f=g.active[0]
@@ -290,15 +302,31 @@ func geometry():
             for i in range(1,top.path.size()):
                 turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
             assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
+            assert(side.layouts==top.layouts and top.foes.size()==side.foes.size())
+            var population=[0,0,0,0,0,0,0,0,0]
             for i in range(top.foes.size()):
                 var f=top.foes[i]
                 assert(f.kind==side.foes[i].kind and f.hp==side.foes[i].hp)
+                assert(f.sprite==side.foes[i].sprite and f.skin==side.foes[i].skin)
+                assert(f.sprite==f.kind+(3 if f.variant else 0))
+                population[f.room]+=1
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
+            assert(population[Cavern.BOSS]==1)
             for i in range(9):
+                if i>0 and i<Cavern.BOSS:
+                    assert(population[i] in [2,3])
+                    assert(side.rooms[i].size.x>=704 and side.ladders[i].size()>=5)
+                    assert(top.rooms[i].size.x>=576 and top.rooms[i].size.y>=320)
+                    assert(side.terraces[i].size()>=3)
                 assert(top.walkable(i,top.spawn(i)))
                 for j in top.doors[i]:
                     assert(top.walkable(i,top.doors[i][j]))
                     assert(i in top.links[j])
+                    # A continuous walkable route through both crossing lanes.
+                    for k in range(33):
+                        assert(top.walkable(i,Cavern.CENTER.lerp(top.doors[i][j],k/32.0)))
+                    var exit_pos=side.doors[i][j]
+                    assert(side.landing(i,exit_pos-Vector2.DOWN,exit_pos+Vector2.DOWN)==exit_pos.y)
                 var prev=Vector2(240,Cavern.FLOOR_Y)
                 for shelf in side.ladders[i]:
                     assert(absf(shelf.get_center().x-prev.x)<=100)

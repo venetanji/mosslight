@@ -63,6 +63,45 @@ func check_contact(top):
     g.damage(1,1,direction)
     assert(g.recoil.length()<push)
 
+func check_overlap(top):
+    view.start(4826,top)
+    var g=view.game
+    var f=g.active[0]
+    var away=Vector2.UP if top else Vector2.LEFT
+    var start=f.pos+away*8
+    g.pos=start
+    g.awake=true
+    g.practicing=true
+    tick(1)
+    g.practicing=false
+    g.guard=.1
+    tick(1)
+    assert(g.hp==g.max_hp)
+    g.guard=0
+    tick(1)
+    assert(g.hp==g.max_hp-1 and g.recoil.dot(away)>0 and f.recoil.dot(away)<0)
+    for i in range(8): view.advance(-away,false,DT)
+    assert((g.pos-start).dot(away)>9 and g.hp==g.max_hp-1)
+    if not top: assert(not g.ground and g.speed.y<0)
+    # An enemy at the far end must stay there until approached.
+    var far_room=1
+    for room in range(2,g.Cavern.BOSS):
+        if g.cave.rooms[room].size.x>g.cave.rooms[far_room].size.x: far_room=room
+    g.enter_room(far_room)
+    f=g.active.back()
+    g.awake=true
+    tick(6)
+    assert(f.pos==f.home)
+    if not top: assert(f.pos.x>800)
+    g.enter_room(g.Cavern.BOSS)
+    var boss=g.active[0]
+    g.awake=true
+    g.pos=boss.pos
+    g.expose(boss)
+    var hp=g.hp
+    tick(1)
+    assert(g.hp==hp and g.recoil==Vector2.ZERO)
+
 func check_audio():
     var score=view.score
     for player in score.effects.values():
@@ -113,6 +152,8 @@ func run():
     root.size=Vector2i(400,240)
     await process_frame
     check_audio()
+    check_overlap(false)
+    check_overlap(true)
     await check_contact(false)
     await check_contact(true)
     view.start(4826,false)

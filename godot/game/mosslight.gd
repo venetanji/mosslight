@@ -37,7 +37,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons"]:
+    for id in ["tiles","props","light","vault","icons","type","weapons","seal","buttons","landmarks"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -269,7 +269,7 @@ func panel(x,y,w,h):
 func side_view():
     var c=game.cave
     fx.middle(self,game,origin)
-    for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]:
+    for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
         if p.x>400 or p.x+r.size.x<0: continue
         for i in range(int(r.size.x/16)):
@@ -401,6 +401,18 @@ func minimap():
         elif i==game.checkpoint: box(p.x-1,p.y-1,2,2,IVORY)
 
 func prop(id,p):
+    if id>=4:
+        var style=id-4
+        var span=80 if game.top else 112
+        var col=["ff8755","ae7bff","ffcc62","87f685"][style]
+        var rect=Rect2(p.round()-Vector2(span/2,span),Vector2(span,span))
+        draw_texture_rect_region(art.landmarks,rect,Rect2(style*112,0,112,112),Color("c1c6dd"))
+        glow(p-Vector2(0,span*.66),span*.6,Color(col+"52"))
+        for i in range(9):
+            var age=fposmod(game.elapsed*.26+i*.37,1)
+            var q=p+Vector2(sin(i*47+age)*35,-span*(.26+age*.63))
+            box(q.x,q.y,2,2,Color(Color(col),sin(age*PI)))
+        return
     if p.x< -36 or p.x>436 or p.y< -4 or p.y>305: return
     draw_texture_rect_region(art.props,Rect2(p.round()-Vector2(31,60),Vector2(64,64)),Rect2(id*64,0,64,64))
     if id==2:
@@ -442,6 +454,7 @@ func shadow(p,r):
 
 func monster(f):
     var p=(f.pos-origin).round()
+    if p.x< -160 or p.x>560 or p.y< -100 or p.y>400: return
     shadow(p,13*f.scale)
     var wind=f.state=="windup"
     var attack=f.state=="strike"
@@ -469,9 +482,10 @@ func monster(f):
             draw_arc(q0,78-55*f.clock/f.wind,0,TAU,32,tint,2)
         elif f.pattern=="Fault":
             draw_line(q0,game.pos-origin-Vector2(0,8),Color("ffbf7999"),2)
-    sprite(f.kind,f.skin,f.aim,p,move,frame,f.scale,f.flash>.05)
-    var h=[0,34,25,32][f.kind]*f.scale
+    sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,f.flash>.05)
+    var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     var q=p-Vector2(0,h)
+    if p.x<0 or p.x>400 or p.y<0 or p.y>280: return
     if game.active.size()>1:
         var near=true
         for other in game.active:
@@ -551,7 +565,10 @@ func world():
     fx.update(g,origin)
     if g.top: overhead()
     else: side_view()
-    var layers=g.cave.props[g.checkpoint].duplicate()
+    var layers=[]
+    for item in g.cave.props[g.checkpoint]:
+        if item[0]>=4: prop(item[0],item[1]-origin)
+        else: layers.append(item)
     doors()
     if g.checkpoint==Cavern.BOSS: layers.append([3,g.cave.gate])
     for f in g.active:
@@ -661,6 +678,17 @@ func hud():
         if boss.stun>0: box(148,23,104*boss.stun/3.05,2,AQUA)
         elif boss.state=="windup": box(148,23,104*boss.clock/boss.wind,2,GOLD)
     elif g.visited.size()>1 or g.room_clear(): minimap()
+    # A single edge pip points to the next fight in a long chamber.
+    if not intro and g.checkpoint!=Cavern.BOSS:
+        var foe=nearest_foe()
+        if foe:
+            var target=foe.pos-origin-Vector2(0,12)
+            if not Rect2(0,0,400,240).has_point(target):
+                var tip=target.clamp(Vector2(10,49),Vector2(390,220))
+                var direction=(target-tip).normalized()
+                var normal=direction.orthogonal()
+                glow(tip,14,"ff764273")
+                draw_polyline(PackedVector2Array([tip-direction*5+normal*4,tip,tip-direction*5-normal*4]),Color("ffac71"),2)
     var cue=interaction()
     if cue:
         show_control(cue[0],cue[1])

@@ -17,12 +17,16 @@ static func sequence(f,depth,rng):
     # The first boss tell always presents the lesson. Subsequent cycles add
     # attacks ahead of it. Every link has its own aim lock and warning.
     var options=[[],["Rush","Bolt"],["Rush","Slam"],["Bolt","Fan"]][f.kind].duplicate()
+    if f.variant:
+        options=[[],["Fan","Rush"],["Slam","Rush"],["Fan","Bolt"]][f.kind].duplicate()
     if depth>=2: options.append(["","Fan","Bolt","Slam"][f.kind])
     var count=1
     if f.boss:
         if f.turn==0: count=0
         elif f.hp*2<=f.max_hp: count=depth+1
         else: count=rng.randi_range(1,depth)
+    elif f.variant:
+        count=2 if depth>1 or f.turn%2==1 else 1
     elif depth>1:
         count=rng.randi_range(1,depth)
     var moves=[]

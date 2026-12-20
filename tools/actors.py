@@ -13,7 +13,7 @@ PALETTES = [
     "1c3456 245d89 368cc3 58cde3 bbf9ff",
     "0e4560 087c78 18bd87 64f893 d9ffb5",
 ]
-SPECIES = ["slime", "bat", "beetle", "cap"]
+SPECIES = ["slime", "bat", "beetle", "cap", "moth", "crab", "bud"]
 
 def sprite(kind, skin, face, move, i):
     img = Image.new("RGBA", (48, 48))
@@ -142,6 +142,79 @@ def sprite(kind, skin, face, move, i):
         oval(e,4,-21,9,-18)
         box(WHITE,1,-25,3,-24)
         box(e,-11,-18,-9,-17)
+    if kind=="moth":
+        # Split swallowtails with luminous eyespots and a lantern abdomen.
+        x=23+thrust//2
+        y=25-bob
+        lift=(-6,-3,1,5,0,-4)[i]
+        for side in (-1,1):
+            def wing(col,*points):
+                poly(col,*[(side*u,v) for u,v in points])
+            tip=20 if face!="e" or side<0 else 13
+            wing(INK,(0,-2),(tip-4,-12+lift),(tip,-11+lift),(tip-1,-2+lift),(13,4),(16,13),(7,9))
+            wing(c,(2,-1),(tip-4,-10+lift),(tip-1,-10+lift),(tip-3,-2+lift),(10,4),(13,10),(7,7))
+            wing(e,(4,0),(tip-4,-10+lift),(tip-2,-9+lift),(8,0))
+            wing(a,(5,1),(12,1+lift),(9,3),(12,8))
+            u=side*(tip-5)
+            oval(INK,u-3,lift-7,u+3,lift-1)
+            oval(GOLD,u-1,lift-5,u+1,lift-3)
+            wing(GOLD,(2,-5),(5,-11),(8,-12),(5,-9))
+        oval(INK,-4,-2,4,10)
+        oval(GOLD,-2,0,2,8)
+        oval(WHITE,-1,4,1,6)
+        oval(INK,-6,-7,6,2)
+        if face!="n":
+            mid=2 if face=="e" else 0
+            for u in [mid-3,mid+2]: box("#acfff5",u,-4,u+1,-2)
+    if kind=="crab":
+        # Stone carapace, paired crystal claws and six scuttling legs.
+        x=23+thrust//2
+        for side in (-1,1):
+            for leg in range(3):
+                k=side*(7+leg*4)+step*(1 if leg%2 else -1)
+                poly(INK,(side*4,-9),(k+side*2,-6),(k,bob),(k-side*2,-4))
+                box(d,k-1,-5,k,-4)
+        oval(INK,-12,-16,12,-4)
+        oval(b,-11,-15,11,-6)
+        for u in [-6,0,6]:
+            h=23-abs(u)
+            poly(INK,(u-5,-12),(u,-h-3),(u+5,-12))
+            poly(d,(u-3,-12),(u,-h),(u+3,-12))
+            poly(e,(u-2,-13),(u,-h),(u,-14))
+        oval(INK,-9,-12,9,-4)
+        if face!="n":
+            mid=3 if face=="e" else 0
+            for u in (mid-4,mid+3): box(GOLD,u-1,-10,u+1,-8)
+        for side in (-1,1):
+            u=side*15
+            v=-10+(step*side if not hit else (-2,-5,1,3,0,-1)[i])
+            oval(INK,u-6,v-6,u+6,v+5)
+            oval(c,u-5,v-5,u+5,v+4)
+            poly(INK,(u-4,v-6),(u+3,v-6),(u,v))
+            box(e,u+2,v-3,u+3,v)
+    if kind=="bud":
+        # Walking flower with a toothed seed capsule.
+        for side in (-1,1):
+            u=side*7+step
+            oval(INK,u-5,-6,u+5,bob)
+            oval("#518963",u-4,-5,u+4,bob-1)
+            poly("#82d967",(0,-4),(side*16,-11),(side*12,-5))
+        y-=17
+        for u,v in [(-9,4),(9,4),(-10,-5),(10,-5),(0,-10),(0,8)]:
+            u+=thrust if hit else 0
+            oval(INK,u-6,v-6,u+6,v+6)
+            oval(c,u-5,v-5,u+5,v+5)
+            oval(e,u-3,v-4,u+1,v-2)
+        oval(a,-9,-9,9,9)
+        oval(INK,-8,-8,8,8)
+        if face=="n":
+            oval("#89b749",-6,-5,5,6)
+        else:
+            k=3 if face=="e" else 0
+            oval(GOLD,k-4,-5,k+4,4)
+            box(INK,k,-4,k+1,3)
+            box(WHITE,k-2,-3,k,-2)
+            for u in range(-4,5,4): poly(WHITE,(u-1,6),(u+1,6),(u,3 if hit else 5))
     return img
 
 def build():
