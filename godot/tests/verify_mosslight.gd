@@ -36,9 +36,12 @@ func run():
     for i in range(13): await physics_frame
     key(KEY_SPACE,false)
     assert(g.pos.y<initial.y-15)
-    key(KEY_V)
+    # Start a fresh encounter so a random enemy tell cannot lock the shrine.
+    h.start(4826,false)
+    g=h.game
+    key(KEY_ENTER)
     await physics_frame
-    key(KEY_V,false)
+    key(KEY_ENTER,false)
     assert(g.top)
     var y=g.pos.y
     key(KEY_W)
@@ -104,7 +107,7 @@ func verify_prompts(h):
             assert(pad.glyph("jump")==("cross" if layout=="ps" else "xbox_A"))
             assert(pad.glyph("attack")==("square" if layout=="ps" else "xbox_X"))
             assert(pad.glyph("form")==("circle" if layout=="ps" else "xbox_B"))
-            assert(pad.glyph("view")==("triangle" if layout=="ps" else "xbox_Y"))
+            assert(pad.glyph("view")==("create" if layout=="ps" else "view"))
             assert(pad.glyph("dash")==("R2" if layout=="ps" else "RT"))
             assert(pad.glyph("parry")==("R1" if layout=="ps" else "RB"))
             assert(pad.glyph("skill")==("R3" if layout=="ps" else "RS"))
@@ -199,7 +202,19 @@ func controller(h):
     assert(g.mode=="pause")
     await tap(h,JOY_BUTTON_START)
     await tap(h,JOY_BUTTON_Y)
-    assert(g.mode=="play" and g.top)
+    assert(g.mode=="play" and not g.top)
+    g.enter_room(0)
+    for f in g.active: f.hp=0
+    await motion(h,JOY_AXIS_LEFT_Y,-1)
+    assert(g.top)
+    for tick in range(75): await physics_frame
+    assert(g.top)
+    # Walking into a shrine while holding north never activates it.
+    g.pos=g.cave.shrines[0][0]+Vector2(0,24)
+    for tick in range(11): await physics_frame
+    assert(g.top)
+    await motion(h,JOY_AXIS_LEFT_Y,0)
+    g.face=Vector2.RIGHT
     await tap(h,JOY_BUTTON_A)
     assert(g.hop>0 and g.dash==0)
     for f in g.active: f.hp=0
@@ -216,15 +231,22 @@ func controller(h):
     await motion(h,JOY_AXIS_LEFT_X,0)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
     assert(not g.sprinting and g.speed==Vector2.ZERO)
-    await tap(h,JOY_BUTTON_Y)
+    for tick in range(70): await physics_frame
+    g.pos=g.cave.shrines[0][0]
+    await tap(h,JOY_BUTTON_DPAD_UP)
     assert(not g.top)
+    g.face=Vector2.RIGHT
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.8)
     assert(g.dash>0 and g.speed.x>250)
     for i in range(22): await physics_frame
     assert(g.sprinting and g.speed.x==g.DASH_SPEED)
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
     assert(not g.sprinting and g.speed.x==0)
-    await tap(h,JOY_BUTTON_Y)
+    for tick in range(70): await physics_frame
+    g.pos=g.cave.shrines[0][0]
+    await tap(h,JOY_BUTTON_DPAD_UP)
+    assert(g.top)
+    for tick in range(36): await physics_frame
     for f in g.active: f.hp=0
     var room=g.cave.path[1]
     g.pos=g.cave.doors[0][room]

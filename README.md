@@ -16,11 +16,13 @@ Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its g
 
 Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samples flight at up to 144 poses per second and draws movement between physics ticks.
 
-Switch between platforming and overhead combat in the same run. Changing view returns you to the room entrance and keeps your discoveries, health, gear and enemy damage. Runs last for the current session. Refreshing the page starts over.
+Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back onto a high platform. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
+
+Climb the green walls on the left by alternating wall jumps. A Wing awaits on the right lip. Overhead, time your hops across pits, poison and lava.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
-**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help or **V** to switch views. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -28,7 +30,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Jump | Space | ✕ | A |
 | Dash | Shift | R2 | RT |
 | Parry | L | R1 | RB |
-| Switch view | V | △ | Y |
+| Shift at a shrine | Enter | Up | Up |
 | Strike | Hold J | Hold □ | Hold X |
 | Duskwing dive | K | R3 | Right stick click |
 | Change weapon / form | Q / E | L1 / ○ | LB / B |

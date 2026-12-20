@@ -103,7 +103,7 @@ with sync_playwright() as p:
     wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
-    page.keyboard.press("v")
+    page.keyboard.press("Enter")
     wait_for("overhead",lambda img: playing(img) and slime(img,(143,145,179,180)))
     page.keyboard.press("x")
     wait_for("fusion",lambda img: mint(img,(255,101,385,118))>200)

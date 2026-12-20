@@ -4,7 +4,7 @@
 
 ## First steps
 
-The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and use the view button (V, △ or Y). The game remembers completion on this device when local storage is available. The run itself still resets on reload.
+The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available. The run itself still resets on reload.
 
 Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
 
@@ -41,13 +41,27 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Open fusion | L2 | LT | X |
 | Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
 | Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
-| Switch view | △, Create or touchpad click | Y or View | V or F6 |
+| Shift at a violet shrine | Stick or D-pad up | Stick or D-pad up | Enter |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
 | Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
 | Retry boss or continue after victory | ✕ | A | Enter |
 
-In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To go back, release Up and press it again when the door icon returns. To use a south door overhead, approach from above and flick up while standing at the arch. Switching views returns you to the current room's spawn. HP, gear, form, XP, parts, cleared rooms, weapon recovery and discovered map carry over. Living enemies keep their HP and reset their positions. Ongoing attacks stop.
+In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To go back, release Up and press it again when the door icon returns. To use a south door overhead, approach from above and flick up while standing at the arch.
+
+## Shift shrines
+
+Stand beside a violet crystal and tap Up on the controller or press Enter. Release Up between uses. Passing a crystal while moving north keeps you in the same view. Each non-boss room has two linked shrines. The second connects a high ledge to a different part of the overhead map. Try crossing the first room from the left crystal to the right one overhead, then shift back to reach the upper climb.
+
+A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
+
+## Wall climbs and crossings
+
+Jump from the first platform to the shelf on the left, then into the shaft. Push against a glowing green wall to slide slowly. Press jump and steer toward the other wall. The upper right lip holds one Wing and heals one heart once per shaft. The shaft is optional.
+
+In overhead rooms, jump across the narrow edge of a pool or walk around its banks. A fresh dash can also cross a gap. A pit costs one heart and returns you to your last safe footing. Lava hits for two before armor. Poison builds over 0.48 seconds and drains away on dry ground. Holding the trigger after a dash gives speed alone.
+
+Bats and moths take an extra point of base damage overhead. A downward rebound strike gets the same advantage against beetles and crabs in platform view. Guardian shields still require the correct counter.
 
 ## Dash and parry
 

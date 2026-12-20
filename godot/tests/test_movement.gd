@@ -58,7 +58,9 @@ func check_jumps():
     g.action(KEY_SHIFT)
     g.step(Vector2.RIGHT,false,DT,false)
     assert(g.dash>0 and g.speed.x>250 and g.ground)
-    g.action(KEY_V)
+    fresh()
+    g.action(KEY_ENTER)
+    assert(g.top)
     g.action(KEY_SPACE)
     g.step(Vector2.ZERO,false,DT,false)
     assert(g.top and g.hop>0 and not g.ground and g.dash==0)
@@ -73,7 +75,7 @@ func check_jumps():
 func held_dash():
     for top in [false,true]:
         fresh()
-        if top: g.action(KEY_V)
+        if top: g.action(KEY_ENTER)
         var start=g.pos
         g.action(KEY_SHIFT)
         for j in range(62):
@@ -163,12 +165,71 @@ func crossing(depth,weapon):
         if g.spike_reward: break
     assert(count>=1 and g.hp==g.max_hp and g.spike_reward,"Failed crossing %d / %d at %s"%[depth,weapon,g.pos])
     assert(g.bag==[0,1,1,1])
-    g.action(KEY_V)
-    g.action(KEY_V)
+    g.pos=g.cave.shrines[0][0]
+    g.action(KEY_ENTER)
+    assert(g.top)
+    for j in range(70): g.step(Vector2.ZERO,false,DT)
+    g.action(KEY_ENTER)
+    assert(not g.top)
     assert(g.spike_reward and not g.has_spikes())
     g.pos.x=g.cave.spike_end+52
     g.step(Vector2.ZERO,false,DT)
     assert(g.bag==[0,1,1,1])
+
+func traversal():
+    var kinds={}
+    for depth in range(1,4):
+        fresh(depth)
+        for room in range(8):
+            g.enter_room(room)
+            var shaft=g.cave.shafts[room]
+            g.pos=Vector2(78,shaft.end.y+42)
+            var dir=Vector2.RIGHT
+            var kicks=0
+            g.action(KEY_SPACE)
+            for frame in range(290):
+                if g.pos.y<=shaft.position.y and absf(g.pos.x-78)>31: dir=Vector2.ZERO
+                if g.wall and g.speed.y>=0:
+                    dir.x=-g.wall
+                    kicks+=1
+                    g.action(KEY_SPACE)
+                g.move(dir,DT,true)
+                if g.ground and g.pos.y==shaft.position.y: break
+            assert(kicks>=2 and g.ground and g.pos.y==shaft.position.y,"shaft %s %s %s"%[room,depth,g.pos])
+        g.enter_room(0)
+        g.pos=g.cave.shrines[0][0]
+        g.action(KEY_ENTER)
+        assert(g.top)
+        for room in range(1,8):
+            g.enter_room(room)
+            for pool in g.cave.pools[room]:
+                kinds[pool.kind]=true
+                g.hp=g.max_hp
+                g.invincible=0
+                g.poison=0
+                g.pos=pool.rect.get_center()
+                var safe=g.safe_ground
+                g.check_pools(.1)
+                if pool.kind==Cavern.POISON:
+                    assert(g.hp==g.max_hp)
+                    g.check_pools(.4)
+                if pool.kind==Cavern.PIT: assert(g.pos==safe)
+                assert(g.hp==g.max_hp-(2 if pool.kind==Cavern.LAVA else 1))
+                for direction in [-1,1]:
+                    g.pos=pool.rect.get_center()-Vector2(0,direction*23)
+                    g.invincible=0
+                    g.hp=g.max_hp
+                    g.hurt=0
+                    g.hit_pause=0
+                    g.recoil=Vector2.ZERO
+                    g.action(KEY_SPACE)
+                    for tick in range(27):
+                        g.move(Vector2(0,direction),DT)
+                        g.check_pools(DT)
+                        g.hop=maxf(0,g.hop-DT)
+                    assert(g.hp==g.max_hp and g.poison==0)
+    assert(kinds.size()==3)
+    print("PASS 24 shaft climbs, pit recovery, poison exposure, lava and two-way pool jumps")
 
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
@@ -183,6 +244,7 @@ func run():
         DirAccess.make_dir_recursive_absolute(out)
     check_jumps()
     held_dash()
+    traversal()
     contacts()
     for depth in range(1,4):
         for weapon in range(4): await crossing(depth,weapon)

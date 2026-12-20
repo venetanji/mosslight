@@ -22,6 +22,12 @@ var path=[]
 var doors=[]
 var ladders=[]
 var terraces=[]
+var shrines=[]
+var pools=[]
+var shafts={}
+const PIT=0
+const POISON=1
+const LAVA=2
 var layouts=[]
 var rooms=[]
 var cells=[]
@@ -70,8 +76,11 @@ func _init(world_seed,depth,overhead):
         ladders.append([])
         terraces.append([])
         cells.append({})
+        shrines.append([])
+        pools.append([])
         if top: make_map(i)
         else: make_ledge(i)
+        traversal(i,depth,world_seed)
     for f in foes:
         if f.boss: continue
         var room=rooms[f.room]
@@ -88,6 +97,37 @@ func _init(world_seed,depth,overhead):
         f.pos=f.home
     gate=Vector2(336,128 if top else FLOOR_Y)
     doors[BOSS][links[BOSS][0]]=Vector2(48,gate.y)
+
+# Matching shrine indices connect authored landmarks, never raw screen pixels.
+func traversal(i,depth,number):
+    if i==BOSS:
+        shrines[i]=[Vector2(154,128 if top else FLOOR_Y)]
+        return
+    if top:
+        if i==0:
+            shrines[i]=[Vector2(64,128),Vector2(351,128)]
+            return
+        var bounds=rooms[i]
+        shrines[i]=[Vector2(bounds.position.x+116,128),Vector2(192,bounds.position.y+72)]
+        # Both routes have clear approaches, a hop across the narrow axis and
+        # room to walk around the ends. The central combat lane stays open.
+        for side in [-1,1]:
+            var kind=posmod(number+i+depth+side,3)
+            var width=72+8*depth+8*(layouts[i]%2)
+            var y=128+side*(102+layouts[i]*6)
+            pools[i].append({kind=kind,rect=Rect2(192-width/2,y-10,width,20)})
+        return
+    var high=ladders[i][-2]
+    shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(high.get_center().x,high.position.y)]
+    # Reach the training shaft from the first shelf. Its lips are one-way
+    # landing surfaces, so a missed climb always returns to the approach.
+    var base=FLOOR_Y-106
+    var height=192+32*(depth-1)+16*(layouts[i]%3)
+    var shaft=Rect2(38,base-height,80,height-42)
+    shafts[i]=shaft
+    terraces[i].append(Rect2(22,base,112,25))
+    terraces[i].append(Rect2(22,shaft.position.y,32,25))
+    terraces[i].append(Rect2(102,shaft.position.y,32,25))
 
 func plan_progression(world_seed,depth):
     # Separate streams keep the order independent of room geometry and view.
@@ -201,7 +241,7 @@ func make_ledge(i):
         props[i]=[[2,Vector2(98,FLOOR_Y)],[2,Vector2(284,FLOOR_Y)]]
         food.append(null)
         return
-    props[i]=[[2,Vector2(75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)]]
+    props[i]=[[2,Vector2(217 if i==0 else 75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)]]
     props[i].append([4+style,Vector2(147,FLOOR_Y)])
     if i!=0 or not links[i].any(func(to): return grid[to].y>grid[i].y):
         props[i].append([1,Vector2(266,FLOOR_Y)])

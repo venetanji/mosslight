@@ -36,6 +36,10 @@ func claim(area):
     return true
 
 func reserve(c,room):
+    for p in c.shrines[room]:
+        occupied.append(Rect2(p-Vector2(20,48),Vector2(40,50)))
+    for pool in c.pools[room]: occupied.append(pool.rect.grow(5))
+    if room in c.shafts: occupied.append(c.shafts[room].grow(16))
     for p in c.doors[room].values():
         occupied.append(Rect2(p-Vector2(24,51),Vector2(48,54)))
     if c.food[room]!=null:
@@ -151,7 +155,8 @@ func compose(g):
                 cluster(Vector2(x,c.FLOOR_Y),flavor,19)
             x+=rng.randi_range(67,99)
     var previous=-1
-    for shelf in shelves: previous=hang(shelf,previous)
+    for shelf in shelves:
+        if shelf.size.x>=80: previous=hang(shelf,previous)
     # A continuous cave roof sits behind the hanging moss.
     x=0
     while x<bounds.size.x*.55+390:

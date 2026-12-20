@@ -328,6 +328,7 @@ func side_view():
     fx.middle(self,game,origin)
     # Stone covers the roots and hook pivots, including during a swing.
     landscape()
+    shaft_art()
     for r in [Rect2(0,Cavern.FLOOR_Y,c.rooms[game.checkpoint].size.x,120)]+c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
         if p.x>VIEW.x or p.x+r.size.x<0 or p.y>VIEW.y+5 or p.y< -120: continue
@@ -435,6 +436,131 @@ func overhead():
             box(slab.x-13,slab.y-8,25,1,"76b5b26e")
             box(slab.x-9,slab.y+4,9,1,"10193674")
             box(slab.x+7,slab.y-2,4,2,"17224258")
+
+func shrine_art(p,ready):
+    if p.x< -32 or p.x>672 or p.y<0 or p.y>425: return
+    var pulse=sin(visual_time*3)
+    var hue="d99bff" if ready else "877caa"
+    var ink="201937"
+    var q=p-Vector2(0,32+roundf(pulse*3))
+    glow(q,40+pulse*4,"b657ff87" if ready else "603fa540")
+    for side in [-1,1]:
+        var x=p.x+side*14
+        box(x-5,p.y-5,11,6,ink)
+        box(x-4,p.y-6,9,2,"8b70a7")
+        box(x-3,p.y-21,7,15,"24203e")
+        box(x-side*2,p.y-19,1,12,hue)
+        box(x-4,p.y-22,9,3,"625884")
+        box(x-4,p.y-23,9,1,"af92be")
+        for j in range(4):
+            box(x-side*j-2,p.y-24-j*2,5,2,"56456b")
+        var a=q+Vector2(side*10,0)
+        draw_polyline(PackedVector2Array([a+Vector2(-side*3,-4),a,a+Vector2(-side*3,4)]),Color(hue),1)
+    for y in range(-10,11):
+        var w=floori((10-abs(y))*.64)
+        box(q.x-w-1,q.y+y,2*w+3,1,ink)
+        box(q.x-w,q.y+y,w+1,1,hue)
+        box(q.x+1,q.y+y,w,1,"8747dc" if ready else "47385e")
+    box(q.x,q.y-7,1,13,IVORY if ready else "746980")
+    if ready:
+        for j in range(7):
+            var age=fposmod(visual_time*.49+j*.39,1)
+            box(q.x+sin(3*age+9*j)*17,q.y+26-age*46,1,2,Color(.94,.68,1,sin(age*PI)))
+
+func shaft_art():
+    var c=game.cave
+    var room=game.checkpoint
+    if room not in c.shafts or origin.x>144: return
+    var r=c.shafts[room]
+    # Recess the masonry behind two luminous strips of climbable moss.
+    var mid=r.get_center().x-origin.x
+    for side in [-1,1]:
+        var x=mid+side*r.size.x*.5
+        for k in range(3):
+            var low=r.end.y+k*16-origin.y
+            tile(Vector2(x-16 if side<0 else x,low),k,144,16,Color("596483bd"))
+        for h in [r.position.y,r.end.y]:
+            var lip=h-origin.y
+            box(x-18 if side<0 else x-2,lip-4,20,6,"12172c")
+            box(x-18 if side<0 else x-2,lip-3,20,2,"63768e")
+            box(x-13 if side<0 else x+2,lip+1,10,3,"28304f")
+            for k in range(3):
+                box(x+side*(5+3*k),lip+3,1,3+k*3,"3b765c")
+        for k in range(6):
+            var age=fposmod(visual_time*.42+k*.32+side*.24,1)
+            var y=r.end.y-origin.y-age*r.size.y
+            box(x-side*(5+7*sin(k*2+age*3)),y,1,2,Color(.46,1,.76,sin(age*PI)))
+        for j in range(0,int(r.size.y),16):
+            var y=r.position.y+j-origin.y
+            if y< -16 or y>VIEW.y: continue
+            var h=mini(16,int(r.size.y)-j)
+            tile(Vector2(x-16 if side<0 else x,y),posmod(j/16+room,4),144,h,Color("a1b8cb"))
+            box(x-1,y,3,h,"26536a")
+            box(x-1,y,2,h-2,"4bb497")
+            box(x-side*2,y+1,2,3,"a1f6b3")
+            if j%48==16:
+                for k in range(-3,4): box(x+side*8+k,y+5+abs(k),1,2,"92f7c1")
+            if j%64==32:
+                box(x+side*10,y,3,4,"45876d")
+                box(x+side*8,y+2,2,2,"79c58a")
+        glow(Vector2(x,r.end.y-origin.y),22,"64f6a452")
+    if room not in game.summit_loot:
+        var q=Vector2(r.end.x,r.position.y-14+roundf(sin(visual_time*4)*2))-origin
+        glow(q,21,"ffcd65bb")
+        icon(3,q-Vector2(4,4))
+
+func pool_art(pool):
+    var p=pool.rect.position-origin
+    var w=int(pool.rect.size.x)
+    if p.x< -w or p.x>VIEW.x or p.y< -26 or p.y>VIEW.y+28: return
+    var kind=pool.kind
+    var edge=["9087d8","cbec65","ffcf65"][kind]
+    var core=["090d20","497126","bd322e"][kind]
+    var lit=["302950","88be32","ff6c24"][kind]
+    var tick=floori(visual_time*8)
+    # Cracked banks, with a dark lip above the liquid and a bright near edge.
+    box(p.x-2,p.y-2,w+4,24,"0a0c1d")
+    for j in range(-4,w+4,4):
+        var tooth=posmod(j*11+j*j/8,6)
+        var x=p.x+j
+        for side in [-1,1]:
+            var y=p.y+10+side*(12+tooth)
+            box(x,y-2,4,5,"111527")
+            box(x,y-1,3,3,"34405a")
+            box(x,y-1,3,1,"5b5f74")
+    for j in range(0,w,4):
+        var seed_px=posmod(j*13+j*j/4,7)
+        var x=p.x+j
+        box(x,p.y-3-seed_px%3,4,6,"3a3555")
+        box(x,p.y-2-seed_px%3,4,1,edge)
+        box(x,p.y,4,20,core)
+        box(x,p.y,4,2+seed_px,lit)
+        box(x,p.y+19-seed_px%3,4,1+seed_px%3,edge)
+        box(x,p.y+20,4,1+seed_px%3,"252036")
+        if kind==Cavern.PIT:
+            box(x,p.y+2,2,seed_px+3,"1e1b36")
+            box(x,p.y+16+seed_px%3,4,2,"40385d")
+        else:
+            var wave=roundi(2*sin(j*.24+tick*.57))
+            box(x,p.y+10+wave,4,2+seed_px%2,lit)
+            if (seed_px+tick/3)%3==0: box(x,p.y+10+wave,4,1,edge)
+            if kind==Cavern.LAVA:
+                var level=posmod(tick/2+j*3,11)
+                box(x,p.y+5+wave,3,2,"802235")
+                if level<6: box(x,p.y+14-wave,3,1,"ffde62")
+            elif seed_px%3==0:
+                box(x,p.y+6-wave,3,1,"d6ff81")
+    for j in range(9):
+        var age=fposmod(visual_time*(.48 if kind!=Cavern.LAVA else .97)+j*.31,1)
+        var x=p.x+4+posmod(j*31,w-8)
+        var y=p.y+14-age*(32 if kind else 11)
+        if kind==Cavern.POISON:
+            box(x-1,y,3,3,Color(.8,1,.4,1-age))
+            box(x,y+1,1,1,core)
+        else: box(x,y,1,2,Color(Color(edge),1-age))
+    if kind:
+        for j in range(12,w,24):
+            glow(p+Vector2(j,9),26+2*sin(visual_time*4+j),Color(Color(lit),.32))
 
 func doors():
     var g=game
@@ -678,7 +804,18 @@ func hero():
         move="dive"
         frame=clampi(int((1-g.dive/.29)*6),0,5)
         dir=g.dive_dir
-    sprite(g.form,3,dir,p,move,frame,1,blink or g.hurt>.1)
+    if g.wall and g.form==0 and not attacking:
+        var x=p.x+g.wall*7
+        box(x-1,p.y-19,3,20,"58e7a5")
+        for j in range(3):
+            var trail=fposmod(visual_time*29+j*8,24)
+            box(x-1,p.y-18-trail,2,3,Color(.55,1,.74,1-trail/24))
+        sprite(0,3,-dir,p+Vector2(g.wall,0),"idle",frame,Vector2(.77,1.27),blink)
+    else:
+        sprite(g.form,3,dir,p,move,frame,1,blink or g.hurt>.1)
+    if g.poison>0:
+        box(p.x-11,p.y-28,22,4,INK)
+        box(p.x-10,p.y-27,20*minf(1,g.poison/.48),2,"baf54b")
     if g.impact_time>0:
         var q=(g.impact_point-origin).round()
         var t=1.0-g.impact_time/.12
@@ -746,7 +883,11 @@ func world():
     var layers=[]
     for item in g.cave.props[g.checkpoint]:
         if item[0]<4: layers.append(item)
-    if g.top: landscape()
+    if g.top:
+        landscape()
+        for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
+    for site in g.cave.shrines[g.checkpoint]:
+        shrine_art(site-origin,g.shift_ready())
     doors()
     fx.release(self,g,origin)
     for death in g.deaths: fx.absorb(self,death)
@@ -805,6 +946,9 @@ func boss_button(boss):
 # Exactly one contextual control, anchored to the object it acts on.
 func interaction():
     var g=game
+    var index=g.shrine_index()
+    if index>=0 and not intro and g.shift_ready():
+        return ["door",g.cave.shrines[g.checkpoint][index]-Vector2(0,63)]
     if g.checkpoint==Cavern.BOSS:
         if not g.cleared:
             var boss=g.cave.foes.back()
@@ -925,7 +1069,7 @@ func menu():
         box(38,56,324,1,"334964")
         var rows=[
             ["{move} Move","{jump} Jump","{dash} Dash","{door} Door"],
-            ["{attack} Strike","{parry} Parry","{form} Form","{view} View"],
+            ["{attack} Strike","{parry} Parry","{form} Form","{door} Shift"],
             ["{weapon} Weapon","{fuse} Fuse","{skill} Dive" if g.form==1 else "", ""]]
         for row in range(rows.size()):
             for column in range(4):

@@ -47,6 +47,9 @@ func walk(target):
         var delta=target-g.pos
         if not g.top: delta.y=0
         if delta.length()<3: return
+        if g.top and g.ground:
+            for pool in g.cave.pools[g.checkpoint]:
+                if pool.rect.has_point(g.pos+delta.normalized()*14): press(KEY_SPACE)
         await step(delta.normalized())
     await fail("walk to "+str(target))
 
@@ -312,6 +315,50 @@ func placement_checks(c,number,depth,room):
         for door in c.doors[room].values():
             assert(not foot.intersects(Rect2(door-Vector2(24,51),Vector2(48,54))))
 
+func shrine_checks():
+    scene.start(4826,false)
+    g=scene.game
+    g.enter_room(1)
+    g.pos=Vector2(500,Cavern.FLOOR_Y)
+    press(KEY_V)
+    press(KEY_ENTER)
+    assert(not g.top)
+    g.pos=g.cave.shrines[1][1]
+    g.hazard_clock=3.5
+    g.cave.food[1]=null
+    g.active[0].hp-=1
+    var actor=g.active[0]
+    var hp=actor.hp
+    press(KEY_ENTER)
+    assert(g.top and g.pos==g.cave.shrines[1][1] and g.cave.food[1]==null)
+    assert(g.hazard_clock==3.5 and g.active[0].hp==hp and is_same(actor,g.active[0]))
+    press(KEY_ENTER)
+    assert(g.top)
+    g.enter_room(Cavern.BOSS)
+    g.pos=g.cave.shrines[Cavern.BOSS][0]
+    var boss=g.active[0]
+    g.awake=true
+    g.start_tell(boss)
+    var timer=boss.clock
+    press(KEY_ENTER)
+    assert(g.top and boss.clock==timer)
+    boss.state="idle"
+    g.bolts.append({pos=g.pos})
+    press(KEY_ENTER)
+    assert(g.top)
+    g.bolts.clear()
+    boss.state="open"
+    boss.stun=.81
+    boss.cool=.52
+    boss.hp=4
+    boss.combo=["Rush","Bolt"]
+    g.cooldown=.73
+    press(KEY_ENTER)
+    assert(not g.top and g.awake and g.cooldown==.73)
+    assert(is_same(boss,g.active[0]) and is_same(boss,g.cave.foes.back()))
+    assert(boss.stun==.81 and boss.cool==.52 and boss.hp==4 and boss.combo==["Rush","Bolt"])
+    print("PASS linked shrines, boss state, projectile lock, timing and no remote switching")
+
 func geometry():
     var orders={}
     for number in range(64):
@@ -350,6 +397,12 @@ func geometry():
             for i in range(9):
                 placement_checks(side,number,depth,i)
                 placement_checks(top,number,depth,i)
+                assert(side.shrines[i].size()==top.shrines[i].size())
+                for site in top.shrines[i]:
+                    assert(top.walkable(i,site))
+                    for pool in top.pools[i]: assert(not pool.rect.grow(20).has_point(site))
+                for site in side.shrines[i]:
+                    assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
                 if i>0 and i<Cavern.BOSS:
                     assert(population[i]==2+depth)
                     assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()>=8)
@@ -439,9 +492,11 @@ func checks():
     press(KEY_P)
     await fight()
     var bag=g.bag.duplicate()
-    press(KEY_F6)
+    await walk(g.cave.shrines[0][0])
+    press(KEY_ENTER)
     assert(g.top and g.room_clear() and g.bag==bag)
-    press(KEY_F6)
+    for i in range(70): await step()
+    press(KEY_ENTER)
     assert(not g.top and g.room_clear())
     await travel_to(g.cave.path[1])
     for i in range(2600):
@@ -470,7 +525,7 @@ func combat_rules():
     g.bolts.append({pos=b.pos,vel=Vector2.ZERO,owner=a,kind=a.kind,power=4,ttl=1.0})
     await step()
     assert(b.hp==b.max_hp-expected and a.hp==a.max_hp)
-    # Equip changes, the forge and F6 must not give a free second attack.
+    # Equip changes, the forge and a shrine shift must not give a free second attack.
     g.bag=[0,1,1,1]
     press(KEY_X)
     press(KEY_2)
@@ -480,8 +535,11 @@ func combat_rules():
     press(KEY_Q)
     press(KEY_X)
     press(KEY_2)
-    press(KEY_F6)
-    assert(g.cooldown==original)
+    g.pos=g.cave.shrines[duo][0]
+    g.strike=-1
+    g.bolts.clear()
+    press(KEY_ENTER)
+    assert(g.top and g.cooldown==original)
     for i in range(40): await step(Vector2.ZERO,true)
     assert(g.strike<0 and g.cooldown>0)
     for depth in range(1,4):
@@ -627,6 +685,7 @@ func run():
     animation_checks()
     scenery_checks()
     geometry()
+    shrine_checks()
     await tutorial_checks()
     await checks()
     await combat_rules()

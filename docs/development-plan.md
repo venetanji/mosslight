@@ -8,7 +8,9 @@ A good run leaves a question in the player's mind. *What was beyond that wall of
 
 Combine the dungeon puzzles of a Zelda-style adventure, the interconnected traversal of a metroidvania and the changing routes and builds of a roguelite. Keep the slime's transformations at the center of exploration, combat and discovery.
 
-**Today** the game has two views, three cave floors, three guardian forms, four weapons, six regular monster types, four chamber layouts, contact knockback, randomized room graphs, form seals, optional vaults and moving thorn wheels. Platform view now has variable jump heights, pogo strikes and a recoverable spike challenge in each starting room. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
+**Today** the game has two views, three cave floors, three guardian forms, four weapons, six regular monster types, four chamber layouts, contact knockback, randomized room graphs, form seals, optional vaults and moving thorn wheels. Violet shrines link matching landmarks without restarting encounters. Platform view now has variable jump heights, wall slides, wall jumps, pogo strikes and a recoverable spike challenge in each starting room. Overhead crossings include pits, poison and lava. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
+
+**Next playtest** — measure how often players use the second shrine for a shortcut, find the wall climb, or cross a pool without losing a heart. Both views still support a complete run. Before requiring a shift on a main route, test a side vault that needs both perspectives and verify a safe way back for every boss order.
 
 **Target** a 25–40 minute expedition from the dark nursery to daylight. Visit the cave and two of several outdoor regions, then open the summit. Make each region a small looping dungeon with a landmark, two branches, a dedicated arena, a shortcut home and an optional challenge. Everything below is planned work.
 

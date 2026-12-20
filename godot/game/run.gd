@@ -22,6 +22,15 @@ var world_seed
 var depth=1
 var top=false
 var cave
+var other_cave
+var shift_cd=0.0
+var wall=0
+var last_wall=0
+var wall_grace=0.0
+var kick=0.0
+var safe_ground=Vector2.ZERO
+var poison=0.0
+var summit_loot={}
 var mode="play"
 var hp=6
 var max_hp=6
@@ -107,25 +116,87 @@ func _init(packs,number,overhead):
     top=overhead
     load_floor()
 
-func load_floor(switching=false):
-    var old=cave
+func load_floor():
     cave=Cavern.new(world_seed,depth,top)
-    if switching:
-        for i in range(cave.foes.size()):
-            cave.foes[i].hp=old.foes[i].hp
-            cave.foes[i].turn=old.foes[i].turn
-        for i in range(cave.food.size()):
-            if old.food[i]==null: cave.food[i]=null
-    else:
-        rng.seed=world_seed+depth*677
-        checkpoint=0
-        spike_reward=false
-        cleared=false
-        visited=[]
-        hp=max_hp
-        cooldown=0
-        ability_cd=0
+    other_cave=null
+    summit_loot.clear()
+    rng.seed=world_seed+depth*677
+    checkpoint=0
+    spike_reward=false
+    cleared=false
+    visited=[]
+    hp=max_hp
+    cooldown=0
+    ability_cd=0
     enter_room(checkpoint)
+
+func shrine_index():
+    if not ground: return -1
+    var sites=cave.shrines[checkpoint]
+    for i in range(sites.size()):
+        if pos.distance_to(sites[i])<19: return i
+    return -1
+
+func shift_ready():
+    if shift_cd>0 or hit_pause>0 or hurt>0 or strike>=0 or dive>0 or guard>0 or dash>0: return false
+    if not bolts.is_empty(): return false
+    for f in active:
+        if f.hp>0 and f.state in ["windup","strike"]: return false
+    return true
+
+func shift_at(index):
+    if index!=shrine_index() or index<0 or not shift_ready(): return
+    if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top)
+    var from=cave
+    cave=other_cave
+    other_cave=from
+    top=cave.top
+    # Transfer each actor, including its live combo, stun, cooldown and phase.
+    # Only the home coordinates belong to the projection. In overhead rooms
+    # the horizontal central lane is guaranteed to be walkable.
+    pos=cave.shrines[checkpoint][index]
+    for i in range(from.foes.size()):
+        var f=from.foes[i]
+        var dest=cave.foes[i]
+        var offset=f.pos.x-f.home.x
+        var bounds=cave.rooms[f.room]
+        var left=bounds.position.x+22
+        var right=bounds.end.x-22
+        if not top and f.room==0: right=Cavern.SPIKE_X-22
+        var x=clampf(dest.home.x+offset,left,right)
+        f.pos=Vector2(x,128 if top else Cavern.FLOOR_Y)
+        if top and cave.walkable(f.room,Vector2(x,dest.home.y)): f.pos.y=dest.home.y
+        # Avoid dropping an actor directly onto the player's arrival point.
+        if checkpoint==f.room and f.pos.distance_to(pos)<30:
+            var side=1 if dest.home.x>=pos.x else -1
+            f.pos=Vector2(clampf(pos.x+side*34,left,right),128 if top else Cavern.FLOOR_Y)
+        from.foes[i]=dest
+        cave.foes[i]=f
+        var home=f.home
+        f.home=dest.home
+        dest.home=home
+    for i in range(cave.food.size()):
+        if from.food[i]==null: cave.food[i]=null
+    safe_ground=pos
+    face=Vector2.LEFT if face.x<0 else Vector2.RIGHT
+    speed=Vector2.ZERO
+    recoil=Vector2.ZERO
+    wall=0
+    last_wall=0
+    wall_grace=0
+    kick=0
+    coyote=.095
+    shift_cd=1.1
+    door_cooldown=DOOR_COOLDOWN
+    particles.clear()
+    deaths.clear()
+    sparks.clear()
+    flashes.clear()
+    drops.clear()
+    impact_time=0
+    room_entered.emit()
+    burst(pos-Vector2(0,14),"ad94ff",22)
+    sound.emit("shift")
 
 func enter_room(room):
     var previous=checkpoint
@@ -134,6 +205,12 @@ func enter_room(room):
     if room!=0 or depth!=1: practicing=false
     active=[]
     hazard_clock=0.0
+    wall=0
+    last_wall=0
+    wall_grace=0
+    kick=0
+    poison=0
+    shift_cd=0
     for f in cave.foes:
         if f.room==room: active.append(f)
     if room not in visited: visited.append(room)
@@ -143,6 +220,7 @@ func enter_room(room):
         # the entry side, so returning along a branch is spatially consistent.
         if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
             pos=cave.doors[room][previous]
+    safe_ground=pos
     speed=Vector2.ZERO
     recoil=Vector2.ZERO
     hit_pause=0
@@ -200,6 +278,10 @@ func lesson():
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
+    var shrine=shrine_index()
+    if shrine>=0:
+        shift_at(shrine)
+        return
     var to=near_door()
     if to>=0:
         if door_cooldown<=0 and room_clear() and not blocked(to): enter_room(to)
@@ -244,9 +326,6 @@ func action(key):
         return
     if mode!="play": return
     match key:
-        KEY_F6,KEY_V:
-            top=not top
-            load_floor(true)
         KEY_SPACE:
             buffer=.14
         KEY_SHIFT:
@@ -333,6 +412,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     for spark in sparks.duplicate():
         spark.age+=dt
         if spark.age>=.18: sparks.erase(spark)
+    shift_cd=maxf(0,shift_cd-dt)
     door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
@@ -380,6 +460,16 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         if thorn.distance_to(pos-Vector2(0,9))<17 and (not top or not above_hazard()) and (top or impact_time<=0):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
+    if top: check_pools(dt)
+    elif checkpoint in cave.shafts and ground and checkpoint not in summit_loot:
+        var shaft=cave.shafts[checkpoint]
+        if pos.y==shaft.position.y and absf(pos.x-shaft.end.x)<17:
+            summit_loot[checkpoint]=true
+            bag[1]+=1
+            hp=mini(max_hp,hp+1)
+            burst(pos,"ffd286",18)
+            sound.emit("feather")
+            tell("+1 Wing")
     if mode=="lost": return
     for f in active:
         if f.hp>0: monster(f,dt)
@@ -393,6 +483,8 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     effects(dt)
 
 func move(dir,dt,jump_held=false,dash_held=false):
+    kick=maxf(0,kick-dt)
+    wall_grace=maxf(0,wall_grace-dt)
     # Give the impulse a few frames to separate bodies even with the stick held.
     if hurt>.14 and recoil.length_squared()>1: dir=Vector2.ZERO
     var drift=recoil
@@ -438,6 +530,16 @@ func move(dir,dt,jump_held=false,dash_held=false):
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
     coyote=.095 if ground else maxf(0,coyote-dt)
+    if buffer>0 and wall_grace>0 and not ground and hurt<=0 and dive<=0:
+        kick=.19
+        wall_grace=0
+        face=Vector2(-last_wall,0)
+        speed.x=-last_wall*198
+        wall=0
+        coyote=.095
+        dash=0
+        sprinting=false
+        burst(pos,"8bffc4",8)
     if buffer>0 and (coyote>0 or (form==1 and jumped<2)):
         jumped=1 if coyote>0 else 2
         jump_time=0
@@ -459,21 +561,76 @@ func move(dir,dt,jump_held=false,dash_held=false):
     if jump_time>=0:
         jump_time+=dt
         if speed.y>=0: jump_time=-1
-    speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
-    if dash>0 or sprinting: speed.x=dash_dir.x*DASH_SPEED
+    if kick>0 and dash<=0:
+        speed.x=move_toward(speed.x,dir.x*136,dt*220)
+        face=Vector2(signf(speed.x),0)
+        sprinting=false
+    elif dash>0 or sprinting: speed.x=dash_dir.x*DASH_SPEED
     elif dive>0: speed.x=dive_dir.x*405
-    elif absf(speed.x)>136: speed.x=dir.x*136
+    else:
+        speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
+        if absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos
     pos+=(speed+drift)*dt
     pos.x=clampf(pos.x,12,cave.rooms[checkpoint].end.x-12)
+    wall=0
+    if checkpoint in cave.shafts: climb_wall(prev,dir)
     var floor_y=cave.landing(checkpoint,prev,pos)
     ground=floor_y!=-INF
     if ground:
         if speed.y>205: sound.emit("land")
+        wall=0
+        wall_grace=0
+        kick=0
         pos.y=floor_y
         speed.y=0
         jumped=0
         jump_time=-1
+
+func climb_wall(prev,dir):
+    var shaft=cave.shafts[checkpoint]
+    if pos.y<=shaft.position.y or pos.y>shaft.end.y+12: return
+    for side in [-1,1]:
+        var x=shaft.get_center().x+side*(shaft.size.x*.5-7)
+        if (prev.x-x)*side>0 or (pos.x-x)*side<0: continue
+        pos.x=x
+        speed.x=0
+        if dir.x==side and hurt<=0 and dive<=0:
+            wall=side
+            last_wall=side
+            wall_grace=.1
+            speed.y=minf(speed.y,32)
+            sprinting=false
+        return
+
+func check_pools(dt):
+    var grounded=not above_hazard() and dash<=0 and dive<=0
+    var on_poison=false
+    var safe=grounded and ground
+    for pool in cave.pools[checkpoint]:
+        if pool.rect.grow(9).has_point(pos): safe=false
+        if not grounded or not pool.rect.has_point(pos): continue
+        if pool.kind==Cavern.POISON:
+            on_poison=true
+            poison+=dt
+            if poison>=.48:
+                poison=0
+                damage(1,0)
+        elif pool.kind==Cavern.PIT:
+            guard=0
+            invincible=0
+            damage(1,0)
+            pos=safe_ground
+            speed=Vector2.ZERO
+            recoil=Vector2.ZERO
+            hop=0
+            ground=true
+            burst(pos,"9781fa",14)
+        else:
+            guard=0
+            damage(2,0,pos-pool.rect.get_center())
+    if not on_poison: poison=maxf(0,poison-dt*2)
+    if safe: safe_ground=pos
 
 func above_hazard():
     return top and hop>.085 and hop<.335
@@ -640,6 +797,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
         f.feedback_time=.36
         sound.emit("block")
         return
+    # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
+    if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var dealt=Combat.damage(power,kind,f.kind)
     var before=f.hp
     # Even an optimized weakness combo must survive the second pattern.

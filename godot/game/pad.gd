@@ -4,9 +4,8 @@ extends RefCounted
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
     JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J,
-    JOY_BUTTON_Y:KEY_F6, JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
+    JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
     JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P,
-    JOY_BUTTON_BACK:KEY_F6, JOY_BUTTON_TOUCHPAD:KEY_F6,
     JOY_BUTTON_RIGHT_STICK:KEY_K
 }
 # The same physical button can mean different things in different menus.
@@ -25,7 +24,7 @@ const GLYPHS={
     "weapon":    ["Q","L1","LB"],
     "form":      ["E","circle","xbox_B"],
     "fuse":      ["X","L2","LT"],
-    "view":      ["V","triangle","xbox_Y"],
+    "view":      ["V","create","view"],
     "pause":     ["P","menu","menu"],
     "mute":      ["M","square","xbox_X"],
     "restart":   ["R","L1","LB"],
@@ -61,6 +60,7 @@ var dash_latched=false
 var choice=1
 var nav=0
 var door_latched=false
+var up_held=false
 
 func select(id):
     device=id
@@ -73,6 +73,7 @@ func select(id):
     dash_latched=false
     nav=0
     door_latched=false
+    up_held=false
 
 func movement():
     var d=Vector2(int(held.get(JOY_BUTTON_DPAD_RIGHT,false))-int(held.get(JOY_BUTTON_DPAD_LEFT,false)),
@@ -142,7 +143,7 @@ func handle(event,mode):
             JOY_BUTTON_A: return KEY_1+choice-1
             JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_RIGHT_STICK: return KEY_X
         return 0
-    if mode=="pause" and b in [JOY_BUTTON_Y,JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6
+    if mode=="pause" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6
     if mode in ["pause","won","lost"]:
         match b:
             JOY_BUTTON_LEFT_SHOULDER: return KEY_R
@@ -155,8 +156,16 @@ func handle(event,mode):
 
 func use_door(game):
     var y=minf(stick.y,-1.0 if held.get(JOY_BUTTON_DPAD_UP,false) else 0.0)
-    if y>-.3: door_latched=false
+    if y>-.3:
+        door_latched=false
+        up_held=false
+    var fresh=not up_held
+    if y<=-.7: up_held=true
     if y>-.7 or door_latched or game.mode!="play": return false
+    # Walking north past a shrine must never change views by itself.
+    if game.shrine_index()>=0:
+        door_latched=true
+        return fresh and game.shift_ready()
     var gate=game.checkpoint==game.Cavern.BOSS and game.cleared and game.pos.distance_to(game.cave.gate)<34
     if not gate and (not game.room_clear() or game.near_door()<0): return false
     # Consume an early repeat until neutral, but still pass Up through to movement.
