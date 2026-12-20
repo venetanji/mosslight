@@ -33,6 +33,14 @@ const BASE=FLOOR_Y-112
 const PIT=0
 const POISON=1
 const LAVA=2
+const SPIKES=3
+const BRIARS=4
+const SHARDS=5
+# A single extra link from a ridge into a disconnected overhead gallery.
+var passage:int
+var beyond:int
+var gallery=Rect2()
+var far_gate=Vector2.ZERO
 var layouts=[]
 var rooms=[]
 var cells=[]
@@ -86,6 +94,7 @@ func _init(world_seed,depth,overhead):
         if top: make_map(i)
         else: make_ledge(i,depth,world_seed)
         traversal(i,depth,world_seed)
+        if i==passage: link_gallery(i,depth,world_seed)
     for f in foes:
         if f.boss: continue
         var room=rooms[f.room]
@@ -113,16 +122,54 @@ func traversal(i,depth,number):
             shrines[i]=[Vector2(64,128),Vector2(351,128)]
             return
         var bounds=rooms[i]
-        shrines[i]=[Vector2(bounds.position.x+116,128),Vector2(192,bounds.position.y+72)]
-        # Both routes have clear approaches, a hop across the narrow axis and
-        # room to walk around the ends. The central combat lane stays open.
+        shrines[i]=[Vector2(bounds.position.x+116,128),Vector2(112,bounds.position.y+48)]
+        # Two banks per crossing. Fins close the bypass at the outer bank,
+        # leaving the center clear for fights and safe shrine transfers.
         for side in [-1,1]:
             var kind=posmod(number+i+depth+side,3)
-            var width=72+8*depth+8*(layouts[i]%2)
-            var y=128+side*(102+layouts[i]*6)
-            pools[i].append({kind=kind,rect=Rect2(192-width/2,y-10,width,20)})
+            var y=128+side*88
+            pools[i].append({kind=kind,rect=Rect2(112,y-10,160,20)})
+            var row=128+side*152
+            var half=64-16*(depth-1)
+            var teeth=SPIKES+posmod(number+depth+i-side,3)
+            pools[i].append({kind=teeth,rect=Rect2(192-half,row-8,half*2,16)})
+            for x in range(bounds.position.x,bounds.end.x,CELL):
+                if x<192-half or x>=192+half:
+                    cells[i].erase(Vector2i(x/CELL,(row-8)/CELL))
         return
     shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(56,BASE)]
+
+func link_gallery(i,depth,number):
+    if not top:
+        # Keep a separate landing for an ordinary north door, if present.
+        for to in doors[i]:
+            if doors[i][to]==ridges[i].perch: doors[i][to]=Vector2(175,shafts[i].position.y)
+        shrines[i].append(ridges[i].perch)
+        return
+    # Leave four intact rows of rock between the two sets of walkable cells.
+    # No dash, corner cut or other door can get into the passage.
+    var count=depth+2
+    var width=112*count+80+16*int(count%2==0)
+    var left=192-width/2
+    var y=int(rooms[i].end.y)+144
+    gallery=Rect2(left,y-80,width,160)
+    rooms[i].size.y+=224
+    for x in range(left,left+width,CELL):
+        for z in range(y-80,y+80,CELL):
+            cells[i][Vector2i(x/CELL,z/CELL)]=posmod(x/16+z/16+number,4)
+    shrines[i].append(Vector2(left+40,y))
+    far_gate=Vector2(left+width-40,y)
+    for j in range(count):
+        var x=left+96+112*j
+        var kind=[SPIKES,BRIARS,SHARDS][posmod(number+i+j,3)]
+        if j%2: kind=[PIT,LAVA][posmod(number+j/2+depth,2)]
+        pools[i].append({kind=kind,rect=Rect2(x-8,y-80,16,160)})
+        if j==count-1: break
+        # Alternate stone buttresses force a change of line between jumps.
+        var high=posmod(j+number+i,2)==0
+        for z in range(6):
+            var row=y/16+(-5 if high else -1)+z
+            for col in range(2): cells[i].erase(Vector2i((x+40)/CELL+col,row))
 
 func plan_progression(world_seed,depth):
     # Separate streams keep the order independent of room geometry and view.
@@ -133,6 +180,9 @@ func plan_progression(world_seed,depth):
         order.append(bag.pop_at(plan.randi_range(0,bag.size()-1)))
     boss_kind=order[depth-1]
     plan.seed=world_seed+depth*529
+    var index=1+posmod(world_seed+depth*7,path.size()-3)
+    passage=path[index]
+    beyond=path[index+1]
     var leaves=[]
     for i in range(1,BOSS):
         if i not in path and links[i].size()==1: leaves.append(i)
@@ -373,7 +423,7 @@ func make_map(i):
             cells[i].erase(Vector2i(x,y))
     for side in [-1,1]:
         var x=192+side*(80 if i==BOSS else 61)
-        props[i].append([2,Vector2(x,70)])
+        if i in [0,BOSS]: props[i].append([2,Vector2(x,70)])
         if i==BOSS: props[i].append([1,Vector2(x+side*23,201)])
     if i==BOSS:
         food.append(null)

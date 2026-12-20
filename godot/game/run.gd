@@ -29,6 +29,10 @@ var last_wall=0
 var wall_grace=0.0
 var kick=0.0
 var safe_ground=Vector2.ZERO
+const RECOVERY=.32
+var recovery_time=0.0
+var release_dash=false
+var held_direction=Vector2.ZERO
 var poison=0.0
 var summit_loot={}
 var wing_loot={}
@@ -141,7 +145,8 @@ func shrine_index():
         if pos.distance_to(sites[i])<19: return i
     return -1
 
-func shift_ready():
+func shift_ready(index=-1):
+    if recovery_time>0 or (index==2 and not room_clear()): return false
     if shift_cd>0 or hit_pause>0 or hurt>0 or strike>=0 or dive>0 or guard>0 or dash>0: return false
     if not bolts.is_empty(): return false
     for f in active:
@@ -149,7 +154,7 @@ func shift_ready():
     return true
 
 func shift_at(index):
-    if index!=shrine_index() or index<0 or not shift_ready(): return
+    if index!=shrine_index() or index<0 or not shift_ready(index): return
     if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top)
     var from=cave
     cave=other_cave
@@ -226,6 +231,9 @@ func enter_room(room):
             pos=cave.doors[room][previous]
     safe_ground=pos
     bank=pos
+    recovery_time=0
+    release_dash=false
+    held_direction=Vector2.ZERO
     speed=Vector2.ZERO
     recoil=Vector2.ZERO
     hit_pause=0
@@ -266,7 +274,18 @@ func room_clear():
         if f.hp>0: return false
     return true
 
+func in_gallery():
+    return top and checkpoint==cave.passage and cave.gallery.has_point(pos)
+
+func sealed(to):
+    return checkpoint==cave.passage and to==cave.beyond and to not in visited and not in_gallery()
+
+func door_position(to):
+    if in_gallery() and to==cave.beyond: return cave.far_gate
+    return cave.doors[checkpoint][to]
+
 func near_door():
+    if in_gallery(): return cave.beyond if pos.distance_to(cave.far_gate)<27 else -1
     for to in cave.doors[checkpoint]:
         if pos.distance_to(cave.doors[checkpoint][to])<27: return to
     return -1
@@ -275,7 +294,7 @@ func required_form(to):
     return -1 if to in visited else cave.locks.get(to,-1)
 
 func blocked(to):
-    return (checkpoint==Cavern.BOSS and not cleared) or (required_form(to)>=0 and form!=required_form(to))
+    return sealed(to) or (checkpoint==Cavern.BOSS and not cleared) or (required_form(to)>=0 and form!=required_form(to))
 
 func lesson():
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
@@ -289,6 +308,9 @@ func use_door():
         return
     var to=near_door()
     if to>=0:
+        if sealed(to) and room_clear():
+            tell("Climb to the amber shrine" if not top else "Find the amber shrine above the climb")
+            return
         if door_cooldown<=0 and room_clear() and not blocked(to): enter_room(to)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
         if not cleared: return
@@ -329,7 +351,7 @@ func action(key):
         load_floor()
         tell("New cave")
         return
-    if mode!="play": return
+    if mode!="play" or recovery_time>0: return
     match key:
         KEY_SPACE:
             buffer=.14
@@ -404,6 +426,10 @@ func fuse(index):
 
 func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if mode!="play": return
+    if recovery_time>0: release_dash=dash_held
+    elif not dash_held: release_dash=false
+    if held_direction!=Vector2.ZERO and dir.normalized().dot(held_direction)<.9:
+        held_direction=Vector2.ZERO
     # Keep button buffers intact while the contact frame is held.
     if hit_pause>0:
         hit_pause=maxf(0,hit_pause-dt)
@@ -431,6 +457,12 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
     hop=maxf(0,hop-dt)
+    if recovery_time>0:
+        recovery_time=maxf(0,recovery_time-dt)
+        effects(dt)
+        return
+    if held_direction!=Vector2.ZERO: dir=Vector2.ZERO
+    if release_dash: dash_held=false
     if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
@@ -467,6 +499,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if has_spikes(): check_spikes()
     if top: check_pools(dt)
     elif checkpoint in cave.ridges: check_ridge()
+    if recovery_time>0:
+        held_direction=dir.normalized()
+        release_dash=dash_held
+        return
     if mode=="lost": return
     for f in active:
         if f.hp>0: monster(f,dt)
@@ -611,21 +647,7 @@ func check_ridge():
     var bed=route.teeth
     var body=Rect2(pos-Cavern.BODY,Cavern.BODY+Vector2(Cavern.BODY.x,0))
     if body.intersects(bed) or (pos.y==bed.end.y and bed.has_point(pos-Vector2.DOWN)):
-        guard=0
-        invincible=0
-        damage(1,0)
-        if mode=="lost": return
-        pos=bank
-        recoil=Vector2.ZERO
-        speed=Vector2.ZERO
-        ground=true
-        jump_time=-1
-        jumped=0
-        dash=0
-        dive=0
-        strike=-1
-        buffer=0
-        burst(pos,"ff8363",14)
+        recover_at(bank)
         return
     for hazard in route.hazards:
         if not body.intersects(hazard.rect): continue
@@ -660,13 +682,50 @@ func check_ridge():
         sound.emit("bell")
         tell("Full heal / +1 each part")
 
+# A failed crossing cancels the old movement, including held sprint and
+# buffered actions. Releasing or steering away re-arms the original input.
+func recover_at(footing):
+    guard=0
+    invincible=0
+    damage(1,0)
+    if mode=="lost": return
+    pos=footing
+    speed=Vector2.ZERO
+    recoil=Vector2.ZERO
+    moving=false
+    ground=true
+    sprinting=false
+    jump_time=-1
+    jumped=0
+    wall=0
+    wall_grace=0
+    kick=0
+    hop=0
+    dash=0
+    dash_window=0
+    dive=0
+    strike=-1
+    buffer=0
+    dash_buffer=0
+    attack_buffer=0
+    impact_time=0
+    poison=0
+    recovery_time=RECOVERY
+    burst(pos,"95f6df",16)
+
 func check_pools(dt):
     var grounded=not above_hazard() and dash<=0 and dive<=0
     var on_poison=false
     var safe=grounded and ground
     for pool in cave.pools[checkpoint]:
-        if pool.rect.grow(9).has_point(pos): safe=false
-        if not grounded or not pool.rect.has_point(pos): continue
+        # Leave enough dry ground to begin a fresh hop after recovery.
+        if pool.rect.grow(14).has_point(pos): safe=false
+        if not pool.rect.has_point(pos) or above_hazard(): continue
+        # The raised beds require height. A dash can still clear liquid or pits.
+        if pool.kind>=Cavern.SPIKES:
+            recover_at(safe_ground)
+            return
+        if not grounded: continue
         if pool.kind==Cavern.POISON:
             on_poison=true
             poison+=dt
@@ -674,15 +733,8 @@ func check_pools(dt):
                 poison=0
                 damage(1,0)
         elif pool.kind==Cavern.PIT:
-            guard=0
-            invincible=0
-            damage(1,0)
-            pos=safe_ground
-            speed=Vector2.ZERO
-            recoil=Vector2.ZERO
-            hop=0
-            ground=true
-            burst(pos,"9781fa",14)
+            recover_at(safe_ground)
+            return
         else:
             guard=0
             damage(2,0,pos-pool.rect.get_center())
@@ -708,20 +760,7 @@ func check_spikes():
         tell("+1 each part")
     elif pos.x>=Cavern.SPIKE_X-5 and pos.x<=cave.spike_end+5 and pos.y>=Cavern.SPIKE_TIP:
         burst(pos,"ff645b",14)
-        invincible=0
-        guard=0
-        damage(1,0)
-        recoil=Vector2.ZERO
-        if mode=="lost": return
-        pos=Vector2(Cavern.SPIKE_X-48,Cavern.FLOOR_Y)
-        speed=Vector2.ZERO
-        ground=true
-        jumped=0
-        jump_time=-1
-        buffer=0
-        attack_buffer=0
-        strike=-1
-        dive=0
+        recover_at(Vector2(Cavern.SPIKE_X-48,Cavern.FLOOR_Y))
 
 func pogoing():
     return not top and strike>=0 and aim==Vector2.DOWN

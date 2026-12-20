@@ -273,9 +273,31 @@ func controller(h):
     await tap(h,JOY_BUTTON_Y)
     assert(g.checkpoint==0 and g.door_cooldown>0)
     await bottom_door(h)
+    await held_recovery(h)
+    g=h.game
     h.controller_changed(7,false)
     assert(g.mode=="pause" and not h.pad.attacking())
     print("PASS controller events, dead zone, forge, combat, form, view, Y interaction, movement-only Up and disconnect")
+
+func held_recovery(h):
+    h.start(4826,false)
+    var g=h.game
+    for f in g.active: f.hp=0
+    g.pos.x=g.cave.SPIKE_X-16
+    await motion(h,JOY_AXIS_LEFT_X,1)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.92)
+    for i in range(36): await physics_frame
+    assert(g.hp==g.max_hp-1 and g.recovery_time==0)
+    assert(g.pos==Vector2(g.cave.SPIKE_X-48,g.cave.FLOOR_Y) and not g.sprinting)
+    await motion(h,JOY_AXIS_LEFT_X,-1)
+    assert(g.speed.x<0 and not g.sprinting)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,.92)
+    for tick in range(11): await physics_frame
+    assert(g.sprinting)
+    await motion(h,JOY_AXIS_TRIGGER_RIGHT,0)
+    await motion(h,JOY_AXIS_LEFT_X,0)
+    print("PASS held stick and trigger after a spike reset, steering away and resuming sprint")
 
 func bottom_door(h):
     var g=h.game

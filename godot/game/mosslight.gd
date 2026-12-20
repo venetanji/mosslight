@@ -240,7 +240,12 @@ func camera_axis(focus,lo,hi,span):
 
 func target_camera():
     var room=game.cave.rooms[game.checkpoint]
+    if game.in_gallery():
+        var hall=game.cave.gallery
+        return Vector2(camera_axis(game.pos.x,hall.position.x-8,hall.end.x+8,VIEW.x),
+            hall.get_center().y-VIEW.y*.5)
     if game.top:
+        if game.checkpoint==game.cave.passage: room.end.y=game.cave.gallery.position.y-64
         return Vector2(camera_axis(game.pos.x,room.position.x-10,room.end.x+10,VIEW.x),
             camera_axis(game.pos.y-14,room.position.y-48,room.end.y+20,VIEW.y))
     var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
@@ -410,6 +415,7 @@ func thorn_patch(hazard):
     var dy=1 if hazard.down else -1
     draw_set_transform(root,0,Vector2(1,dy))
     var w=int(rect.size.x)
+    var variation=posmod(int(rect.position.x/16)+int(rect.position.y/16)*5,6) if game.top else 0
     if hazard.vine:
         # Broken leaf clusters and hooked thorns distinguish briars from facets.
         for x in range(w):
@@ -418,8 +424,8 @@ func thorn_patch(hazard):
             box(x,y-3,1,5,"7b2a49")
             box(x,y,1,2,"db4764")
         for x in range(4,w,8):
-            var bend=1 if x/8%2==0 else -1
-            var h=int(rect.size.y)-[1,5,0,3,6,2][x/8]
+            var bend=1 if (x/8+variation)%2==0 else -1
+            var h=int(rect.size.y)-[1,5,0,3,6,2][(x/8+variation)%6]
             for y in range(h):
                 var t=float(y)/h
                 var u=x+roundi(bend*(sin(t*PI)*3-t*2))
@@ -436,7 +442,7 @@ func thorn_patch(hazard):
             box(x-2,1,4,2,"bfd15c")
     else:
         for x in range(4,w,8):
-            var h=int(rect.size.y)-(x/8%3)*3
+            var h=int(rect.size.y)-((x/8+variation)%3)*3
             for y in range(h):
                 var radius=ceili((h-y)*4.0/h)
                 var u=x+roundf(sin(x)*y*.09)
@@ -531,6 +537,37 @@ func draw_floor():
 
 func overhead():
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
+    if game.in_gallery():
+        var r=game.cave.gallery
+        var edge=r.position-origin
+        for i in range(0,int(r.size.x),8):
+            var h=posmod(i*5+i/8*7+game.world_seed,13)+3
+            box(edge.x+i,edge.y-5,8,4,"24445b")
+            box(edge.x+i,edge.y-5,6,1,"5ba499")
+            box(edge.x+i,edge.y-3,2,h,"226365")
+            box(edge.x+i,edge.y-4+h,2,2,"7cddb1")
+            box(edge.x+i,edge.y+r.size.y,8,2,"305261")
+        # Plant the quiet corners without obscuring a takeoff or a landing.
+        for corner in [edge,edge+Vector2(r.size.x-32,0)]:
+            for low in [false,true]:
+                var at=corner+Vector2(0,125 if low else -8)
+                var id=posmod(game.world_seed+game.depth+int(low)+int(corner.x),4)
+                var src=Rect2(id*64,0,64,64)
+                draw_texture_rect_region(art.fragments,Rect2(at,Vector2(32,32)),src,Color("aacbd4"))
+        for i in range(0,int(r.size.x),112):
+            var point=edge+Vector2(i+38,4)
+            if i+38>r.size.x-12: break
+            box(point.x-3,point.y-22,7,16,"261933")
+            box(point.x-2,point.y-22,5,12,"ae6a46")
+            box(point.x-1,point.y-19,3,6,"ffdf81")
+            box(point.x-5,point.y-21,11,2,"df9555")
+            box(point.x-4,point.y-12,9,2,"f99b52")
+            box(point.x-1,point.y-8,3,3,GOLD)
+            glow(point,64,"ffaf564a")
+            for j in range(7):
+                var age=fposmod(visual_time*.37+j*.16,1)
+                box(point.x+sin(i+j*6+age)*14,point.y-age*30,2,2,Color(1,.75,.4,1-age))
+        return
     var pond=game.cave.pond(game.checkpoint)
     fx.spring(self,pond-origin,game.elapsed)
     var tint=["1cc5cb2e","696efa52","b944c649"][game.depth-1]
@@ -545,13 +582,14 @@ func overhead():
             box(slab.x-9,slab.y+4,9,1,"10193674")
             box(slab.x+7,slab.y-2,4,2,"17224258")
 
-func shrine_art(p,ready):
+func shrine_art(p,ready,amber=false):
     if p.x< -32 or p.x>672 or p.y<0 or p.y>425: return
     var pulse=sin(visual_time*3)
     var hue="d99bff" if ready else "877caa"
+    if amber and ready: hue=GOLD
     var ink="201937"
     var q=p-Vector2(0,32+roundf(pulse*3))
-    glow(q,40+pulse*4,"b657ff87" if ready else "603fa540")
+    glow(q,40+pulse*4,("ffaf3987" if amber else "b657ff87") if ready else "603fa540")
     for side in [-1,1]:
         var x=p.x+side*14
         box(x-5,p.y-5,11,6,ink)
@@ -568,7 +606,7 @@ func shrine_art(p,ready):
         var w=floori((10-abs(y))*.64)
         box(q.x-w-1,q.y+y,2*w+3,1,ink)
         box(q.x-w,q.y+y,w+1,1,hue)
-        box(q.x+1,q.y+y,w,1,"8747dc" if ready else "47385e")
+        box(q.x+1,q.y+y,w,1,("b85b36" if amber else "8747dc") if ready else "47385e")
     box(q.x,q.y-7,1,13,IVORY if ready else "746980")
     if ready:
         for j in range(7):
@@ -596,10 +634,23 @@ func shaft_art():
         glow(Vector2(x,r.end.y-origin.y),22,"64f6a452")
 
 func pool_art(pool):
-    var p=pool.rect.position-origin
-    var w=int(pool.rect.size.x)
-    if p.x< -w or p.x>VIEW.x or p.y< -26 or p.y>VIEW.y+28: return
-    var kind=pool.kind
+    var r=pool.rect
+    if not Rect2(origin,VIEW).grow(32).intersects(r): return
+    if pool.kind>=Cavern.SPIKES:
+        # Build a bed from small tufts so thorns still point up in a vertical row.
+        for y in range(r.position.y,r.end.y,16):
+            for x in range(r.position.x,r.end.x,16):
+                var cell=Rect2(x,y,16,16)
+                if pool.kind==Cavern.SPIKES: metal_teeth(cell,false)
+                else: thorn_patch({rect=cell,down=false,vine=pool.kind==Cavern.BRIARS})
+        return
+    if r.size.y>r.size.x:
+        draw_set_transform(r.position-origin+Vector2(r.size.x,0),PI/2,Vector2(1,.8))
+        liquid(Vector2.ZERO,int(r.size.y),pool.kind)
+        draw_set_transform(Vector2.ZERO)
+    else: liquid(r.position-origin,int(r.size.x),pool.kind)
+
+func liquid(p,w,kind):
     var edge=["9087d8","cbec65","ffcf65"][kind]
     var core=["090d20","497126","bd322e"][kind]
     var lit=["302950","88be32","ff6c24"][kind]
@@ -652,8 +703,9 @@ func doors():
     var g=game
     var c=g.cave
     for to in c.doors[g.checkpoint]:
+        if g.in_gallery() and to!=c.beyond: continue
         var d=Vector2(c.grid[to]-c.grid[g.checkpoint])
-        var p=c.doors[g.checkpoint][to]-origin
+        var p=g.door_position(to)-origin
         if g.checkpoint==Cavern.BOSS and not g.cleared: continue
         if p.y<0: continue
         var tint=GOLD if to==Cavern.BOSS else DIM if to in g.visited else AQUA
@@ -666,6 +718,21 @@ func doors():
         var n=Vector2(-d.y,d.x)
         draw_line(q-d*5,q+d*5,Color(tint),2)
         draw_polyline(PackedVector2Array([q+n*5,q+d*5,q-n*5]),Color(tint),2)
+        if g.sealed(to):
+            # The amber crystal matches the one on the high landing.
+            for x in range(-9,10,6):
+                box(q.x+x-1,q.y-10,4,23,"131427")
+                box(q.x+x,q.y-10,1,23,"676078")
+            for y in [-8,5]:
+                box(q.x-12,q.y+y,25,3,"34263e")
+                box(q.x-12,q.y+y,25,1,"ae765b")
+            glow(q,27,"ffa8428f")
+            for y in range(-8,9):
+                var w=roundi((8-abs(y))*.65)
+                box(q.x-w,q.y+y,w+1,1,GOLD)
+                box(q.x+1,q.y+y,w,1,"c2643d")
+            box(q.x,q.y-5,1,9,IVORY)
+            continue
         if to==Cavern.BOSS: icon(5,q-Vector2(4,19))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
         elif g.required_form(to)>0:
@@ -867,6 +934,11 @@ func hero():
     var g=game
     var p=(visual_pos-origin).round()
     if g.ground or g.hop>0: shadow(p,14)
+    if g.recovery_time>0:
+        var lift=g.recovery_time/Run.RECOVERY
+        for i in range(-2,3):
+            box(p.x+i*6,p.y-5-(1-lift)*22+i*i*2,1,5,Color(.6,1,.87,lift))
+        glow(p,26,Color(.29,1,.76,lift*.6))
     if g.hop>0: p.y-=roundf(23*sin(PI*g.hop/.42))
     if g.sprinting:
         for i in range(5):
@@ -972,8 +1044,9 @@ func world():
     if g.top:
         landscape()
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
-    for site in g.cave.shrines[g.checkpoint]:
-        shrine_art(site-origin,g.shift_ready())
+    var sites=g.cave.shrines[g.checkpoint]
+    for i in range(sites.size()):
+        shrine_art(sites[i]-origin,g.shift_ready(i),i==2)
     doors()
     fx.release(self,g,origin)
     for death in g.deaths: fx.absorb(self,death)
@@ -1035,7 +1108,7 @@ func interaction():
     if g.wall!=0 and g.wall_lessons<2:
         return ["jump",g.pos-Vector2(g.wall*19,32)]
     var index=g.shrine_index()
-    if index>=0 and not intro and g.shift_ready():
+    if index>=0 and not intro and g.shift_ready(index):
         return ["door",g.cave.shrines[g.checkpoint][index]-Vector2(0,63)]
     if g.checkpoint==Cavern.BOSS:
         if not g.cleared:
@@ -1050,8 +1123,8 @@ func interaction():
     if g.door_cooldown>0 or not g.room_clear(): return []
     var to=g.near_door()
     if to<0: return []
-    var point=g.cave.doors[g.checkpoint][to]-Vector2(0,55)
-    if not g.blocked(to): return ["door",point]
+    var point=g.door_position(to)-Vector2(0,55)
+    if g.sealed(to) or not g.blocked(to): return ["door",point]
     if g.required_form(to) in g.forms: return ["form",point]
     return []
 

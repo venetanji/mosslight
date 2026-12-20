@@ -213,10 +213,12 @@ func traversal():
                 if pool.kind==Cavern.POISON:
                     assert(g.hp==g.max_hp)
                     g.check_pools(.4)
-                if pool.kind==Cavern.PIT: assert(g.pos==safe)
+                if pool.kind==Cavern.PIT or pool.kind>=Cavern.SPIKES: assert(g.pos==safe)
                 assert(g.hp==g.max_hp-(2 if pool.kind==Cavern.LAVA else 1))
                 for direction in [-1,1]:
-                    g.pos=pool.rect.get_center()-Vector2(0,direction*23)
+                    var axis=Vector2.RIGHT if pool.rect.size.y>pool.rect.size.x else Vector2.DOWN
+                    g.pos=pool.rect.get_center()-axis*direction*23
+                    g.recovery_time=0
                     g.invincible=0
                     g.hp=g.max_hp
                     g.hurt=0
@@ -224,12 +226,12 @@ func traversal():
                     g.recoil=Vector2.ZERO
                     g.action(KEY_SPACE)
                     for tick in range(27):
-                        g.move(Vector2(0,direction),DT)
+                        g.move(axis*direction,DT)
                         g.check_pools(DT)
                         g.hop=maxf(0,g.hop-DT)
                     assert(g.hp==g.max_hp and g.poison==0)
-    assert(kinds.size()==3)
-    print("PASS 24 shaft climbs, pit recovery, poison exposure, lava and two-way pool jumps")
+    assert(kinds.size()==6)
+    print("PASS 24 shaft climbs and two-way jumps across all six overhead hazards")
 
 func ridge_contacts():
     # Both kinds of hanging patch clear a tap but interrupt a full jump.
@@ -291,6 +293,45 @@ func ridge_contacts():
     assert(vines.size()==2)
     print("PASS solid roofs, variable clearance, crystal and briar damage, metal rebounds and Duskwing rewards")
 
+func recovery():
+    for kind in ["spur","trench","pit","spikes"]:
+        fresh()
+        var dir=Vector2.RIGHT
+        if kind=="spur":
+            g.pos.x=Cavern.SPIKE_X
+        elif kind=="trench":
+            var route=g.cave.ridges[0]
+            g.pos=route.teeth.get_center()
+            g.bank=route.perch
+            g.ground=false
+        else:
+            g.action(KEY_ENTER)
+            var found=false
+            for room in range(1,8):
+                g.enter_room(room)
+                for f in g.active: f.hp=0
+                for pool in g.cave.pools[room]:
+                    if pool.kind!=(Cavern.PIT if kind=="pit" else Cavern.SPIKES): continue
+                    g.pos=pool.rect.get_center()
+                    found=true
+                    break
+                if found: break
+            assert(found)
+        if kind!="pit": g.action(KEY_SHIFT)
+        g.step(dir,false,DT,false,true)
+        assert(g.recovery_time>0 and g.hp==g.max_hp-1,kind)
+        var at=g.pos
+        for tick in range(35):
+            if tick==12:
+                g.action(KEY_SPACE)
+                g.action(KEY_SHIFT)
+            g.step(dir,false,DT,true,true)
+            assert(g.pos==at and g.speed==Vector2.ZERO and not g.sprinting,kind)
+        assert(g.recovery_time==0)
+        g.step(Vector2.LEFT,false,DT)
+        assert(g.pos.x<at.x and g.dash==0 and g.ground)
+    print("PASS recovery delay, held direction, held sprint and buffered actions after four types of fall")
+
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
     scene.intro_file=""
@@ -306,6 +347,7 @@ func run():
     held_dash()
     traversal()
     ridge_contacts()
+    recovery()
     contacts()
     for depth in range(1,4):
         for weapon in range(4): await crossing(depth,weapon)

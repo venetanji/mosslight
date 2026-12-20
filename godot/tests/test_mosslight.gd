@@ -80,6 +80,7 @@ func climb(room,count=99):
                 dir=Vector2.RIGHT
             else: break
     if not g.ground or g.pos.y!=shaft.position.y: return await fail("shaft")
+    if count==3: return
     var ridge=g.cave.ridges[room]
     for span in ridge.spans:
         var launched=false
@@ -104,6 +105,8 @@ func climb(room,count=99):
     await snap("climb")
 
 func descend():
+    if g.pos.y<0 and g.pos.x<230:
+        await walk(Vector2(87,g.pos.y))
     if g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
         # A low jump clears the thorn hedge beneath the stone overhang.
         var perch=g.cave.ridges[g.checkpoint].perch
@@ -125,14 +128,52 @@ func shift_to(kind):
         if g.form==kind: return
         press(KEY_E)
 
-func travel_to(room):
-    var door=g.cave.doors[g.checkpoint][room]
+func cross_gallery():
+    var room=g.checkpoint
+    var before=g.hp
+    var c=g.cave
+    for pool in c.pools[room]:
+        if not c.gallery.encloses(pool.rect): continue
+        var x=pool.rect.get_center().x
+        var y=c.gallery.get_center().y
+        if x<c.far_gate.x-112:
+            var high=c.walkable(room,Vector2(x+56,y-40))
+            y+=-40 if high else 40
+        # Choose the next gap before leaving the bank. The end pillars
+        # alternate, so a straight line through the room hits stone.
+        await walk(Vector2(x-28,g.pos.y))
+        await walk(Vector2(x-28,y))
+        await walk(Vector2(x+28,y))
+        if g.hp<before: return await fail("gallery hit")
+    await walk(c.far_gate)
+    assert(g.near_door()==c.beyond and g.hp==before)
+
+func use_passage():
+    var room=g.checkpoint
     if g.top:
         await walk(Cavern.CENTER)
+        await walk(g.cave.shrines[room][0])
+        for tick in range(70): await step()
+        press(KEY_ENTER)
+        assert(not g.top)
+    await descend()
+    await climb(room)
+    await walk(g.cave.shrines[room][2])
+    for tick in range(12): await step()
+    press(KEY_ENTER)
+    assert(g.in_gallery() and g.shrine_index()==2)
+    await snap("gallery")
+    await cross_gallery()
+
+func travel_to(room):
+    if g.sealed(room): await use_passage()
+    var door=g.door_position(room)
+    if g.top:
+        if not g.in_gallery(): await walk(Cavern.CENTER)
     elif door.y<Cavern.FLOOR_Y:
         if g.pos.distance_to(door)>26:
             await descend()
-            await climb(g.checkpoint)
+            await climb(g.checkpoint,3 if door.y==g.cave.shafts[g.checkpoint].position.y else 99)
     else: await descend()
     await walk(door)
     for i in range(14): await step()
@@ -282,6 +323,12 @@ func full_run(top):
                 press(KEY_1+recipe-1)
                 assert(g.weapon==recipe)
             filming=movie and depth==1 and i==1
+            if not top and g.top:
+                await walk(Cavern.CENTER)
+                await walk(g.cave.shrines[g.checkpoint][0])
+                for tick in range(70): await step()
+                press(KEY_ENTER)
+                assert(not g.top)
             await travel_to(path[i+1])
         filming=movie and (top==(depth==2))
         if filming: print("LESSON ",depth," ",frames)
@@ -362,6 +409,44 @@ func placement_checks(c,number,depth,room):
         for door in c.doors[room].values():
             assert(not foot.intersects(Rect2(door-Vector2(24,51),Vector2(48,54))))
 
+func passage_checks():
+    for depth in range(1,4):
+        scene.start(4826,false)
+        g=scene.game
+        g.depth=depth
+        g.load_floor()
+        var room=g.cave.passage
+        var exit=g.cave.beyond
+        g.enter_room(room)
+        g.pos=g.cave.shrines[room][2]
+        press(KEY_ENTER)
+        assert(not g.top,"Wait for the fight to finish before leaving the combat area")
+        for f in g.cave.foes: f.hp=0
+        g.forms=[0,1,2,3]
+        if g.required_form(exit)>0: shift_to(g.required_form(exit))
+        for overhead in [false,true]:
+            assert(g.top==overhead)
+            g.pos=g.cave.doors[room][exit]
+            g.door_cooldown=0
+            press(KEY_ENTER)
+            assert(g.checkpoint==room and g.sealed(exit))
+            g.pos=g.cave.shrines[room][0]
+            g.shift_cd=0
+            press(KEY_ENTER)
+        g.pos=g.cave.shrines[room][2]
+        g.shift_cd=0
+        press(KEY_ENTER)
+        assert(g.in_gallery() and not g.sealed(exit))
+        await cross_gallery()
+        press(KEY_ENTER)
+        assert(g.checkpoint==exit)
+        g.enter_room(room)
+        assert(not g.sealed(exit) and g.pos==g.cave.doors[room][exit])
+        for tick in range(36): await step()
+        press(KEY_ENTER)
+        assert(g.checkpoint==exit)
+    print("PASS amber seals in both views, shrine entry, hazard crossings and two-way shortcuts")
+
 func shrine_checks():
     scene.start(4826,false)
     g=scene.game
@@ -413,6 +498,11 @@ func geometry():
             var side=Cavern.new(number,depth,false)
             var top=Cavern.new(number,depth,true)
             assert(side.grid==top.grid and side.links==top.links)
+            assert(side.passage==top.passage and side.beyond==top.beyond)
+            assert(top.path[top.path.find(top.passage)+1]==top.beyond and top.beyond!=Cavern.BOSS)
+            assert(top.walkable(top.passage,top.far_gate))
+            for x in range(top.gallery.position.x,top.gallery.end.x,16):
+                assert(not top.walkable(top.passage,Vector2(x,top.gallery.position.y-16)))
             orders[str(side.order)]=true
             assert(side.order==top.order and side.locks==top.locks)
             assert(side.vault not in side.path and side.locks[side.vault]==side.boss_kind)
@@ -745,6 +835,7 @@ func run():
     scenery_checks()
     geometry()
     shrine_checks()
+    await passage_checks()
     await tutorial_checks()
     await checks()
     await combat_rules()

@@ -38,6 +38,7 @@ func claim(area):
 func reserve(c,room):
     for p in c.shrines[room]:
         occupied.append(Rect2(p-Vector2(20,48),Vector2(40,50)))
+    if c.top and room==c.passage: occupied.append(Rect2(c.far_gate-Vector2(24,51),Vector2(48,54)))
     for pool in c.pools[room]: occupied.append(pool.rect.grow(5))
     if room in c.shafts:
         occupied.append(c.shafts[room].grow(10))
@@ -122,6 +123,7 @@ func compose(g):
     var room=g.checkpoint
     reserve(c,room)
     var bounds=c.rooms[room]
+    if c.top and room==c.passage: bounds.end.y=c.gallery.position.y-64
     var boss=room==c.BOSS
     # Keep generation entirely independent of encounters and attack sequences.
     rng.seed=g.world_seed*1543+g.depth*79+room*31+int(g.top)

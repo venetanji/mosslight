@@ -18,7 +18,9 @@ Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samp
 
 Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
 
-Wall-jump up the green shaft, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison and lava.
+Wall-jump up the green shaft, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
+
+An amber seal marks one exit on each floor. Climb to the matching shrine in platform view, shift into the overhead passage and weave through the hazards. Reaching the next room opens a shortcut for the return trip.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 

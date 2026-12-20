@@ -51,9 +51,15 @@ In overhead view, doors take 0.55 seconds to reopen after you arrive. You can mo
 
 ## Shift shrines
 
-Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of shrines.
+Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of violet shrines.
 
 A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
+
+## Amber passages
+
+One room on the route to each guardian has an arch sealed with an amber crystal. Clear the room and climb the platform route to the matching shrine on the far bank. Press △, Y or Enter there to enter a separate overhead passage. Its entrance has no connection to the ordinary overhead floor. Use the same shrine to return if you need to.
+
+Cross three hazard beds on the first floor, four on the second and five on the third. Steer around the alternating walls between jumps. A form seal on the far door still requires the matching shape. Passing through opens the original arch in both views for the rest of that floor.
 
 ## Wall climbs and crossings
 
@@ -63,7 +69,9 @@ Silver teeth sit on a riveted metal strip. A downward strike rebounds off the ti
 
 The far bank gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the exit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
-In overhead rooms, jump across the narrow edge of a pool or walk around its banks. A fresh dash can also cross a gap. A pit costs one heart and returns you to your last safe footing. Lava hits for two before armor. Poison builds over 0.48 seconds and drains away on dry ground. Holding the trigger after a dash gives speed alone.
+In overhead rooms, the north and south approaches have a pool and a narrow gap in the rock lined with metal spikes, briars or crystals. Jump across raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
+
+A pit or raised hazard costs one heart and puts you back on dry ground. After a fall or a failed spike crossing, movement pauses for 0.32 seconds after the hit. Steer away or release and move again. Release and squeeze the trigger again to resume sprinting.
 
 Bats and moths take an extra point of base damage overhead. A downward rebound strike gets the same advantage against beetles and crabs in platform view. Guardian shields still require the correct counter.
 
