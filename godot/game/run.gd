@@ -31,6 +31,9 @@ var kick=0.0
 var safe_ground=Vector2.ZERO
 var poison=0.0
 var summit_loot={}
+var wing_loot={}
+var bank=Vector2.ZERO
+var wall_lessons=0
 var mode="play"
 var hp=6
 var max_hp=6
@@ -120,6 +123,7 @@ func load_floor():
     cave=Cavern.new(world_seed,depth,top)
     other_cave=null
     summit_loot.clear()
+    wing_loot.clear()
     rng.seed=world_seed+depth*677
     checkpoint=0
     spike_reward=false
@@ -221,6 +225,7 @@ func enter_room(room):
         if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
             pos=cave.doors[room][previous]
     safe_ground=pos
+    bank=pos
     speed=Vector2.ZERO
     recoil=Vector2.ZERO
     hit_pause=0
@@ -461,15 +466,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
     if top: check_pools(dt)
-    elif checkpoint in cave.shafts and ground and checkpoint not in summit_loot:
-        var shaft=cave.shafts[checkpoint]
-        if pos.y==shaft.position.y and absf(pos.x-shaft.end.x)<17:
-            summit_loot[checkpoint]=true
-            bag[1]+=1
-            hp=mini(max_hp,hp+1)
-            burst(pos,"ffd286",18)
-            sound.emit("feather")
-            tell("+1 Wing")
+    elif checkpoint in cave.ridges: check_ridge()
     if mode=="lost": return
     for f in active:
         if f.hp>0: monster(f,dt)
@@ -490,7 +487,7 @@ func move(dir,dt,jump_held=false,dash_held=false):
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
-        if dir.y>0 and buffer>0 and ground and pos.y<Cavern.FLOOR_Y:
+        if dir.y>0 and buffer>0 and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
             pos.y+=3
             speed.y=50
             coyote=0
@@ -532,6 +529,7 @@ func move(dir,dt,jump_held=false,dash_held=false):
     coyote=.095 if ground else maxf(0,coyote-dt)
     if buffer>0 and wall_grace>0 and not ground and hurt<=0 and dive<=0:
         kick=.19
+        wall_lessons+=1
         wall_grace=0
         face=Vector2(-last_wall,0)
         speed.x=-last_wall*198
@@ -571,10 +569,22 @@ func move(dir,dt,jump_held=false,dash_held=false):
         speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
         if absf(speed.x)>136: speed.x=dir.x*136
     var prev=pos
-    pos+=(speed+drift)*dt
-    pos.x=clampf(pos.x,12,cave.rooms[checkpoint].end.x-12)
+    # Resolve the sides before the head and feet. Even a dive moves less
+    # than one 16 px cell per tick, so an entire tile cannot be skipped.
+    pos.x=clampf(pos.x+(speed.x+drift.x)*dt,12,cave.rooms[checkpoint].end.x-12)
     wall=0
-    if checkpoint in cave.shafts: climb_wall(prev,dir)
+    if not cave.clear_body(checkpoint,pos):
+        var side=signf(pos.x-prev.x)
+        var col=floorf((pos.x+side*Cavern.BODY.x)/16)
+        pos.x=(col+(1 if side<0 else 0))*16-side*Cavern.BODY.x
+        speed.x=0
+        if checkpoint in cave.shafts: climb_wall(side,dir)
+    pos.y+=(speed.y+drift.y)*dt
+    if pos.y<prev.y and not cave.clear_body(checkpoint,pos):
+        var head=cave.cell_at(pos-Vector2(0,Cavern.BODY.y))
+        pos.y=Cavern.FLOOR_Y+(head.y+1)*16+Cavern.BODY.y
+        speed.y=0
+        jump_time=-1
     var floor_y=cave.landing(checkpoint,prev,pos)
     ground=floor_y!=-INF
     if ground:
@@ -587,21 +597,68 @@ func move(dir,dt,jump_held=false,dash_held=false):
         jumped=0
         jump_time=-1
 
-func climb_wall(prev,dir):
+func climb_wall(side,dir):
     var shaft=cave.shafts[checkpoint]
-    if pos.y<=shaft.position.y or pos.y>shaft.end.y+12: return
-    for side in [-1,1]:
-        var x=shaft.get_center().x+side*(shaft.size.x*.5-7)
-        if (prev.x-x)*side>0 or (pos.x-x)*side<0: continue
-        pos.x=x
-        speed.x=0
-        if dir.x==side and hurt<=0 and dive<=0:
-            wall=side
-            last_wall=side
-            wall_grace=.1
-            speed.y=minf(speed.y,32)
-            sprinting=false
+    if not shaft.has_point(pos) or dir.x!=side or hurt>0 or dive>0: return
+    wall=side
+    last_wall=side
+    wall_grace=.1
+    speed.y=minf(speed.y,32)
+    sprinting=false
+
+func check_ridge():
+    var route=cave.ridges[checkpoint]
+    var bed=route.teeth
+    var body=Rect2(pos-Cavern.BODY,Cavern.BODY+Vector2(Cavern.BODY.x,0))
+    if body.intersects(bed) or (pos.y==bed.end.y and bed.has_point(pos-Vector2.DOWN)):
+        guard=0
+        invincible=0
+        damage(1,0)
+        if mode=="lost": return
+        pos=bank
+        recoil=Vector2.ZERO
+        speed=Vector2.ZERO
+        ground=true
+        jump_time=-1
+        jumped=0
+        dash=0
+        dive=0
+        strike=-1
+        buffer=0
+        burst(pos,"ff8363",14)
         return
+    for hazard in route.hazards:
+        if not body.intersects(hazard.rect): continue
+        # A dodge or dive cannot pass through barbs. Respect post-hit recovery.
+        if hurt<=0 and (invincible<=0 or dash>0 or dive>0):
+            guard=0
+            invincible=0
+            damage(1,0)
+            speed.y=155 if hazard.down else -160
+            jump_time=-1
+            ground=false
+            dive=0
+            dash=0
+            recoil.x=signf(pos.x-hazard.rect.get_center().x)*110
+        return
+    if not ground: return
+    for ledge in route.ledges:
+        if pos.y==ledge.position.y and pos.x>=ledge.position.x and pos.x<=ledge.end.x:
+            bank=Vector2(ledge.get_center().x,pos.y)
+    if pos.distance_to(route.perch)<23 and checkpoint not in summit_loot:
+        summit_loot[checkpoint]=true
+        bag[1]+=1
+        hp=mini(max_hp,hp+1)
+        burst(pos,"ffd286",18)
+        sound.emit("feather")
+        tell("+1 Wing")
+    if pos.y==route.roost.position.y and pos.x>route.roost.position.x+16 and checkpoint not in wing_loot:
+        wing_loot[checkpoint]=true
+        hp=max_hp
+        for part in range(1,4): bag[part]+=1
+        burst(pos,"95faff",24)
+        sound.emit("bell")
+        tell("Full heal / +1 each part")
 
 func check_pools(dt):
     var grounded=not above_hazard() and dash<=0 and dive<=0
@@ -643,7 +700,7 @@ func has_spikes():
     return not top and checkpoint==0 and not spike_reward
 
 func check_spikes():
-    if pos.x>=cave.spike_end+42 and ground:
+    if pos.x>=cave.spike_end+42 and ground and pos.y==Cavern.FLOOR_Y:
         spike_reward=true
         for i in range(1,4): bag[i]+=1
         burst(pos,"ffcf78",22)
@@ -691,6 +748,11 @@ func down_cut(dt):
         return
     if strike<1 or strike>=4.5: return
     var reach=WEAPONS[weapon].reach-8
+    if checkpoint in cave.ridges:
+        var bed=cave.ridges[checkpoint].teeth
+        if pos.x>=bed.position.x and pos.x<bed.end.x and pos.y<=bed.position.y and bed.position.y-pos.y<=reach:
+            rebound(Vector2(pos.x,bed.position.y))
+            return
     if has_spikes() and pos.x>=Cavern.SPIKE_X-8 and pos.x<=cave.spike_end+8:
         var gap=Cavern.SPIKE_TIP-pos.y
         if gap>=0 and gap<=reach:
@@ -1001,7 +1063,7 @@ func effects(dt):
         if bolts.is_empty(): break
         b.ttl-=dt
         b.pos+=b.vel*dt
-        if b.ttl<=0 or (top and not cave.walkable(checkpoint,b.pos)) or (not top and (b.pos.x<0 or b.pos.x>cave.rooms[checkpoint].end.x)):
+        if b.ttl<=0 or (top and not cave.walkable(checkpoint,b.pos)) or (not top and cave.rock(checkpoint,b.pos-Vector2(0,10))):
             bolts.erase(b)
             continue
         if b.owner!=null and pos.distance_to(b.pos)<14:

@@ -3,7 +3,7 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
-    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J,
+    JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_E, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
     JOY_BUTTON_RIGHT_SHOULDER:KEY_L, JOY_BUTTON_START:KEY_P,
     JOY_BUTTON_RIGHT_STICK:KEY_K
@@ -14,7 +14,7 @@ const FAMILIES=["auto","ps","xbox"]
 const GLYPHS={
     #            Keyboard, PlayStation, Xbox
     "move":      ["arrows","stick","stick"],
-    "door":      ["enter","stick_up","stick_up"],
+    "door":      ["enter","triangle","xbox_Y"],
     "down":      ["down","stick_down","stick_down"],
     "jump":      ["space","cross","xbox_A"],
     "attack":    ["J","square","xbox_X"],
@@ -59,8 +59,6 @@ var dash_held=false
 var dash_latched=false
 var choice=1
 var nav=0
-var door_latched=false
-var up_held=false
 
 func select(id):
     device=id
@@ -72,8 +70,6 @@ func select(id):
     dash_held=false
     dash_latched=false
     nav=0
-    door_latched=false
-    up_held=false
 
 func movement():
     var d=Vector2(int(held.get(JOY_BUTTON_DPAD_RIGHT,false))-int(held.get(JOY_BUTTON_DPAD_LEFT,false)),
@@ -133,6 +129,7 @@ func handle(event,mode):
                 scroll(nav)
         return 0
     var b=event.button_index
+    if event.pressed and held.get(b,false): return 0
     held[b]=event.pressed
     if not event.pressed: return 0
     showing=true
@@ -153,21 +150,3 @@ func handle(event,mode):
             JOY_BUTTON_A: return KEY_ENTER if mode!="pause" else KEY_P
         return 0
     return PLAY.get(b,0)
-
-func use_door(game):
-    var y=minf(stick.y,-1.0 if held.get(JOY_BUTTON_DPAD_UP,false) else 0.0)
-    if y>-.3:
-        door_latched=false
-        up_held=false
-    var fresh=not up_held
-    if y<=-.7: up_held=true
-    if y>-.7 or door_latched or game.mode!="play": return false
-    # Walking north past a shrine must never change views by itself.
-    if game.shrine_index()>=0:
-        door_latched=true
-        return fresh and game.shift_ready()
-    var gate=game.checkpoint==game.Cavern.BOSS and game.cleared and game.pos.distance_to(game.cave.gate)<34
-    if not gate and (not game.room_clear() or game.near_door()<0): return false
-    # Consume an early repeat until neutral, but still pass Up through to movement.
-    door_latched=true
-    return gate or game.door_cooldown<=0

@@ -183,12 +183,12 @@ func traversal():
         for room in range(8):
             g.enter_room(room)
             var shaft=g.cave.shafts[room]
-            g.pos=Vector2(78,shaft.end.y+42)
+            g.pos=Vector2(88,Cavern.BASE)
             var dir=Vector2.RIGHT
             var kicks=0
             g.action(KEY_SPACE)
             for frame in range(290):
-                if g.pos.y<=shaft.position.y and absf(g.pos.x-78)>31: dir=Vector2.ZERO
+                if g.pos.y<=shaft.position.y: dir=Vector2.RIGHT if g.pos.x<160 else Vector2.ZERO
                 if g.wall and g.speed.y>=0:
                     dir.x=-g.wall
                     kicks+=1
@@ -231,6 +231,66 @@ func traversal():
     assert(kinds.size()==3)
     print("PASS 24 shaft climbs, pit recovery, poison exposure, lava and two-way pool jumps")
 
+func ridge_contacts():
+    # Both kinds of hanging patch clear a tap but interrupt a full jump.
+    var vines={}
+    for depth in range(1,4):
+        fresh(depth)
+        var route=g.cave.ridges[0]
+        for patch in route.hazards:
+            if patch.down:
+                for hold in [4,30]:
+                    fresh(depth)
+                    g.pos=Vector2(patch.rect.get_center().x,patch.rect.position.y+112)
+                    g.action(KEY_SPACE)
+                    for tick in range(45): g.step(Vector2.ZERO,false,DT,tick<hold)
+                    assert(g.hp==g.max_hp-int(hold==30),"ceiling %s hold %s"%[patch,hold])
+        for room in range(8):
+            var patch=g.cave.ridges[room].hazards.back()
+            if patch.vine not in vines:
+                vines[patch.vine]=true
+                fresh(depth)
+                g.enter_room(room)
+                for f in g.active: f.hp=0
+                g.pos=Vector2(patch.rect.get_center().x,patch.rect.position.y-12)
+                g.ground=false
+                g.speed.y=100
+                g.action(KEY_J)
+                for tick in range(15): g.step(Vector2.DOWN,false,DT)
+                assert(g.hp==g.max_hp-1 and g.hurt>0)
+        for attack in [true,false]:
+            fresh(depth)
+            g.bank=Vector2(route.ledges[0].get_center().x,route.ledges[0].position.y)
+            g.pos=Vector2(route.teeth.get_center().x,route.teeth.position.y-24)
+            g.ground=false
+            g.speed.y=110
+            if attack: g.action(KEY_J)
+            for tick in range(11): g.step(Vector2.DOWN,false,DT)
+            if attack: assert(g.speed.y<0 and g.hp==g.max_hp)
+            else: assert(g.pos==g.bank and g.hp==g.max_hp-1)
+        fresh(depth)
+        g.form=1
+        g.pos=Vector2(204,128)
+        var peak=g.pos.y
+        for tick in range(60):
+            if tick==0 or tick==12: g.action(KEY_SPACE)
+            g.step(Vector2.ZERO,false,DT,true)
+            peak=minf(peak,g.pos.y)
+            assert(g.cave.clear_body(0,g.pos))
+        assert(peak==24+Cavern.BODY.y)
+        for form in [0,1]:
+            fresh(depth)
+            g.form=form
+            g.pos=route.perch
+            for tick in range(105):
+                if tick==0 or tick==25: g.action(KEY_SPACE)
+                var right=tick>=31 and g.pos.x<route.roost.position.x+40
+                g.step(Vector2.RIGHT if right else Vector2.ZERO,false,DT,true)
+                if g.ground and tick>25 and (form==0 or 0 in g.wing_loot): break
+            assert((0 in g.wing_loot)==(form==1),"roost %s %s %s"%[form,g.pos,route.roost])
+    assert(vines.size()==2)
+    print("PASS solid roofs, variable clearance, crystal and briar damage, metal rebounds and Duskwing rewards")
+
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
     scene.intro_file=""
@@ -245,6 +305,7 @@ func run():
     check_jumps()
     held_dash()
     traversal()
+    ridge_contacts()
     contacts()
     for depth in range(1,4):
         for weapon in range(4): await crossing(depth,weapon)

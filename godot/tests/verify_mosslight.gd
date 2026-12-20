@@ -111,7 +111,7 @@ func verify_prompts(h):
             assert(pad.glyph("dash")==("R2" if layout=="ps" else "RT"))
             assert(pad.glyph("parry")==("R1" if layout=="ps" else "RB"))
             assert(pad.glyph("skill")==("R3" if layout=="ps" else "RS"))
-            assert(pad.glyph("door")=="stick_up")
+            assert(pad.glyph("door")==("triangle" if layout=="ps" else "xbox_Y"))
         for form in range(4):
             var text=h.Run.FORMS[form]+" absorbed  /  "+h.Run.TRAITS[form]
             assert(h.label_width(h.label_parts(text))<=374)
@@ -206,9 +206,15 @@ func controller(h):
     g.enter_room(0)
     for f in g.active: f.hp=0
     await motion(h,JOY_AXIS_LEFT_Y,-1)
+    await motion(h,JOY_AXIS_LEFT_Y,0)
+    await tap(h,JOY_BUTTON_DPAD_UP)
+    assert(not g.top)
+    await button(h,JOY_BUTTON_Y,true)
     assert(g.top)
     for tick in range(75): await physics_frame
     assert(g.top)
+    await button(h,JOY_BUTTON_Y,false)
+    await motion(h,JOY_AXIS_LEFT_Y,-1)
     # Walking into a shrine while holding north never activates it.
     g.pos=g.cave.shrines[0][0]+Vector2(0,24)
     for tick in range(11): await physics_frame
@@ -233,7 +239,7 @@ func controller(h):
     assert(not g.sprinting and g.speed==Vector2.ZERO)
     for tick in range(70): await physics_frame
     g.pos=g.cave.shrines[0][0]
-    await tap(h,JOY_BUTTON_DPAD_UP)
+    await tap(h,JOY_BUTTON_Y)
     assert(not g.top)
     g.face=Vector2.RIGHT
     await motion(h,JOY_AXIS_TRIGGER_RIGHT,.8)
@@ -244,7 +250,7 @@ func controller(h):
     assert(not g.sprinting and g.speed.x==0)
     for tick in range(70): await physics_frame
     g.pos=g.cave.shrines[0][0]
-    await tap(h,JOY_BUTTON_DPAD_UP)
+    await tap(h,JOY_BUTTON_Y)
     assert(g.top)
     for tick in range(36): await physics_frame
     for f in g.active: f.hp=0
@@ -252,21 +258,24 @@ func controller(h):
     g.pos=g.cave.doors[0][room]
     assert(g.checkpoint==0)
     await motion(h,JOY_AXIS_LEFT_Y,-1.0)
+    await motion(h,JOY_AXIS_LEFT_Y,0)
+    assert(g.checkpoint==0)
+    await button(h,JOY_BUTTON_Y,true)
     assert(g.checkpoint==room)
     for f in g.active: f.hp=0
     g.pos=g.cave.doors[room][0]
     for i in range(3): await physics_frame
     assert(g.checkpoint==room)
-    await motion(h,JOY_AXIS_LEFT_Y,0)
-    await tap(h,JOY_BUTTON_DPAD_UP)
+    await button(h,JOY_BUTTON_Y,false)
+    await tap(h,JOY_BUTTON_Y)
     assert(g.checkpoint==room and g.door_cooldown>0)
     for i in range(35): await physics_frame
-    await tap(h,JOY_BUTTON_DPAD_UP)
+    await tap(h,JOY_BUTTON_Y)
     assert(g.checkpoint==0 and g.door_cooldown>0)
     await bottom_door(h)
     h.controller_changed(7,false)
     assert(g.mode=="pause" and not h.pad.attacking())
-    print("PASS controller events, dead zone, forge, combat, form, view, neutral latch, up doors and disconnect")
+    print("PASS controller events, dead zone, forge, combat, form, view, Y interaction, movement-only Up and disconnect")
 
 func bottom_door(h):
     var g=h.game
@@ -279,11 +288,11 @@ func bottom_door(h):
             g.enter_room(lower)
             for i in range(36): await physics_frame
             g.pos=c.doors[lower][upper]
-            await motion(h,JOY_AXIS_LEFT_Y,-1)
+            await button(h,JOY_BUTTON_Y,true)
             var entry=c.doors[upper][lower]
             assert(g.checkpoint==upper and entry.y>c.CENTER.y and g.near_door()==lower)
             assert(g.door_cooldown>0 and h.interaction().is_empty())
-            await motion(h,JOY_AXIS_LEFT_Y,0)
+            await button(h,JOY_BUTTON_Y,false)
             h.command(KEY_ENTER)
             assert(g.checkpoint==upper)
             await motion(h,JOY_AXIS_LEFT_Y,-1)
@@ -295,6 +304,8 @@ func bottom_door(h):
             assert(g.checkpoint==upper and h.interaction()[0]=="door")
             await motion(h,JOY_AXIS_LEFT_Y,0)
             await tap(h,JOY_BUTTON_DPAD_UP)
+            assert(g.checkpoint==upper)
+            await tap(h,JOY_BUTTON_Y)
             assert(g.checkpoint==lower and g.door_cooldown>0)
             print("PASS bottom entrance cooldown, early re-press, movement and deliberate return")
             return

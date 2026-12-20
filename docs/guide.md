@@ -34,30 +34,34 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Dash | R2 | RT | Shift |
 | Parry | R1 | RB | L |
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
-| Enter an open door or gate | Stick or D-pad up | Stick or D-pad up | Enter |
+| Enter an open door or gate | △ | Y | Enter |
 | Attack | Hold □ | Hold X | Hold J |
 | Duskwing dive | R3 | Right stick click | K |
 | Cycle weapon / form | L1 / ○ | LB / B | Q / E |
 | Open fusion | L2 | LT | X |
 | Select a recipe | Up or down | Up or down | 1 / 2 / 3 |
 | Confirm / close fusion | ✕ / ○ | A / B | Number key / X or Esc |
-| Shift at a violet shrine | Stick or D-pad up | Stick or D-pad up | Enter |
+| Shift at a violet shrine | △ | Y | Enter |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
 | Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
 | Retry boss or continue after victory | ✕ | A | Enter |
 
-In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To go back, release Up and press it again when the door icon returns. To use a south door overhead, approach from above and flick up while standing at the arch.
+In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To return, press △, Y or Enter again once the door icon reappears. You can hold the stick in any direction without activating the arch.
 
 ## Shift shrines
 
-Stand beside a violet crystal and tap Up on the controller or press Enter. Release Up between uses. Passing a crystal while moving north keeps you in the same view. Each non-boss room has two linked shrines. The second connects a high ledge to a different part of the overhead map. Try crossing the first room from the left crystal to the right one overhead, then shift back to reach the upper climb.
+Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of shrines.
 
 A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
 
 ## Wall climbs and crossings
 
-Jump from the first platform to the shelf on the left, then into the shaft. Push against a glowing green wall to slide slowly. Press jump and steer toward the other wall. The upper right lip holds one Wing and heals one heart once per shaft. The shaft is optional.
+Jump onto the low shelf, then back to the left. Push against either green wall in the shaft to slide. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
+
+Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
+
+The far bank gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the exit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
 In overhead rooms, jump across the narrow edge of a pool or walk around its banks. A fresh dash can also cross a gap. A pit costs one heart and returns you to your last safe footing. Lava hits for two before armor. Poison builds over 0.48 seconds and drains away on dry ground. Holding the trigger after a dash gives speed alone.
 
@@ -83,7 +87,7 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,440 pixels with eight to ten ledges on the main climb. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
+Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on the third. The entrance starts with fewer foes, and each guardian fights alone. Side rooms span 1,088 to 1,488 pixels with a carved upper tunnel and a lower fighting chamber. Overhead rooms span 832 to 1,024 pixels with islands along the outer paths. The corner map appears when you clear the first room and reveals rooms as you visit them. Short lines on cleared rooms mark unexplored exits. Purple marks a form lock. Clear the room to remove red bars from doors. A symbol on a sealed arch marks the required shape. Approach the door to see the button for entering or switching to an available form. Once you cross it, you can return in any shape.
 
 The three bosses appear in a shuffled order. Main routes can require forms from earlier floors. Every floor also has a spring vault on a side branch that requires the current boss's form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
@@ -130,8 +134,8 @@ Winning gives three XP, heals the slime, and transforms it into the newly unlock
 
 ## Source and limits
 
-- `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers span 704–928 pixels, with five to seven primary shelves and a second climb at the far end. Overhead chambers use 576–704 pixel widths, corner obstacles and open crossing lanes. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
-- `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and door latch. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
+- `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers start as solid rock. The generator digs the rooms, shafts and gaps on a 16-pixel grid. Collision and the cached rock artwork use those same cells. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
+- `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and single-press interactions. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
 - `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
 - `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.
 - `godot/game/mosslight.gd` renders a 640 × 360 scene with 3× pixel scaling at 1920 × 1080, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the PNGs, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.

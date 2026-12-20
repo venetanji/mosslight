@@ -39,7 +39,12 @@ func reserve(c,room):
     for p in c.shrines[room]:
         occupied.append(Rect2(p-Vector2(20,48),Vector2(40,50)))
     for pool in c.pools[room]: occupied.append(pool.rect.grow(5))
-    if room in c.shafts: occupied.append(c.shafts[room].grow(16))
+    if room in c.shafts:
+        occupied.append(c.shafts[room].grow(10))
+        var route=c.ridges[room]
+        for h in route.hazards: occupied.append(h.rect)
+        occupied.append(Rect2(route.perch-Vector2(18,28),Vector2(36,28)))
+        occupied.append(Rect2(route.roost.position+Vector2(22,-28),Vector2(52,28)))
     for p in c.doors[room].values():
         occupied.append(Rect2(p-Vector2(24,51),Vector2(48,54)))
     if c.food[room]!=null:
@@ -145,6 +150,9 @@ func compose(g):
         distant.append({x=x,size=rng.randi_range(92,156),id=pick([8,9,15,15] if style==3 else [8,9,9,15])})
         x+=rng.randi_range(214,355)
     var shelves=c.ladders[room]+c.terraces[room]
+    if room in c.ridges:
+        var route=c.ridges[room]
+        for ledge in route.ledges+[route.roost]: plant_shelf(ledge,style)
     for shelf in shelves: plant_shelf(shelf,style)
     if not boss:
         x=40
@@ -157,7 +165,7 @@ func compose(g):
     var previous=-1
     for shelf in shelves:
         if shelf.size.x>=80: previous=hang(shelf,previous)
-    # A continuous cave roof sits behind the hanging moss.
+    # The physical roof occludes this distant layer.
     x=0
     while x<bounds.size.x*.55+390:
         var size=rng.randi_range(46,92)

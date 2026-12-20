@@ -28,9 +28,9 @@ func snap(id):
         await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png(out+id+".png")
 
-func step(dir=Vector2.ZERO,attack=false):
+func step(dir=Vector2.ZERO,attack=false,sprint=false):
     ticks+=1
-    scene.advance(dir,attack,1.0/60,ticks<=jump_until)
+    scene.advance(dir,attack,1.0/60,ticks<=jump_until,sprint)
     # Film one of each lesson, plus representative traversal in both views.
     if movie and filming and ticks%4==0:
         await snap("movie/%05d"%frames)
@@ -54,20 +54,65 @@ func walk(target):
     await fail("walk to "+str(target))
 
 func climb(room,count=99):
-    for shelf in g.cave.ladders[room].slice(0,count):
-        var goal=shelf.get_center().x
-        if g.pos.y<=shelf.position.y: continue
-        if absf(g.pos.x-goal)>100:
-            await walk(Vector2(goal,0))
+    await walk(Vector2(163,128))
+    for shelf in g.cave.ladders[room]:
+        var goal=165 if shelf.position.y==128 else 86
         press(KEY_SPACE)
-        for i in range(75):
-            var dir=signf(goal-g.pos.x) if absf(goal-g.pos.x)>5 else 0.0
-            await step(Vector2(dir,0))
+        for tick in range(70):
+            var dx=goal-g.pos.x
+            await step(Vector2(signf(dx) if absf(dx)>4 else 0,0))
             if g.ground and g.pos.y==shelf.position.y: break
-        if g.pos.y!=shelf.position.y: await fail("climb")
+        if g.pos.y!=shelf.position.y: return await fail("approach "+str(shelf))
+    if count==2: return
+    var shaft=g.cave.shafts[room]
+    var dir=Vector2.RIGHT
+    press(KEY_SPACE)
+    for tick in range(300):
+        if g.pos.y<=shaft.position.y:
+            dir=Vector2.RIGHT if g.pos.x<166 else Vector2.ZERO
+        elif g.wall and g.speed.y>=0:
+            dir=Vector2(-g.wall,0)
+            press(KEY_SPACE)
+        await step(dir)
+        if g.ground and g.pos.y==shaft.position.y:
+            if g.pos.x<80:
+                press(KEY_SPACE)
+                dir=Vector2.RIGHT
+            else: break
+    if not g.ground or g.pos.y!=shaft.position.y: return await fail("shaft")
+    var ridge=g.cave.ridges[room]
+    for span in ridge.spans:
+        var launched=false
+        var hp=g.hp
+        var hits=0
+        for tick in range(260):
+            var dx=span.landing.x+34-g.pos.x
+            if not launched and g.pos.x>=span.launch.x-13:
+                press(KEY_SPACE)
+                launched=true
+            var move=Vector2.RIGHT if dx>3 else Vector2.ZERO
+            var gap=ridge.teeth.position.y-g.pos.y
+            if span.kind=="spikes" and g.speed.y>0 and gap<43 and g.pogo_lock<=0 and g.strike<0:
+                press(KEY_J)
+                move.y=1
+            if g.impact_time>.11: hits+=1
+            await step(move,false,dx>3)
+            if g.hp<hp or g.pos.y>span.launch.y+65: return await fail("ridge "+str(span))
+            if launched and g.ground and g.pos.x>=span.landing.x: break
+        if span.kind=="spikes" and hits==0: return await fail("crossed without rebound")
+        if not g.ground or g.pos.x<span.landing.x: return await fail("landing "+str(span))
     await snap("climb")
 
 func descend():
+    if g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
+        # A low jump clears the thorn hedge beneath the stone overhang.
+        var perch=g.cave.ridges[g.checkpoint].perch
+        await walk(perch+Vector2(22,0))
+        press(KEY_SPACE)
+        jump_until=ticks+9
+        for i in range(115):
+            await step(Vector2.RIGHT)
+            if g.ground and g.pos.y==Cavern.FLOOR_Y: return
     for i in range(240):
         if g.ground and g.pos.y==Cavern.FLOOR_Y: return
         if g.ground: press(KEY_SPACE)
@@ -85,8 +130,9 @@ func travel_to(room):
     if g.top:
         await walk(Cavern.CENTER)
     elif door.y<Cavern.FLOOR_Y:
-        await descend()
-        await climb(g.checkpoint)
+        if g.pos.distance_to(door)>26:
+            await descend()
+            await climb(g.checkpoint)
     else: await descend()
     await walk(door)
     for i in range(14): await step()
@@ -289,6 +335,7 @@ func placement_checks(c,number,depth,room):
     var decor=scene.scenery
     decor.compose({cave=c,world_seed=number,depth=depth,checkpoint=room,top=c.top})
     var shelves=c.ladders[room]+c.terraces[room]
+    if room in c.ridges: shelves+=c.ridges[room].ledges+[c.ridges[room].roost]
     for item in decor.pieces:
         var rect=Rect2(item.corner,Vector2.ONE*item.size)
         for door in c.doors[room].values():
@@ -405,9 +452,9 @@ func geometry():
                     assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
                 if i>0 and i<Cavern.BOSS:
                     assert(population[i]==2+depth)
-                    assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()>=8)
+                    assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
                     assert(top.rooms[i].size.x>=832 and top.rooms[i].size.y>=480)
-                    assert(side.terraces[i].size()>=8)
+                    assert(side.terraces[i].size()>=4)
                 assert(top.walkable(i,top.spawn(i)))
                 for j in top.doors[i]:
                     assert(top.walkable(i,top.doors[i][j]))
@@ -417,9 +464,21 @@ func geometry():
                         assert(top.walkable(i,Cavern.CENTER.lerp(top.doors[i][j],k/32.0)))
                     var exit_pos=side.doors[i][j]
                     assert(side.landing(i,exit_pos-Vector2.DOWN,exit_pos+Vector2.DOWN)==exit_pos.y)
+                if i!=Cavern.BOSS:
+                    var ridge=side.ridges[i]
+                    assert(ridge.teeth.size.x>=352 and ridge.spans.size()>=2)
+                    for span in ridge.spans:
+                        assert(side.rock(i,span.launch-Vector2.RIGHT))
+                        assert(side.rock(i,span.landing+Vector2.RIGHT))
+                        assert(not side.rock(i,span.launch+Vector2.RIGHT))
+                        if span.kind=="run": assert(span.landing.x-span.launch.x>=144)
+                    for patch in ridge.hazards:
+                        var pt=patch.rect.get_center()
+                        pt.y=patch.rect.position.y-1 if patch.down else patch.rect.end.y+1
+                        assert(side.rock(i,pt))
                 var prev=Vector2(240,Cavern.FLOOR_Y)
                 for shelf in side.ladders[i]:
-                    assert(absf(shelf.get_center().x-prev.x)<=100)
+                    assert(absf(shelf.get_center().x-prev.x)<=122)
                     assert(prev.y-shelf.position.y<=65)
                     prev=Vector2(shelf.get_center().x,shelf.position.y)
                 for x in range(12,side.rooms[i].end.x,16):
@@ -614,7 +673,7 @@ func scenery_checks():
             g.enter_room(room)
             var first=scene.scenery.pieces.duplicate(true)
             var rng_state=g.rng.state
-            assert(first.size()>=30)
+            assert(first.size()>=24)
             for piece in first:
                 assert(piece.id>=0 and piece.id<16)
                 used[piece.id]=true

@@ -16,13 +16,13 @@ Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its g
 
 Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samples flight at up to 144 poses per second and draws movement between physics ticks.
 
-Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back onto a high platform. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
+Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
 
-Climb the green walls on the left by alternating wall jumps. A Wing awaits on the right lip. Overhead, time your hops across pits, poison and lava.
+Wall-jump up the green shaft, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison and lava.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
-**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, push up at a clear doorway and release before the next one. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -30,12 +30,12 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Jump | Space | ✕ | A |
 | Dash | Shift | R2 | RT |
 | Parry | L | R1 | RB |
-| Shift at a shrine | Enter | Up | Up |
+| Shift at a shrine | Enter | △ | Y |
 | Strike | Hold J | Hold □ | Hold X |
 | Duskwing dive | K | R3 | Right stick click |
 | Change weapon / form | Q / E | L1 / ○ | LB / B |
 | Fuse parts | X | L2 | LT |
-| Enter a door | Enter | Up | Up |
+| Enter a door | Enter | △ | Y |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
