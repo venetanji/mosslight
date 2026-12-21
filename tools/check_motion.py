@@ -32,7 +32,7 @@ def check(path):
 
 
 def main():
-    files = {ROOT / f"{i}.png" for i in range(22)}
+    files = {ROOT / f"{i}.png" for i in range(25)}
     assert set(ROOT.glob("*.png")) == files
     for path in sorted(files):
         check(path)

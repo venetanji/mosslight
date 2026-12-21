@@ -16,13 +16,15 @@ Explore five floors of nine rooms each. A run begins in Dewfall and deals the ot
 
 The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each floor. Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. In [overhead view](preview/overhead-growth.jpg), winding paths widen into clearings and sometimes loop back around rock islands. The same seed brings back the same bends, crossings and shrine landings. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
-Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and the two final guardians have separate animations for rest, travel, windup, attack, recoil and defeat.
+Rime hares leap over banks. When a mole dives, watch for glowing eyes and flying dirt underfoot. Hold **Up + Strike** to catch a swooping owl or a fanged Pearlfin. [Watch seven encounters](preview/hunting.webp) · [Learn how enemies move](docs/guide.md#hunting-on-uneven-ground).
+
+Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and all five guardians have separate animations for rest, travel, windup, attack, recoil and defeat.
 
 [![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
 
 The resolution selector changes the detail while you play. Choose **1080p** for a full HD screen, **4K** on a larger display or **720p** or **360p** for a lighter load. Your position, camera and attack timing stay the same.
 
-Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. Regional monsters have 120 travel poses. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
+Cave bats and your Duskwing form share a 96-pose wingbeat. The 20 regional monsters and all five guardians have 120 travel poses each. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
 
 Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Choose Continue to load your latest local checkpoint. [See how difficulty affects death and recovery](docs/guide.md#runs-and-checkpoints).
 
@@ -46,6 +48,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Parry | L | ○ | B |
 | Shift at a shrine | Enter | △ | Y |
 | Strike | Hold J | Hold □ | Hold X |
+| Upward cut in side view | W or ↑ + J | ↑ + □ | ↑ + X |
 | Duskwing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
 | Fuse parts | X | L2 | LT |
@@ -77,8 +80,8 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 
 | Command | What it checks or builds |
 | --- | --- |
-| `python tools/check_motion.py` | Checks all 10,560 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
-| `tools/check.sh` | 144 Hz playback, mirrored sprites, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
+| `python tools/check_motion.py` | Checks all 12,000 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
+| `tools/check.sh` | 144 Hz playback, mirrored sprites, 294 terrain crossings, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |

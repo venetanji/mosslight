@@ -84,7 +84,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
+    for id in ["tiles","props","light","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -249,7 +249,8 @@ func _input(event):
     else: return
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
     if not title.page and k==KEY_J:
-        game.down_buffer=axis(KEY_DOWN,KEY_S) or pad.movement().y>.38
+        var vertical=axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W)
+        game.cut_buffer=vertical if vertical else pad.movement().y
     command(k)
 
 func command(k):
@@ -1086,7 +1087,7 @@ func flight(skin,dir,p,action,frame,ratio,color,offset):
     draw_texture_rect_region(art.flight,Rect2(-16,-16,32,32),head,color)
     draw_set_transform(Vector2.ZERO)
 
-func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0):
+func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0,sink=0.0):
     if kind==1 and action in ["idle","run","windup","strike"] and not (ratio is Vector2):
         flight(skin,dir,p,action,frame,ratio,tint,offset)
         return
@@ -1098,6 +1099,10 @@ func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0):
     var pivot=Vector2(m.pivot[0],m.pivot[1])
     if action in ["idle","run"]: frame*=m.frames/6.0
     var src=Rect2(Vector2(int(frame)%int(m.frames),clip.row)*cell,cell)
+    if sink>0:
+        pivot.y=ceilf(pivot.y*(1-sink))
+        cell.y=pivot.y
+        src.size.y=pivot.y
     draw_set_transform(p.round(),0,Vector2(-1 if clip.flip else 1,1)*ratio)
     draw_texture_rect_region(m.tex,Rect2(-pivot,cell),src,tint)
     draw_set_transform(Vector2.ZERO)
@@ -1159,15 +1164,39 @@ func shield_mark(f,p):
             box(x-1,y-3,3,1,glint)
             box(x,y-4,1,3,glint)
 
+func digging(f,p,tint):
+    var t=maxf(0,f.clock-game.elapsed+visual_time)
+    var sink=smoothstep(0,Run.Travel.SINK,t)-smoothstep(Run.Travel.RISE,Run.Travel.SURFACE,t)
+    if sink<1:
+        if f.native>=0:
+            var frame=motion.once(motion.WINDUP,motion.STRIKE,sink)
+            motion.draw(self,f.native,frame,p,motion.face(f),f.scale,tint,sink)
+        else:
+            sprite(f.sprite,f.skin,f.aim,p,"windup",sink*5,f.scale,tint,0,sink)
+
+func burrow_warning(f):
+    var t=maxf(0,f.clock-game.elapsed+visual_time)
+    if t<Run.Travel.RUMBLE or t>=Run.Travel.RISE: return
+    var progress=(t-Run.Travel.RUMBLE)/(Run.Travel.RISE-Run.Travel.RUMBLE)
+    fx.rupture(self,(f.destination-origin).round(),t,progress)
+
 func monster(f):
     var p=(display_position(f)-origin).round()
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
-    var tint=cover.tint(false,p.y,f.flash>.05)
-    if not game.top: shadow(p,13*f.scale)
+    var tint=cover.tint(false,p.y,f.flash>.05,motion.LIGHT.get(f.native,1.0))
+    if f.state=="burrow":
+        digging(f,p,tint)
+        return
+    if not game.top:
+        var floor_y=game.cave.ground_y(f.room,p.x+origin.x)-origin.y
+        shadow(Vector2(p.x,floor_y),13*f.scale*clampf(1-(floor_y-p.y)/145,.4,1))
     var wind=f.state=="windup"
     var move="run" if f.pos.distance_to(f.home)>3 else "idle"
     var frame=f.phase
     match f.state:
+        "jump":
+            move="windup" if f.clock<Run.Travel.CROUCH else "run"
+            if move=="windup": frame=5*f.clock/Run.Travel.CROUCH
         "windup":
             move="windup"
             frame=mini(5,int(f.clock/f.wind*6))
@@ -1177,7 +1206,7 @@ func monster(f):
         "open":
             move="stagger"
             frame=int(f.clock*8)
-    if f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
+    if game.top and f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
         glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
@@ -1192,7 +1221,12 @@ func monster(f):
         var pose=motion.sample(f,visual_time,game.elapsed)
         h=36*f.scale
         var at=display_position(f)-origin
-        if f.native in motion.FLYING:
+        if f.boss and f.guardian==1:
+            # Vesper hangs above its shadow and drops when stunned.
+            var lift=1.0
+            if f.state=="open": lift=1-smoothstep(0,.15,minf(f.clock,f.stun))
+            at.y-=(6+sin(visual_time*4)*2)*lift
+        elif game.top and f.native in Cavern.Regions.FLYING:
             at.y-=4+sin(visual_time*4+f.slot)*2
             h+=4
         motion.draw(self,f.native,pose,at,motion.face(f),f.scale,tint)
@@ -1203,7 +1237,7 @@ func monster(f):
     if game.active.size()>1:
         var near=true
         for other in game.active:
-            if other.hp>0 and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
+            if game.targetable(other) and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
         if near: icon(6,q-Vector2(4,24))
     if f.rank:
         var rank_color=GOLD if f.rank==1 else "ff8066"
@@ -1288,7 +1322,8 @@ func hero():
             box(x-1,p.y-18-trail,2,3,Color(.55,1,.74,1-trail/24))
         sprite(0,3,-dir,p+Vector2(g.wall,0),"idle",frame,Vector2(.77,1.27),cover.tint(true,feet,blink))
     else:
-        sprite(g.form,3,dir,p,move,frame,1,cover.tint(true,feet,blink or g.hurt>.1))
+        var facing=g.face if not g.top and dir.y!=0 else dir
+        sprite(g.form,3,facing,p,move,frame,1,cover.tint(true,feet,blink or g.hurt>.1))
     if g.poison>0:
         box(p.x-11,p.y-28,22,4,INK)
         box(p.x-10,p.y-27,20*minf(1,g.poison/.48),2,"baf54b")
@@ -1321,7 +1356,7 @@ func hero():
     if attacking:
         var t=lerpf(previous_swing,g.strike,blend) if previous_swing>=0 and previous_swing<=g.strike else g.strike
         var down=g.pogoing()
-        var flip=dir.x<0
+        var flip=dir.x<0 or (dir.y!=0 and not g.top and g.face.x<0)
         var rising=g.weapon==1 and g.rising_cut and not down
         var pivot=p-Vector2(0,13 if g.form==1 else 10)
         draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
@@ -1384,6 +1419,9 @@ func world():
     for f in foes:
         if f.hp>0: monster(f)
     if g.mode!="lost": hero()
+    if not g.top:
+        for f in foes:
+            if f.hp>0 and f.state=="burrow": burrow_warning(f)
     g.market.draw_spells(self)
     fx.obstacle(self,g,origin)
     fx.foreground(self,g,origin)
@@ -1562,7 +1600,7 @@ func hud():
 func nearest_foe():
     var foe=null
     for f in game.active:
-        if f.hp>0 and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
+        if game.targetable(f) and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
     return foe
 
 # Eight-pixel marks share the part icons' grid and the lettering's baseline.

@@ -79,6 +79,7 @@ func check_spells(top):
     for i in g.active.size():
         var f=g.active[i]
         f.hp=40
+        f.max_hp=40
         f.pos=g.pos+Vector2(20+i*5 if i<2 else 180,0)
     g.action(KEY_F)
     assert(g.awake and g.market.charges==[0,3] and g.market.selected==1)

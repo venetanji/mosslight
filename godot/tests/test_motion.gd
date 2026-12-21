@@ -35,7 +35,8 @@ func check_ground_and_defeat():
         Motion.track(actor,DT*2,DT,true)
         var last=Motion.face(actor)
         assert(last==direction.x)
-        overhead.hit(actor,100,1,Vector2.RIGHT)
+        actor.hp=1
+        overhead.hit(actor,2,1,Vector2.RIGHT)
         assert(overhead.deaths[0].face==last)
     print("PASS grounded regional monsters and consistent facing through defeat")
 
@@ -107,9 +108,18 @@ func _initialize():
         cells[rect.position]=true
         assert(rect.size==Vector2(112,112) and Rect2(0,0,2688,2240).encloses(rect))
     assert(cells.size()==480)
-    # Only the current species is retained. The final two are guardians.
-    var total=Regions.SPECIES.size()+2
-    assert(total==22)
+    # Only the current species is retained. Guardians own their art even
+    # when the first three fights shuffle into different floors.
+    var total=Regions.SPECIES.size()+Run.LAST_FLOOR
+    assert(total==25)
+    var bosses={}
+    for stage in range(1,Run.LAST_FLOOR+1):
+        var c=Run.Cavern.new(4826,stage,false)
+        var boss=c.foes.back()
+        assert(boss.native==Regions.GUARDIANS[boss.guardian])
+        assert(boss.native>=Regions.SPECIES.size() and boss.native<total)
+        assert(not boss.native in bosses)
+        bosses[boss.native]=true
     for id in total:
         actor.native=id
         m.enter([{native=-1,hp=1},actor])
@@ -120,5 +130,5 @@ func _initialize():
         assert(m.sheet.get_rid()==handle)
     m.enter([])
     assert(m.sheet==null and m.resident==-1)
-    print("PASS motion for 22 creatures, 480 frames each, 144 Hz travel, attack timing and recoil")
+    print("PASS motion for 25 creatures, 480 frames each, 144 Hz travel, attack timing and recoil")
     quit()

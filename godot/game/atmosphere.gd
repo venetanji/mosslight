@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Travel=preload("res://game/travel.gd")
 const VIEW=preload("res://game/cavern.gd").VIEW
 const SHORE_OFFSET=76
 var backdrop=ColorRect.new()
@@ -15,7 +16,7 @@ func attach(view):
         var file="vault" if layer==backdrop else "light"
         layer.material.shader=load("res://game/"+file+".gdshader")
         view.add_child(layer)
-    backdrop.material.set_shader_parameter("cavern",view.art.vault)
+    backdrop.material.set_shader_parameter("cavern",view.art.worlds)
 
 func update(g,cam,player,t):
     var room=g.checkpoint
@@ -25,7 +26,7 @@ func update(g,cam,player,t):
         var tone=Vector3.ONE
         var light_tint=[Vector3(1.27,.85,.82),Vector3(.96,.81,1.23),Vector3(1.1,1.09,.87),Vector3(.8,1.14,.81)]
         if room!=g.Cavern.BOSS: tone*=light_tint[g.cave.layouts[room]]
-        var offset=Vector2((room*48)%159,-SHORE_OFFSET)+cam*Vector2(.23,.21)
+        var offset=Vector2(clampf(15+cam.x*.15,12,84),-SHORE_OFFSET+cam.y*.21)
         backdrop.material.set_shader_parameter("seconds",t)
         backdrop.material.set_shader_parameter("tone",tone)
         backdrop.material.set_shader_parameter("scroll",offset)
@@ -41,6 +42,35 @@ func update(g,cam,player,t):
     mat.set_shader_parameter("source",player-cam-Vector2(0,13))
     mat.set_shader_parameter("seconds",t)
     mat.set_shader_parameter("flash",1.0 if g.guard>0 or g.dive>0 or (g.strike>=2 and g.strike<4) else 0.0)
+
+# Keep the rift over the committed exit, even when the slime runs away.
+# Little rocks lift faster as the ground gives way. The eyes blink once.
+func rupture(v,p,t,progress):
+    var hot=progress>.72
+    var light_color="fff296" if hot else "ff904d"
+    var width=6+roundi(progress*5)
+    v.glow(p,18+progress*17,"ff743db5" if hot else "ff511872")
+    v.box(p.x-width,p.y-2,width*2+1,4,"180e24")
+    for j in range(-width,width+1,3):
+        var h=absi(j*7)%4
+        v.box(p.x+j-1,p.y-2+h,4,2,light_color)
+        v.box(p.x+j,p.y-3+h,2,1,"fff9c6")
+    # Throw grit past the player's outline when they stand on the seam.
+    # The seam itself stays narrow enough to fit the smallest ledge.
+    for i in range(10):
+        var side=1 if i%2 else -1
+        var life=fposmod(t*2+progress*progress+floori(i/2.0)*.37,1)
+        var x=p.x+side*(7+life*(13+i))
+        var y=p.y-3-(9+progress*(i+11))*4*life*(1-life)
+        v.box(x-1,y-1,4,4,"321e32")
+        v.box(x,y,2,2,light_color if i%4<2 else "dc8556")
+        if i%4<2: v.box(x,y,2,1,"fff8bc")
+    if progress<1 and (progress<.43 or progress>.54):
+        for side in [-1,1]:
+            var x=p.x+side*4
+            v.box(x-3,p.y-7,7,6,"150f28")
+            v.box(x-2,p.y-5,4,2,light_color)
+            v.box(x+side*2,p.y-6,1,2,light_color)
 
 func steam(v,p,t):
     for i in range(11):
@@ -238,14 +268,20 @@ func fall_frame(v,p,row,phase,face,ratio,alpha):
 func absorb(v,d):
     var t=clampf((v.visual_time-d.start)/d.duration,0,1)
     var p=d.pos-v.origin+d.push*13*(1-pow(1-t,4))
+    if v.game.top:
+        if d.native in Travel.Regions.FLYING: p.y-=4*(1-smoothstep(0,.6,t))
+    else:
+        # A defeated flyer or leaping hunter falls onto its bank.
+        var floor_y=Travel.support(v.game.cave,v.game.checkpoint,d.pos.x)-v.origin.y
+        p.y=minf(floor_y,p.y+.5*v.Run.GRAVITY*pow(t*d.duration,2))
     var source=p-Vector2(0,13*d.scale)
     var color=Color(["f094ff","ff9051","60e7ff","89ffca"][d.skin])
     var strength=1-smoothstep(.12,.8,t)
     v.glow(source,42*d.scale,Color(color,strength*.65))
     if d.get("native",-1)>=0:
-        if d.native in v.motion.FLYING: p.y-=4*(1-smoothstep(0,.6,t))
         var scale=d.scale*(1-.46*smoothstep(.61,1,t))
-        v.motion.draw(v,d.native,v.motion.death(t),p,d.face,scale,Color(1,1,1,1-smoothstep(.69,.98,t)))
+        var light=v.motion.LIGHT.get(d.native,1.0)
+        v.motion.draw(v,d.native,v.motion.death(t),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
     else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)

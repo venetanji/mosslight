@@ -303,20 +303,23 @@ func maze():
 func add_foe(room,kind,depth,slot,count,variant):
     var boss=room==BOSS
     var size_index=roll(0,2)
-    var hp=([0,22,32,42][depth] if boss else 3+depth+size_index)
+    # A starter whip takes four or five hits. Keep the late floors in
+    # reach of a player who has skipped optional fights.
+    var hp=([0,22,32,42][depth] if boss else 6+mini(depth,2)+size_index)
     var home=Vector2(268,128 if top else FLOOR_Y)
+    var guardian=stage if boss and stage>3 else kind
     var native=-1
-    if boss and stage>3:
-        native=20 if stage==4 else 21
-        hp=48 if stage==4 else 56
-    elif not boss and (count<3 or kind==1+region(room)%3):
+    if boss:
+        native=Regions.GUARDIANS[guardian]
+        if stage>3: hp=48 if stage==4 else 56
+    elif count<3 or kind==1+region(room)%3:
         native=region(room)
-    foes.append({native=native,guardian=stage if boss and stage>3 else kind,
+    foes.append({native=native,guardian=guardian,
         mark=home,hits=0,kind=kind,slot=slot,count=count,variant=variant,rank=0,
         sprite=kind+3 if variant else kind,skin=(depth-1 if boss else roll(0,2)),
         room=room,scale=1.8 if boss else [.8,1.0,1.2][size_index],
         boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,
-        clock=0.0,cool=slot*.26,state="idle",aim=Vector2.LEFT,
+        clock=0.0,cool=slot*.26,state="idle",aim=Vector2.LEFT,travel_cd=0.0,
         phase=0.0,pattern="",combo=[],wind=0.0,stun=0.0,turn=0,
         feedback="",effectiveness=0,feedback_time=0.0,contacts=[]})
 
@@ -383,7 +386,8 @@ func make_ledge(i,depth,number):
         if i==BOSS: ceiling-=64
         dig(i,x,ceiling,mini(x+32,width),FLOOR_Y)
     if i==BOSS:
-        props[i]=[[2,Vector2(98,FLOOR_Y)],[2,Vector2(284,FLOOR_Y)]]
+        # Keep the approach and the guardian's windup clear of flare.
+        props[i]=[[2,Vector2(29,FLOOR_Y)],[2,Vector2(width-29,FLOOR_Y)]]
         food.append(null)
         return
     props[i]=[[2,Vector2(217 if i==0 else 75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)],
@@ -473,6 +477,18 @@ func ground_y(i,x):
     if i not in floors: return FLOOR_Y
     var bed=floors[i]
     return FLOOR_Y-CELL*bed[clampi(floori(x/CELL),0,bed.size()-1)]
+
+# Look for the first step, even if both ends of a ravine are level.
+func next_lip(room,x,destination):
+    if room not in floors: return INF
+    var bed=floors[room]
+    var col=clampi(floori(x/CELL),0,bed.size()-1)
+    var end=clampi(floori(destination/CELL),0,bed.size()-1)
+    var direction=signi(end-col)
+    while col!=end:
+        if bed[col]!=bed[col+direction]: return maxi(col,col+direction)*CELL
+        col+=direction
+    return INF
 
 # Keep an actor's whole footprint on a single bank, including after a shift.
 func footing(i,x):

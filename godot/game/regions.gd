@@ -12,6 +12,11 @@ const SPECIES=[
     "Storm gull","Vine cat","Cog owl","Spore toad",
     "Moon snail","Briar boar","Wax knight","Chain mole",
     "Void squid","Skull hound","Reed mantis","Magma ram"]
+# Travel follows the creature's anatomy, independently of its combat family.
+const FLYING=[2,5,7,8,10,14,16]
+const BURROWING=[4,6,12,15]
+# Indexed by guardian identity, independent of the shuffled floor order.
+const GUARDIANS=[-1,22,23,24,20,21]
 const HUE=[
     "89ede2","ff8864","75fff4","92caff",
     "e7bf73","b599ff","ffcd83","ffaacb",

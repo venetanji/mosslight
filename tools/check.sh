@@ -12,8 +12,9 @@ run_test() {
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
 }
-run_test motion "PASS motion for 22 creatures" godot --headless --path godot --script res://tests/test_motion.gd
+run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
+run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test market "PASS market placement" godot --fixed-fps 60 --headless --path godot --script res://tests/test_market.gd
 run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path godot --script res://tests/test_mosslight.gd

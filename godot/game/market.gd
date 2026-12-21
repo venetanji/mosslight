@@ -97,7 +97,7 @@ func trade(g,index):
 func targets(g,radius):
     var foes=[]
     for f in g.active:
-        if f.hp>0 and f.pos.distance_to(g.pos)<=radius: foes.append(f)
+        if g.targetable(f) and f.pos.distance_to(g.pos)<=radius: foes.append(f)
     return foes
 
 func cast(g):

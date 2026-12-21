@@ -146,6 +146,20 @@ func movement(h):
             assert(rise>68 if long_press else rise<28)
             for tick in range(32): await physics_frame
             assert(g.ground)
+        if use_pad:
+            await motion(h,JOY_AXIS_LEFT_Y,-1.0)
+            await tap(h,JOY_BUTTON_X)
+            await motion(h,JOY_AXIS_LEFT_Y,0.0)
+        else:
+            key(KEY_W)
+            await physics_frame
+            key(KEY_J)
+            await physics_frame
+            key(KEY_J,false)
+            key(KEY_W,false)
+            for tick in 3: await physics_frame
+        assert(g.strike>=0 and g.aim==Vector2.UP and g.ground and not g.top)
+        for tick in 48: await physics_frame
         g.pos=Vector2(g.Cavern.SPIKE_X+15,g.Cavern.SPIKE_TIP-35)
         g.ground=false
         g.coyote=0
@@ -162,7 +176,7 @@ func movement(h):
             key(KEY_S,false)
         assert(g.speed.y<0 and g.hp==g.max_hp)
         g.enter_room(0)
-    print("PASS live keyboard and controller jump release, downward strike and spike rebound")
+    print("PASS live keyboard and controller jump release, upward cut, downward strike and spike rebound")
 
 func forge_inputs(h):
     h.start(4826,false)

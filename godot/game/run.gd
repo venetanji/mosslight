@@ -2,6 +2,7 @@ extends RefCounted
 
 const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
+const Travel=preload("res://game/travel.gd")
 const Actions=preload("res://actions.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
 const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot"]
@@ -9,6 +10,7 @@ const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella","Rimeheart","Kilnhorn"]
 const LAST_FLOOR=5
+enum Hit { OTHER, MELEE, POGO, SHOT }
 var market=preload("res://game/market.gd").new()
 
 func region_name():
@@ -78,7 +80,7 @@ var spike_reward=false
 var pogo_lock=0.0
 var impact_time=0.0
 var impact_point=Vector2.ZERO
-var down_buffer=false
+var cut_buffer=0.0
 var dash_buffer=0.0
 const HOP_TIME=.42
 var hop=0.0
@@ -160,7 +162,7 @@ func shift_ready(index=-1):
     if shift_cd>0 or hit_pause>0 or hurt>0 or strike>=0 or dive>0 or guard>0 or dash>0: return false
     if not bolts.is_empty(): return false
     for f in active:
-        if f.hp>0 and f.state in ["windup","strike"]: return false
+        if f.hp>0 and f.state in ["windup","strike","burrow"]: return false
     return true
 
 func shift_at(index):
@@ -178,6 +180,12 @@ func shift_at(index):
     for i in range(from.foes.size()):
         var f=from.foes[i]
         var dest=cave.foes[i]
+        # A jump belongs to the platform crossing. Preserve the actor and
+        # recovery, but discard the arc when projecting onto the overhead map.
+        if f.state=="jump":
+            f.state="idle"
+            f.clock=0.0
+            f.cool=maxf(f.cool,.16)
         var offset=f.pos.x-f.home.x
         var bounds=cave.rooms[f.room]
         var left=bounds.position.x+22
@@ -263,7 +271,7 @@ func enter_room(room):
     jump_time=-1
     impact_time=0
     pogo_lock=0
-    down_buffer=false
+    cut_buffer=0.0
     dash_buffer=0
     sprinting=false
     hop=0
@@ -285,6 +293,9 @@ func enter_room(room):
     if room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
     room_entered.emit()
+
+func targetable(f):
+    return f.hp>0 and (f.state!="burrow" or f.clock>=Travel.RISE)
 
 func room_clear():
     for f in active:
@@ -463,7 +474,7 @@ func ability():
     if ability_cd>0 or guard>0 or dive>0: return
     # Convert either opening input to a dive. Keep the hit list if the
     # weapon has already connected, so the same target isn't struck twice.
-    if strike<0: struck.clear()
+    if strike<0: struck=[]
     strike=-1
     attack_buffer=0
     dash_buffer=0
@@ -545,7 +556,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
-    var down_pressed=dir.y>.38 or (down_buffer and attack_buffer>0)
+    # Capture short stick flicks at the press. Keep a launched cut facing
+    # the same way even if the player releases the stick before contact.
+    var vertical=cut_buffer if attack_buffer>0 and absf(cut_buffer)>.38 else dir.y
+    var down_pressed=vertical>.38
     # One fresh press plus the other held input, in either order. Holding
     # both through the cooldown must not launch another dive.
     var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
@@ -568,12 +582,14 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         else:
             start_recovery()
             if weapon==1: rising_cut=not rising_cut
-            aim=face
+            aim=Vector2.UP if not top and vertical<-.38 else face
         strike=0.0
-        struck.clear()
+        # An earlier projectile may still be in flight with its own hit list.
+        struck=[]
         attack_buffer=0
         sound.emit(["whip","blade","pike","wand"][weapon])
     attack_buffer=maxf(0,attack_buffer-dt)
+    if attack_buffer<=0: cut_buffer=0.0
     if awake and checkpoint in cave.traps: hazard_clock+=dt
     if strike>=0: swing(dt)
     # Resolve a live blade before a body touching the same obstacle.
@@ -896,11 +912,11 @@ func down_cut(dt):
             return
     for f in active:
         var gap=f.pos.y-pos.y
-        if f.hp<=0 or absf(f.pos.x-pos.x)>10+10*f.scale or gap<9*f.scale or gap>reach+18*f.scale: continue
+        if not targetable(f) or absf(f.pos.x-pos.x)>10+10*f.scale or gap<9*f.scale or gap>reach+18*f.scale: continue
         rebound(f.pos-Vector2(0,15*f.scale))
         if cooldown<=0:
             start_recovery()
-            hit(f,weapon_power(),attack_type())
+            hit(f,weapon_power(),attack_type(),Vector2.ZERO,Hit.POGO)
         return
 
 func attack_type(index=weapon):
@@ -931,16 +947,20 @@ func swing(dt):
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
-        bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power})
+        bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power,struck=struck})
     for f in active:
-        if f.hp<=0 or f in struck: continue
+        if not targetable(f) or f in struck: continue
         var delta=f.pos-pos
-        var near=delta.length()<w.reach+9*f.scale if top else absf(delta.x)<w.reach+9*f.scale and absf(delta.y)<24+5*f.scale
+        # The blade starts at hand height. For an uppercut it reaches
+        # past the slime's head before meeting the other creature's feet.
+        var along=delta.length() if top else absf(delta.dot(aim))
+        if not top and aim==Vector2.UP: along-=10
+        var near=along<w.reach+9*f.scale and (top or absf(delta.cross(aim))<24+5*f.scale)
         if near and delta.dot(aim)>-12*f.scale:
             struck.append(f)
             if f.boss and f.state=="windup" and f.pattern=="Fault" and 1 not in forms:
                 expose(f)
-            hit(f,power,attack_type(),aim,true)
+            hit(f,power,attack_type(),aim,Hit.MELEE)
 
 func impact(point,direction,color):
     sparks.append({point=point,dir=direction,age=0.0,color=Color(color)})
@@ -981,14 +1001,14 @@ func damage(n,kind,incoming=Vector2.ZERO):
                 ground=false
                 jump_time=-1
 
-func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
-    if f.hp<=0: return
+func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
+    if not targetable(f): return
     var shield=f.boss and f.stun<=0
     if incoming!=Vector2.ZERO:
-        var push=push_direction(incoming)
+        var push=Vector2.UP if not top and incoming.x==0 and incoming.y<0 else push_direction(incoming)
         var point=f.pos-Vector2(0,11*f.scale)-push*7*f.scale
         impact(point,-push if shield else push,"d7a6ff" if shield else "ffba58")
-        if melee:
+        if source==Hit.MELEE:
             hit_pause=maxf(hit_pause,2.0/60)
             if hurt<=0: recoil=-push*(99 if shield else 64)
         if not shield: f.recoil=push*(32 if f.boss else 170/f.scale)
@@ -1005,7 +1025,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
         return
     # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
-    var dealt=Combat.damage(power,kind,f.kind)
+    var typed=Combat.damage(power,kind,f.kind)
+    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER)
     var before=f.hp
     # Even an optimized weakness combo must survive the second pattern.
     var midpoint=f.max_hp/2.0
@@ -1019,12 +1040,12 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
     else:
         f.hp=maxi(0,f.hp-dealt)
     f.feedback=str(before-f.hp)
-    f.effectiveness=signi(dealt-power)
+    f.effectiveness=signi(typed-power)
     f.feedback_time=.45
     f.flash=.12
     shake=maxf(shake,.055)
     burst(f.pos-Vector2(0,12),"ffca71",8)
-    sound.emit("smack" if dealt==power else "weak" if dealt>power else "resist")
+    sound.emit("smack" if typed==power else "weak" if typed>power else "resist")
     if f.hp>0: return
     # Capture only presentation data. Rewards and exits unlock on the hit.
     deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,
@@ -1080,7 +1101,8 @@ func start_tell(f):
     f.clock=0
     f.contacts.clear()
     var target=pos-f.pos
-    if not top and f.pattern not in ["Bolt","Fan"]: target.y=0
+    if not top and f.pattern not in ["Bolt","Fan"] and not (f.pattern=="Rush" and Travel.flies(f)):
+        target.y=0
     if target.length()>1: f.aim=target.normalized()
 
 func expose(f):
@@ -1129,11 +1151,20 @@ func monster(f,dt):
     if not awake or practicing: return
     # Do not start attacks below the camera when arriving on a high ledge.
     if not f.boss and f.state=="idle" and f.recoil.length_squared()<1:
-        if not top and f.pos.y-pos.y>85: return
+        if not top and f.pos.y-pos.y>85 and cave.ground_y(checkpoint,pos.x)-pos.y>48: return
         if absf(f.pos.x-pos.x)>205 or (top and absf(f.pos.y-pos.y)>138): return
     f.cool=maxf(0,f.cool-dt)
+    f.travel_cd=maxf(0,f.travel_cd-dt)
     f.clock+=dt
+    if f.state in ["jump","burrow"]:
+        if f.state=="jump": Travel.jump(self,f,dt)
+        else: Travel.burrow(self,f,dt)
+        f.recoil*=exp(-12*dt)
+        f.phase+=dt*12
+        body_contact(f)
+        return
     var delta=pos-f.pos
+    var flying=not top and Travel.flies(f)
     var velocity=Vector2.ZERO
     if f.state=="open":
         f.stun=maxf(0,f.stun-dt)
@@ -1155,7 +1186,7 @@ func monster(f,dt):
                 damage(2,f.kind,f.aim if f.pattern=="Rush" else delta)
             for i in range(active.size()):
                 var other=active[i]
-                if other!=f and other.hp>0 and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
+                if other!=f and targetable(other) and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
                     f.contacts.append(i)
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
@@ -1165,11 +1196,19 @@ func monster(f,dt):
     else:
         var target=delta
         if not top: target.y=0
+        if flying: target.x=cave.footing(checkpoint,pos.x).x-f.pos.x
         if target.length()>1: f.aim=target.normalized()
+        var lip=INF
+        if not top and not f.boss and checkpoint in cave.floors and absf(target.x)>1:
+            # A flyer needs its trailing wing clear of the lip to descend.
+            var rear=f.pos.x-signf(target.x)*10 if flying else f.pos.x
+            lip=cave.next_lip(checkpoint,rear,pos.x)
+            if not flying and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
-        if f.cool<=0 and (f.boss or f.combo or target.length()<=reach):
+        var lined_up=lip==INF and (not flying or absf(delta.y)<24)
+        if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
-        elif target.length()>32 and not f.boss:
+        elif (target.length()>32 or lip!=INF) and not f.boss:
             velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+mini(depth,3)*4)
     if f.sprite==4 and top and f.state=="idle":
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
@@ -1184,20 +1223,20 @@ func monster(f,dt):
     else:
         var edge=cave.rooms[checkpoint].end.x-22
         if has_spikes(): edge=Cavern.SPIKE_X-22
-        var x=clampf(f.pos.x+velocity.x*dt,22,edge)
-        # Patrol the current bank. Recoil and charges also stop at the lip.
-        if cave.ground_y(checkpoint,x+signf(velocity.x)*10)==cave.ground_y(checkpoint,f.pos.x):
-            f.pos.x=x
-        # Regionals borrow attack patterns. Their own animation handles flight.
-        if f.sprite==4 and f.native<0:
-            f.pos.y=cave.ground_y(checkpoint,f.pos.x)-6-6*sin(f.phase*.75)
+        if flying:
+            Travel.fly(self,f,velocity,edge,dt)
+        else:
+            # Cross ledges deliberately. Recoil and ground charges stop at the edge.
+            var x=clampf(f.pos.x+velocity.x*dt,22,edge)
+            if cave.ground_y(checkpoint,x+signf(velocity.x)*10)==cave.ground_y(checkpoint,f.pos.x):
+                f.pos.x=x
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 
 func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
-    if f.hp<=0 or not awake or practicing: return
+    if not targetable(f) or not awake or practicing or f.state=="burrow": return
     var delta=pos-f.pos
     var width=8+8*f.scale
     var height=width*.78 if top else 13*f.scale
@@ -1244,9 +1283,12 @@ func effects(dt):
             if mode=="lost": return
             continue
         for f in active:
-            if f.hp>0 and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
+            if targetable(f) and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
+                if "struck" in b:
+                    if f in b.struck: continue
+                    b.struck.append(f)
                 bolts.erase(b)
-                hit(f,b.power,b.kind,b.vel)
+                hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER)
                 break
     for p in particles.duplicate():
         p.pos+=p.vel*dt

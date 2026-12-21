@@ -71,6 +71,7 @@ func easy():
     var seed_number=g.world_seed
     g.recover_at(g.safe_ground)
     assert(g.hp==5 and g.mode=="play")
+    g.active[0].hp=1
     g.hit(g.active[0],100,0)
     var bag=g.bag.duplicate()
     die(g)
@@ -146,6 +147,7 @@ func normal():
     g.pos=g.cave.shrines[0][0]
     g.action(KEY_ENTER)
     assert(g.top)
+    g.active[0].hp=1
     g.hit(g.active[0],100,0)
     g.bag[1]+=5
     g.market.keys=0

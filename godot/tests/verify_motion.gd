@@ -11,6 +11,40 @@ class Mirror extends Node2D:
 
 func _initialize(): call_deferred("run")
 
+func check_defeats(view):
+    view.set_physics_process(false)
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        var seen={}
+        for depth in range(1,g.LAST_FLOOR+1):
+            g.depth=depth
+            g.load_floor()
+            for f in g.cave.foes:
+                if not f.boss and f.native not in [2,3,7]: continue
+                if f.native in seen: continue
+                g.enter_room(f.room)
+                g.active=[f]
+                g.pos=f.pos-Vector2(46,0)
+                if not top and g.Travel.flies(f): f.pos.y-=40
+                view.cam=view.target_camera()
+                view.opening=0
+                f.stun=1
+                f.hp=1
+                g.hit(f,2,0,Vector2.RIGHT)
+                assert(g.deaths.size()==1 and g.deaths[0].native==f.native)
+                # Force the draw itself to request its texture after a kill.
+                view.motion.use(-1)
+                for phase in [.05,.42,.82]:
+                    g.elapsed=g.deaths[0].start+g.deaths[0].duration*phase
+                    view.queue_redraw()
+                    await process_frame
+                    await RenderingServer.frame_post_draw
+                    assert(view.motion.resident==f.native)
+                seen[f.native]=true
+        assert(seen.size()==8)
+    print("PASS airborne, grounded and guardian defeat animations rendered in both views")
+
 func run():
     var view=load("res://game/mosslight.tscn").instantiate()
     view.direct=true
@@ -44,6 +78,7 @@ func run():
     var paused=view.visual_time
     for i in 8: await process_frame
     assert(is_equal_approx(view.visual_time,paused))
+    await check_defeats(view)
     view.queue_free()
     await process_frame
     var mirror=Mirror.new()

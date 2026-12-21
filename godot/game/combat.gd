@@ -13,6 +13,12 @@ static func damage(power,attack,target):
     if attack==WEAK[target]: return ceili(power*1.5)
     return power
 
+# Resolve affinity first. Limit the number of weapon hits a bad matchup
+# can cost, without giving the same damage floor to friendly fire or spells.
+static func pack_damage(typed,health,peak,weapon):
+    var minimum=ceili(health/(3.0 if peak else 5.0)) if weapon else 1
+    return clampi(typed,minimum,ceili(health/(2.0 if peak else 3.0)))
+
 static func sequence(f,depth,rng):
     # The first boss tell always presents the lesson. Subsequent cycles add
     # attacks ahead of it. Every link has its own aim lock and warning.
@@ -23,7 +29,7 @@ static func sequence(f,depth,rng):
     if f.boss and depth>3:
         options=["Bolt","Fan","Rush"] if depth==4 else ["Slam","Rush","Bolt"]
         depth=3
-    elif f.get("native",-1)>=0:
+    elif not f.boss and f.get("native",-1)>=0:
         # Regional packs favor particular ranges independently of drop type.
         options=[["Fan","Bolt"],["Rush","Slam"],["Bolt","Rush"],["Fan","Slam"],["Slam","Bolt"]][f.native%5].duplicate()
         if f.native%2: options.append("Rush" if "Rush" not in options else "Fan")

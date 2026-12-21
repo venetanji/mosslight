@@ -13,7 +13,11 @@ const DEATH=408
 const END=480
 const RUN_HZ=144.0
 const HIT_LENGTH=(DEATH-STAGGER)/RUN_HZ
-const FLYING=[2,5,7,8,10,14,16]
+const Regions=preload("res://game/regions.gd")
+const Travel=preload("res://game/travel.gd")
+# Keep the darker shells and membranes legible against unlit stone. This
+# also applies during defeat, but never to the silhouette behind scenery.
+const LIGHT={21:1.22,22:1.57,23:1.24,24:1.32}
 
 var resident=-1
 var sheet: Texture2D
@@ -48,11 +52,11 @@ static func death(t):
 static func track(f,elapsed,dt,top):
     if f.native<0 or f.hp<=0 or dt<=0: return
     var delta=f.pos-f.get("render_from",f.pos)
-    if not top: delta.y=0
+    if not top and f.native not in Regions.FLYING: delta.y=0
     if f.flash>f.get("last_flash",0.0):
         f.reaction=elapsed
     f.last_flash=f.flash
-    var moving=f.state=="idle" and delta.length_squared()>.0025 and elapsed-f.get("reaction",-1.0)>=HIT_LENGTH
+    var moving=f.state in ["idle","jump"] and delta.length_squared()>.0025 and elapsed-f.get("reaction",-1.0)>=HIT_LENGTH
     if moving and not f.get("walking",false): f.stride_start=elapsed-dt
     f.walking=moving
     # Up or down in the overhead view should not flip a whole silhouette.
@@ -70,6 +74,9 @@ static func sample(f,t,elapsed):
     if f.state=="strike": return once(STRIKE,STAGGER,clock/.38)
     var hit=t-f.get("reaction",-1.0)
     if hit<HIT_LENGTH: return once(STAGGER,DEATH,hit/HIT_LENGTH)
+    if f.state=="jump":
+        if clock<Travel.CROUCH: return once(WINDUP,STRIKE,clock/Travel.CROUCH*.68)
+        return once(RUN,WINDUP,(clock-Travel.CROUCH)/f.duration)
     if f.state=="open":
         # Hold the exposed pose through the vulnerability window. Recover
         # over the last tenth of a second without replaying the initial hit.
@@ -82,8 +89,14 @@ static func sample(f,t,elapsed):
     # Give breathing and blinking a little more room than a sprint.
     return IDLE+(floori(t*72.0)+f.slot*37)%(RUN-IDLE)
 
-func draw(view,id,frame,p,direction,ratio,tint):
+func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     use(id)
     view.draw_set_transform(p,0,Vector2(-1 if direction<0 else 1,1)*ratio)
-    view.draw_texture_rect_region(sheet,Rect2(-28,-44,56,56),cell(frame),tint)
+    var src=cell(frame)
+    var dest=Rect2(-28,-44,56,56)
+    if sink>0:
+        src.size.y=ceilf(88*(1-sink))
+        dest.position.y=-src.size.y*.5
+        dest.size.y=src.size.y*.5
+    view.draw_texture_rect_region(sheet,dest,src,tint)
     view.draw_set_transform(Vector2.ZERO)

@@ -1,0 +1,211 @@
+extends SceneTree
+
+const Run=preload("res://game/run.gd")
+const Travel=preload("res://game/travel.gd")
+const Pack=preload("res://pack.gd")
+const DT=1.0/60
+var cast=[]
+
+func _initialize():
+    for kind in Run.KINDS: cast.append(Pack.load_pack("res://game/"+kind))
+    check_crossings()
+    check_ambush()
+    check_duels()
+    check_live_hits()
+    check_cuts()
+    print("PASS hunting on uneven floors, ambush timing, weapon damage and upward cuts")
+    quit()
+
+func check_crossings():
+    var g=Run.new([],4826,false)
+    var crossings=0
+    var heights={}
+    for room in range(1,8):
+        g.enter_room(room)
+        var base=g.active[0]
+        var bed=g.cave.floors[room]
+        for i in range(1,bed.size()):
+            if bed[i]==bed[i-1]: continue
+            var lip=i*g.Cavern.CELL
+            for d in [-1,1]:
+                heights[d*(bed[i]-bed[i-1])]=true
+                for species in [3,15,10]: # hare, mole, owl
+                    var f=base.duplicate(true)
+                    f.native=species
+                    f.sprite={3:2,15:3,10:1}[species]
+                    f.home=g.cave.footing(room,lip-23*d)
+                    f.pos=f.home
+                    f.cool=10
+                    g.active=[f]
+                    g.awake=true
+                    g.invincible=100
+                    g.pos=g.cave.footing(room,lip+25*d)
+                    var moved=false
+                    var label="%d, room %d, edge %d, direction %d"%[species,room,lip,d]
+                    for tick in 150:
+                        g.monster(f,DT)
+                        if species==15 and f.state=="burrow":
+                            moved=true
+                            continue
+                        var floor_y=Travel.support(g.cave,room,f.pos.x)
+                        assert(f.pos.y<=floor_y,"Inside a bank "+label)
+                        if species==10:
+                            assert(Travel.clear_air(g.cave,room,f.pos),label)
+                            if f.pos.y<floor_y-5: moved=true
+                        elif f.state=="jump":
+                            if species==3 and f.pos.y<floor_y-5: moved=true
+                        else:
+                            for x in [-9.99,0,9.99]:
+                                assert(f.pos.y==g.cave.ground_y(room,f.pos.x+x),"Floating after landing "+label)
+                    assert(moved and f.state=="idle" and (f.pos.x-lip)*d>=8,"Stuck "+label)
+                    assert(absf(g.pos.y-f.pos.y)<24,"Cannot reach player "+label)
+                    crossings+=1
+    assert(heights.size()==6 and crossings>=200)
+    print("PASS ",crossings," uphill and downhill crossings with 16, 32 and 48 px steps")
+
+func check_ambush():
+    var g=Run.new(cast,4826,false)
+    g.enter_room(1)
+    var f=g.active[0]
+    f.native=15
+    f.slot=0
+    f.sprite=3
+    f.pos=g.cave.footing(1,g.pos.x+132)
+    f.cool=4
+    g.active=[f]
+    var start=f.pos
+    g.monster(f,DT)
+    assert(f.pos==start and f.state=="idle")
+    g.awake=true
+    for i in 12: g.monster(f,DT)
+    assert(g.targetable(f))
+    for i in 18: g.monster(f,DT)
+    assert(f.state=="burrow" and not g.targetable(f) and not g.room_clear())
+    var ambush=f.destination
+    while f.clock<Travel.RUMBLE: g.monster(f,DT)
+    assert(f.pos==ambush and not g.shift_ready())
+    var hp=g.hp
+    var health=f.hp
+    g.hit(f,100,0)
+    assert(f.hp==health and g.market.targets(g,200).is_empty())
+    g.bolts.append({owner=null,pos=f.pos,vel=Vector2.ZERO,power=6,kind=3,ttl=1.0})
+    g.effects(DT)
+    assert(f.hp==health and g.bolts.size()==1)
+    g.bolts.clear()
+    for tick in 35:
+        g.monster(f,DT)
+        assert(f.pos==ambush and f.state=="burrow" and g.hp==hp)
+    # The last part of the warning gives time to move away and punish.
+    g.pos.x+=51
+    for tick in 20: g.monster(f,DT)
+    assert(g.hp==hp and f.state=="jump" and f.pos.x==ambush.x and g.targetable(f))
+    g.hit(f,2,0)
+    assert(f.hp==health-2)
+    for tick in 30: g.monster(f,DT)
+    assert(f.state=="idle" and f.travel_cd>0)
+    var overhead=Run.new([],4826,true)
+    var other=overhead.active[0]
+    other.native=15
+    other.cool=10
+    other.pos=overhead.pos+Vector2(135,0)
+    overhead.awake=true
+    for tick in 60:
+        overhead.monster(other,DT)
+        assert(other.state=="idle" and overhead.targetable(other))
+
+func check_duels():
+    var g=Run.new([],4826,false)
+    var sizes={}
+    for stage in range(1,Run.LAST_FLOOR+1):
+        g.depth=stage
+        g.load_floor()
+        for f in g.cave.foes:
+            if f.boss: continue
+            sizes[f.scale]=true
+            for level in [1,4,7,10]:
+                g.level=level
+                for weapon in range(g.WEAPONS.size()):
+                    # Check all forms of the whip as well as forged weapons.
+                    for form in range(1 if weapon else 4):
+                        g.form=form
+                        var attack=g.attack_type(weapon)
+                        var typed=g.Combat.damage(g.weapon_power(weapon),attack,f.kind)
+                        var harm=g.Combat.pack_damage(typed,f.max_hp,g.level_bonus()==3,true)
+                        var blows=ceili(float(f.max_hp)/harm)
+                        if level<10: assert(blows>=3 and blows<=5)
+                        elif attack==g.Combat.RESISTS[f.kind]: assert(blows==3)
+                        else: assert(blows==2)
+                f.hp=f.max_hp
+                g.hit(f,99,g.Combat.WEAK[f.kind])
+                assert(f.hp>0)
+    assert(sizes.size()==3)
+
+func check_live_hits():
+    # Count actual swings, including shots that launch within melee range.
+    # Hold a training target in reach through recoil and cooldown.
+    var duels=0
+    for top in [false,true]:
+        var g=Run.new(cast,4826,top)
+        for level in [1,10]:
+            for health in range(7,11):
+                for family in [1,2,3]:
+                    for loadout in [[0,0,25],[1,0,25],[2,0,25],[3,0,25],[3,0,78],[1,3,25]]:
+                        g.enter_room(0)
+                        g.xp=0
+                        g.level=level
+                        g.weapon=loadout[0]
+                        g.form=loadout[1]
+                        g.cooldown=0.0
+                        var f=g.active[0]
+                        f.hp=health
+                        f.max_hp=health
+                        f.kind=family
+                        f.state="open"
+                        f.stun=20.0
+                        var swings=0
+                        for tick in 420:
+                            g.recoil=Vector2.ZERO
+                            f.recoil=Vector2.ZERO
+                            f.pos=g.pos+Vector2.RIGHT*loadout[2]
+                            var ready=g.strike<0
+                            g.step(Vector2.ZERO,true,DT)
+                            if ready and g.strike>=0: swings+=1
+                            if f.hp==0: break
+                        var resisted=g.attack_type()==g.Combat.RESISTS[family]
+                        assert(f.hp==0 and g.deaths.size()==1)
+                        if level==1: assert(swings>=3 and swings<=5)
+                        else: assert(swings==(3 if resisted else 2))
+                        duels+=1
+    print("PASS ",duels," weapon duels including close and ranged shots in both views")
+
+func check_cuts():
+    for airborne in [false,true]:
+        for weapon in range(4):
+            var g=Run.new(cast,4826,false)
+            g.weapon=weapon
+            g.face=Vector2.LEFT
+            if airborne:
+                g.pos.y-=24
+                g.speed.y=-100
+                g.ground=false
+            var f=g.active[0]
+            f.native=10
+            f.pos=g.pos+Vector2.UP*34
+            f.state="open"
+            f.stun=4
+            var side=f.duplicate(true)
+            side.pos=g.pos+Vector2.LEFT*33
+            g.active.append(side)
+            g.action(KEY_J)
+            g.step(Vector2.UP,true,DT)
+            assert(g.aim==Vector2.UP and g.cooldown>0 and not g.pogoing() and g.face==Vector2.LEFT)
+            for tick in 20: g.step(Vector2.ZERO,false,DT)
+            assert(f.hp<f.max_hp and side.hp==side.max_hp)
+            if weapon==3:
+                assert(g.bolts.size()==1 and g.bolts[0].vel==Vector2.UP*218)
+                var typed=g.Combat.damage(g.weapon_power(),3,f.kind)
+                assert(f.hp==f.max_hp-g.Combat.pack_damage(typed,f.max_hp,false,true))
+    var top=Run.new(cast,4826,true)
+    top.action(KEY_J)
+    top.step(Vector2(-1,-1),true,DT)
+    assert(top.aim.is_equal_approx(Vector2(-1,-1).normalized()) and not top.pogoing())

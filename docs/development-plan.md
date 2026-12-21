@@ -14,9 +14,9 @@ Metal takes a rebound strike. Crystals and briars on floors and ceilings deal co
 
 The title menu offers [three difficulties, Continue and a Run Journal](guide.md#runs-and-checkpoints). Easy returns the player to a shrine or floor entrance and allows unlimited guardian retries. Normal resets the floor after a death, with one retry at a guardian. Hard ends the run on death. The checkpoint and journal are saved separately on the device.
 
-The twenty regional monsters and two late guardians use six separate video-guided actions each. Release checks cover every texture cell and the movement clock at 144 Hz.
+The twenty regional monsters and five guardians each use six video-guided actions. Ground hunters jump across steps, burrowers give a warning at their exit and flyers dip to attack. The slime can cut upward on the ground or in the air. Release checks cover crossings in both directions, hit counts, every texture cell and the movement clock at 144 Hz.
 
-**Next playtest** — compare shopping rates, spell usage and survival on the last two floors. Check whether players can recognize a room on their return, follow the map from a dead end, connect the amber seal with the high shrine, find the shortcut on the way back and have enough time to recover from a missed jump. Compare where players fall on the three, four and five obstacle routes.
+**Next playtest** — check whether players can read the 720 ms burrow warning in a crowd, catch a flyer with an upward strike and dodge a landing. Compare shopping rates, spell usage and survival on the last two floors. Check whether players recognize a room on return, follow the map from a dead end, connect the amber seal with the high shrine and find the shortcut back. Compare where players fall on routes with three, four and five obstacles and how often they recover from a missed jump.
 
 **Target** a 25–40 minute expedition from the dark nursery to daylight. Give the outdoor regions their own movement puzzles, then open the summit. Make each region a small looping dungeon with a landmark, two branches, a dedicated arena, a shortcut home and an optional challenge. Everything below is planned work.
 

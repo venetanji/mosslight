@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D cavern : filter_nearest, repeat_enable;
+uniform sampler2D cavern : filter_nearest, repeat_disable;
 uniform vec2 scroll;
 uniform float seconds;
 uniform vec3 tone;
@@ -12,7 +12,7 @@ float streak(float x, float y, float t) {
 
 void fragment() {
     vec2 pixel = floor(UV * vec2(640.0,360.0));
-    vec2 p = pixel + floor(scroll);
+    vec2 p = vec2(pixel.x * 0.65, pixel.y) + floor(scroll);
     float shore = 147.0;
     bool water = p.y >= shore;
     float ripples = streak(p.x,p.y,seconds);
@@ -22,9 +22,11 @@ void fragment() {
         uv.y = shore - d*1.2 + floor(ripples*2.0);
         uv.x += floor(ripples*(1.6+d*.10));
     }
-    // Stretch the ceiling up to the new roof. Keep water anchored at the shore.
-    uv.y = floor(max(0.0, shore - (shore - uv.y)*0.59));
-    vec3 col = texture(cavern, (uv+0.5)/vec2(600.0,240.0)).rgb;
+    // The spring is the first 512x288 illustration. Mirror above its
+    // waterline and contain even the widest ripples inside this cell.
+    uv.y = 222.0 - (shore - uv.y)*0.91;
+    uv = floor(clamp(uv,vec2(0.0),vec2(511.0,222.0)));
+    vec3 col = texture(cavern, (uv+0.5)/vec2(textureSize(cavern,0))).rgb;
     float channel=smoothstep(.36,.61,col.g)*smoothstep(.07,.20,col.b-col.r);
     col *= smoothstep(-172.0,-75.0,p.y)*0.85+0.15;
     float beam = 0.5+0.5*sin(uv.x*.090+uv.y*.042+seconds*.57);
@@ -35,7 +37,7 @@ void fragment() {
         if (p.y==shore) {col+=vec3(.05,.32,.31);}
     } else {
         // Waterfall motion follows the bright mineral channels of the atlas.
-        float stream=channel*smoothstep(76.0,90.0,uv.y);
+        float stream=channel*smoothstep(109.0,130.0,uv.y);
         float flow=sin(uv.y*.24-seconds*5.3+sin(floor(uv.x*.4)*.81)*2.2);
         col+=stream*vec3(.09,.18,.17)*smoothstep(-.45,.98,flow);
     }

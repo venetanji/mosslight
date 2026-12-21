@@ -52,6 +52,7 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Drop through a shelf | Down + ✕ | Down + A | Down + Space |
 | Enter an open door or gate | △ | Y | Enter |
 | Attack | Hold □ | Hold X | Hold J |
+| Upward cut in side view | ↑ + □ | ↑ + X | W or ↑ + J |
 | Duskwing dive | R2 + □ | RT + X | Shift + J or K |
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Talk to merchant | △ | Y | Enter |
@@ -74,7 +75,7 @@ When you or a monster walk behind crystals or plants in overhead view, [the hidd
 
 Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of violet shrines.
 
-A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
+A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, during a burrow and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
 
 ## Amber passages
 
@@ -154,9 +155,19 @@ The entrance teaches wall jumps. Between it and the guardian arena, the seed car
 
 **[Overhead routes](../preview/overhead-growth.jpg)** bend around rock islands and widen into clearings. Follow the stepping stones through the middle or take a side passage to a shrine or door. Some paths loop back together. Use the [plants, crystals and ruins](../preview/scenery-placement.jpg) as landmarks when you return to a room or load a checkpoint.
 
-The first three guardians appear in a shuffled order. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
+Vesper, Cairn and Queen Morella appear in a shuffled order. Each guardian has a distinct arena design. Absorbing one of these three grants a smaller playable form. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
 
 In side view, look for exits at ground level and at the summit. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
+
+## Hunting on uneven ground
+
+[Watch the Rime hare, Chain mole, Pearlfin, Petal koi and the first three guardians in action.](../preview/hunting.webp)
+
+In side view, hold Up as you attack to strike above your head. You can do this while jumping. The wand and Morel shots follow the swing. Release Up after starting the attack to keep moving without turning the cut. Overhead, the stick still aims in eight directions.
+
+- The Rime Hare and other ground hunters crouch, commit to a landing spot and jump across a step. You can move under them.
+- Chain moles, snappers, asps and snails can dig below the floor. Watch the sparks and eyes in the dirt. Their exit stays fixed for 720 ms. Step clear, then strike as they break the surface.
+- Owls, bats and both predatory fish cross banks in the air and dip toward the slime. A creature’s shape determines how it moves. Its family determines its attacks, resistances and drops.
 
 ## Read the fight
 
@@ -177,7 +188,7 @@ At level 3, one enemy in each new room gets a gold lightning bolt. More join eve
 
 Even the fastest warning lasts at least 420 ms. A bolt flashes white while an enemy prepares to strike.
 
-A mint up chevron beside a damage number means you hit a weakness. A coral down chevron means the target resisted the hit. Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. The same rules apply to regular enemies, bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
+A mint up chevron beside a damage number means you hit a weakness. A coral down chevron means the target resisted the hit. Pause to see the nearest enemy's resistance and weakness. A blue diamond marks that enemy in a group. These matchups also apply to bosses, friendly fire and your absorbed forms. Resistance halves damage rounded down to at least one. Weakness adds 50 percent rounded up. An ordinary slime takes neutral damage.
 
 | Family | Attack type | Resists | Weak against |
 | --- | --- | --- | --- |
@@ -200,6 +211,15 @@ Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. C
 | Briar pike | Horn + spore | 4 | 1140 ms | Horn |
 | Star wand | Wing + spore | 2 | 1020 ms | Spore |
 
+Ordinary monsters have 7 to 10 HP. Most take four or five swings with a fresh whip, or three with a heavy weapon. You reach full weapon power at level 10.
+
+| Weapon hits to defeat a fresh monster | Neutral or weak | Resisted |
+| --- | --- | --- |
+| Before level 10 | 3–5 | 3–5 |
+| Level 10 and up | 2 | 3 |
+
+The game applies the matchup first, then limits damage per weapon hit to keep fights in these ranges. A swing and its projectile can hit separate enemies. Each monster takes damage only once per swing. Spells and friendly fire can deal smaller amounts. Guardians use their own health and phase rules.
+
 Every regular defeat grants one XP. Three XP raise the level, restore up to two hearts and increase maximum health up to ten hearts plus vault rewards. Damage increases every three levels up to a bonus of three. Floating hearts restore two HP.
 
 ## Break a boss shield
@@ -218,7 +238,7 @@ Winning gives three XP and heals the slime. The first three victories transform 
 
 ## Source and limits
 
-BFL Studio generated the backgrounds in `worlds.png`, the six action clips for each regional monster and the last two guardians, and the willow motion. The willow plays 60 keyed frames forward and back. The game loads finished art locally and animates the opening cave water with a shader. See [creature animation](#creature-animation) for the timing and texture layout.
+BFL Studio generated the backgrounds in `worlds.png`, the six action clips for each regional monster and all five guardians, and the willow motion. The willow plays 60 keyed frames forward and back. The game loads finished art locally and animates the opening cave water with a shader. See [creature animation](#creature-animation) for the timing and texture layout.
 
 - `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers start as solid rock. The generator digs the rooms, shafts and gaps on a 16-pixel grid. Collision and the cached rock artwork use those same cells. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and single-press interactions. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
@@ -243,6 +263,8 @@ The eight alternate landmarks in `grotto.png` were generated in BFL Studio with 
 This is a short keyboard and controller prototype. There are no party battles or touchscreen controls.
 
 ## Verification and reuse
+
+`godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` exercises 294 uphill and downhill crossings, including landings on the edge of a 48 px drop. It checks the burrow warning, overhead movement, damage at each power tier, and upward cuts with every weapon. The display tests exercise keyboard and simulated controller inputs.
 
 `tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
 
@@ -272,9 +294,9 @@ Room entry reveals the new scene over 260 ms while accepting input. Defeated mon
 
 [Watch four short encounters](../preview/creatures.webp) or [compare all 20 regions](../preview/biomes.png).
 
-Each of the 20 regional species, Rimeheart and Kilnhorn has a dedicated BFL Studio Canvas. All six actions share one approved character design. Each has a separate Blender movement guide and a separate five-second Full HD video. For example, in the right-facing gallop the forepaws land ahead of the fox, sweep left on the ground, tuck up and reach to the right. The left-facing gallop mirrors the same sequence. The cobra uncoils as it moves and coils again for a bite.
+Each of the 20 regional species and all five guardians has a dedicated BFL Studio Canvas. All six actions share one approved character design. Each has a separate Blender movement guide and a separate five-second Full HD video. For example, in the right-facing gallop the forepaws land ahead of the fox, sweep left on the ground, tuck up and reach to the right. The left-facing gallop mirrors the same sequence. The cobra uncoils as it moves and coils again for a bite.
 
-The source videos run at 24 fps. Slowing the guide lets each 5-second take capture 120 intervals. The offline process checks the endpoints and character outline, removes the background, aligns the feet and joins nearby loop phases with a few interpolated frames where needed. One palette serves the entire character. The game loads one regional texture for the current room. It needs no video decoder or Studio connection.
+The 150 source videos run at 24 fps. Slowing the guide lets each 5-second take capture 120 intervals. The offline process checks the endpoints and character outline, removes the background, aligns the feet and joins nearby loop phases with a few interpolated frames where needed. One palette serves the entire character. The game holds one regional or guardian animation texture at a time. It needs no video decoder or Studio connection.
 
 Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 112 cells. Read across each row with the ground pivot at (56, 88). [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
 
@@ -289,10 +311,10 @@ Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 
 
 The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
 
-The [frame scan](../tools/check_motion.py) checks every cell. The [timing test](../godot/tests/test_motion.gd) covers action boundaries, movement and room changes. The [render test](../godot/tests/verify_motion.gd) checks a full travel loop at 144 Hz, pause and mirrored pixels.
+The [frame scan](../tools/check_motion.py) checks every cell. The [timing test](../godot/tests/test_motion.gd) covers action boundaries, movement and room changes. The [render test](../godot/tests/verify_motion.gd) checks a full travel loop at 144 Hz, pause, mirrored pixels and defeat animations in both views.
 
 ## Flight animation
 
-Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Bat wings use 96 separately drawn poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Each wing outline grows from the filled membrane at that pose, keeping the edge connected through turns.
+Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Cave bats and the Duskwing form use 96 separately drawn wing poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Each wing outline grows from the filled membrane at that pose, keeping the edge connected through turns.
 
 A FLUX 3.1 Video take in BFL Studio supplied the motion reference, using the game's original violet bat. The 24 fps take extended the wingtips past its edges. The joint positions in `tools/actors.py` reconstruct a complete beat from frames 48 through 63 with the cropped tips extended. The generator interpolates elbow, fingertip and wingtip positions, then redraws the membranes, outlines and highlights on the pixel grid. Faces animate separately so a screech can begin during any wing pose.

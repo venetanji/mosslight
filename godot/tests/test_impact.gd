@@ -118,6 +118,7 @@ func check_deaths(top):
         assert(view.landmark_variant(4826,1,room,false)!=view.landmark_variant(4826,1,room,true))
     var f=g.active[0]
     var xp=g.xp
+    f.hp=1
     g.hit(f,100,1,Vector2.RIGHT)
     g.hit(f,100,1,Vector2.RIGHT)
     assert(g.deaths.size()==1 and g.xp==xp+1 and g.room_clear())
@@ -305,7 +306,7 @@ func run():
     assert(battle.playing and not score.themes.dewfall.playing)
     var boss=g.active[0]
     g.pos=boss.pos-Vector2(35,0)
-    g.hit(boss,3,1,Vector2.RIGHT,true)
+    g.hit(boss,3,1,Vector2.RIGHT,g.Hit.MELEE)
     assert(boss.hp==boss.max_hp and boss.recoil==Vector2.ZERO and g.recoil.x<0)
     await snap("shield")
     g.damage(50,1,Vector2.LEFT)

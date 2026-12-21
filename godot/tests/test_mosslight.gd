@@ -210,6 +210,8 @@ func use_passage():
     for tick in range(12): await step()
     press(KEY_ENTER)
     assert(g.in_gallery() and g.shrine_index()==2)
+    # Let the room reveal finish before recording the passage.
+    for tick in ceili(scene.REVEAL_TIME*60): await step()
     await snap("gallery")
     await cross_gallery()
 
@@ -248,17 +250,58 @@ func travel_to(room):
     press(KEY_ENTER)
     assert(g.checkpoint==room)
 
+# Longer duels need a defense between cuts. React to approaching shots,
+# shoulder charges and the last flash of a burrow, using the normal inputs.
+func defend():
+    if g.invincible>.06 or g.guard>0 or g.dash>0: return
+    var danger=false
+    for b in g.bolts:
+        if b.owner!=null and g.pos.distance_to(b.pos+b.vel*.08)<19: danger=true
+    for mob in g.active:
+        if mob.hp<=0: continue
+        var gap=g.pos.distance_to(mob.pos)
+        if mob.state=="burrow":
+            if mob.clock>=g.Travel.SURFACE-.09 and gap<25: danger=true
+            continue
+        if gap<19 and mob.flash<.03: danger=true
+        if mob.state=="windup" and mob.wind-mob.clock<.07:
+            if gap<(65 if mob.pattern=="Slam" else 30): danger=true
+        if mob.state=="strike" and mob.pattern=="Rush" and gap<39 and mob.clock<.31: danger=true
+    if danger:
+        if g.ability_cd<=0: press(KEY_L)
+        elif g.recharge<=0: press(KEY_SHIFT)
+
 func fight():
     if not g.top: await descend()
-    for i in range(1800):
+    # Allow a walk across the room plus five heavy swings and several
+    # dodges per enemy. Unreachable targets still fail the route.
+    var walk_time=g.cave.rooms[g.checkpoint].size.x/100.0
+    for i in range(ceili(60*(walk_time+10*g.active.size()))):
         if g.room_clear(): break
         var f=scene.nearest_foe()
+        # All survivors can be underground. Don't track their hidden path.
+        # Wait for the ground warning, then evade the nearest one.
+        if not f:
+            for other in g.active:
+                if other.hp<=0 or other.state!="burrow" or other.clock<g.Travel.RUMBLE: continue
+                if not f or other.destination.distance_to(g.pos)<f.destination.distance_to(g.pos): f=other
+            if not f:
+                defend()
+                await step()
+                continue
         var dir=f.pos-g.pos
         var reach=g.WEAPONS[g.weapon].reach
         var gap=dir.length() if g.top else absf(dir.x)
         var near=gap<reach+3 and (g.top or absf(dir.y)<26)
         var move=dir.normalized() if gap>reach-6 or dir.dot(g.face)<0 else Vector2.ZERO
         var left=f.wind-f.clock if f.state=="windup" else INF
+        if f.state=="burrow":
+            var escape=Vector2.RIGHT if g.pos.x>=f.destination.x else Vector2.LEFT
+            if absf(g.pos.x-f.destination.x)>35: escape=Vector2.ZERO
+            if g.pos.x<g.cave.rooms[g.checkpoint].position.x+45: escape=Vector2.RIGHT
+            defend()
+            await step(escape)
+            continue
         if g.top:
             if left<.10 and g.recharge==0:
                 move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
@@ -271,6 +314,9 @@ func fight():
                 move=Vector2(0,signf(g.cave.lane_y(g.checkpoint,g.pos.x)-g.pos.y))
         else:
             move.y=0
+            if gap<22 and dir.y< -17 and dir.y> -reach-6:
+                move=Vector2.UP
+                near=true
             if not g.ground and dir.y>18 and dir.y<reach+4 and gap<19 and g.speed.y>0 and g.strike<0 and g.pogo_lock==0:
                 move.y=1
                 press(KEY_J)
@@ -280,13 +326,15 @@ func fight():
             elif g.ground and g.cave.ground_y(g.checkpoint,g.pos.x+signf(dir.x)*16)<g.pos.y:
                 move.x=signf(dir.x)
                 press(KEY_SPACE)
-            elif left<.16 and g.ground and g.recharge<=0: press(KEY_SHIFT)
-            elif left<.12 and g.ground: press(KEY_SPACE)
-            if g.ground and on_bed() and absf(dir.y)>=26 and gap<reach: move.x=signf(dir.x)
+            elif left<.14 and g.ground and g.ability_cd>0 and g.guard<=0:
+                if g.recharge<=0: press(KEY_SHIFT)
+                elif not g.dash: press(KEY_SPACE)
+            if g.ground and on_bed() and absf(dir.y)>=26 and gap<reach and not near: move.x=signf(dir.x)
             if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
-        if left<.15 and g.form==2 and g.ability_cd==0: press(KEY_K)
+        defend()
         if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
-        await step(move,near)
+        # A cut aimed before crossing the foe will face away on the far side.
+        await step(move,near and (g.top or (g.dash<=0 and g.dash_buffer<=0)))
         if g.mode=="lost": break
     if not g.room_clear() or g.hp<=0: await fail("fight")
     for i in range(19): await step()
@@ -958,6 +1006,14 @@ func rank_checks():
     print("PASS level-based enemy ranks, faster tells and recovery, persistent packs and unchanged bosses")
 
 func combat_rules():
+    scene.start(4826,false)
+    g=scene.game
+    var hidden=g.active[0]
+    hidden.state="burrow"
+    hidden.clock=g.Travel.RUMBLE
+    assert(not scene.nearest_foe() and not g.room_clear())
+    hidden.clock=g.Travel.RISE
+    assert(scene.nearest_foe()==hidden)
     for kind in [1,2,3]:
         assert(g.Combat.damage(4,g.Combat.RESISTS[kind],kind)==2)
         assert(g.Combat.damage(4,g.Combat.WEAK[kind],kind)==6)
@@ -971,8 +1027,8 @@ func combat_rules():
     var a=g.active[0]
     var b=g.active[1]
     assert(a.kind==g.Combat.RESISTS[b.kind] or a.kind==g.Combat.WEAK[b.kind])
-    var expected=g.Combat.damage(4,a.kind,b.kind)
-    g.bolts.append({pos=b.pos,vel=Vector2.ZERO,owner=a,kind=a.kind,power=4,ttl=1.0})
+    var expected=g.Combat.damage(2,a.kind,b.kind)
+    g.bolts.append({pos=b.pos,vel=Vector2.ZERO,owner=a,kind=a.kind,power=2,ttl=1.0})
     await step()
     assert(b.hp==b.max_hp-expected and a.hp==a.max_hp)
     # Previewing a row must use the same damage and projectile rules as a swing.
