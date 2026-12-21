@@ -15,12 +15,17 @@ out.mkdir(parents=True,exist_ok=True)
 errors = []
 
 def shot(name):
-    data = canvas.screenshot(timeout=15000)
+    # The entire canvas is visible. Capture its viewport rectangle directly.
+    # Locator screenshots wait for stable layout across extra frames, which
+    # can take longer than the test budget at 4K on a software renderer.
+    rect = canvas.bounding_box()
+    assert rect is not None, f"Hidden canvas on {name}"
+    data = page.screenshot(clip=rect)
     (out / (name+".png")).write_bytes(data)
     return Image.open(io.BytesIO(data)).convert("RGB").resize((640,360),Image.Resampling.NEAREST)
 
-def wait_for(name, predicate):
-    deadline = time.monotonic()+18
+def wait_for(name, predicate, timeout=18):
+    deadline = time.monotonic()+timeout
     while time.monotonic()<deadline:
         frame = shot(name)
         if predicate(frame):
@@ -131,10 +136,13 @@ with sync_playwright() as p:
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
     wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
+    pause_rect=canvas.bounding_box()
     for height in (720,360,2160,1080):
+        print(f"Checking paused game at {height}p",flush=True)
         page.select_option("#resolution",str(height))
         assert backing_size()==[height*16//9,height], backing_size()
-        wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200)
+        wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200,timeout=45)
+        assert canvas.bounding_box()==pause_rect, "Resolution changed the on-screen layout"
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
     # The title and first room should already be safe to close. The next
