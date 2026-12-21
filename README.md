@@ -12,7 +12,7 @@ Explore five floors of nine rooms each. A run begins in Dewfall and deals the ot
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
-The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each floor. Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. The overhead view keeps its own routes between the same rooms. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each floor. Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. In [overhead view](preview/overhead-growth.jpg), winding paths widen into clearings and sometimes loop back around rock islands. The same seed brings back the same bends, crossings and shrine landings. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its gills before a strike. Fullscreen at 1080p shows the entire 640 × 360 view with each pixel scaled to a 3 × 3 block.
 

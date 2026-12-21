@@ -49,9 +49,10 @@ var far_gate=Vector2.ZERO
 var layouts=[]
 enum { OPEN, RAVINE, CASCADE, THICKET }
 var profile=[]
-enum { CHIMNEY, BELFRY, VIADUCT, FOLD, BASIN, CANOPY, STAIR }
-var structure=[]
 var approaches=[]
+var shrine_paths={}
+var banks={}
+var repairs=0
 var rooms=[]
 var cells=[]
 var props=[]
@@ -102,8 +103,7 @@ func _init(world_seed,depth,overhead):
             add_foe(room,family,depth,slot,count,variant)
     add_foe(BOSS,boss_kind,depth,0,1,false)
     layouts.append(0)
-    # Visual themes and enemy rolls are independent of terrain. Deal all
-    # four densities along the guardian route before repeating one.
+    # Deal all four scenery densities independently of terrain.
     profile.resize(BOSS+1)
     profile.fill(CASCADE)
     var bag=[OPEN,RAVINE,CASCADE,THICKET]
@@ -119,18 +119,6 @@ func _init(world_seed,depth,overhead):
         if bag[choice]==previous: choice=(choice+1)%bag.size()
         profile[i]=bag.pop_at(choice)
         previous=profile[i]
-    # Preserve the overhead deal. Platform growth uses a separate stream.
-    var plans=[CHIMNEY,BELFRY,VIADUCT,FOLD,BASIN,CANOPY,STAIR]
-    structure.resize(BOSS+1)
-    structure.fill(CHIMNEY)
-    for i in sequence:
-        structure[i]=plans.pop_at(shape_rng.randi_range(0,plans.size()-1))
-    # The entrance already teaches the chimney. Do not put one next door.
-    var chimney=structure.find(CHIMNEY,1)
-    if chimney in links[0]:
-        var other=path[2]
-        structure[chimney]=structure[other]
-        structure[other]=CHIMNEY
     var terrain_seed=world_seed+maxi(0,stage-3)*104729
     for i in range(9):
         approaches.append({})
@@ -141,10 +129,10 @@ func _init(world_seed,depth,overhead):
         cells.append({})
         shrines.append([])
         pools.append([])
-        if i in [0,BOSS] or (top and structure[i]==CHIMNEY):
+        if i in [0,BOSS]:
             if top: make_map(i)
             else: make_ledge(i,depth,terrain_seed)
-            traversal(i,depth,world_seed)
+            traversal(i)
         elif top: make_wings(i,depth,terrain_seed)
         else: make_chamber(i,depth,terrain_seed)
         if top and i>0:
@@ -171,36 +159,19 @@ func _init(world_seed,depth,overhead):
         # A close pair guards the arch. Other rooms spread fights across the floor.
         if f.room!=0 and layouts[f.room]==3 and f.slot==1:
             x=left+184
-        var y=128+[-12,24,-20,29,-24][f.slot] if top else FLOOR_Y
+        var y=lane_y(f.room,x)+[-12,24,-20,29,-24][f.slot] if top else FLOOR_Y
         f.home=Vector2(x,y) if top else footing(f.room,x)
         f.pos=f.home
     gate=Vector2(336,128 if top else FLOOR_Y)
     doors[BOSS][links[BOSS][0]]=Vector2(48,gate.y)
 
 # Matching shrine indices connect authored landmarks, never raw screen pixels.
-func traversal(i,depth,number):
+func traversal(i):
     if i==BOSS:
         shrines[i]=[Vector2(154,128 if top else FLOOR_Y)]
         return
     if top:
-        if i==0:
-            shrines[i]=[Vector2(64,128),Vector2(351,128)]
-            return
-        var bounds=rooms[i]
-        shrines[i]=[Vector2(bounds.position.x+116,128),Vector2(112,bounds.position.y+48)]
-        # Two banks per crossing. Fins close the bypass at the outer bank,
-        # leaving the center clear for fights and safe shrine transfers.
-        for side in [-1,1]:
-            var kind=posmod(number+i+depth+side,3)
-            var y=128+side*88
-            pools[i].append({kind=kind,rect=Rect2(112,y-10,160,20)})
-            var row=128+side*152
-            var half=64-16*(depth-1)
-            var teeth=SPIKES+posmod(number+depth+i-side,3)
-            pools[i].append({kind=teeth,rect=Rect2(192-half,row-8,half*2,16)})
-            for x in range(bounds.position.x,bounds.end.x,CELL):
-                if x<192-half or x>=192+half:
-                    cells[i].erase(Vector2i(x/CELL,(row-8)/CELL))
+        shrines[i]=[Vector2(64,128),Vector2(351,128)]
         return
     shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(shafts[i].position.x+8,BASE)]
 
@@ -347,7 +318,9 @@ func add_foe(room,kind,depth,slot,count,variant):
 
 func spawn(room):
     if room==BOSS: return Vector2(76,128 if top else FLOOR_Y)
-    if top and room!=0: return Vector2(rooms[room].position.x+72,128)
+    if top and room!=0:
+        var x=rooms[room].position.x+72
+        return Vector2(x,lane_y(room,x))
     return Vector2(64,128 if top else FLOOR_Y)
 
 # Dig a grid-aligned rectangle, sharing the same empty cells between movement,
@@ -675,110 +648,152 @@ func carve(i,rect):
 func pond(room):
     return Vector2(73,165) if room%2==0 else Vector2(281,96)
 
-# Excavate connected chambers around a dry central path for ground enemies.
-# Coordinates are in tiles, relative to the center of the map.
-func chamber(i,x,y,w,h):
-    carve(i,Rect2i(12+x-w,8+y-h,2*w,2*h))
+# The main path is sorted west to east. Interpolate between bends so a
+# projection switch preserves horizontal progress even on a winding bank.
+func lane_y(i,x):
+    if i not in banks: return CENTER.y
+    var line=banks[i]
+    var a=line.front()
+    for j in range(1,line.size()):
+        var b=line[j]
+        if x<=b.x: return lerpf(a.y,b.y,clampf((x-a.x)/(b.x-a.x),0,1))
+        a=b
+    return a.y
 
-func oval(i,x,y,w,h):
-    for row in range(-h,h):
-        var half=roundi(w*sqrt(1-pow((row+.5)/h,2)))
-        carve(i,Rect2i(12+x-half,8+y+row,2*half,1))
+# Stamp overlapping discs in tile space. Each row is a chord, so the cost
+# is proportional to the excavated area. Only the rim varies in thickness.
+func hollow(i,at,radius,pick):
+    var center=at/CELL
+    var rect=Rect2i(rooms[i].position/CELL,rooms[i].size/CELL)
+    for y in range(ceili(center.y-radius),floori(center.y+radius)):
+        if y<rect.position.y or y>=rect.end.y: continue
+        var dy=y+.5-center.y
+        var half=sqrt(radius*radius-dy*dy)
+        var left=maxi(rect.position.x,roundi(center.x-half))
+        var right=mini(rect.end.x,roundi(center.x+half))
+        for x in range(left,right):
+            cells[i][Vector2i(x,y)]=pick.randi_range(0,3)
 
-# A spine of walkable cells supplies the encounter lane. Grow the upper
-# and lower branches independently, recording the corners for navigation.
+func channel(i,a,b,radius,pick):
+    var count=maxi(1,ceili(a.distance_to(b)/(CELL*2)))
+    for j in range(count+1):
+        hollow(i,a.lerp(b,float(j)/count),radius+pick.randf_range(0,.85),pick)
+
+# Record just the bends between the hub and a junction on either bank.
+func bank_path(i,x):
+    var points=[]
+    for p in banks[i]:
+        if (p.x-CENTER.x)*(x-p.x)>0: points.append(p)
+    if x<CENTER.x: points.reverse()
+    points.append(Vector2(x,lane_y(i,x)))
+    return points
+
+# A separate corridor grows toward each vertical landing. It can meet the
+# main path again elsewhere, leaving an island between the two approaches.
+func tributary(i,side,depth,pick):
+    var bounds=rooms[i]
+    var left=int(bounds.position.x/CELL)+7
+    var right=int(bounds.end.x/CELL)-7
+    var x=pick.randi_range(left,right)
+    var route=bank_path(i,x*CELL)
+    var end=int((bounds.position.y if side<0 else bounds.end.y)/CELL)-side*4
+    var neck=end-side*pick.randi_range(9,12)
+    var last=route.back()
+    while (neck-last.y/CELL)*side>6:
+        x=clampi(x+pick.randi_range(-10,10),left,right)
+        var y=last.y/CELL+side*pick.randi_range(5,6)
+        var p=Vector2(x,roundf(y))*CELL
+        channel(i,last,p,pick.randf_range(2.4,4.1),pick)
+        hollow(i,p,pick.randf_range(4,7),pick)
+        route.append(p)
+        last=p
+    x=clampi(x+pick.randi_range(-7,7),left,right)
+    var fork=Vector2(x,neck)*CELL
+    channel(i,last,fork,3,pick)
+    route.append(fork)
+    if pick.randf()<.72:
+        var other=pick.randi_range(left,right)
+        var elbow=Vector2(other,neck-side*pick.randi_range(0,4))*CELL
+        channel(i,fork,elbow,2.4,pick)
+        if absf(elbow.x-route.front().x)>CELL*10:
+            channel(i,elbow,Vector2(elbow.x,lane_y(i,elbow.x)),2.7,pick)
+        else:
+            hollow(i,elbow,5,pick)
+    # Reserve three dry tiles on each bank of the crossing. Beyond the
+    # landing the passage can turn again before reaching the door.
+    var crossing=neck+side*4
+    var far=Vector2(x,crossing+side*3)*CELL
+    var half=pick.randi_range(2,5-depth)
+    channel(i,fork,far,half,pick)
+    route.append(far)
+    var bend=clampi(x+pick.randi_range(-11,11),left,right)
+    var door=Vector2(bend,end)*CELL
+    channel(i,far,door,3,pick)
+    hollow(i,door,pick.randf_range(4.5,6.5),pick)
+    var kind=pick.randi_range(0,2)+(SPIKES if side>0 else 0)
+    pools[i].append({kind=kind,rect=Rect2((x-half)*CELL,crossing*CELL-8,half*CELL*2,16)})
+    if side<0:
+        shrine_paths[i]=route+[door]
+        shrines[i].append(door+Vector2(56,0))
+    for to in links[i]:
+        if grid[to].y-grid[i].y==side:
+            approaches[i][to]=route
+            doors[i][to]=door
+
 func make_wings(i,depth,number):
     var pick=RandomNumberGenerator.new()
     pick.seed=number*353+depth*53+i
-    var shape=structure[i]
-    var w=pick.randi_range(23,38)
-    var h=pick.randi_range(17,28)
-    if shape==BELFRY:
-        w=pick.randi_range(22,26)
-        h=pick.randi_range(24,34)
-    if shape==VIADUCT:
-        w=pick.randi_range(35,47)
-        h=pick.randi_range(14,17)
-    var center=Vector2(192,128)
-    rooms.append(Rect2(center-Vector2(w,h)*CELL,Vector2(w,h)*CELL*2))
-    var flip=1 if pick.randi_range(0,1) else -1
-    chamber(i,0,0,w,3)
-    oval(i,0,0,pick.randi_range(10,w-6),pick.randi_range(5,8))
-    var sites=[Vector2(rooms[i].position.x+88,128)]
-    for s in [-1,1]:
-        var side=flip*s
-        var x=side*pick.randi_range(5,w-9)
-        var legs=pick.randi_range(1,mini(3,h/8))
-        match shape:
-            BELFRY:
-                x=pick.randi_range(-5,5)
-                legs=pick.randi_range(2,3)
-            VIADUCT:
-                x=side*pick.randi_range(w/2,w-10)
-                oval(i,x,0,9,6)
-            FOLD: legs=mini(3,h/8)
-            BASIN:
-                legs=1
-                # The far bank of the ring has a second, dry approach.
-                chamber(i,-x,s*(h/2),3,h/2)
-                chamber(i,0,s*(h-5),absi(x)+3,3)
-            CANOPY:
-                oval(i,-x,s*6,7,pick.randi_range(5,9))
-            STAIR:
-                legs=mini(3,h/8)
-                x=-side*pick.randi_range(6,w-8)
-        var path=[center+Vector2(x*CELL,0)]
-        var row=0
-        for leg in range(legs):
-            var end=h if leg==legs-1 else pick.randi_range(row+8,h-8*(legs-leg-1))
-            var breadth=pick.randi_range(2,4) if profile[i]!=OPEN else 5
-            carve(i,Rect2i(12+x-breadth,8+mini(s*row,s*end),breadth*2,end-row))
-            # Keep a clear takeoff and landing on either side of each bed.
-            var pair=end-row>=15 and depth>1
-            var y=pick.randi_range(row+4,end-(10 if pair else 4))
-            var kind=pick.randi_range(0,2)
-            if (leg+shape+int(s<0))%2: kind+=SPIKES
-            pools[i].append({kind=kind,rect=Rect2(192+(x-breadth)*CELL,128+s*y*CELL-8,breadth*32,16)})
-            if pair:
-                var extra=pick.randi_range(y+5,end-5)
-                pools[i].append({kind=(kind+4)%6,rect=Rect2(192+(x-breadth)*CELL,128+s*extra*CELL-8,breadth*32,16)})
-            if end==h: break
-            row=end
-            var next=-signi(x)*pick.randi_range(6,w-8)
-            if shape==BELFRY: next=x+(-1 if x>0 else 1)*pick.randi_range(6,11)
-            if shape==STAIR: next=clampi(x+side*pick.randi_range(8,14),-w+7,w-7)
-            var span=absi(next-x)
-            carve(i,Rect2i(12+mini(x,next)-3,8+s*row-3,span+6,6))
-            if span>=13 and pick.randi_range(0,3)<depth:
-                var cut=mini(x,next)+pick.randi_range(5,span-5)
-                pools[i].append({kind=pick.randi_range(0,5),rect=Rect2(192+cut*CELL-8,128+s*row*CELL-48,16,96)})
-            oval(i,x,s*row,pick.randi_range(4,7),pick.randi_range(4,6))
-            path.append(center+Vector2(x,s*row)*CELL)
-            path.append(center+Vector2(next,s*row)*CELL)
-            x=next
-        # The sanctuary and the door have separate landings in the end hall.
-        oval(i,x,s*(h-5),7,5)
-        chamber(i,x,s*(h-2),5,2)
-        if s<0: sites.append(center+Vector2(x+3.5,s*(h-2))*CELL)
-        for to in links[i]:
-            var d=grid[to]-grid[i]
-            if d.y==s:
-                approaches[i][to]=path
-                doors[i][to]=center+Vector2(x,s*(h-2))*CELL
-            elif d.x==s:
-                doors[i][to]=center+Vector2(s*(w-2)*CELL,0)
-        var at=center+Vector2(s*(w-12)*CELL,40)
-        var bounds=Rect2(at-Vector2(40,80),Vector2(80,80))
-        if not pools[i].any(func(pool): return bounds.intersects(pool.rect)):
-            props[i].append([4+posmod(layouts[i]+int(s>0),4),at])
-    shrines[i]=sites
+    var w=pick.randi_range(23,39)
+    var north=pick.randi_range(24,33)
+    var south=pick.randi_range(24,33)
+    rooms.append(Rect2(Vector2(12-w,8-north)*CELL,Vector2(2*w,north+south)*CELL))
+    banks[i]=[CENTER]
+    for side in [-1,1]:
+        var last=CENTER
+        var x=0
+        var y=0
+        while x<w-2:
+            x+=pick.randi_range(6,10)
+            if x>=w-6: x=w-2
+            y=clampi(y+pick.randi_range(-5,5),-6,6)
+            var p=CENTER+Vector2(side*x,y)*CELL
+            channel(i,last,p,pick.randf_range(3.2,4.5),pick)
+            hollow(i,p,pick.randf_range(4,7.5),pick)
+            if side<0: banks[i].push_front(p)
+            else: banks[i].append(p)
+            last=p
+    hollow(i,CENTER,6,pick)
+    channel(i,CENTER,pond(i),3,pick)
+    if i in traps:
+        var x=traps[i].x-26
+        channel(i,Vector2(x,128),Vector2(x,lane_y(i,x)),5.5,pick)
+    var west=rooms[i].position.x+96
+    shrines[i]=[Vector2(west,lane_y(i,west))]
     food.append(Vector2(144,166))
+    for to in links[i]:
+        var dx=grid[to].x-grid[i].x
+        if dx==0: continue
+        var door=banks[i].front() if dx<0 else banks[i].back()
+        doors[i][to]=door
+        approaches[i][to]=bank_path(i,door.x).slice(0,-1)
+    for side in [-1,1]: tributary(i,side,depth,pick)
+    # Bounded local repair preserves the same route and door identities.
+    var paths=[shrine_paths[i]+[shrines[i][1]],bank_path(i,west)]
+    for to in links[i]: paths.append(approaches[i][to]+[doors[i][to]])
+    for route in paths:
+        var a=CENTER
+        for b in route:
+            var count=maxi(1,ceili(a.distance_to(b)/CELL))
+            for j in range(count+1):
+                var p=a.lerp(b,float(j)/count)
+                if not walkable(i,p):
+                    hollow(i,p,2,pick)
+                    repairs+=1
+            a=b
 
 func make_map(i):
     var style=layouts[i]
-    var w=[26,29,32,28][style] if i!=BOSS else 11
-    var h=[16,15,17,18][style] if i!=BOSS else 5
-    var rect=Rect2i(12-w,8-h,w*2,h*2)
+    var rect=Rect2i(1,3,22,10)
     if i==0: rect=Rect2i(-2,1,32,16)
     rooms.append(Rect2(rect.position*16,rect.size*16))
     carve(i,rect)
@@ -787,72 +802,19 @@ func make_map(i):
             cells[i].erase(Vector2i(x,y))
     for side in [-1,1]:
         var x=192+side*(80 if i==BOSS else 61)
-        if i in [0,BOSS]: props[i].append([2,Vector2(x,70)])
+        props[i].append([2,Vector2(x,70)])
         if i==BOSS: props[i].append([1,Vector2(x+side*23,201)])
     if i==BOSS:
         food.append(null)
         return
-    # Trim the exterior around the main combat lane. Keep the doorway and
-    # shrine approaches clear even in the narrowest part of a ravine.
-    if i!=0:
-        for cell in cells[i].keys():
-            var dx=absf(cell.x-11.5)
-            var dy=absf(cell.y-7.5)
-            if dx<7 or dy<3: continue
-            var trim=false
-            match profile[i]:
-                OPEN: trim=dx/w*dx/w+dy/h*dy/h>1.22
-                RAVINE: trim=dx>7+maxf(0,8-dy)*3.8
-                THICKET: trim=dy>10 and dx>10+posmod(cell.y*3+i,6)
-            if trim: cells[i].erase(cell)
-    # Rock outcrops and islands break up the space between crossings.
+    # Fixed outcrops in the entrance tutorial.
     for sx in [-1,1]:
         for sy in [-1,1]:
-            var shape=profile[i]
-            if shape==OPEN and sx*sy==1: continue
-            var size=[Vector2i(5,2),Vector2i(2,4),Vector2i(4,3),Vector2i(3,2)][style]
-            var offset=Vector2i(6+int(sx==sy)*3,4+int(style==3))
-            if i==0: size=Vector2i(2,1)
-            elif style==1 and sy>0: size=Vector2i(5,2)
-            if shape==OPEN:
-                size=Vector2i(3,2)
-                offset=Vector2i(w/2,5)
-            elif shape==RAVINE:
-                size=Vector2i(4,3)
-                offset=Vector2i(6,5)
-            elif shape==THICKET:
-                size=Vector2i(4+int(sx==sy),3)
-                offset=Vector2i(6+int(sy>0),3+int(sx==sy))
-            var at=Vector2i(12,8)+Vector2i(sx,sy)*offset
-            if sx<0: at.x-=size.x-1
-            if sy<0: at.y-=size.y-1
-            for x in range(at.x,at.x+size.x):
-                for y in range(at.y,at.y+size.y):
-                    cells[i].erase(Vector2i(x,y))
-            # The top of the last wall tile is the visible moss line.
-            var base=Vector2(at*16)+Vector2(size.x*8,(size.y-1)*16)
-            props[i].append([4+style if sy<0 else style%2,base])
-            if shape==OPEN or shape==RAVINE:
-                props[i].append([2,Vector2(192+sx*(w-5)*16,128+sy*40)])
-            elif shape==THICKET:
-                # Short staggered pillars leave distinct weaving lanes.
-                for n in range(2):
-                    var col=12+sx*(14+n*6)
-                    var row=8+sy*(4+posmod(i+n+int(sx==sy),3))
-                    for a in range(-1,2):
-                        for b in range(-1,2): cells[i].erase(Vector2i(col+a,row+b))
-                    props[i].append([2 if n else 4+posmod(style+sx,4),Vector2(col*16+8,(row+1)*16)])
-            elif i!=0:
-                var edge=Vector2(192+sx*(w-3)*16,128+sy*(h-3)*16)
-                props[i].append([2,edge])
-                # Carve a second set of islands, keeping the central cross open.
-                var island=Vector2i(12+sx*(w-8),8+sy*(h-7))
-                var half=Vector2i(2+style%2,1+int(sx==sy))
-                for x in range(island.x-half.x,island.x+half.x+1):
-                    for y in range(island.y-half.y,island.y+half.y+1):
-                        cells[i].erase(Vector2i(x,y))
-                var foot=Vector2(island*16)+Vector2(8,half.y*16)
-                props[i].append([4+posmod(style+sx+int(sy>0),4),foot])
+            var at=Vector2i(12,8)+Vector2i(sx,sy)*Vector2i(6+int(sx==sy)*3,4+int(style==3))
+            if sx<0: at.x-=1
+            cells[i].erase(at)
+            cells[i].erase(at+Vector2i.RIGHT)
+            props[i].append([4+style if sy<0 else style%2,Vector2(at*16)+Vector2(16,0)])
     food.append(Vector2(144,174))
     for to in links[i]:
         var d=grid[to]-grid[i]

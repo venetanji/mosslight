@@ -41,7 +41,7 @@ func position(g):
     var sites=c.shrines[room]+c.doors[room].values()
     var best=-INF
     for x in range(int(bounds.position.x)+48,int(bounds.end.x)-48,8):
-        var p=Vector2(x,128) if g.top else c.footing(room,x)
+        var p=Vector2(x,c.lane_y(room,x)) if g.top else c.footing(room,x)
         if g.top and not c.walkable(room,p): continue
         if not g.top and not c.clear_body(room,p): continue
         var gap=120.0

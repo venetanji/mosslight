@@ -131,18 +131,20 @@ func compose(g):
     rng.seed=g.world_seed*1543+g.depth*79+room*31+int(g.top)
     var style=c.layouts[room] if not boss else c.boss_kind
     if g.top:
-        if c.structure[room]!=c.CHIMNEY:
+        if room in c.banks:
             # Follow the actual banks of the curved and folded rooms. Avoid
             # planting along the middle of a bridge or in the gallery.
             var edges=[]
             for cell in cells:
-                if (cell.y+1)*16>=bounds.end.y or abs(cell.y-8)<4: continue
-                if not cells.has(cell+Vector2i.UP) and cells.has(cell+Vector2i.DOWN):
-                    edges.append(Vector2(cell*16)+Vector2(8,28))
-            var count=[3,6,10,14][shape]
+                if (cell.y+1)*16>=bounds.end.y or cells.has(cell+Vector2i.UP): continue
+                var p=Vector2(cell*16)+Vector2(8,28)
+                if cells.has(cell+Vector2i.DOWN) and absf(p.y-c.lane_y(room,p.x))>32:
+                    edges.append(p)
+            var count=[5,8,12,16][shape]
             while not edges.is_empty() and count>0:
                 var p=edges.pop_at(rng.randi_range(0,edges.size()-1))
-                if cluster(p,pick([style,1,2]),rng.randi_range(18,28)): count-=1
+                if cluster(p,pick([style,1,2]),rng.randi_range(18,32)): count-=1
+            return
         for item in c.props[room]:
             if item[0]<4: continue
             var p=item[1]
@@ -151,21 +153,12 @@ func compose(g):
                 var at=p+Vector2(side*(44+radius(size)),0)
                 if not cluster(at,item[0]-4,size):
                     cluster(p+Vector2(side*29,26),item[0]-4,20)
-        if shape in [c.OPEN,c.RAVINE,c.THICKET]:
-            for side in [-1,1]:
-                for sy in [-1,1]:
-                    var edge=Vector2(192+side*135,128+sy*(bounds.size.y*.5-32))
-                    cluster(edge,style,rng.randi_range(23,39))
-                    if shape==c.THICKET:
-                        cluster(Vector2(192+side*248,128+sy*106),style,31)
-        elif not boss:
+        if not boss:
             for side in [-1,1]:
                 for sign_y in [-1,1]:
                     var x=bounds.get_center().x+side*(bounds.size.x*.5-98)
                     var y=bounds.get_center().y+sign_y*(bounds.size.y*.5-54)
                     cluster(Vector2(x,y),style,rng.randi_range(33,48))
-                    if room!=0:
-                        cluster(Vector2(x-side*91,y),pick([style,1,2]),rng.randi_range(22,38))
         return
     # Ruins and trees on the far shore scroll slower than the hanging rock.
     var x=pick([30,130,220])

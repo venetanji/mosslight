@@ -244,7 +244,7 @@ func hop_across(room,rect,dir,lead,delay):
 func hop_landing():
     fresh()
     g.action(KEY_ENTER)
-    var room=g.cave.structure.find(Cavern.CHIMNEY,1)
+    var room=1
     g.enter_room(room)
     for f in g.active: f.hp=0
     var bed=g.cave.pools[room][1].rect

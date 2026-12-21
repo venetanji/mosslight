@@ -181,17 +181,26 @@ func cross_gallery():
     await walk(c.far_gate)
     assert(g.near_door()==c.beyond and g.hp==before)
 
+func follow_bank(target):
+    var c=g.cave
+    if g.checkpoint in c.banks:
+        var path=c.banks[g.checkpoint].duplicate()
+        if target.x<g.pos.x: path.reverse()
+        for p in path:
+            if (p.x-g.pos.x)*(target.x-p.x)>0: await walk(p)
+    await walk(target)
+
 func return_to_center():
     var c=g.cave
     var path=c.approaches[g.checkpoint].get(g.near_door(),[])
     for i in range(path.size()-1,-1,-1): await walk(path[i])
-    await walk(Cavern.CENTER)
+    await follow_bank(Cavern.CENTER)
 
 func use_passage():
     var room=g.checkpoint
     if g.top:
         await return_to_center()
-        await walk(g.cave.shrines[room][0])
+        await follow_bank(g.cave.shrines[room][0])
         for tick in range(70): await step()
         press(KEY_ENTER)
         assert(not g.top)
@@ -207,7 +216,7 @@ func use_passage():
 func travel_to(room):
     if g.sealed(room) and g.checkpoint==g.cave.ascent:
         await return_to_center()
-        await walk(g.cave.shrines[g.checkpoint][0])
+        await follow_bank(g.cave.shrines[g.checkpoint][0])
         for tick in range(70): await step()
         press(KEY_ENTER)
         assert(not g.top)
@@ -254,9 +263,12 @@ func fight():
             if left<.10 and g.recharge==0:
                 move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
                 press(KEY_SHIFT)
+            elif g.checkpoint in g.cave.banks and gap>85:
+                var x=g.pos.x+clampf(dir.x,-42,42)
+                move=(Vector2(x,g.cave.lane_y(g.checkpoint,x))-g.pos).normalized()
             elif absf(dir.y)>20 and gap>100: move=Vector2(signf(dir.x),0)
             if not g.cave.walkable(g.checkpoint,g.pos+move*4):
-                move=Vector2(0,signf(128-g.pos.y))
+                move=Vector2(0,signf(g.cave.lane_y(g.checkpoint,g.pos.x)-g.pos.y))
         else:
             move.y=0
             if not g.ground and dir.y>18 and dir.y<reach+4 and gap<19 and g.speed.y>0 and g.strike<0 and g.pogo_lock==0:
@@ -281,7 +293,7 @@ func fight():
     var fruit=g.cave.food[g.checkpoint]
     if fruit!=null and g.hp<g.max_hp:
         if g.top:
-            await walk(Cavern.CENTER)
+            await follow_bank(Cavern.CENTER)
             await walk(fruit)
         else:
             await descend()
@@ -386,7 +398,7 @@ func full_run(top):
                 if depth>=3:
                     if g.top: await return_to_center()
                     else: await descend()
-                    await walk(g.market.position(g))
+                    await follow_bank(g.market.position(g))
                     press(KEY_ENTER)
                     assert(g.mode=="shop")
                     press(KEY_3)
@@ -395,7 +407,7 @@ func full_run(top):
             filming=movie and depth==1 and i==1
             if not top and g.top:
                 await return_to_center()
-                await walk(g.cave.shrines[g.checkpoint][0])
+                await follow_bank(g.cave.shrines[g.checkpoint][0])
                 for tick in range(70): await step()
                 press(KEY_ENTER)
                 assert(not g.top)
@@ -617,7 +629,41 @@ func chamber_checks():
                 assert(g.pos.distance_to(door)<6)
     print("PASS 21 slime climbs, summit rewards, returns and bank doors")
 
+func bank_checks():
+    var trips=0
+    for number in [17,93,4826]:
+        scene.start(number,true)
+        g=scene.game
+        var c=g.cave
+        var replay=Cavern.new(number,1,true)
+        assert(replay.cells==c.cells and replay.doors==c.doors and replay.pools==c.pools)
+        for f in c.foes: f.hp=0
+        for room in range(1,Cavern.BOSS):
+            g.enter_room(room)
+            # Exercise locomotion and hops in isolation from timed attacks.
+            c.traps.erase(room)
+            await return_to_center()
+            await follow_bank(c.shrines[room][0])
+            assert(g.shrine_index()==0)
+            await return_to_center()
+            var path=c.shrine_paths[room]
+            for bend in path: await walk(bend)
+            await walk(c.shrines[room][1])
+            assert(g.shrine_index()==1)
+            for j in range(path.size()-1,-1,-1): await walk(path[j])
+            await walk(Cavern.CENTER)
+            for to in c.doors[room]:
+                for bend in c.approaches[room][to]: await walk(bend)
+                await walk(c.doors[room][to])
+                assert(g.near_door()==to)
+                await return_to_center()
+                assert(g.hp==g.max_hp and g.pos.distance_to(Cavern.CENTER)<4)
+                trips+=1
+    print("PASS overhead door round trips ",trips)
+
 func geometry():
+    var repairs=0
+    var bends=0
     var fallbacks=0
     var orders={}
     for number in range(64):
@@ -661,11 +707,15 @@ func geometry():
                 turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
             assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
             assert(side.layouts==top.layouts and top.foes.size()==side.foes.size())
-            assert(side.profile==top.profile and side.structure==top.structure)
-            var plans=side.structure.slice(1,Cavern.BOSS)
-            plans.sort()
-            assert(plans==range(7))
+            assert(side.profile==top.profile and top.banks.size()==7)
             fallbacks+=side.fallbacks
+            repairs+=top.repairs
+            for room in top.banks:
+                var rect=top.rooms[room]
+                for x in range(rect.position.x+72,rect.end.x-32,16):
+                    if not top.walkable(room,Vector2(x,128)):
+                        bends+=1
+                        break
             assert(side.shafts.keys()==[0])
             for neighbor in side.links[0]: assert(neighbor not in side.shafts)
             var shapes={}
@@ -748,6 +798,8 @@ func geometry():
                     assert(side.landing(i,Vector2(x,y-2),Vector2(x,y+4))==y)
                     assert(side.clear_body(i,Vector2(x,y)))
 
+    print("Overhead path repairs ",repairs,", rooms blocking a straight central crossing ",bends," of 2240")
+    assert(bends>560 and repairs<112)
     print("Fallbacks across 2240 chambers: ",fallbacks)
     assert(fallbacks<112) # Under 5% of the fixed corpus.
     assert(orders.size()==6)
@@ -1073,6 +1125,7 @@ func run():
     scenery_checks()
     geometry()
     await chamber_checks()
+    await bank_checks()
     shrine_checks()
     map_checks()
     await passage_checks()
