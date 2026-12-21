@@ -55,6 +55,7 @@ var banks={}
 var repairs=0
 var rooms=[]
 var cells=[]
+const PROP_SIZE=[Vector2(52,33),Vector2(54,25),Vector2(22,56)]
 var props=[]
 var food=[]
 var foes=[]
@@ -607,9 +608,21 @@ func make_chamber(i,depth,number):
         doors[i][to]=footing(i,x)
         if d.y<0 or (d.y==0 and high_exit<0 and to!=links[i][0]): high_exit=to
     if high_exit>=0 and i!=passage: doors[i][high_exit]=perch
+    # Alternate lamps, crystals and mushrooms on wider shelves. Only
+    # decorate after all terrain rolls so the route never depends on art.
+    var previous=-1
     for ledge in ladders[i].slice(2,-1):
-        if ledge.size.x>=96 and pick.randi_range(0,1):
-            props[i].append([2,ledge.position+Vector2(20,0)])
+        if ledge.size.x<96 or not pick.randi_range(0,1): continue
+        var id=pick.randi_range(0,2)
+        if id==previous: id=(id+pick.randi_range(1,2))%3
+        var inset=16 if id==2 else 30
+        var at=ledge.position+Vector2(pick.randi_range(inset,int(ledge.size.x)-inset),0)
+        var size=PROP_SIZE[id]
+        var area=Rect2(at-Vector2(size.x/2,size.y),size)
+        if (ladders[i]+terraces[i]).any(func(r): return area.intersects(r)): continue
+        if at.distance_to(shrine)<64 or at.distance_to(perch)<64: continue
+        props[i].append([id,at])
+        previous=id
 
 func make_terraces(i,width,start,pick):
     var levels=[[56],[54,102,54],[48,92,52,98,52],[48,96,58,104,50,94,52]][profile[i]]

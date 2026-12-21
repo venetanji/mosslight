@@ -464,7 +464,33 @@ func vault_trip():
 
 func placement_checks(c,number,depth,room):
     var decor=scene.scenery
-    decor.compose({cave=c,world_seed=number,depth=depth,checkpoint=room,top=c.top})
+    var context={cave=c,world_seed=number,depth=depth,checkpoint=room,top=c.top,
+        market=preload("res://game/market.gd").new()}
+    decor.compose(context)
+    if room in c.banks and decor.spring.is_finite():
+        var pool=Rect2(decor.spring-Vector2(34,10),Vector2(68,20))
+        for corner in [pool.position,pool.end,Vector2(pool.end.x,pool.position.y),Vector2(pool.position.x,pool.end.y)]:
+            assert(c.cells[room].has(Vector2i((corner/16).floor())))
+    for mark in decor.landmarks:
+        var area=Rect2(mark.at-Vector2(mark.size/2,mark.size),Vector2.ONE*mark.size)
+        for site in c.shrines[room]+c.doors[room].values():
+            assert(mark.at.distance_to(site)>=104)
+        for hazard in c.pools[room]: assert(not area.intersects(hazard.rect))
+        if room==c.path[2] and context.market.position(context)!=null:
+            var shop=context.market.position(context)
+            assert(not area.intersects(Rect2(shop-Vector2(22,46),Vector2(44,50))))
+        for x in range(int(area.position.x),int(area.end.x),4):
+            if c.top:
+                assert(c.cells[room].has(Vector2i(floori(x/16.0),floori(mark.at.y/16.0))))
+            else:
+                assert(c.ground_y(room,x)==mark.at.y)
+                for y in range(int(area.position.y),int(mark.at.y),16):
+                    assert(not c.rock(room,Vector2(x,y)))
+    for j in range(decor.anchors.size()):
+        var anchor=decor.anchors[j]
+        for k in range(j):
+            var other=decor.anchors[k]
+            assert(anchor.id!=other.id or anchor.at.distance_to(other.at)>=140)
     var shelves=c.ladders[room]+c.terraces[room]
     if room in c.ridges: shelves+=c.ridges[room].ledges+[c.ridges[room].roost]
     for item in decor.pieces:
@@ -1045,9 +1071,15 @@ func scenery_checks():
         scene.start(4826,top)
         g=scene.game
         var density={}
+        var main_art=[]
         for room in range(1,Cavern.BOSS):
             g.enter_room(room)
             var first=scene.scenery.pieces.duplicate(true)
+            var landmarks=scene.scenery.landmarks.duplicate(true)
+            var spring=scene.scenery.spring
+            if not landmarks.is_empty():
+                assert(landmarks[0].key not in main_art)
+                main_art.append(landmarks[0].key)
             scene.fx.update(g,scene.cam,g.pos,0.0)
             var rng_state=g.rng.state
             density[g.cave.profile[room]]=first.size()
@@ -1061,6 +1093,7 @@ func scenery_checks():
             assert(first!=scene.scenery.pieces)
             g.enter_room(room)
             assert(first==scene.scenery.pieces and g.rng.state==rng_state)
+            assert(landmarks==scene.scenery.landmarks and spring==scene.scenery.spring)
         assert(density[Cavern.THICKET]>density[Cavern.OPEN])
     for id in range(16):
         assert(used.has(id))

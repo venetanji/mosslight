@@ -641,8 +641,7 @@ func overhead():
                 var age=fposmod(visual_time*.37+j*.16,1)
                 box(point.x+sin(i+j*6+age)*14,point.y-age*30,2,2,Color(1,.75,.4,1-age))
         return
-    var pond=game.cave.pond(game.checkpoint)
-    fx.spring(self,pond-origin,game.elapsed)
+    if scenery.spring.is_finite(): fx.spring(self,scenery.spring-origin,game.elapsed)
     var tint=Cavern.Regions.HUE[region_id()]+"42"
     glow(Cavern.CENTER-origin,154,tint)
     if game.checkpoint in [0,Cavern.BOSS]: draw_texture(art.seal,Cavern.CENTER-origin-Vector2(48,48))
@@ -927,8 +926,8 @@ func paint_prop(texture,dest,src,base,tint=Color.WHITE):
     draw_texture_rect_region(texture,dest,src,tint)
     if game.top: cover.stamp(texture,dest,src,base)
 
-func landmark(p,style,variant):
-    var span=80 if game.top else 112
+func landmark(p,style,variant,span=0):
+    if span==0: span=80 if game.top else 112
     var scale_px=span/112.0
     var rect=Rect2(p.round()-Vector2(span/2,span),Vector2(span,span))
     var texture=art.landmarks if variant==0 else art.grotto
@@ -937,7 +936,7 @@ func landmark(p,style,variant):
     var t=visual_time+(p.x+origin.x)*.07
     var key=variant*4+style
     if key>=4: col=["ff9758","e789ff","5fefff","ffb946","ff923b","87ecff","ffad40","ff77d8"][key-4]
-    if key==3 or (style==3 and region_id() in [0,4,9,13,18]):
+    if key==3 or (game.checkpoint==0 and style==3 and region_id() in [0,4,9,13,18]):
         var frame=59-absi(59-posmod(floori(t*15),118))
         paint_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"))
     else:

@@ -8,8 +8,10 @@ const GLOW={4:"b062ff",5:"f287ff",6:"ffb042",11:"58eeff",14:"ffab31"}
 var rng=RandomNumberGenerator.new()
 var pieces=[]
 var distant=[]
-var last_anchor=-1
-# The shelf tile has an solid stone at surface rows 0..3, then sparse vines.
+var anchors=[]
+var landmarks=[]
+var spring=Vector2.ZERO
+# The shelf tile has a solid stone at surface rows 0..3, then sparse vines.
 const ROOT=2
 const HOOK=3
 const SWAY=.085
@@ -52,49 +54,114 @@ func reserve(c,room):
     if c.food[room]!=null:
         occupied.append(Rect2(c.food[room]-Vector2(10,13),Vector2(20,21)))
     var span=80 if overhead else 112
-    var sizes=[Vector2(52,33),Vector2(54,25),Vector2(22,56)]
     for prop in c.props[room]:
-        var size=sizes[prop[0]] if prop[0]<3 else Vector2(span,span)
+        var size=c.PROP_SIZE[prop[0]] if prop[0]<3 else Vector2(span,span)
         occupied.append(Rect2(prop[1]-Vector2(size.x*.5,size.y),size))
     if overhead:
         cells=c.cells[room]
-        occupied.append(Rect2(c.pond(room)-Vector2(34,10),Vector2(68,20)))
+        if room not in c.banks: occupied.append(Rect2(c.pond(room)-Vector2(34,10),Vector2(68,20)))
     else:
         cells={}
         for shelf in c.ladders[room]+c.terraces[room]:
             occupied.append(Rect2(shelf.position+Vector2(0,9),Vector2(shelf.size.x,4)))
 
-# Reserve a whole cluster before choosing its art. Its small accents can extend
-# 0.38 + 0.54/2 of the main sprite width on either side.
+# Cover the widest possible offset plus half the accent's width.
 func radius(size):
-    return ceili(size*.65)+1
+    return ceili(size*.74)+1
 
 func cluster(base,style,size):
     var p=base.round()
     var r=radius(size)
     if overhead:
-        # A planting needs solid floor across its entire footprint.
         for x in range(floori((p.x-r)/16),floori((p.x+r)/16)+1):
             if not cells.has(Vector2i(x,floori(p.y/16))): return false
     if not claim(Rect2(p.x-r,p.y-size,r*2,size)): return false
+    # Generation order and proximity differ at switchbacks and forks.
+    var nearby=[]
+    for other in anchors:
+        if p.distance_squared_to(other.at)<144*144: nearby.append(other.id)
+    var choices=ANCHORS[style].filter(func(id): return id not in nearby)
+    if choices.is_empty():
+        choices=range(12).filter(func(id): return id not in nearby)
+    if choices.is_empty(): choices=ANCHORS[style]
+    var id=pick(choices)
+    anchors.append({id=id,at=p})
     if not overhead: p.y+=ROOT
+    piece(id,p,size)
     var side=pick([-1,1])
-    var choices=ANCHORS[style].duplicate()
-    choices.erase(last_anchor)
-    last_anchor=pick(choices)
-    piece(last_anchor,p,size)
-    for s in [-1,1]:
-        var h=maxi(10,roundi(size*rng.randf_range(.27,.54)))
-        piece(pick(ACCENTS[style]),p+Vector2(s*side*size*.38,0),h)
-    if size>=40:
-        piece(pick([0,3,7,10]),p+Vector2(side*size*.18,0),roundi(size*.27))
+    var accents=ACCENTS[style].duplicate()
+    accents.erase(id)
+    var count=pick([0,1,1,2,2,2,3])
+    for j in range(count):
+        var accent=pick(accents)
+        accents.erase(accent)
+        var h=roundi(size*rng.randf_range(.32,.54))
+        var dx=size*rng.randf_range(.28,.46)
+        if j==2:
+            h=roundi(size*.3)
+            dx=size*.12
+        piece(accent,p+Vector2(side*dx,0),maxi(8,h))
+        side=-side
+    return true
+
+func family_for(c,room):
+    var weather=c.Regions.WEATHER[c.region(room)]
+    return [0,2,1,1,3,3,2][weather]
+
+# Deal the large art independently of traversal and visit order. The two
+# views share a room's main motif, with spare designs for secondary sites.
+func landmark_keys(g):
+    var c=g.cave
+    var art=RandomNumberGenerator.new()
+    art.seed=g.world_seed*97+g.depth*331
+    var unused=range(12)
+    var primary=-1
+    for i in range(1,c.BOSS):
+        var family=family_for(c,i)
+        var preferred=unused.filter(func(key): return key%4==family)
+        var options=preferred if not preferred.is_empty() and art.randf()<.65 else unused
+        var key=options[art.randi_range(0,options.size()-1)]
+        unused.erase(key)
+        if i==g.checkpoint: primary=key
+    return [primary,pick(unused)]
+
+# Give larger silhouettes first choice of space. The overhead bank supports
+# the feet while the canopy may extend over the wall behind it.
+func place_landmarks(g,sites):
+    var c=g.cave
+    var room=g.checkpoint
+    var count=rng.randi_range(1,2)
+    var keys=landmark_keys(g)
+    var entrances=c.shrines[room]+c.doors[room].values()
+    var tries=mini(48,sites.size())
+    for attempt in range(tries):
+        var p=sites.pop_at(rng.randi_range(0,sites.size()-1))
+        var size=pick([60,72,80]) if overhead else pick([72,88,104])
+        var area=Rect2(p-Vector2(size/2,size),Vector2.ONE*size)
+        # Leave extra space around entrances, especially for stone arches.
+        if entrances.any(func(site): return site.distance_to(p)<104): continue
+        if landmarks.any(func(mark): return mark.at.distance_to(p)<280): continue
+        if not supported(c,room,area) or not claim(area): continue
+        landmarks.append({at=p,key=keys[landmarks.size()],size=size})
+        if landmarks.size()==count: break
+
+func supported(c,room,area,full=false):
+    for col in range(floori(area.position.x/16),ceili(area.end.x/16)):
+        if overhead:
+            var first=area.position.y if full else area.end.y
+            for row in range(floori(first/16),floori(area.end.y/16)+1):
+                if not cells.has(Vector2i(col,row)): return false
+        else:
+            if c.ground_y(room,col*16)!=area.end.y: return false
+            for y in range(int(area.end.y)-1,int(area.position.y)-1,-16):
+                if c.rock(room,Vector2(col*16,y)): return false
     return true
 
 func plant_shelf(shelf,style):
     var first=pick([-1,1])
     for size in [rng.randi_range(22,31),18]:
         for side in [first,-first]:
-            var offset=shelf.size.x*.5-radius(size)-3
+            var offset=(shelf.size.x*.5-radius(size)-3)*rng.randf_range(.35,1)
             var p=Vector2(shelf.get_center().x+side*offset,shelf.position.y)
             if cluster(p,style,size): return
 
@@ -104,8 +171,9 @@ func hang(shelf,previous):
     var id=pick(choices)
     var side=pick([-1,1])
     for size in [rng.randi_range(25,34),22]:
-        var reach=ceili(size*(.5+SWAY))
-        for dx in [0,side*20,-side*20]:
+        var reach=ceili(size*.5)+3
+        var offset=rng.randi_range(0,maxi(0,int(shelf.size.x/2)-reach))
+        for dx in [side*offset,-side*offset,0]:
             var hook=Vector2(shelf.get_center().x+dx,shelf.position.y+HOOK)
             # Ignore the hidden part of the chain embedded in this shelf.
             var area=Rect2(hook.x-reach,hook.y+13,reach*2,size-11)
@@ -115,7 +183,8 @@ func hang(shelf,previous):
     return previous
 
 func compose(g):
-    last_anchor=-1
+    anchors.clear()
+    landmarks.clear()
     overhead=g.top
     occupied.clear()
     pieces.clear()
@@ -123,6 +192,15 @@ func compose(g):
     var c=g.cave
     var room=g.checkpoint
     reserve(c,room)
+    spring=c.pond(room)
+    if room==c.path[2]:
+        var shop=g.market.position(g)
+        if shop!=null: occupied.append(Rect2(shop-Vector2(22,46),Vector2(44,50)))
+    if room in c.traps:
+        var center=c.thorn(room,0)
+        var y=128 if overhead else c.ground_y(room,center.x)-61
+        var radius_y=90 if overhead else 65
+        occupied.append(Rect2(center.x-18,y-radius_y,36,radius_y*2))
     var bounds=c.rooms[room]
     if c.top and room==c.passage: bounds.end.y=c.gallery.position.y-64
     var boss=room==c.BOSS
@@ -130,20 +208,43 @@ func compose(g):
     # Keep generation entirely independent of encounters and attack sequences.
     rng.seed=g.world_seed*1543+g.depth*79+room*31+int(g.top)
     var style=c.layouts[room] if not boss else c.boss_kind
+    # Prefer living forms in wet regions and stone in dry ones. Mix in
+    # other families locally so adjacent ledges need not share one motif.
+    var family=family_for(c,room)
+    if room in c.banks or room in c.floors:
+        occupied.append(Rect2(c.spawn(room)-Vector2(17,30),Vector2(34,34)))
+        for f in c.foes:
+            if f.room==room: occupied.append(Rect2(f.home-Vector2(18,30),Vector2(36,34)))
     if g.top:
         if room in c.banks:
+            spring=Vector2.INF
+            for attempt in range(16):
+                var x=192+rng.randi_range(-220,220)
+                var at=Vector2(x,roundf(c.lane_y(room,x))+pick([-36,36]))
+                var pool=Rect2(at-Vector2(34,10),Vector2(68,20))
+                if supported(c,room,pool,true) and claim(pool):
+                    spring=at
+                    break
             # Follow the actual banks of the curved and folded rooms. Avoid
             # planting along the middle of a bridge or in the gallery.
             var edges=[]
+            var lower=[]
             for cell in cells:
-                if (cell.y+1)*16>=bounds.end.y or cells.has(cell+Vector2i.UP): continue
-                var p=Vector2(cell*16)+Vector2(8,28)
-                if cells.has(cell+Vector2i.DOWN) and absf(p.y-c.lane_y(room,p.x))>32:
-                    edges.append(p)
-            var count=[5,8,12,16][shape]
+                if (cell.y+1)*16>=bounds.end.y: continue
+                var above=cells.has(cell+Vector2i.UP)
+                var below=cells.has(cell+Vector2i.DOWN)
+                if above==below: continue
+                var p=Vector2(cell*16)+Vector2(8,28 if below else 10)
+                if absf(p.y-c.lane_y(room,p.x))<(32 if below else 60): continue
+                if below: edges.append(p)
+                else: lower.append(p)
+            place_landmarks(g,edges.duplicate())
+            edges.append_array(lower)
+            var count=[6,10,14,19][shape]
             while not edges.is_empty() and count>0:
                 var p=edges.pop_at(rng.randi_range(0,edges.size()-1))
-                if cluster(p,pick([style,1,2]),rng.randi_range(18,32)): count-=1
+                var flavor=pick([style,family,rng.randi_range(0,3)])
+                if cluster(p,flavor,rng.randi_range(19,38)) or cluster(p,flavor,16): count-=1
             return
         for item in c.props[room]:
             if item[0]<4: continue
@@ -161,28 +262,38 @@ func compose(g):
                     cluster(Vector2(x,y),style,rng.randi_range(33,48))
         return
     # Ruins and trees on the far shore scroll slower than the hanging rock.
-    var x=pick([30,130,220])
+    if room in c.floors:
+        var sites=[]
+        for col in range(4,c.floors[room].size()-3):
+            sites.append(Vector2(col*16,c.ground_y(room,col*16)))
+        place_landmarks(g,sites)
+    var x=rng.randi_range(30,220)
     while x<bounds.size.x*.45+420:
-        distant.append({x=x,size=rng.randi_range(92,156),id=pick([8,9,15,15] if style==3 else [8,9,9,15])})
+        var choices=[8,9,10,15]
+        if not distant.is_empty(): choices.erase(distant.back().id)
+        distant.append({x=x,size=rng.randi_range(78,156),id=pick(choices)})
         x+=rng.randi_range(214,355)
     var shelves=c.ladders[room]+c.terraces[room]
     if room in c.ridges:
         var route=c.ridges[room]
-        for ledge in route.ledges+[route.roost]: plant_shelf(ledge,style)
-    for shelf in shelves: plant_shelf(shelf,style)
+        for ledge in route.ledges: plant_shelf(ledge,style)
+        if route.roost not in shelves: plant_shelf(route.roost,style)
+    for shelf in shelves:
+        if rng.randf()<[.42,.58,.76,.9][shape]:
+            plant_shelf(shelf,pick([style,family,rng.randi_range(0,3)]))
     if not boss:
-        x=40
+        x=rng.randi_range(40,105)
         var end=c.SPIKE_X-50 if room==0 else bounds.end.x-38
         while x<end:
-            var flavor=pick([style,style,(style+g.depth)%4])
+            var flavor=pick([style,family,rng.randi_range(0,3)])
             var y=c.ground_y(room,x)
             for size in [rng.randi_range(29,52),19]:
                 if c.ground_y(room,x-radius(size))!=y or c.ground_y(room,x+radius(size))!=y: continue
                 if cluster(Vector2(x,y),flavor,size): break
-            x+=rng.randi_range(67,99)+[94,30,0,-19][shape]
+            x+=rng.randi_range(56,122)+[88,32,0,-16][shape]
     var previous=-1
     for shelf in shelves:
-        if shelf.size.x>=80 and shape!=c.OPEN: previous=hang(shelf,previous)
+        if shelf.size.x>=80 and rng.randf()<[.08,.32,.54,.69][shape]: previous=hang(shelf,previous)
     # The physical roof occludes this distant layer.
     x=0
     while x<bounds.size.x*.55+390:
@@ -209,6 +320,10 @@ func parallax(v,origin):
                 v.draw_texture_rect_region(v.art.fragments,reflection,band,Color(.24,.42,.72,.42-.07*i))
 
 func draw(v,origin,t):
+    for mark in landmarks:
+        var at=mark.at-origin
+        if at.x< -mark.size or at.x>v.VIEW.x+mark.size or at.y<0 or at.y>v.VIEW.y+mark.size: continue
+        v.landmark(at,mark.key%4,mark.key/4,mark.size)
     for item in pieces:
         var q=item.corner-origin
         var size=item.size
