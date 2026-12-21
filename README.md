@@ -12,7 +12,7 @@ Explore five floors of nine rooms each. A run begins in Dewfall and deals the ot
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
-Each floor deals [seven different chambers](preview/chambers.jpg). Sprint across a broken viaduct, climb either branch of the canopy or follow a hairpin around a wall of rock overhead. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each floor. Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. In [overhead view](preview/overhead-growth.jpg), winding paths widen into clearings and sometimes loop back around rock islands. The same seed brings back the same bends, crossings and shrine landings. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and the two final guardians have separate animations for rest, travel, windup, attack, recoil and defeat.
 

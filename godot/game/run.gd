@@ -181,12 +181,13 @@ func shift_at(index):
         var right=bounds.end.x-22
         if not top and f.room==0: right=Cavern.SPIKE_X-22
         var x=clampf(dest.home.x+offset,left,right)
-        f.pos=Vector2(x,128 if top else Cavern.FLOOR_Y)
+        f.pos=Vector2(x,cave.lane_y(f.room,x)) if top else cave.footing(f.room,x)
         if top and cave.walkable(f.room,Vector2(x,dest.home.y)): f.pos.y=dest.home.y
         # Avoid dropping an actor directly onto the player's arrival point.
         if checkpoint==f.room and f.pos.distance_to(pos)<30:
             var side=1 if dest.home.x>=pos.x else -1
-            f.pos=Vector2(clampf(pos.x+side*34,left,right),128 if top else Cavern.FLOOR_Y)
+            x=clampf(pos.x+side*(34 if top else 46),left,right)
+            f.pos=Vector2(x,cave.lane_y(f.room,x)) if top else cave.footing(f.room,x)
         from.foes[i]=dest
         cave.foes[i]=f
         var home=f.home
@@ -1177,10 +1178,13 @@ func monster(f,dt):
     else:
         var edge=cave.rooms[checkpoint].end.x-22
         if has_spikes(): edge=Cavern.SPIKE_X-22
-        f.pos.x=clampf(f.pos.x+velocity.x*dt,22,edge)
+        var x=clampf(f.pos.x+velocity.x*dt,22,edge)
+        # Patrol the current bank. Recoil and charges also stop at the lip.
+        if cave.ground_y(checkpoint,x+signf(velocity.x)*10)==cave.ground_y(checkpoint,f.pos.x):
+            f.pos.x=x
         # Regionals borrow attack patterns. Their own animation handles flight.
         if f.sprite==4 and f.native<0:
-            f.pos.y=f.home.y-6-6*sin(f.phase*.75)
+            f.pos.y=cave.ground_y(checkpoint,f.pos.x)-6-6*sin(f.phase*.75)
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 

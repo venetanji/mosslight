@@ -257,7 +257,7 @@ func target_camera():
         return Vector2(camera_axis(game.pos.x,room.position.x-10,room.end.x+10,VIEW.x),
             camera_axis(game.pos.y-14,room.position.y-48,room.end.y+20,VIEW.y))
     var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
-    return Vector2(x,clampf(game.pos.y-VIEW.y*.48,room.position.y,Cavern.FLOOR_Y-VIEW.y+80))
+    return Vector2(x,clampf(game.pos.y-VIEW.y*.48,room.position.y,room.end.y-VIEW.y+80))
 
 func advance(move,attack,dt,jump_held=false,dash_held=false):
     score.update(game,dt)
@@ -649,19 +649,25 @@ func overhead():
                 var age=fposmod(visual_time*.37+j*.16,1)
                 box(point.x+sin(i+j*6+age)*14,point.y-age*30,2,2,Color(1,.75,.4,1-age))
         return
-    var pond=game.cave.pond(game.checkpoint)
-    fx.spring(self,pond-origin,game.elapsed)
+    if scenery.spring.is_finite(): fx.spring(self,scenery.spring-origin,game.elapsed)
     var tint=Cavern.Regions.HUE[region_id()]+"42"
     glow(Cavern.CENTER-origin,154,tint)
     if game.checkpoint in [0,Cavern.BOSS]: draw_texture(art.seal,Cavern.CENTER-origin-Vector2(48,48))
     else:
-        for j in range(5):
-            var slab=Cavern.CENTER-origin+Vector2((j-2)*34,sin(j*17+game.checkpoint)*8).round()
-            box(slab.x-16,slab.y-8,32,19,"16213e8a")
-            box(slab.x-15,slab.y-8,30,16,"495c7559")
-            box(slab.x-13,slab.y-8,25,1,"76b5b26e")
-            box(slab.x-9,slab.y+4,9,1,"10193674")
-            box(slab.x+7,slab.y-2,4,2,"17224258")
+        # Broken stepping stones follow the bends instead of marking a
+        # straight crossing through the rock.
+        for bend in game.cave.banks[game.checkpoint].slice(1,-1):
+            if absf(bend.x-origin.x-VIEW.x*.5)>VIEW.x*.5+40: continue
+            for j in range(-1,2):
+                var x=bend.x+j*26
+                var phase=int(x)+game.world_seed+game.checkpoint
+                var y=game.cave.lane_y(game.checkpoint,x)+sin(phase)*13
+                var p=Vector2(x,y).round()-origin
+                var w=6+posmod(phase,7)
+                box(p.x-w,p.y-4,w*2,9,"16213e8a")
+                box(p.x-w+2,p.y-6,w*2-4,9,"495c7559")
+                box(p.x-w+4,p.y-6,w,1,"76b5b26e")
+
 
 func shrine_art(p,ready,amber=false):
     if p.x< -32 or p.x>672 or p.y<0 or p.y>425: return
@@ -928,8 +934,8 @@ func paint_prop(texture,dest,src,base,tint=Color.WHITE):
     draw_texture_rect_region(texture,dest,src,tint)
     if game.top: cover.stamp(texture,dest,src,base)
 
-func landmark(p,style,variant):
-    var span=80 if game.top else 112
+func landmark(p,style,variant,span=0):
+    if span==0: span=80 if game.top else 112
     var scale_px=span/112.0
     var rect=Rect2(p.round()-Vector2(span/2,span),Vector2(span,span))
     var texture=art.landmarks if variant==0 else art.grotto
@@ -938,7 +944,7 @@ func landmark(p,style,variant):
     var t=visual_time+(p.x+origin.x)*.07
     var key=variant*4+style
     if key>=4: col=["ff9758","e789ff","5fefff","ffb946","ff923b","87ecff","ffad40","ff77d8"][key-4]
-    if key==3 or (style==3 and region_id() in [0,4,9,13,18]):
+    if key==3 or (game.checkpoint==0 and style==3 and region_id() in [0,4,9,13,18]):
         var frame=59-absi(59-posmod(floori(t*15),118))
         paint_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"))
     else:
