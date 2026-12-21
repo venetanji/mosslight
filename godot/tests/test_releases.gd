@@ -98,11 +98,17 @@ func run():
     assert(picker.selected==tag)
     controls(picker,JOY_BUTTON_DPAD_DOWN if direction==JOY_BUTTON_DPAD_UP else JOY_BUTTON_DPAD_UP)
     assert(picker.selected==fake)
+    # Let the audio mixer release both cursor tones before closing the tree.
+    # Quit during playback can leave leap.wav in use on fast headless runners.
+    assert(picker.tone.playing)
+    await picker.tone.finished
     assert(Releases.put(offline.partial(),"partial".to_utf8_buffer()))
     picker.downloading=tag
     controls(picker,JOY_BUTTON_B)
     assert(not picker.downloading and not FileAccess.file_exists(offline.partial()))
     assert(offline.verify(fake) and offline.verify(tag))
-    print("PASS version picker controller selection and cancel")
     picker.queue_free()
+    await process_frame
+    await process_frame
+    print("PASS version picker controller selection and cancel")
     quit()
