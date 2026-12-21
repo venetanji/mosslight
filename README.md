@@ -8,6 +8,8 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 ## The playable prototype
 
+Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Run Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.
+
 Explore five floors of nine rooms each. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order and give you forms. Rimeheart and Kilnhorn guard the final two floors.
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
@@ -22,7 +24,7 @@ The resolution selector changes the detail while you play. Choose **1080p** for 
 
 Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. Regional monsters have 120 travel poses. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
 
-Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
+Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Choose Continue to load your latest local checkpoint. [See how difficulty affects death and recovery](docs/guide.md#runs-and-checkpoints).
 
 Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
 
@@ -54,7 +56,7 @@ The first room teaches movement and combat one action at a time. Pause in the st
 
 Starting at level 3, a gold lightning bolt marks faster enemies. Watch for two coral bolts from level 9. [Compare weapons in the forge](docs/guide.md#compare-weapons) to find the right reach, attack speed and damage type for the next fight.
 
-Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, you can retry immediately.
+Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, press Enter, ✕ or A to retry on Easy or Normal. Hard ends the run.
 
 The five floors share three exploration themes and three guardian themes. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.
 
@@ -76,11 +78,11 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 | Command | What it checks or builds |
 | --- | --- |
 | `python tools/check_motion.py` | Checks all 10,560 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
-| `tools/check.sh` | 144 Hz playback, mirrored sprites, both routes, 320 paired layouts, markets, spells, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
+| `tools/check.sh` | 144 Hz playback, mirrored sprites, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
-| `python tools/test_web.py` | Uses Playwright to verify the game file, 360p through 4K, fullscreen, audio, pause, tutorial dismissal, view switching, fusion and reload. Accepts an optional deployed URL. |
+| `python tools/test_web.py` | Checks the game file, title, journal, difficulty selection, 360p through 4K, fullscreen, audio, pause, tutorial, view switching, fusion and Continue after reload in a compact window. Accepts an optional deployed URL. |
 
 For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 

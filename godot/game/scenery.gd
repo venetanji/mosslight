@@ -51,8 +51,8 @@ func reserve(c,room):
         occupied.append(Rect2(route.roost.position+Vector2(22,-28),Vector2(52,28)))
     for p in c.doors[room].values():
         occupied.append(Rect2(p-Vector2(24,51),Vector2(48,54)))
-    if c.food[room]!=null:
-        occupied.append(Rect2(c.food[room]-Vector2(10,13),Vector2(20,21)))
+    if c.food_sites[room]!=null:
+        occupied.append(Rect2(c.food_sites[room]-Vector2(10,13),Vector2(20,21)))
     var span=80 if overhead else 112
     for prop in c.props[room]:
         var size=c.PROP_SIZE[prop[0]] if prop[0]<3 else Vector2(span,span)

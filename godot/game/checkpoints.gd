@@ -1,0 +1,165 @@
+extends RefCounted
+
+# A checkpoint is a recipe for a fresh simulation. Rebuild both projections
+# from the seed and keep only stable room/foe indices and earned progress.
+const Run=preload("res://game/run.gd")
+const MODES=["Easy","Normal","Hard"]
+const PLAYER=["hp","max_hp","xp","level","bag","gear","weapon","forms","form",
+    "vaults","visited","spike_reward","cleared","wall_lessons"]
+const VERSION=1
+var prefix="user://mosslight-"
+var slot={}
+var journal=[]
+var write_failed=false
+
+func read_file(name,fallback):
+    var file=FileAccess.open(prefix+name,FileAccess.READ)
+    if not file or file.get_length()<65 or file.get_length()>1048576: return fallback
+    var digest=file.get_buffer(64).get_string_from_ascii()
+    var bytes=file.get_buffer(file.get_length()-64)
+    if bytes.hex_encode().sha256_text()!=digest: return fallback
+    # bytes_to_var does not allow object instantiation.
+    var data=bytes_to_var(bytes)
+    if not data is Array or data.size()!=2 or data[0]!=VERSION: return fallback
+    return data[1] if typeof(data[1])==typeof(fallback) else fallback
+
+func write_file(name,data):
+    var path=prefix+name
+    var bytes=var_to_bytes([VERSION,data])
+    var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
+    if file:
+        file.store_buffer(bytes.hex_encode().sha256_text().to_ascii_buffer())
+        file.store_buffer(bytes)
+        file.flush()
+        var ok=file.get_error()==OK
+        file.close()
+        if ok and DirAccess.rename_absolute(path+".tmp",path)==OK: return
+    write_failed=true
+
+func valid_record(r):
+    return r is Dictionary and r.get("id") is String and r.get("mode") in MODES \
+        and r.get("seed") is int and r.get("depth") is int and r.depth in range(1,6) \
+        and r.get("guardians") is int and r.guardians in range(6)
+
+func load_files():
+    journal=read_file("journal",[]).filter(valid_record)
+    slot=read_file("run",{})
+    if not valid_record(slot) or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
+            or not valid_snapshot(slot.get("current")) or not valid_anchor(slot.get("shrine")) \
+            or slot.floor.anchor[1]!=0 or slot.floor.anchor[2]!=-1:
+        slot={}
+
+func valid_anchor(a):
+    if not a is Array or a.size()!=3 or not a[0] is bool: return false
+    if not a[1] is int or not a[2] is int or a[1] not in range(9) or a[2] not in range(-1,3): return false
+    var cave=Run.Cavern.new(slot.seed,slot.depth,a[0])
+    return a[2]<cave.shrines[a[1]].size()
+
+func numbers(values,count,limit):
+    if not values is Array or values.size()!=count: return false
+    for value in values:
+        if not value is int or value<0 or value>limit: return false
+    return true
+
+func valid_snapshot(s):
+    if not s is Dictionary or not valid_anchor(s.get("anchor")): return false
+    var cave=Run.Cavern.new(slot.seed,slot.depth,s.anchor[0])
+    for key in ["hp","max_hp","xp","level","weapon","form","vaults","wall_lessons","keys","selected"]:
+        if not s.get(key) is int or s[key]<0: return false
+    for key in ["gear","forms","visited","summit","wing","eaten"]:
+        if not s.get(key) is Array or not numbers(s[key],s[key].size(),3 if key in ["gear","forms"] else 8): return false
+    return s.anchor[1] in s.visited and s.hp>0 and s.hp<=s.max_hp and s.selected<2 and s.form in s.forms and s.weapon in s.gear \
+        and s.get("spike_reward") is bool and s.get("cleared") is bool and numbers(s.get("bag"),4,1000000) \
+        and numbers(s.get("charges"),2,1000000) and numbers(s.get("dead"),cave.foes.size(),1) \
+        and numbers(s.get("rank"),cave.foes.size(),2)
+
+func snapshot(g,anchor,heal=false):
+    var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,
+        summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
+    for key in PLAYER: s[key]=g[key]
+    if heal: s.hp=g.max_hp
+    for i in range(g.cave.food.size()):
+        if g.cave.food[i]==null: s.eaten.append(i)
+    for f in g.cave.foes:
+        s.dead.append(int(f.hp<=0))
+        s.rank.append(f.rank)
+    return s.duplicate(true)
+
+func restore(cast):
+    var s=slot.current.duplicate(true)
+    var g=Run.new(cast,slot.seed,s.anchor[0])
+    if slot.depth!=1:
+        g.depth=slot.depth
+        g.load_floor()
+    for key in PLAYER: g[key]=s[key]
+    for key in ["keys","selected","charges"]: g.market[key]=s[key]
+    for room in s.summit: g.summit_loot[room]=true
+    for room in s.wing: g.wing_loot[room]=true
+    for room in s.eaten: g.cave.food[room]=null
+    for i in range(g.cave.foes.size()):
+        var f=g.cave.foes[i]
+        f.rank=s.rank[i]
+        if s.dead[i]: f.hp=0
+    g.checkpoint=s.anchor[1]
+    g.enter_room(g.checkpoint)
+    if s.anchor[2]>=0:
+        g.pos=g.cave.shrines[g.checkpoint][s.anchor[2]]
+        g.safe_ground=g.pos
+        g.bank=g.pos
+        g.shift_cd=1.1
+    g.invincible=.76
+    return g
+
+func begin(g,difficulty):
+    slot={id=Crypto.new().generate_random_bytes(12).hex_encode(),seed=g.world_seed,
+        mode=difficulty,depth=0,guardians=0}
+    boundary(g)
+
+func record(g):
+    slot.guardians=maxi(slot.guardians,g.depth-1+int(g.cleared))
+    var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians}
+    if journal and journal[0].id==slot.id:
+        if journal[0]==entry: return
+        journal[0]=entry
+    else:
+        journal=journal.filter(func(r): return r.id!=slot.id)
+        journal.push_front(entry)
+    write_file("journal",journal)
+
+func boundary(g,shrine=-1):
+    if slot.is_empty(): return
+    var anchor=[g.top,g.checkpoint,shrine]
+    if slot.depth!=g.depth:
+        slot.depth=g.depth
+        slot.spent=false
+        slot.shrine=anchor
+        slot.floor=snapshot(g,anchor)
+    if shrine>=0: slot.shrine=anchor
+    slot.current=snapshot(g,anchor)
+    record(g)
+    write_file("run",slot)
+
+func retire():
+    slot={}
+    # A write also requests a browser filesystem sync on Web.
+    write_file("run",{})
+
+# Commit the consequence before the dissolve animation or any retry input.
+func lose(g):
+    if slot.mode=="Hard":
+        retire()
+        return "Run ended"
+    var message="Restart floor"
+    if g.checkpoint==Run.Cavern.BOSS and not g.cleared and (slot.mode=="Easy" or not slot.spent):
+        slot.spent=true
+        slot.current=snapshot(g,[g.top,g.checkpoint,-1],true)
+        message="Retry boss"
+    elif slot.mode=="Easy":
+        slot.current=snapshot(g,slot.shrine,true)
+        if slot.shrine[2]>=0: message="Return to shrine"
+    else:
+        slot.current=slot.floor
+        # The next encounter requires traversing the floor again.
+        slot.spent=false
+    write_file("run",slot)
+    return message

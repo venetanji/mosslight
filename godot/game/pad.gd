@@ -130,8 +130,9 @@ func handle(event,mode):
         else:
             stick.y=value
             if absf(value)<.35: nav=0
-            if mode in ["forge","shop"] and absf(value)>.65 and nav==0:
+            if mode in ["forge","shop","title"] and absf(value)>.65 and nav==0:
                 nav=signi(roundi(value))
+                if mode=="title": return KEY_DOWN if nav>0 else KEY_UP
                 scroll(nav,mode)
         return 0
     var b=event.button_index
@@ -139,6 +140,13 @@ func handle(event,mode):
     held[b]=event.pressed
     if not event.pressed: return 0
     showing=true
+    if mode=="title":
+        match b:
+            JOY_BUTTON_DPAD_UP: return KEY_UP
+            JOY_BUTTON_DPAD_DOWN: return KEY_DOWN
+            JOY_BUTTON_A,JOY_BUTTON_START: return KEY_ENTER
+            JOY_BUTTON_B: return KEY_X
+        return 0
     if mode in ["forge","shop"]:
         if b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F
         match b:

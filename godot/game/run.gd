@@ -21,6 +21,9 @@ const WEAPONS=[
     {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"}]
 signal sound(cue)
 signal room_entered
+signal guardian_defeated
+signal dissolved
+signal completed
 signal creature(kind,scale)
 var cast
 var world_seed
@@ -373,6 +376,7 @@ func use_door():
         if not cleared: return
         elif depth==LAST_FLOOR:
             mode="won"
+            completed.emit()
             sound.emit("clear")
         else:
             depth+=1
@@ -963,6 +967,7 @@ func damage(n,kind,incoming=Vector2.ZERO):
     burst(point,"ff765d",12)
     if hp==0:
         mode="lost"
+        dissolved.emit()
         sound.emit("loss")
         return
     sound.emit("hurt")
@@ -1053,6 +1058,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
             tell("Flurry +2",1.6)
         bolts.clear()
         hp=max_hp
+        guardian_defeated.emit()
     else:
         bag[f.kind]+=1
         drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})

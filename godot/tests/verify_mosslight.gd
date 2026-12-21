@@ -19,6 +19,7 @@ func key(code, down=true):
 
 func run():
     var h=load('res://game/mosslight.tscn').instantiate()
+    h.direct=true
     h.pad=TestPad.new()
     h.intro_file=""
     root.add_child(h)

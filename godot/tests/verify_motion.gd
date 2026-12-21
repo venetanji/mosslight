@@ -13,6 +13,7 @@ func _initialize(): call_deferred("run")
 
 func run():
     var view=load("res://game/mosslight.tscn").instantiate()
+    view.direct=true
     view.intro_file=""
     root.add_child(view)
     view.score.muted=true

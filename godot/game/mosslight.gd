@@ -24,6 +24,12 @@ var opening=0.0
 var loss_time=0.0
 var score=preload("res://game/score.gd").new()
 var game
+var title=preload("res://game/title.gd").new()
+var book=preload("res://game/checkpoints.gd").new()
+# Seeded launches, pad diagnostics and simulation fixtures bypass local saves.
+var direct=false
+var loss_action=""
+var input_lock=0.0
 var cam=Vector2.ZERO
 var origin=Vector2.ZERO
 var pad_check=false
@@ -66,7 +72,7 @@ func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
 func _process(_dt):
-    if is_physics_processing() and game.mode=="play":
+    if is_physics_processing() and (title.page or game.mode=="play"):
         queue_redraw()
 
 func _ready():
@@ -98,10 +104,18 @@ func _ready():
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--glyphs=") and arg.trim_prefix("--glyphs=") in pad.FAMILIES:
             pad.preference=arg.trim_prefix("--glyphs=")
-        if arg.begins_with("--seed="): number=int(arg.trim_prefix("--seed="))
+        if arg.begins_with("--seed="):
+            number=int(arg.trim_prefix("--seed="))
+            direct=true
     pad_check="--pad-check" in OS.get_cmdline_user_args()
     intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
-    start(number,"--top" in OS.get_cmdline_user_args())
+    direct=direct or pad_check or "--top" in OS.get_cmdline_user_args()
+    if direct:
+        start(number,"--top" in OS.get_cmdline_user_args())
+    else:
+        fx.light.hide()
+        fx.backdrop.hide()
+        book.load_files()
     if pad_check:
         print("Pad check: ",Input.get_joy_name(pad.device) if pad.device>=0 else "waiting for controller")
 
@@ -111,11 +125,29 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
+    bind_game(Run.new(cast,number,top))
+
+func new_run(difficulty):
+    var next=Run.new(cast,randi_range(1000,9999),false)
+    book.begin(next,difficulty)
+    bind_game(next)
+
+func resume_run():
+    if book.slot: bind_game(book.restore(cast))
+
+func bind_game(next):
+    title.page=""
+    if not direct: input_lock=.25
     sampled=false
     opening=0
     loss_time=0
     score.silence()
-    game=Run.new(cast,number,top)
+    game=next
+    if not direct:
+        game.guardian_defeated.connect(save_guardian)
+        game.dissolved.connect(on_loss)
+        game.completed.connect(book.retire)
+        intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file) and can_teach()
     game.sound.connect(play_cue)
     game.room_entered.connect(arrive)
     game.creature.connect(score.voice)
@@ -164,7 +196,14 @@ func update_intro(dt):
 func can_teach():
     return game.depth==1 and game.checkpoint==0 and not game.room_clear() and game.pos.x<=350
 
+func save_guardian():
+    book.boundary(game)
+
+func on_loss():
+    loss_action=book.lose(game)
+
 func arrive():
+    if not direct: book.boundary(game,game.shrine_index() if game.shift_cd>0 else -1)
     sampled=false
     motion.enter(game.active)
     scenery.compose(game)
@@ -186,7 +225,7 @@ func controller_changed(id,connected):
     elif not connected and pad.device==id:
         var active=pad.showing
         pad.select(-1)
-        if active and game.mode=="play": game.mode="pause"
+        if active and not title.page and game.mode=="play": game.mode="pause"
         for other in Input.get_connected_joypads():
             if other!=id: pad.select(other)
     queue_redraw()
@@ -195,10 +234,10 @@ func _input(event):
     var k=0
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
         var previous=pad.layout()
-        k=pad.handle(event,game.mode)
+        k=pad.handle(event,"title" if title.page else game.mode)
         if previous!=pad.layout(): queue_redraw()
         if not k:
-            if game.mode in ["forge","shop"]: queue_redraw()
+            if not title.page and game.mode in ["forge","shop"]: queue_redraw()
             return
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_F2:
@@ -209,11 +248,33 @@ func _input(event):
         k=event.keycode
     else: return
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
-    if k==KEY_J:
+    if not title.page and k==KEY_J:
         game.down_buffer=axis(KEY_DOWN,KEY_S) or pad.movement().y>.38
     command(k)
 
 func command(k):
+    if title.page:
+        title.choose(self,k)
+        queue_redraw()
+        return
+    if not direct and input_lock>0 and k in [KEY_ENTER,KEY_SPACE,KEY_X,KEY_ESCAPE]: return
+    if not direct and game.mode in ["lost","won","pause"]:
+        if k==KEY_N or (k==KEY_ENTER and game.mode=="lost" and not book.slot):
+            score.silence()
+            fx.light.hide()
+            fx.backdrop.hide()
+            title.home(book)
+            queue_redraw()
+            return
+        if k==KEY_R or (game.mode=="lost" and k==KEY_ENTER):
+            if book.slot: resume_run()
+            return
+        if game.mode=="won" and k==KEY_ENTER:
+            var difficulty=book.journal[0].mode
+            game.action(k)
+            book.begin(game,difficulty)
+            input_lock=.25
+            return
     if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
         if intro: finish_intro()
         else: begin_intro()
@@ -221,8 +282,8 @@ func command(k):
     elif k==KEY_M:
         score.muted=not score.muted
         if score.muted: score.silence()
-    elif k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
-    elif k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
+    elif direct and k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
+    elif direct and k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
     else:
         game.action(k)
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
@@ -232,6 +293,10 @@ func axis(a,b):
     return int(Input.is_key_pressed(a) or Input.is_key_pressed(b))
 
 func _physics_process(dt):
+    if title.page:
+        title.tick(dt,book)
+        return
+    input_lock=maxf(0,input_lock-dt)
     var move=Vector2(axis(KEY_RIGHT,KEY_D)-axis(KEY_LEFT,KEY_A),axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W))
     if move==Vector2.ZERO:
         move=pad.movement()
@@ -582,6 +647,7 @@ func refresh_floor():
     floor_cache.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func draw_floor():
+    if not game: return
     if not game.top:
         draw_bedrock()
         return
@@ -1646,7 +1712,8 @@ func menu():
         else:
             label_at(200,170,"{mute} Sound "+("off" if score.muted else "on"),DIM,1,true)
         box(38,182,324,1,"334964")
-        label_at(200,190,"{restart} Restart    {new} New cave",DIM,1,true)
+        var options="{restart} Restart    {new} New cave" if direct else "{restart} Checkpoint    {new} Title"
+        label_at(200,190,options,DIM,1,true)
         label_at(200,208,"{pause} Resume",AQUA,1,true)
         if pad.layout()=="keyboard" or pad.preference!="auto":
             label_at(40,208,"{F2} Icons",DIM)
@@ -1659,14 +1726,19 @@ func menu():
         label_at(200,85,"Five guardians defeated" if won else "Lost in "+g.region_name(),IVORY,1,true)
         label_at(200,107,"Level %d   /   %d weapons fused"%[g.level,g.gear.size()-1],AQUA,1,true)
         label_at(200,141,"Seed "+str(g.world_seed),DIM,1,true)
-        if not won and g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)
+        if not direct and not won:
+            label_at(200,159,"{confirm} "+(loss_action if book.slot else "Run ended / Title"),AQUA,1,true)
+        elif not won and g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)
         if won: label_at(200,159,"{confirm} Keep forms and gear",AQUA,1,true)
-        label_at(200,182,"{restart} Replay     {new} New cave",IVORY,1,true)
+        label_at(200,182,"{restart} Replay     {new} New cave" if direct else "{new} Title",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
     if g.mode=="pause" and (g.visited.size()>1 or g.room_clear()): pause_map()
 
 func _draw():
+    if title.page:
+        title.draw(self)
+        return
     world()
     var center=(visual_pos-origin).round()
     if game.mode=="play":

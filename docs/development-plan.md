@@ -8,7 +8,11 @@ A good run leaves a question in the player's mind. *What was beyond that wall of
 
 Combine the dungeon puzzles of a Zelda-style adventure, the interconnected traversal of a metroidvania and the changing routes and builds of a roguelite. Keep the slime's transformations at the center of exploration, combat and discovery.
 
-**Today** the game has two views, five floors, twenty biomes, five guardians, three unlockable forms, four weapons, six original enemies, twenty regional monsters, seven chamber families with variable dimensions, contact knockback, randomized room graphs, form seals, optional vaults and moving thorn wheels. Violet shrines link matching landmarks without restarting encounters. The generator carves shafts, running jumps, spike trenches and Duskwing reward pockets into solid rock. Metal takes a rebound strike. Crystals and briars on floors and ceilings deal contact damage. Overhead approaches pair pits, poison or lava with beds of spikes, crystals or briars. An amber shrine links a ridge to an isolated overhead passage on each floor. A second required ascent puts the exit at the top of a platform route. Both crossings unlock on return. A travelling merchant exchanges parts for healing, keys and spells. Mandatory lethal terrain and shrine recovery are still planned. Boss retries are available. Progress lives in memory.
+**Today** the game has two views, five floors, twenty biomes, five guardians, three unlockable forms, four weapons, six original enemies and twenty regional monsters. Each floor has seven procedurally carved chambers between the entrance and guardian arena. The seed determines the banks, climbing routes, overhead loops, scenery and room connections. Violet shrines link matching landmarks without restarting encounters.
+
+Metal takes a rebound strike. Crystals and briars on floors and ceilings deal contact damage. Overhead approaches pair pits, poison or lava with beds of spikes, crystals or briars. An amber shrine links a ridge to an isolated overhead passage on each floor. A second required ascent puts the exit at the top of a platform route. Both crossings unlock on return. A travelling merchant exchanges parts for healing, keys and spells. Mandatory lethal terrain is still planned.
+
+The title menu offers [three difficulties, Continue and a Run Journal](guide.md#runs-and-checkpoints). Easy returns the player to a shrine or floor entrance and allows unlimited guardian retries. Normal resets the floor after a death, with one retry at a guardian. Hard ends the run on death. The checkpoint and journal are saved separately on the device.
 
 The twenty regional monsters and two late guardians use six separate video-guided actions each. Release checks cover every texture cell and the movement clock at 144 Hz.
 
@@ -80,9 +84,9 @@ Extend [the current generator](../godot/game/cavern.gd) in stages. Keep separate
 
 **During the run** keep forms, fusion recipes, XP, map discovery, opened shortcuts and shrine state through boss retries. Offer a choice between mutually exclusive weapon modifiers at optional shrines. A new expedition rerolls the route and resets traversal abilities. Preserve the current victory carry-over as a separate, clearly marked mode.
 
-**Between runs** save a bestiary, seen recipes, cosmetics, records and unlocked challenge modifiers. Use a small surface camp to choose a starting sidegrade and replay a known seed. No permanent key or stat purchase should be needed to finish the next seed. Offer a strict one-life rule after a first win.
+**Between runs** extend the journal with a bestiary, seen recipes, cosmetics and unlocked challenge modifiers. Use a small surface camp to choose a starting sidegrade and replay a known seed. No permanent key or stat purchase should be needed to finish the next seed.
 
-Version the save format. Write at shrines and on return to camp. Have browser and desktop adapters share one schema. Test reload, interrupted writes, old saves, unavailable browser storage and an explicit reset. Warn when progress is session-only.
+Keep the versioned save format shared across browser and desktop. Add a checkpoint on return to camp. Extend the [checkpoint tests](../godot/tests/test_checkpoints.gd) to cover migrations, interrupted writes and unavailable browser storage. Warn when progress is session-only.
 
 ## Delivery order
 
@@ -92,7 +96,7 @@ Version the save format. Write at shrines and on return to camp. Have browser an
 | 1 · Bramble hall | Larger room pieces, safe anchors, moving platforms, spikes, Duskwing return trip | The first milestone above passes in both views and on keyboard and controller. |
 | 2 · Canopy and wetlands | Outdoor art, roots, acid pads, two new enemy families and variants, map markers | All six orders of the first three guardians work. Each gate has a pre-unlock failure and a post-unlock success test. |
 | 3 · Expedition | Cliffs, orchard, two new forms, biome selection, shortcuts, summit and fusion sidegrades | All 60 ordered three-guardian draws from five guardians pass the route solver. Playtest a full run of each region. |
-| 4 · Camp and persistence | Bestiary, challenge rules, seed replay, checkpoint saves and migration | A suspended browser run resumes with the same map, gear, boss state and hazards. A new run cannot inherit a required key. |
+| 4 · Camp and persistence | Bestiary, challenge rules, seed replay and checkpoint migration | A suspended browser run resumes with the same map, gear, boss state and hazards. A new run cannot inherit a required key. |
 | 5 · Balance and release | Tune difficulty, accessibility, controller behavior, performance, recovery and tutorial prompts | Complete fresh runs on both physical controller families and keyboard. Record target devices, frame times, deaths by room and completion times. |
 
 ## Automated test strategy

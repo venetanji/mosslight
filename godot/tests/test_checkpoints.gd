@@ -1,0 +1,250 @@
+extends SceneTree
+
+# The shell runner launches each phase in its own process, sharing only an
+# isolated user directory. Never exercise replacement on a player's slot.
+var h
+
+func _initialize(): call_deferred("run")
+
+func press(button):
+    var event=InputEventJoypadButton.new()
+    event.device=7
+    event.button_index=button
+    event.pressed=true
+    h._input(event)
+    event.pressed=false
+    h._input(event)
+
+func unlock():
+    h._physics_process(.3)
+
+func reload_slot():
+    h.book.load_files()
+    assert(not h.book.write_failed)
+    assert(h.book.slot)
+    h.resume_run()
+    unlock()
+    return h.game
+
+func die(g):
+    g.invincible=0
+    g.damage(100,0)
+    assert(g.mode=="lost" and g.hp==0)
+
+func win_guardian(g):
+    g.enter_room(g.Cavern.BOSS)
+    var boss=g.active[0]
+    for i in range(2):
+        boss.stun=.5
+        g.hit(boss,200,0)
+    assert(g.cleared and boss.hp==0)
+
+func easy():
+    assert(not h.book.slot and not h.book.journal)
+    press(JOY_BUTTON_A)
+    press(JOY_BUTTON_A)
+    assert(h.title.page=="home" and h.title.cursor==1)
+    unlock()
+    press(JOY_BUTTON_DPAD_DOWN)
+    press(JOY_BUTTON_A)
+    assert(h.title.page=="journal")
+    press(JOY_BUTTON_B)
+    unlock()
+    press(JOY_BUTTON_A)
+    press(JOY_BUTTON_DPAD_UP)
+    unlock()
+    press(JOY_BUTTON_A)
+    press(JOY_BUTTON_A)
+    assert(h.book.slot.mode=="Easy" and not h.game.top and h.intro)
+    unlock()
+    press(JOY_BUTTON_START)
+    press(JOY_BUTTON_BACK)
+    assert(not h.intro and h.game.mode=="play")
+    var g=h.game
+    var seed_number=g.world_seed
+    g.recover_at(g.safe_ground)
+    assert(g.hp==5 and g.mode=="play")
+    g.hit(g.active[0],100,0)
+    var bag=g.bag.duplicate()
+    die(g)
+    g=reload_slot()
+    assert(g.world_seed==seed_number and g.checkpoint==0 and g.hp==6)
+    assert(g.active[0].hp==0 and g.bag==bag and g.xp==1)
+    g.hit(g.active[0],100,0)
+    assert(g.bag==bag and g.xp==1)
+    g.pos=g.cave.shrines[0][1]
+    g.action(KEY_ENTER)
+    assert(g.top)
+    g.enter_room(1)
+    g.market.charges=[2,3]
+    g.market.selected=1
+    g.market.keys=2
+    g.spike_reward=true
+    g.summit_loot[1]=true
+    g.wing_loot[1]=true
+    g.cave.food[1]=null
+    die(g)
+    g=reload_slot()
+    assert(g.top and g.checkpoint==0 and g.pos==g.cave.shrines[0][1])
+    assert(g.market.charges==[2,3] and g.market.selected==1 and g.market.keys==2)
+    assert(g.spike_reward and g.summit_loot[1] and g.wing_loot[1] and g.cave.food[1]==null)
+    g.shift_cd=0
+    g.action(KEY_ENTER)
+    assert(not g.top and g.pos==g.cave.shrines[0][1] and g.active[0].hp==0)
+    g.enter_room(g.Cavern.BOSS)
+    for i in range(3):
+        die(g)
+        press(JOY_BUTTON_A)
+        unlock()
+        g=h.game
+        assert(g.checkpoint==g.Cavern.BOSS and g.hp==g.max_hp and g.active[0].hp==g.active[0].max_hp)
+    press(JOY_BUTTON_START)
+    press(JOY_BUTTON_RIGHT_SHOULDER)
+    unlock()
+    press(JOY_BUTTON_DPAD_DOWN)
+    press(JOY_BUTTON_A)
+    unlock()
+    press(JOY_BUTTON_A)
+    assert(h.title.page=="replace")
+    unlock()
+    press(JOY_BUTTON_A)
+    assert(h.book.slot.seed==seed_number and h.title.page=="home")
+    unlock()
+    press(JOY_BUTTON_A)
+    assert(h.game.world_seed==seed_number and not h.title.page and h.book.journal.size()==1)
+
+func normal():
+    assert(h.book.slot.mode=="Easy" and not h.intro)
+    h.command(KEY_ENTER)
+    unlock()
+    h.command(KEY_DOWN)
+    h.command(KEY_ENTER)
+    unlock()
+    h.command(KEY_ENTER)
+    unlock()
+    h.command(KEY_DOWN)
+    h.command(KEY_ENTER)
+    unlock()
+    assert(h.book.slot.mode=="Normal")
+    var g=h.game
+    g.gear.append(1)
+    g.weapon=1
+    g.market.keys=1
+    win_guardian(g)
+    g=reload_slot()
+    assert(g.cleared and g.active[0].hp==0 and g.forms.size()==2)
+    g.pos=g.cave.gate
+    g.use_door()
+    assert(g.depth==2 and h.book.journal[0].guardians==1)
+    g.pos=g.cave.shrines[0][0]
+    g.action(KEY_ENTER)
+    assert(g.top)
+    g.hit(g.active[0],100,0)
+    g.bag[1]+=5
+    g.market.keys=0
+    g.hp=1
+    g.recover_at(g.safe_ground)
+    assert(g.mode=="lost")
+    h.command(KEY_ENTER)
+    unlock()
+    g=h.game
+    assert(not g.top and g.depth==2 and g.checkpoint==0 and g.visited==[0])
+    assert(g.market.keys==1 and g.forms.size()==2 and g.form==g.forms[1] and g.weapon==1)
+    assert(g.bag==[0,0,0,0] and g.xp==0 and g.active[0].hp>0)
+    var vault=g.cave.vault
+    assert(not g.blocked(vault))
+    g.market.keys=0
+    assert(g.blocked(vault)==(g.form!=g.cave.locks[vault]))
+    g.market.keys=1
+    g.enter_room(g.Cavern.BOSS)
+    die(g)
+    assert(h.book.slot.spent)
+
+func hard():
+    h.command(KEY_ENTER)
+    unlock()
+    h.command(KEY_ENTER)
+    unlock()
+    var g=h.game
+    assert(h.book.slot.spent and g.checkpoint==g.Cavern.BOSS and g.depth==2)
+    g.pos=g.cave.shrines[g.checkpoint][0]
+    g.action(KEY_ENTER)
+    g=reload_slot()
+    assert(g.top and h.book.slot.spent)
+    die(g)
+    g=reload_slot()
+    assert(g.checkpoint==0 and g.depth==2 and not g.top and h.book.journal.size()==2)
+    assert(h.book.journal[0].guardians==1 and h.book.journal[0].depth==2)
+    for boss in [false,true]:
+        h.new_run("Hard")
+        unlock()
+        g=h.game
+        if boss: g.enter_room(g.Cavern.BOSS)
+        die(g)
+        h.book.load_files()
+        assert(not h.book.slot)
+        h.command(KEY_ENTER)
+        assert(h.title.page=="home" and h.title.cursor==1)
+
+func journal():
+    assert(not h.book.slot and h.book.journal.size()==4)
+    assert(h.book.journal[0].mode=="Hard" and h.book.journal[2].guardians==1)
+    for invalid in [{}, {"seed":123}, "bad data"]:
+        h.book.write_file("run",invalid)
+        h.book.load_files()
+        assert(not h.book.slot and h.book.journal.size()==4)
+    var file=FileAccess.open(h.book.prefix+"run",FileAccess.WRITE)
+    var unsupported=var_to_bytes([999,{"seed":123}])
+    file.store_buffer(unsupported.hex_encode().sha256_text().to_ascii_buffer())
+    file.store_buffer(unsupported)
+    file.close()
+    h.book.load_files()
+    assert(not h.book.slot and h.book.journal.size()==4)
+    file=FileAccess.open(h.book.prefix+"run",FileAccess.WRITE)
+    file.store_string("truncated")
+    file.close()
+    h.book.load_files()
+    assert(not h.book.slot and h.book.journal.size()==4)
+
+func terrain():
+    # This room used to reroll scenery in both views when Continue freed
+    # the original fruit site for a different arrangement of plants.
+    for top in [false,true]:
+        var g=h.Run.new(h.cast,4826,top)
+        h.book.begin(g,"Normal")
+        h.bind_game(g)
+        g.enter_room(2)
+        var pieces=h.scenery.pieces.duplicate(true)
+        var landmarks=h.scenery.landmarks.duplicate(true)
+        var tiles=g.cave.cells[2].duplicate(true)
+        var homes=g.active.map(func(f): return f.home)
+        g.hp-=1
+        g.pos=g.cave.food[2]
+        g.step(Vector2.ZERO,false,1.0/60)
+        assert(g.cave.food[2]==null and g.hp==g.max_hp)
+        h.book.boundary(g)
+        g=reload_slot()
+        assert(g.top==top and g.checkpoint==2 and g.cave.food[2]==null)
+        assert(g.cave.cells[2]==tiles and g.active.map(func(f): return f.home)==homes)
+        assert(h.scenery.pieces==pieces and h.scenery.landmarks==landmarks)
+
+func run():
+    h=load("res://game/mosslight.tscn").instantiate()
+    h.book.prefix="user://fixture-"
+    h.intro_file="user://fixture-intro"
+    root.add_child(h)
+    h.pad.select(7)
+    h.set_physics_process(false)
+    var phase=OS.get_cmdline_user_args()[0]
+    match phase:
+        "easy": easy()
+        "normal": normal()
+        "hard": hard()
+        "journal": journal()
+        "terrain": terrain()
+    print("PASS checkpoint ",phase)
+    h.score.silence()
+    OS.delay_msec(200)
+    h.queue_free()
+    await process_frame
+    quit()

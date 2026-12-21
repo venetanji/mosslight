@@ -365,6 +365,7 @@ func recovery():
 
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
+    scene.direct=true
     scene.intro_file=""
     root.add_child(scene)
     scene.set_physics_process(false)

@@ -58,6 +58,7 @@ var cells=[]
 const PROP_SIZE=[Vector2(52,33),Vector2(54,25),Vector2(22,56)]
 var props=[]
 var food=[]
+var food_sites=[]
 var foes=[]
 var gate:Vector2
 var top:bool
@@ -163,6 +164,8 @@ func _init(world_seed,depth,overhead):
         var y=lane_y(f.room,x)+[-12,24,-20,29,-24][f.slot] if top else FLOOR_Y
         f.home=Vector2(x,y) if top else footing(f.room,x)
         f.pos=f.home
+    # Keep the original footprint reserved after eating or restoring a checkpoint.
+    food_sites=food.duplicate()
     gate=Vector2(336,128 if top else FLOOR_Y)
     doors[BOSS][links[BOSS][0]]=Vector2(48,gate.y)
 
