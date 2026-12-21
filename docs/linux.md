@@ -26,7 +26,9 @@ The launcher shows local versions immediately and checks [published GitHub relea
 
 From a run, pause and use **RB / R1** to return to the title menu. Downloading preserves the bundled game and all earlier installations. The picker remembers your choice. For travel, start normally without a network or use `./launch.sh --offline` to skip the check.
 
-The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. Downloaded builds live in `versions/` next to the launcher. You can copy the save folder separately before trying an older build.
+The title screen shows the active version in the bottom left starting with v0.1.1. The picker shows the first line of each release's notes when online. Downloaded builds live in `versions/` next to the launcher.
+
+The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. Starting with the v0.1.1 picker, switching versions also keeps the last checkpoint and journal from the version you are leaving under `backups/<version>/` in the save folder. To restore a backup, close the game, keep a copy of your current files, then copy the two `mosslight-*` files from that backup into the save folder.
 
 The launcher only accepts stable `vMAJOR.MINOR.PATCH` releases of this repository. It checks the ZIP size and SHA-256 from GitHub, unpacks the game and notices into a staging folder, verifies the binary against the packaged receipt, then renames the folder into place. The original launcher script stays in place. A newer installation can supply the picker even when an older game is selected. A missing or corrupt picker falls back to the bundled one.
 

@@ -29,6 +29,9 @@ func run():
     var good=release(tag,bytes,digest)
     var parsed=Releases.parse([good])
     assert(parsed.has(tag) and parsed[tag].sha==digest and parsed[tag].size==bytes)
+    assert(Releases.summary("Travel light\n\nDetails")=="TRAVEL LIGHT")
+    assert(Releases.summary("{bad} *tag*")=="BAD TAG")
+    assert(Releases.summary("x".repeat(80)).length()==44)
     for bad in ["1.2.3","v1.2","v1.2.0-rc","../v1.2.0","v1.2.0/subdir","v+1.2.0","v1.-2.3","v1.02.3","v1.2.3\n","v9.9999999.9",null,{}]:
         assert(not Releases.valid_tag(bad))
     for field in ["draft","prerelease"]:
@@ -51,7 +54,7 @@ func run():
     var record=fake+" "+FileAccess.get_sha256(exe)+" "+"a".repeat(40)+"\n"
     assert(Releases.put(sandbox.path_join("release.txt"),record.to_utf8_buffer()))
     var lib=Releases.new(sandbox)
-    assert(lib.verify(fake) and lib.choose(fake))
+    assert(lib.verify(fake) and lib.choose(fake,sandbox))
     lib.available=parsed
     lib.sort_tags()
     assert(Releases.put(lib.partial(),"incomplete".to_utf8_buffer()))
@@ -67,10 +70,21 @@ func run():
     var payload=lib.installed[tag].folder.path_join(Releases.EXE)
     assert(FileAccess.get_unix_permissions(payload)&0b001_000_000)
     assert(not FileAccess.file_exists(payload.get_base_dir().path_join("launch.sh")))
-    assert(lib.choose(tag) and not lib.choose("v999.0.0"))
+    var checkpoint=sandbox.path_join("mosslight-run")
+    var journal=sandbox.path_join("mosslight-journal")
+    assert(Releases.put(checkpoint,"first run".to_utf8_buffer()))
+    assert(Releases.put(journal,"first journal".to_utf8_buffer()))
+    assert(lib.choose(tag,sandbox) and not lib.choose("v999.0.0",sandbox))
+    var backups=sandbox.path_join("backups")
+    assert(FileAccess.get_file_as_string(backups.path_join(fake).path_join("mosslight-run"))=="first run")
+    assert(FileAccess.get_file_as_string(backups.path_join(fake).path_join("mosslight-journal"))=="first journal")
     var offline=Releases.new(sandbox)
     assert(offline.last==tag and offline.verify(fake) and offline.verify(tag))
-    assert(offline.choose(fake) and Releases.new(sandbox).last==fake)
+    assert(Releases.put(checkpoint,"next run".to_utf8_buffer()))
+    assert(offline.choose(fake,sandbox) and Releases.new(sandbox).last==fake)
+    assert(FileAccess.get_file_as_string(backups.path_join(tag).path_join("mosslight-run"))=="next run")
+    assert(FileAccess.get_file_as_string(checkpoint)=="next run")
+    print("PASS per-version backups retain the shared checkpoint and journal")
     print("PASS verified Linux install, interrupted download, checksum, offline and rollback")
 
     var picker=load("res://native/launcher.tscn").instantiate()

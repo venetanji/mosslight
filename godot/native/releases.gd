@@ -77,6 +77,16 @@ func sort_tags():
 static func download_url(tag):
     return DOWNLOAD+tag+"/"+ARCHIVE
 
+static func summary(body):
+    # The first line of the tag annotation is a short player-facing headline.
+    # Only render characters from the game's tiny font, never UI token markup.
+    if not body is String: return ""
+    var line=""
+    for ch in body.left(130).get_slice("\n",0).to_upper():
+        if ch in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?+-/": line+=ch
+    line=line.strip_edges()
+    return line if line.length()<=44 else line.left(41).strip_edges()+"..."
+
 static func parse(rows):
     var found={}
     for release in rows:
@@ -90,7 +100,7 @@ static func parse(rows):
             if not digest is String or not digest.begins_with("sha256:") or not hex_string(digest.substr(7),64): continue
             var size=asset.get("size")
             if typeof(size) not in [TYPE_INT,TYPE_FLOAT] or size<1 or size>MAX_DOWNLOAD or int(size)!=size: continue
-            found[tag]={size=int(size),sha=digest.substr(7)}
+            found[tag]={size=int(size),sha=digest.substr(7),headline=summary(release.get("body",""))}
             break
     return found
 
@@ -122,8 +132,23 @@ func verify(tag):
     var path=local.folder.path_join(EXE)
     return FileAccess.file_exists(path) and FileAccess.get_sha256(path)==local.sha
 
-func choose(tag):
+func snapshot_saves(folder):
+    # The live slot stays shared. Keep one last known run and journal per
+    # version before a different build can write a different save format.
+    if not valid_tag(last): return true
+    var location=folder.path_join("backups").path_join(last)
+    for name in ["mosslight-run","mosslight-journal"]:
+        var path=folder.path_join(name)
+        if not FileAccess.file_exists(path): continue
+        if DirAccess.make_dir_recursive_absolute(location)!=OK: return false
+        var copy=location.path_join(name)
+        if DirAccess.copy_absolute(path,copy+".tmp")!=OK: return false
+        if DirAccess.rename_absolute(copy+".tmp",copy)!=OK: return false
+    return true
+
+func choose(tag,save_folder=OS.get_user_data_dir()):
     if not installed.has(tag) or not ready_folder(): return false
+    if tag!=last and not snapshot_saves(save_folder): return false
     if not pointer("selected",tag): return false
     last=tag
     return true

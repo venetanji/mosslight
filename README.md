@@ -67,7 +67,7 @@ The five floors share three exploration themes and three guardian themes. Listen
 
 ## Play on Linux or SteamOS
 
-Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. [Setup, controls and Steam artwork](docs/linux.md)
+Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. The current picker also backs up the checkpoint and journal before switching builds. [Setup, controls and Steam artwork](docs/linux.md)
 
 ## Run from source
 

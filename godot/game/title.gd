@@ -13,6 +13,7 @@ var lock=0.0
 var difficulty="Normal"
 var offset=0
 var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
+var logo=load("res://native/logo.png") if OS.has_feature("native_release") else null
 
 func home(book):
     page="home"
@@ -84,8 +85,12 @@ func draw(v):
     v.box(p.x-2,p.y-4,5,9,v.AQUA)
     v.box(p.x-4,p.y-2,9,5,v.AQUA)
     v.box(p.x-1,p.y-2,3,5,v.IVORY)
-    var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
-    v.label_at(185,61,title,v.AQUA,5)
+    if logo:
+        var appear=smoothstep(1.1,1.95,age)
+        v.draw_texture_rect(logo,Rect2(173,roundi(26-10*appear),294,84),false,Color(1,1,1,appear))
+    else:
+        var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
+        v.label_at(185,61,title,v.AQUA,5)
     if page=="opening":
         v.label_at(320,326,"{confirm} Skip",v.IVORY,1,true)
         return
@@ -136,4 +141,6 @@ func draw(v):
     if page!="home": hint+="    {back} Back"
     elif launcher: hint+="    {back} Versions"
     v.label_at(320,326,hint,v.IVORY,1,true)
+    if logo and page=="home":
+        v.label_at(12,342,v.get_tree().get_meta("mosslight_version",""),v.DIM)
     if book.write_failed: v.label_at(320,345,"Local save failed",v.GOLD,1,true)

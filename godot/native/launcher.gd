@@ -4,7 +4,7 @@ const Releases=preload("res://native/releases.gd")
 const BACKDROP=preload("res://native/cavern.png")
 const LOGO=preload("res://native/logo.png")
 const VISIBLE_ROWS=3
-const HEADERS=["User-Agent: Mosslight-Linux","Accept: application/vnd.github+json"]
+const HEADERS=["User-Agent: Mosslight-Linux","Accept: application/vnd.github+json","Cache-Control: no-cache"]
 
 var library
 var selected=""
@@ -79,6 +79,10 @@ func list_page():
     if listing.request(url,HEADERS)!=OK: status="Offline"
 
 func listed(result,code,_headers,body):
+    # Keep the exact asset used to start a download if a refresh finishes late.
+    if downloading or busy:
+        status="Online" if library.available else "Offline"
+        return
     var rows=null
     if result==HTTPRequest.RESULT_SUCCESS and code==200:
         rows=JSON.parse_string(body.get_string_from_utf8())
@@ -131,7 +135,7 @@ func choose():
         return
     if not library.choose(selected):
         busy=""
-        message="Cannot write to game folder."
+        message="Cannot save selection or backup."
         return
     print("Mosslight play | ",selected)
     get_tree().quit(10)
@@ -272,6 +276,7 @@ func row(i):
     if not local and library.available.has(tag):
         state="%d MB"%ceili(library.available[tag].size/1000000.0)
     if tag==library.last and local: state="Last played"
+    elif latest and local: state="Latest"
     if latest and not local: state="New  "+state
     var stamp=GOLD if latest and not local else col
     label_at(left+242-state.length()*6,y+16,state,stamp)
@@ -310,13 +315,17 @@ func _draw():
     if busy:
         label_at(44,280,busy,AQUA)
     elif downloading:
-        var progress=clampf(float(transfer.get_downloaded_bytes())/library.available[downloading].size,0,1)
+        var total=library.available[downloading].size
+        var received=clampi(transfer.get_downloaded_bytes(),0,total)
+        var progress=float(received)/total
         box(44,277,270,5,"0b162a")
         box(44,277,roundi(progress*270),5,AQUA)
-        label_at(44,289,"Downloading   %d%%"%int(progress*100),IVORY)
+        label_at(44,289,"Downloading   %d / %d MB"%[floori(received/1000000.0),ceili(total/1000000.0)],IVORY)
         hint(44,"back","Cancel",back)
     else:
         if message: label_at(44,280,message,GOLD)
+        elif library.available.has(selected):
+            label_at(44,280,library.available[selected].headline,DIM)
         box(44,300,270,1,"3b6772")
         if selected: hint(44,"confirm","Play" if library.installed.has(selected) else "Get + play",choose)
         if not offline: hint(171,"attack" if pad.layout()!="keyboard" else "R","Refresh",refresh)
