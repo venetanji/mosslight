@@ -1021,7 +1021,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,melee=false):
     sound.emit("smack" if dealt==power else "weak" if dealt>power else "resist")
     if f.hp>0: return
     # Capture only presentation data. Rewards and exits unlock on the hit.
-    deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,face=f.aim.x,
+    deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,
+        face=f.get("facing",f.aim.x),
         push=f.recoil.normalized(),start=elapsed,duration=.96 if f.boss else .58,boss=f.boss})
     sound.emit("absorb")
     if room_clear():
@@ -1177,7 +1178,8 @@ func monster(f,dt):
         var edge=cave.rooms[checkpoint].end.x-22
         if has_spikes(): edge=Cavern.SPIKE_X-22
         f.pos.x=clampf(f.pos.x+velocity.x*dt,22,edge)
-        if f.sprite==4:
+        # Regionals borrow attack patterns. Their own animation handles flight.
+        if f.sprite==4 and f.native<0:
             f.pos.y=f.home.y-6-6*sin(f.phase*.75)
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)

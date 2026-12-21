@@ -2,9 +2,45 @@ extends SceneTree
 
 const Motion=preload("res://game/motion.gd")
 const Regions=preload("res://game/regions.gd")
+const Run=preload("res://game/run.gd")
 const DT=1.0/60.0
 
+func check_ground_and_defeat():
+    # The axolotl in this room shares an attack family with the moth.
+    # Only the original moth should bob above the game's collision floor.
+    var g=Run.new([],4826,false)
+    g.enter_room(1)
+    var ground=0
+    for f in g.active:
+        if f.native<0 or f.sprite!=4: continue
+        assert(f.native==0)
+        g.awake=true
+        g.pos=f.pos+Vector2(140,0)
+        f.cool=3.0
+        for frame in 30:
+            g.monster(f,DT)
+            assert(f.pos.y==f.home.y)
+        ground+=1
+    assert(ground>0)
+    # Keeping the same lateral facing through a vertical approach prevents
+    # a one-frame flip between the final attack and the defeat clip.
+    for direction in [Vector2.LEFT,Vector2.RIGHT]:
+        var overhead=Run.new([],4826,true)
+        var actor=overhead.active[0]
+        actor.render_from=actor.pos-direction
+        actor.aim=direction
+        Motion.track(actor,DT,DT,true)
+        actor.render_from=actor.pos+Vector2.DOWN
+        actor.aim=Vector2.UP
+        Motion.track(actor,DT*2,DT,true)
+        var last=Motion.face(actor)
+        assert(last==direction.x)
+        overhead.hit(actor,100,1,Vector2.RIGHT)
+        assert(overhead.deaths[0].face==last)
+    print("PASS grounded regional monsters and consistent facing through defeat")
+
 func _initialize():
+    check_ground_and_defeat()
     var m=Motion.new()
     var actor={native=1,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
         aim=Vector2.RIGHT,clock=0.0,state="idle",hp=5,flash=0.0}
