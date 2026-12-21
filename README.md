@@ -18,7 +18,7 @@ The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each f
 
 Rime hares leap over banks. When a mole dives, watch for glowing eyes and flying dirt underfoot. Hold **Up + Strike** to catch a swooping owl or a fanged Pearlfin. [Watch seven encounters](preview/hunting.webp) · [Learn how enemies move](docs/guide.md#hunting-on-uneven-ground).
 
-Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and all five guardians have separate animations for rest, travel, windup, attack, recoil and defeat.
+Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and all five guardians have separate animations for rest, travel, windup, attack, recoil and defeat. [Compare the old and new designs for seven monsters and three guardians](preview/bestiary.png).
 
 [![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
 

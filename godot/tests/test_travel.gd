@@ -9,10 +9,12 @@ var cast=[]
 func _initialize():
     for kind in Run.KINDS: cast.append(Pack.load_pack("res://game/"+kind))
     check_crossings()
+    check_pursuit()
     check_ambush()
     check_duels()
     check_live_hits()
     check_cuts()
+    check_lift()
     print("PASS hunting on uneven floors, ambush timing, weapon damage and upward cuts")
     quit()
 
@@ -62,6 +64,61 @@ func check_crossings():
                     crossings+=1
     assert(heights.size()==6 and crossings>=200)
     print("PASS ",crossings," uphill and downhill crossings with 16, 32 and 48 px steps")
+
+# Use each actual pack member's size, rank, movement and unmodified attack
+# cooldown. A hunter must get into attack range across every kind of step.
+func check_pursuit():
+    var seen={}
+    var gaps={}
+    for number in [4826,1,17,93]:
+        var g=Run.new([],number,false)
+        for stage in range(1,Run.LAST_FLOOR+1):
+            g.depth=stage
+            g.load_floor()
+            for room in range(1,Run.Cavern.BOSS):
+                g.enter_room(room)
+                var bed=g.cave.floors[room]
+                var pack=g.active
+                for actor in pack:
+                    var id=actor.native if actor.native>=0 else -actor.sprite
+                    var previous=0
+                    for i in range(1,bed.size()):
+                        if bed[i]==bed[i-1]: continue
+                        # Matching elevations can conceal a narrow pit or ridge.
+                        # A ranged monster must still clear the second lip.
+                        if previous and i-previous<=7 and bed[previous-1]==bed[i] and not gaps.has(id):
+                            var left=previous*Run.Cavern.CELL
+                            var right=i*Run.Cavern.CELL
+                            chase(g,actor,left,right,1)
+                            chase(g,actor,right,left,-1)
+                            gaps[id]=true
+                        previous=i
+                        for d in [-1,1]:
+                            var key=Vector2i(id,(bed[i]-bed[i-1])*d)
+                            if seen.has(key): continue
+                            var lip=i*Run.Cavern.CELL
+                            chase(g,actor,lip,lip,d)
+                            seen[key]=true
+    var species=Run.KINDS.size()-1+Travel.Regions.SPECIES.size()
+    assert(seen.size()==species*6 and gaps.size()==species)
+    print("PASS ",seen.size()," single and ",gaps.size()*2," double ledge chases by ",species," enemy types")
+
+func chase(g,actor,x,exit_lip,d):
+    var f=actor.duplicate(true)
+    f.home=g.cave.footing(f.room,x-d*42)
+    f.pos=f.home
+    g.active=[f]
+    g.awake=true
+    g.invincible=10
+    g.pos=g.cave.footing(f.room,exit_lip+d*38)
+    var states={}
+    for tick in 540:
+        g.monster(f,DT)
+        states[f.state]=true
+        if f.state=="windup": break
+    assert(f.state=="windup" and (f.pos.x-exit_lip)*d>8 and absf(g.pos.y-f.pos.y)<26,str([f.native,f.sprite,f.room,x,exit_lip,d]))
+    if Travel.digs(f): assert(states.has("burrow"))
+    elif not Travel.flies(f): assert(states.has("jump"))
 
 func check_ambush():
     var g=Run.new(cast,4826,false)
@@ -209,3 +266,28 @@ func check_cuts():
     top.action(KEY_J)
     top.step(Vector2(-1,-1),true,DT)
     assert(top.aim.is_equal_approx(Vector2(-1,-1).normalized()) and not top.pogoing())
+
+func check_lift():
+    for species in [2,3]:
+        var g=Run.new([],4826,false)
+        var f=g.active[0]
+        f.native=species
+        f.pos=g.pos-Vector2(0,21)
+        f.cool=4
+        g.awake=true
+        if not Travel.flies(f):
+            # Catch the hare at the top of its jump.
+            f.state="jump"
+            f.clock=Travel.CROUCH+.2
+            f.destination=g.pos
+            f.vy=0.0
+            f.duration=.4
+        var start=f.pos.y
+        g.hit(f,2,0,Vector2.UP,Run.Hit.MELEE)
+        for i in 6:
+            g.monster(f,DT)
+            assert(Travel.clear_air(g.cave,0,f.pos))
+        assert(f.pos.y<start-3 and g.recoil.y>0)
+        for i in 60: g.monster(f,DT)
+        assert(f.state=="idle" and f.pos.y>=start)
+    print("PASS upward knockback and recovery for airborne enemies")

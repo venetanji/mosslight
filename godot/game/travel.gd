@@ -62,7 +62,7 @@ static func jump(g,f,dt):
     var x=clampf(f.pos.x+vx*dt,22,g.cave.rooms[f.room].end.x-22)
     if f.pos.y<=support(g.cave,f.room,x): f.pos.x=x
     var floor_y=support(g.cave,f.room,f.pos.x)
-    f.pos.y+=(f.vy+g.GRAVITY*dt*.5)*dt
+    f.pos.y+=(f.vy+g.GRAVITY*dt*.5+f.recoil.y)*dt
     f.vy+=g.GRAVITY*dt
     if f.vy>=0 and f.pos.y>=floor_y:
         f.pos.y=floor_y
@@ -115,7 +115,10 @@ static func fly(g,f,velocity,edge,dt):
         var ceiling=maxf(floor_y-86,c.rooms[f.room].position.y+34)
         var clearance=minf(floor_y,support(c,f.room,ahead))-9
         var goal=clampf(g.pos.y-altitude,ceiling,clearance)
-        velocity.y=clampf((goal-f.pos.y)*8,-154,122)
+        # Let an upward hit lift the flyer clear of the blade before it
+        # steers toward the slime again. Keep checking the roof throughout.
+        if f.flash<=0 or velocity.y>=0:
+            velocity.y+=clampf((goal-f.pos.y)*8,-154,122)
     var y=minf(f.pos.y+velocity.y*dt,floor_y-1)
     var x=clampf(f.pos.x+velocity.x*dt,22,edge)
     if clear_air(c,f.room,Vector2(f.pos.x,y)): f.pos.y=y

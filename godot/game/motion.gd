@@ -17,7 +17,9 @@ const Regions=preload("res://game/regions.gd")
 const Travel=preload("res://game/travel.gd")
 # Keep the darker shells and membranes legible against unlit stone. This
 # also applies during defeat, but never to the silhouette behind scenery.
-const LIGHT={21:1.22,22:1.57,23:1.24,24:1.32}
+const LIGHT={
+    0:1.21,2:1.23,4:1.56,7:1.14,8:1.2,9:1.7,
+    21:1.22,22:1.57,23:1.24,24:1.32}
 
 var resident=-1
 var sheet: Texture2D
