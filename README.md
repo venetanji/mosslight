@@ -18,7 +18,7 @@ Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its g
 
 Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samples flight at up to 144 poses per second and draws movement between physics ticks.
 
-Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
+Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Choose Continue to load your latest local checkpoint. [See how difficulty affects death and recovery](docs/guide.md#runs-and-checkpoints).
 
 Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
 
@@ -50,7 +50,7 @@ The first room teaches movement and combat one action at a time. Pause in the st
 
 Starting at level 3, a gold lightning bolt marks faster enemies. Watch for two coral bolts from level 9. [Compare weapons in the forge](docs/guide.md#compare-weapons) to find the right reach, attack speed and damage type for the next fight.
 
-Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, you can retry immediately.
+Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, press Enter, ✕ or A to retry on Easy or Normal. Hard ends the run.
 
 The five floors share three exploration themes and three guardian themes. Listen for the switch when you enter a guardian’s chamber, even if the order has changed since your last run.
 
@@ -75,7 +75,7 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
-| `python tools/test_web.py` | Uses Playwright to verify the first visit, pause, tutorial dismissal, view switching, fusion and reload. Accepts an optional deployed URL. |
+| `python tools/test_web.py` | Uses Playwright to verify the title, journal, first visit, pause, tutorial dismissal, view switching, fusion and compact Continue after reload. Accepts an optional deployed URL. |
 
 For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 

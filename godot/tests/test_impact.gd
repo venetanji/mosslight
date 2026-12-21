@@ -266,6 +266,7 @@ func check_audio():
 func run():
     DirAccess.make_dir_recursive_absolute(out)
     view=load("res://game/mosslight.tscn").instantiate()
+    view.direct=true
     view.intro_file=""
     root.add_child(view)
     view.set_physics_process(false)

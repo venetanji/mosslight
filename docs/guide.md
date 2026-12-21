@@ -4,9 +4,25 @@
 
 ## First steps
 
-The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available. The run itself still resets on reload.
+The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
 
 Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
+
+## Runs and checkpoints
+
+Press Enter, ✕ or A to skip the opening or confirm a choice. Move with Up and Down, W and S, the stick or the D-pad. Go back with X, Esc, ○ or B. Click the browser game to focus it and enable sound.
+
+Choose **New Run** to pick a difficulty. If you have a checkpoint, you must choose **Replace** before the new run starts. **Continue** loads the last checkpoint. The game saves locally on floor and room entry, after a shrine shift, when you defeat a guardian and on death. Return to the title from pause to load a checkpoint or read the journal. Changes since the last checkpoint are lost when you leave.
+
+| Difficulty | World death | Guardian death |
+| --- | --- | --- |
+| Easy | Keep earned progress and return to the last shrine used on this floor, or the floor entrance before the first shift. | Retry as often as needed. |
+| Normal | Restore the inventory, forms, view and room state from the start of this floor. Earlier floors stay complete. | Retry once. A second loss resets the floor. Reach the guardian again for a new encounter. |
+| Hard | End the run and disable Continue. | End the run and disable Continue. |
+
+A fall that costs a heart follows these rules only when your last heart is gone. Death saves the result immediately, even during the dissolve. Reloading or shifting views cannot restore a spent retry. A retry heals both sides. Continue uses the saved view and room, at its spawn or the paired shrine landing. It restores collected rewards, defeated foes, visited rooms, equipment, forms and spells. Living enemies start fresh. Attacks in flight and temporary effects expire.
+
+The **Run Journal** keeps one entry per run with its seed, difficulty, deepest floor and guardian count, even after defeat or replacement. It grants no rewards. Saves and the journal are separate files on this device. Clearing site data removes both.
 
 ## Try the same cave twice
 
@@ -17,7 +33,7 @@ From the project root, run either command with Godot 4.8 installed.
 ./play.sh --seed=4826 --top
 ```
 
-Omit the seed for a new cave. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
+Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
 ## Controller and keyboard
 
@@ -47,8 +63,8 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Shift at a violet shrine | △ | Y | Enter |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
-| Replay seed / new cave | L1 / R1 on pause or end screen | LB / RB on pause or end screen | R / N |
-| Retry boss or continue after victory | ✕ | A | Enter |
+| Reload checkpoint / title from pause | L1 / R1 | LB / RB | R / N |
+| Retry or continue after victory | ✕ | A | Enter |
 
 In overhead view, doors take 0.55 seconds to reopen after you arrive. You can move immediately. To return, press △, Y or Enter again once the door icon reappears. You can hold the stick in any direction without activating the arch.
 
@@ -230,7 +246,7 @@ The 16 pieces in `fragments.png` came from a BFL Studio FLUX 3.1 Image pass usin
 
 The eight alternate landmarks in `grotto.png` were generated in BFL Studio with FLUX 3.1 Image using the original `landmarks.png` as a reference. The four original landmarks and eight variations are included in the game. A room keeps its selection through camera moves and return visits. The seed, depth, room and side determine which plants and ruins appear. This selection does not consume gameplay random numbers. Hanging moss shares a 64-phase sprite sheet. The overhead renderer draws the tile floor and its shadows into a texture once per room entry, then moves that texture with the camera.
 
-This is a short keyboard and controller prototype. Progress lasts for the current session. There are no disk saves, party battles or touchscreen controls.
+This is a short keyboard and controller prototype. There are no party battles or touchscreen controls.
 
 ## Verification and reuse
 
@@ -255,7 +271,7 @@ Suno also generated the victory and defeat stingers and the source sounds for do
 
 Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Each attack pattern has a separate release cue. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
 
-Room entry reveals the new scene over 260 ms while accepting input. Defeated monsters shed wings, shells, caps, claws or petals and release motes that fly to the player. A finishing blow pays out immediately. Lethal damage freezes the fight for a 1.2-second animation as the slime collapses and a sprout rises from the puddle. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
+Room entry reveals the new scene over 260 ms while accepting input. Defeated monsters shed wings, shells, caps, claws or petals and release motes that fly to the player. A finishing blow pays out immediately. Lethal damage freezes the fight for a 1.2-second animation as the slime collapses and a sprout rises from the puddle. You can retry or return to the title during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
 
 
 ## Flight animation

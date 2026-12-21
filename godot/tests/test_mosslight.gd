@@ -1021,6 +1021,7 @@ func animation_checks():
 func run():
     render=DisplayServer.get_name()!="headless"
     scene=load("res://game/mosslight.tscn").instantiate()
+    scene.direct=true
     scene.intro_file=""
     root.add_child(scene)
     scene.set_physics_process(false)
