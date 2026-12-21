@@ -12,6 +12,7 @@ var age=0.0
 var lock=0.0
 var difficulty="Normal"
 var offset=0
+var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
 
 func home(book):
     page="home"
@@ -33,6 +34,9 @@ func choose(v,k):
         if accept or back: home(book)
         return
     if back:
+        if page=="home" and launcher and lock<=0:
+            v.get_tree().quit(11)
+            return
         home(book)
         return
     var step=int(k in [KEY_DOWN,KEY_S])-int(k in [KEY_UP,KEY_W])
@@ -130,5 +134,6 @@ func draw(v):
         for i in range(lines.size()): v.label_at(320,260+i*15,lines[i],v.IVORY,1,true)
     var hint="{move} Choose    {confirm} Select"
     if page!="home": hint+="    {back} Back"
+    elif launcher: hint+="    {back} Versions"
     v.label_at(320,326,hint,v.IVORY,1,true)
     if book.write_failed: v.label_at(320,345,"Local save failed",v.GOLD,1,true)

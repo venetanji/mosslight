@@ -2,6 +2,7 @@ name: Test and publish Mosslight
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
 
@@ -19,7 +20,7 @@ jobs:
       - name: Install Godot 4.8 stable and test tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          sudo apt-get install -y xvfb xauth xdotool zip libgl1-mesa-dri
           mkdir -p work/bin
           curl -fsSL --retry 3 -o work/editor.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
           echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  work/editor.zip" | sha256sum -c -
@@ -32,6 +33,12 @@ jobs:
         run: work/web-test/bin/python tools/check_motion.py
       - name: Verify seeded routes, combat and input
         run: tools/check.sh
+      - name: Export and test native Linux x86-64
+        run: |
+          tag=v0.0.0
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          tools/build_linux.sh "$tag"
+          tools/test_linux.sh
       - name: Export single-threaded WebGL build
         run: tools/build.sh
       - name: Test the exported game in Chrome
@@ -40,11 +47,51 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           CHROMIUM="$(command -v google-chrome)" work/web-test/bin/python tools/test_web.py
+      - name: Stage verified Linux release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mosslight-linux
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            work/linux/Mosslight-linux-x86_64.zip
+            work/linux/SHA256SUMS
       - name: Upload tested game
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mosslight-linux
+      - name: Publish tagged Linux game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          commit=$(unzip -p Mosslight-linux-x86_64.zip Mosslight/release.txt | cut -d' ' -f3)
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/$GITHUB_REF_NAME" --jq .sha)" = "$commit"
+          annotation=$(gh api "$repo/git/ref/tags/$GITHUB_REF_NAME" --jq '.object | select(.type == "tag") | .sha')
+          if [[ -n "$annotation" ]]; then
+            gh api "$repo/git/tags/$annotation" --jq .message > notes.md
+          else
+            gh api "$repo/commits/$commit" --jq .commit.message > notes.md
+          fi
+          printf '\n[Linux and Steam setup](https://github.com/%s/blob/%s/docs/linux.md)\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          gh release create "$GITHUB_REF_NAME" Mosslight-linux-x86_64.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md --title "Mosslight $GITHUB_REF_NAME"
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build

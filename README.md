@@ -1,6 +1,6 @@
 # Mosslight
 
-[**Play in your browser**](https://venetanji.github.io/mosslight/) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
 You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 
@@ -65,7 +65,11 @@ The five floors share three exploration themes and three guardian themes. Listen
 
 [See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 
-## Run locally
+## Play on Linux or SteamOS
+
+Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. [Setup, controls and Steam artwork](docs/linux.md)
+
+## Run from source
 
 Use Godot 4.8 stable. Open `godot/project.godot` in the editor or launch from the repository root on Linux. Source art, animation atlases and sound are included.
 
@@ -76,14 +80,16 @@ Use Godot 4.8 stable. Open `godot/project.godot` in the editor or launch from th
 
 ## Test and publish
 
-The GitHub Actions workflow tests pull requests and pushes to `main`. Only a passing main build can deploy its tested web artifact through the workflow. The browser version uses the single-threaded WebGL 2 template.
+The GitHub Actions workflow tests pull requests, pushes to `main` and release tags. Passing main builds deploy the single-threaded WebGL 2 version. [Version tags publish native Linux builds](docs/linux.md#shipping-a-version).
 
 | Command | What it checks or builds |
 | --- | --- |
 | `python tools/check_motion.py` | Checks all 12,000 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
 | `tools/check.sh` | 144 Hz playback, mirrored sprites, 294 terrain crossings, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
-| `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
+| `tools/build.sh` | Imports assets and exports into `build/`. Both build scripts fetch checksum-pinned templates with curl and Python 3. The fallback needs 1.4 GB of free space. |
+| `tools/build_linux.sh` | Exports the native game, version picker, notices and artwork into a portable ZIP under `work/linux/`. |
+| `tools/test_linux.sh` | Checks the archive, controller selection, corrupt and interrupted downloads, offline play, rollback and the round trip through the native game. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
 | `python tools/test_web.py` | Checks the game file, title, journal, difficulty selection, 360p through 4K, fullscreen, audio, pause, tutorial, view switching, fusion and Continue after reload in a compact window. Accepts an optional deployed URL. |
 

@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Mosslight"
 run/main_scene="res://game/mosslight.tscn"
+run/main_scene.native_release="res://native/boot.tscn"
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.025, 0.05, 0.105, 1)
 boot_splash/show_image=false

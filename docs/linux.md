@@ -1,0 +1,63 @@
+# Linux and SteamOS
+
+[Download the latest Linux build](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [All releases](https://github.com/venetanji/mosslight/releases)
+
+![Mosslight in Dewfall](../steam/hero.png)
+
+## First install
+
+Extract `Mosslight-linux-x86_64.zip` to a writable folder such as `~/Games`. Keep the extracted folder together. It contains the native Godot game, a launcher, Steam artwork and the engine notices. No Godot editor or GitHub login is needed.
+
+Run `Mosslight/launch.sh` to choose a version. On SteamOS, add that file as a non-Steam game named **Mosslight**. Set **Start In** to the extracted Mosslight folder, leave compatibility tools off and use Steam Input's **Gamepad** layout. For a direct start without the selector, run `Mosslight.x86_64`.
+
+If your archive utility drops executable permissions, run `chmod +x launch.sh Mosslight.x86_64` in the extracted folder. The filesystem must allow executables.
+
+## Switching builds
+
+The launcher shows local versions immediately and checks [published GitHub releases](https://github.com/venetanji/mosslight/releases) in the background. A check mark means the game is on disk. A download arrow shows the size of a version you can install. You choose when to upgrade.
+
+| Action | Xbox / Ally | PlayStation | Keyboard |
+| --- | --- | --- | --- |
+| Choose a version | Left stick or D-pad | Left stick or D-pad | Up / Down |
+| Play or download and play | A | ✕ | Enter |
+| Refresh releases | X | □ | R |
+| Cancel download or exit picker | B | ○ | Esc |
+| Return from the title menu to versions | B | ○ | Esc |
+
+From a run, pause and use **RB / R1** to return to the title menu. Downloading preserves the bundled game and all earlier installations. The picker remembers your choice. For travel, start normally without a network or use `./launch.sh --offline` to skip the check.
+
+The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. Downloaded builds live in `versions/` next to the launcher. You can copy the save folder separately before trying an older build.
+
+The launcher only accepts stable `vMAJOR.MINOR.PATCH` releases of this repository. It checks the ZIP size and SHA-256 from GitHub, unpacks the game and notices into a staging folder, verifies the binary against the packaged receipt, then renames the folder into place. The original launcher script stays in place. A newer installation can supply the picker even when an older game is selected. A missing or corrupt picker falls back to the bundled one.
+
+## Steam artwork
+
+The [steam folder](../steam/) contains five PNGs. Use the portrait for a vertical library tile, landscape for recent games, hero for the detail page background, the transparent logo at bottom left and icon for the shortcut.
+
+| Artwork | Pixels |
+| --- | --- |
+| [Portrait](../steam/portrait.png) | 600 × 900 |
+| [Landscape](../steam/landscape.png) | 920 × 430 |
+| [Hero](../steam/hero.png) | 1920 × 620 |
+| [Logo](../steam/logo.png) | 1176 × 336 |
+| [Icon](../steam/icon.png) | 256 × 256 |
+
+## Shipping a version
+
+Choose the next unused version on the tested main commit. For example, a future release could use the following commands.
+
+```sh
+git tag -a v0.2.0 -m "Describe the changes players will see."
+git push origin v0.2.0
+```
+
+The [workflow](../.github/workflows/pages.yml) runs the game tests, exports the official Godot 4.8 Linux x86-64 template with the pack embedded, checks the actual ZIP and opens the game through the launcher under Xvfb. The web export also has to pass. Only the release job gets permission to publish the tagged ZIP and `SHA256SUMS`. An annotated tag supplies the release notes. An ordinary push to main updates the web game and runs the same tests. Choose a fresh tag for every build to preserve installed versions.
+
+To reproduce the build, install Godot 4.8 stable, Python 3, curl, zip, unzip, Xvfb, xauth, xdotool and Mesa. From the repository root run the following.
+
+```sh
+tools/build_linux.sh v0.0.0
+tools/test_linux.sh
+```
+
+The result is `work/linux/Mosslight-linux-x86_64.zip`. Test builds default to `v0.0.0`. Keep them in a separate folder from the Steam installation.
