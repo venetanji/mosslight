@@ -4,6 +4,13 @@ extends SceneTree
 # isolated user directory. Never exercise replacement on a player's slot.
 var h
 
+class BrowserCopy:
+    var records={}
+    func readSlot(name): return records.get(name)
+    func writeSlot(name,value):
+        records[name]=value
+        return true
+
 func _initialize(): call_deferred("run")
 
 func press(button):
@@ -228,6 +235,28 @@ func terrain():
         assert(g.cave.cells[2]==tiles and g.active.map(func(f): return f.home)==homes)
         assert(h.scenery.pieces==pieces and h.scenery.landmarks==landmarks)
 
+func storage():
+    # Start with a file-only save from the original release.
+    var g=h.Run.new(h.cast,4826,false)
+    h.book.begin(g,"Hard")
+    h.bind_game(g)
+    var original=h.book.prefix
+    h.book.browser=BrowserCopy.new()
+    g=reload_slot()
+    assert(not g.top and h.book.slot.mode=="Hard")
+    # Keep the old file untouched to simulate closing before IndexedDB sync.
+    h.book.prefix="user://pending-"
+    g.pos=g.cave.shrines[0][0]
+    g.action(KEY_ENTER)
+    h.book.prefix=original
+    g=reload_slot()
+    assert(g.top and g.pos==g.cave.shrines[0][0])
+    h.book.prefix="user://pending-"
+    die(g)
+    h.book.prefix=original
+    h.book.load_files()
+    assert(not h.book.slot and h.book.journal[0].mode=="Hard")
+
 func run():
     h=load("res://game/mosslight.tscn").instantiate()
     h.book.prefix="user://fixture-"
@@ -242,6 +271,7 @@ func run():
         "hard": hard()
         "journal": journal()
         "terrain": terrain()
+        "storage": storage()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)

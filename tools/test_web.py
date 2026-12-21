@@ -137,8 +137,16 @@ with sync_playwright() as p:
         wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200)
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
+    # The title and first room should already be safe to close. The next
+    # shrine must commit a new run record without rewriting the journal.
+    def saves():
+        return page.evaluate("['run','journal'].map(key => localStorage.getItem('mosslight-'+key))")
+    first, journal = saves()
+    assert first and journal, "Missing new run or journal"
     page.keyboard.press("Enter")
     wait_for("overhead",lambda img: playing(img) and slime(img,(143,145,179,180)))
+    shifted, current_journal = saves()
+    assert shifted and shifted != first and current_journal == journal, "Shrine checkpoint wasn't committed"
     page.keyboard.press("x")
     wait_for("fusion",lambda img: mint(img,(255,101,385,118))>200)
     page.reload(timeout=90000)
@@ -146,6 +154,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":720,"height":475})
     canvas.focus()
     title_menu("compact")
+    assert saves()==[shifted,journal]
     page.keyboard.press("Enter")
     wait_for("continued",lambda img: playing(img) and slime(img,(143,145,179,180)))
     page.wait_for_timeout(1300)

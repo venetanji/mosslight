@@ -22,7 +22,7 @@ Choose **New Run** to pick a difficulty. If you have a checkpoint, you must choo
 
 A fall that costs a heart follows these rules only when your last heart is gone. Death saves the result immediately, even during the dissolve. Reloading or shifting views cannot restore a spent retry. A retry heals both sides. Continue uses the saved view and room, at its spawn or the paired shrine landing. It restores collected rewards, defeated foes, visited rooms, equipment, forms and spells. Living enemies start fresh. Attacks in flight and temporary effects expire.
 
-The **Run Journal** keeps one entry per run with its seed, difficulty, deepest floor and guardian count, even after defeat or replacement. It grants no rewards. Saves and the journal are separate files on this device. Clearing site data removes both.
+The **Run Journal** keeps one entry per run with its seed, difficulty, deepest floor and guardian count, even after defeat or replacement. It grants no rewards. Your checkpoint and journal stay on this device. In the browser, allow site storage to keep them between visits. Clearing site data removes both.
 
 ## Try the same cave twice
 

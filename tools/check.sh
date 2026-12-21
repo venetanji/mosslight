@@ -22,7 +22,7 @@ run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' e
 run_test render_motion "PASS 120 distinct travel poses" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
     godot --fixed-fps 144 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_motion.gd
 save_home="$(mktemp -d "$PWD/work/save-test.XXXXXXXX")"
-for phase in easy normal hard journal terrain; do
+for phase in easy normal hard journal terrain storage; do
     run_test "save-$phase" "PASS checkpoint $phase" env XDG_DATA_HOME="$save_home" \
         godot --fixed-fps 60 --headless --path godot --script res://tests/test_checkpoints.gd -- "$phase"
 done

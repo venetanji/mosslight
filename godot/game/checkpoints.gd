@@ -7,16 +7,28 @@ const MODES=["Easy","Normal","Hard"]
 const PLAYER=["hp","max_hp","xp","level","bag","gear","weapon","forms","form",
     "vaults","visited","spike_reward","cleared","wall_lessons"]
 const VERSION=1
+const MAX_BYTES=1048576
+var browser=JavaScriptBridge.get_interface("mosslightSaves") if OS.has_feature("web") else null
 var prefix="user://mosslight-"
 var slot={}
 var journal=[]
 var write_failed=false
 
 func read_file(name,fallback):
-    var file=FileAccess.open(prefix+name,FileAccess.READ)
-    if not file or file.get_length()<65 or file.get_length()>1048576: return fallback
-    var digest=file.get_buffer(64).get_string_from_ascii()
-    var bytes=file.get_buffer(file.get_length()-64)
+    # The browser copy contains the same file bytes. Older browser saves
+    # and devices without localStorage still use the original user:// file.
+    var record=PackedByteArray()
+    if browser:
+        var hex=browser.readSlot(name)
+        if hex is String and hex.length()>=130 and hex.length()<=2*MAX_BYTES \
+                and hex.length()%2==0 and hex.is_valid_hex_number() and hex[0] not in ["+","-"]:
+            record=hex.hex_decode()
+    if record.is_empty():
+        var file=FileAccess.open(prefix+name,FileAccess.READ)
+        if not file or file.get_length()<65 or file.get_length()>MAX_BYTES: return fallback
+        record=file.get_buffer(file.get_length())
+    var digest=record.slice(0,64).get_string_from_ascii()
+    var bytes=record.slice(64)
     if bytes.hex_encode().sha256_text()!=digest: return fallback
     # bytes_to_var does not allow object instantiation.
     var data=bytes_to_var(bytes)
@@ -26,15 +38,18 @@ func read_file(name,fallback):
 func write_file(name,data):
     var path=prefix+name
     var bytes=var_to_bytes([VERSION,data])
+    var record=bytes.hex_encode().sha256_text().to_ascii_buffer()
+    record.append_array(bytes)
+    # Save retirements too, so a previous Hard run cannot reappear on reload.
+    var mirrored=browser and browser.writeSlot(name,record.hex_encode())
     var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
     if file:
-        file.store_buffer(bytes.hex_encode().sha256_text().to_ascii_buffer())
-        file.store_buffer(bytes)
+        file.store_buffer(record)
         file.flush()
         var ok=file.get_error()==OK
         file.close()
-        if ok and DirAccess.rename_absolute(path+".tmp",path)==OK: return
-    write_failed=true
+        if ok and DirAccess.rename_absolute(path+".tmp",path)==OK and OS.is_userfs_persistent(): return
+    if not mirrored: write_failed=true
 
 func valid_record(r):
     return r is Dictionary and r.get("id") is String and r.get("mode") in MODES \

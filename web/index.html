@@ -70,6 +70,25 @@
 <script>
   const canvas = document.getElementById('canvas');
   const resolution = document.getElementById('resolution');
+  // Godot flushes user:// to IndexedDB on a later frame. Keep the latest
+  // checksummed record available even if the player closes the tab first.
+  window.mosslightSaves = {
+    readSlot(name) {
+      try { return localStorage.getItem('mosslight-' + name); }
+      catch { return null; }
+    },
+    writeSlot(name, data) {
+      const key = 'mosslight-' + name;
+      try {
+        localStorage.setItem(key, data);
+        return true;
+      } catch {
+        // A stale copy must never override a newer file after a quota error.
+        try { localStorage.removeItem(key); } catch {}
+        return false;
+      }
+    }
+  };
   function resizeGame() {
     const height = Number(resolution.value);
     if (height && canvas.height !== height) {
