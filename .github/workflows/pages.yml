@@ -28,6 +28,8 @@ jobs:
           echo "$PWD/work/bin" >> "$GITHUB_PATH"
           python3 -m venv work/web-test
           work/web-test/bin/pip install -r requirements-web.txt
+      - name: Check every creature animation
+        run: work/web-test/bin/python tools/check_motion.py
       - name: Verify seeded routes, combat and input
         run: tools/check.sh
       - name: Export single-threaded WebGL build

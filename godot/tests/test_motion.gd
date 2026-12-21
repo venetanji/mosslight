@@ -1,0 +1,88 @@
+extends SceneTree
+
+const Motion=preload("res://game/motion.gd")
+const Regions=preload("res://game/regions.gd")
+const DT=1.0/60.0
+
+func _initialize():
+    var m=Motion.new()
+    var actor={native=1,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
+        aim=Vector2.RIGHT,clock=0.0,state="idle",hp=5,flash=0.0}
+    var t=10.0
+    # A monster caught against a wall idles even when it is far from its spawn.
+    actor.home=Vector2(100,0)
+    m.track(actor,t,DT,false)
+    assert(m.sample(actor,t,t)<m.RUN)
+    actor.pos.y-=1
+    m.track(actor,t+DT,DT,false)
+    assert(not actor.walking)
+    m.track(actor,t+DT,DT,true)
+    assert(actor.walking)
+    # No walking in place from knockback. Turn with actual travel, keep the
+    # previous facing when moving due north, and face the target for a tell.
+    actor.pos=Vector2(-1,0)
+    m.track(actor,t+DT,DT,false)
+    assert(m.face(actor)==-1 and m.sample(actor,t,t+DT)==m.RUN)
+    actor.aim=Vector2.UP
+    actor.pos=Vector2(0,-1)
+    m.track(actor,t+2*DT,DT,true)
+    assert(m.face(actor)==-1)
+    var seen={}
+    for n in 120:
+        var now=t+(n+.5)/144.0
+        var frame=m.sample(actor,now,t+ceilf((now-t)*60)*DT)
+        assert(frame==m.RUN+n)
+        seen[frame]=true
+    assert(seen.size()==120)
+    assert(m.sample(actor,t+120.5/144.0,t+1)==m.RUN)
+    actor.state="windup"
+    actor.aim=Vector2.RIGHT
+    assert(m.face(actor)==1)
+    for duration in [.25,.57,1.2]:
+        actor.wind=duration
+        actor.clock=duration*.5+DT*.5
+        assert(m.sample(actor,t-DT*.5,t) in [281,282])
+        actor.clock=duration
+        assert(m.sample(actor,t,t)==m.STRIKE-1)
+    actor.state="strike"
+    actor.clock=0.0
+    assert(m.sample(actor,t,t)==m.STRIKE)
+    actor.clock=.38
+    assert(m.sample(actor,t,t)==m.STAGGER-1)
+    actor.state="open"
+    actor.clock=1.0
+    actor.stun=1.5
+    var held=m.sample(actor,t,t)
+    assert(held==393)
+    actor.stun=.01
+    assert(m.sample(actor,t,t)>held)
+    actor.state="idle"
+    actor.flash=.12
+    m.track(actor,t+1,DT,false)
+    assert(not actor.walking and m.sample(actor,t+1,t+1)==m.STAGGER)
+    actor.flash=.10
+    m.track(actor,t+1+DT,DT,false)
+    assert(m.sample(actor,t+1+DT,t+1+DT)>m.STAGGER)
+    assert(m.death(0)==m.DEATH and m.death(.86)==m.END-1 and m.death(1)==m.END-1)
+    var cells={}
+    for i in m.END:
+        var rect=m.cell(i)
+        assert(not cells.has(rect.position))
+        cells[rect.position]=true
+        assert(rect.size==Vector2(112,112) and Rect2(0,0,2688,2240).encloses(rect))
+    assert(cells.size()==480)
+    # Only the current species is retained. The final two are guardians.
+    var total=Regions.SPECIES.size()+2
+    assert(total==22)
+    for id in total:
+        actor.native=id
+        m.enter([{native=-1,hp=1},actor])
+        assert(m.resident==id and m.sheet!=null)
+        assert(m.sheet.get_size()==Vector2(2688,2240))
+        var handle=m.sheet.get_rid()
+        m.enter([actor])
+        assert(m.sheet.get_rid()==handle)
+    m.enter([])
+    assert(m.sheet==null and m.resident==-1)
+    print("PASS motion for 22 creatures, 480 frames each, 144 Hz travel, attack timing and recoil")
+    quit()

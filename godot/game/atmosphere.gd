@@ -243,7 +243,9 @@ func absorb(v,d):
     var strength=1-smoothstep(.12,.8,t)
     v.glow(source,42*d.scale,Color(color,strength*.65))
     if d.get("native",-1)>=0:
-        v.fauna(d.native,4 if t<.18 else 5,p,d.face,d.scale*(1-.46*t*t),Color(1,1,1,1-smoothstep(.5,.86,t)))
+        if d.native in v.motion.FLYING: p.y-=4*(1-smoothstep(0,.6,t))
+        var scale=d.scale*(1-.46*smoothstep(.61,1,t))
+        v.motion.draw(v,d.native,v.motion.death(t),p,d.face,scale,Color(1,1,1,1-smoothstep(.69,.98,t)))
     else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)

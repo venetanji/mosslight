@@ -1,0 +1,89 @@
+extends RefCounted
+
+# Each row of cells continues into the next. Only loops wrap around, and
+# one-shots follow the actual attack window, including faster elite tells.
+const CELL=112
+const COLUMNS=24
+const IDLE=0
+const RUN=120
+const WINDUP=240
+const STRIKE=324
+const STAGGER=378
+const DEATH=408
+const END=480
+const RUN_HZ=144.0
+const HIT_LENGTH=(DEATH-STAGGER)/RUN_HZ
+const FLYING=[2,5,7,8,10,14,16]
+
+var resident=-1
+var sheet: Texture2D
+
+func enter(foes):
+    var id=-1
+    for f in foes:
+        if f.hp>0 and f.native>=0:
+            id=f.native
+            break
+    use(id)
+
+func use(id):
+    if resident==id: return
+    # Each room draws a single regional species. Never retain a run's worth
+    # of uncompressed animation textures on the GPU.
+    sheet=null
+    resident=id
+    if id>=0: sheet=load("res://game/motion/%d.png"%id)
+
+static func cell(frame):
+    return Rect2((frame%COLUMNS)*CELL,floori(float(frame)/COLUMNS)*CELL,CELL,CELL)
+
+static func once(first,after,progress):
+    return first+clampi(floori(progress*(after-first)),0,after-first-1)
+
+static func death(t):
+    return once(DEATH,END,t/.86)
+
+# Called once per completed simulation tick. Keep presentation data out of
+# hit detection and never advance animation while a contact frame is held.
+static func track(f,elapsed,dt,top):
+    if f.native<0 or f.hp<=0 or dt<=0: return
+    var delta=f.pos-f.get("render_from",f.pos)
+    if not top: delta.y=0
+    if f.flash>f.get("last_flash",0.0):
+        f.reaction=elapsed
+    f.last_flash=f.flash
+    var moving=f.state=="idle" and delta.length_squared()>.0025 and elapsed-f.get("reaction",-1.0)>=HIT_LENGTH
+    if moving and not f.get("walking",false): f.stride_start=elapsed-dt
+    f.walking=moving
+    # Up or down in the overhead view should not flip a whole silhouette.
+    var horizontal=delta.x/dt if moving and absf(delta.x)>.04 else f.aim.x
+    if absf(horizontal)>.06: f.facing=signf(horizontal)
+
+static func face(f):
+    if f.state in ["windup","strike"] and absf(f.aim.x)>.06: return signf(f.aim.x)
+    return f.get("facing",-1.0 if f.aim.x<0 else 1.0)
+
+static func sample(f,t,elapsed):
+    var lag=maxf(0,elapsed-t)
+    var clock=maxf(0,f.clock-lag)
+    if f.state=="windup": return once(WINDUP,STRIKE,clock/maxf(.001,f.wind))
+    if f.state=="strike": return once(STRIKE,STAGGER,clock/.38)
+    var hit=t-f.get("reaction",-1.0)
+    if hit<HIT_LENGTH: return once(STAGGER,DEATH,hit/HIT_LENGTH)
+    if f.state=="open":
+        # Hold the exposed pose through the vulnerability window. Recover
+        # over the last tenth of a second without replaying the initial hit.
+        var half=HIT_LENGTH*.5
+        var phase=minf(.5,clock/HIT_LENGTH)+.5*clampf(1-(f.stun+lag)/half,0,1)
+        return once(STAGGER,DEATH,phase)
+    if f.get("walking",false):
+        var timer=maxf(0,t-f.stride_start)
+        return RUN+floori(timer*RUN_HZ)%(WINDUP-RUN)
+    # Give breathing and blinking a little more room than a sprint.
+    return IDLE+(floori(t*72.0)+f.slot*37)%(RUN-IDLE)
+
+func draw(view,id,frame,p,direction,ratio,tint):
+    use(id)
+    view.draw_set_transform(p,0,Vector2(-1 if direction<0 else 1,1)*ratio)
+    view.draw_texture_rect_region(sheet,Rect2(-28,-44,56,56),cell(frame),tint)
+    view.draw_set_transform(Vector2.ZERO)

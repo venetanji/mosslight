@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjo6vxskxwfgu"
-path="res://.godot/imported/fauna.png-258f3991c3839115b3379f86bbb53195.ctex"
+uid="uid://bs1we8c7qyq1e"
+path="res://.godot/imported/16.png-227ab8e2235ec02f4fce0907366b6dd6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://game/fauna.png"
-dest_files=["res://.godot/imported/fauna.png-258f3991c3839115b3379f86bbb53195.ctex"]
+source_file="res://game/motion/16.png"
+dest_files=["res://.godot/imported/16.png-227ab8e2235ec02f4fce0907366b6dd6.ctex"]
 
 [params]
 

@@ -78,14 +78,29 @@ with sync_playwright() as p:
         };
     """)
     # A cached pack from a previous release can run successfully with the wrong assets.
-    with page.expect_response(lambda r: "index.pck" in r.url, timeout=90000) as pack:
-        page.goto(url,timeout=90000)
-    payload = pack.value.body()
-    version = hashlib.sha256(payload).hexdigest()[:16]
-    assert pack.value.url.endswith("index.pck?v=" + version), pack.value.url
+    # Check the bytes in transit. The expanded game pack exceeds Chromium's
+    # per-response inspection cache and can be evicted before the first frame.
+    checked=[]
+    def verify_pack(route):
+        response=route.fetch(timeout=90000)
+        version=hashlib.sha256(response.body()).hexdigest()[:16]
+        checked.append((response.status,route.request.url,version))
+        route.fulfill(response=response)
+    page.route("**/index.pck*",verify_pack,times=1)
+    page.goto(url,timeout=90000)
     assert page.title()=="Mosslight"
     page.wait_for_selector("#status",state="detached",timeout=90000)
+    assert len(checked)==1, checked
+    status,pack_url,version=checked[0]
+    assert status==200 and pack_url.endswith("index.pck?v="+version), checked
     canvas=page.locator("canvas")
+    def backing_size():
+        return canvas.evaluate("""node => {
+            const gl=node.getContext('webgl2');
+            return [gl.drawingBufferWidth,gl.drawingBufferHeight];
+        }""")
+    assert backing_size()==[1920,1080]
+
     canvas.focus()
     wait_for("platform",lambda img: playing(img) and slime(img,(48,246,80,282)) and move_prompt(img))
     page.locator("#full").click()
@@ -101,6 +116,10 @@ with sync_playwright() as p:
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
     wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
+    for height in (720,360,2160,1080):
+        page.select_option("#resolution",str(height))
+        assert backing_size()==[height*16//9,height], backing_size()
+        wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200)
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
     page.keyboard.press("Enter")
@@ -112,4 +131,4 @@ with sync_playwright() as p:
     wait_for("returning",lambda img: playing(img) and slime(img,(48,246,80,282)) and not move_prompt(img))
     assert not errors, errors[:10]
     browser.close()
-    print("PASS 1080p fullscreen, versioned pack, browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)
+    print("PASS 360p through 4K, 1080p fullscreen, versioned pack, browser intro, audio, mute, pause, skip, view change, fusion and returning player",url)

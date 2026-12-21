@@ -14,6 +14,7 @@ var floor_cache=SubViewport.new()
 var floor_layer=Node2D.new()
 var cover=preload("res://game/cover.gd").new()
 var scenery=preload("res://game/scenery.gd").new()
+var motion=preload("res://game/motion.gd").new()
 var art={}
 var buttons=JSON.parse_string(FileAccess.get_file_as_string("res://game/buttons.json"))
 var cast=[]
@@ -72,10 +73,12 @@ func _ready():
     var win=get_window()
     win.title="Mosslight"
     win.content_scale_size=Vector2i(VIEW)
-    win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
+    # Keep the camera and gameplay grid fixed. Draw the extra creature detail
+    # into the actual display buffer when it is larger than the cave view.
+    win.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","fauna","worlds","willow"]:
+    for id in ["tiles","props","light","vault","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -117,6 +120,7 @@ func start(number,top):
     game.room_entered.connect(arrive)
     game.creature.connect(score.voice)
     if intro: begin_intro()
+    motion.enter(game.active)
     scenery.compose(game)
     refresh_floor()
     cam=target_camera()
@@ -162,6 +166,7 @@ func can_teach():
 
 func arrive():
     sampled=false
+    motion.enter(game.active)
     scenery.compose(game)
     refresh_floor()
     cam=target_camera()
@@ -261,7 +266,10 @@ func advance(move,attack,dt,jump_held=false,dash_held=false):
         queue_redraw()
     if game.mode!="play": return
     opening=maxf(0,opening-dt)
+    var before=game.elapsed
     game.step(move,attack,dt,jump_held,dash_held)
+    if sampled and game.elapsed>before:
+        for f in game.active: motion.track(f,game.elapsed,game.elapsed-before,game.top)
     if intro: update_intro(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
     queue_redraw()
@@ -1079,11 +1087,6 @@ func shield_mark(f,p):
             box(x-1,y-3,3,1,glint)
             box(x,y-4,1,3,glint)
 
-func fauna(id,pose,p,face,ratio,tint):
-    draw_set_transform(p.round(),0,Vector2(-1 if face<0 else 1,1)*ratio)
-    draw_texture_rect_region(art.fauna,Rect2(-24,-40,48,48),Rect2(pose*48,id*48,48,48),tint)
-    draw_set_transform(Vector2.ZERO)
-
 func monster(f):
     var p=(display_position(f)-origin).round()
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
@@ -1102,7 +1105,7 @@ func monster(f):
         "open":
             move="stagger"
             frame=int(f.clock*8)
-    if f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
+    if f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
         glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
@@ -1114,14 +1117,13 @@ func monster(f):
             effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,.8-j*.15))
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     if f.native>=0:
-        var pose=1 if move=="run" and int(f.phase)%6<3 else 0
-        if wind: pose=2
-        elif move=="strike": pose=3
-        elif f.flash>0 or move=="stagger": pose=4
+        var pose=motion.sample(f,visual_time,game.elapsed)
         h=36*f.scale
-        if pose<2 and f.native in [2,5,7,8,10,14,16]:
-            p.y-=4+roundf(sin(visual_time*4+f.slot)*3)
-        fauna(f.native,pose,p,f.aim.x,f.scale,tint)
+        var at=display_position(f)-origin
+        if f.native in motion.FLYING:
+            at.y-=4+sin(visual_time*4+f.slot)*2
+            h+=4
+        motion.draw(self,f.native,pose,at,motion.face(f),f.scale,tint)
     else:
         sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var q=p-Vector2(0,h)

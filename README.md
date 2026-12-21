@@ -14,9 +14,13 @@ Explore five floors of nine rooms each. A run begins in Dewfall and deals the ot
 
 Each floor deals [seven different chambers](preview/chambers.jpg). Sprint across a broken viaduct, climb either branch of the canopy or follow a hairpin around a wall of rock overhead. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
-Watch a beetle lower its horn, a crab raise its claws or a mushroom unfurl its gills before a strike. Fullscreen at 1080p shows the entire 640 × 360 view with each pixel scaled to a 3 × 3 block.
+Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and the two final guardians have separate animations for rest, travel, windup, attack, recoil and defeat.
 
-Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. The game samples flight at up to 144 poses per second and draws movement between physics ticks.
+[![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
+
+The resolution selector changes the detail while you play. Choose **1080p** for a full HD screen, **4K** on a larger display or **720p** or **360p** for a lighter load. Your position, camera and attack timing stay the same.
+
+Vesper, cave bats and your Duskwing form share a 96-pose wingbeat. Regional monsters have 120 travel poses. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
 
 Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Runs last for the current session. Refreshing the page starts over.
 
@@ -71,11 +75,12 @@ The GitHub Actions workflow tests pull requests and pushes to `main`. Only a pas
 
 | Command | What it checks or builds |
 | --- | --- |
-| `tools/check.sh` | Both routes, 320 paired layouts, markets, spells, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
+| `python tools/check_motion.py` | Checks all 10,560 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
+| `tools/check.sh` | 144 Hz playback, mirrored sprites, both routes, 320 paired layouts, markets, spells, intro prompts, jump heights, 12 obstacle crossings, bosses, combat, fusion and controller events. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Downloads the checksum-pinned web template with curl and Python 3. The fallback needs unzip and 1.4 GB of free space. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
-| `python tools/test_web.py` | Uses Playwright to verify the first visit, pause, tutorial dismissal, view switching, fusion and reload. Accepts an optional deployed URL. |
+| `python tools/test_web.py` | Uses Playwright to verify the game file, 360p through 4K, fullscreen, audio, pause, tutorial dismissal, view switching, fusion and reload. Accepts an optional deployed URL. |
 
 For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 

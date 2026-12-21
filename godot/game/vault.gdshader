@@ -11,7 +11,7 @@ float streak(float x, float y, float t) {
 }
 
 void fragment() {
-    vec2 pixel = floor(UV / SCREEN_PIXEL_SIZE);
+    vec2 pixel = floor(UV * vec2(640.0,360.0));
     vec2 p = pixel + floor(scroll);
     float shore = 147.0;
     bool water = p.y >= shore;

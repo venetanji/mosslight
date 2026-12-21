@@ -208,13 +208,13 @@ Winning gives three XP and heals the slime. The first three victories transform 
 
 ## Source and limits
 
-BFL Studio generated the backgrounds in `worlds.png`, the regional enemies and two guardians in `fauna.png`, and a willow motion clip. Each species has six poses. Eight mixed poses use edits of other frames belonging to the same monster. The willow uses 60 keyed frames played forward and back. Art runs locally from the packed atlases. The opening cave keeps its animated water shader.
+BFL Studio generated the backgrounds in `worlds.png`, the six action clips for each regional monster and the last two guardians, and the willow motion. The willow plays 60 keyed frames forward and back. The game loads finished art locally and animates the opening cave water with a shader. See [creature animation](#creature-animation) for the timing and texture layout.
 
 - `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers start as solid rock. The generator digs the rooms, shafts and gaps on a 16-pixel grid. Collision and the cached rock artwork use those same cells. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and single-press interactions. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
 - `godot/game/atmosphere.gd` animates moss, steam, embers and thorn wheels. `vault.gdshader` draws ripples and reflections from the existing pixel backdrop. `light.gdshader` adds screen-space glows around the avatar and braziers. These effects run locally and use the simulation clock, including pause.
 - `godot/game/combat.gd` defines the resistance table, randomized attack sequences and warnings. `godot/game/run.gd` handles movement, damage, cooldowns, boss phases and progression. It adapts Bellfall Vale's buffered jump and coyote time and reuses `godot/actions.gd` for active frames.
-- `godot/game/mosslight.gd` renders a 640 × 360 scene with 3× pixel scaling at 1920 × 1080, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the PNGs, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.
+- `godot/game/mosslight.gd` keeps a 640 × 360 camera while drawing at the selected resolution, reads v1 atlases through `godot/pack.gd` and draws equipment separately from the body. Regenerate the procedural artwork, manifests and synthesized effects from the repository root with the dependencies in `requirements.txt`.
 
 ```sh
 python -m tools.actors
@@ -224,7 +224,7 @@ python -m tools.sound
 python -m tools.foley
 ```
 
-The slime and the five non-bat enemies have 24-frame idle and movement cycles. Every species has four palettes, east, north and south rows and a mirrored west view. Strike actions use six timing keys with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
+The slime and the five non-bat enemies have 24-frame idle and movement cycles. These original characters have four palettes, east, north and south rows and a mirrored west view. Strike actions use six timing keys with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
 
 The 16 pieces in `fragments.png` came from a BFL Studio FLUX 3.1 Image pass using `grotto.png` as a reference. Each tile measures 64 × 64 pixels. The room generator combines rocks, plants and ruins into clusters, hangs lamps beneath platforms and reflects distant arches in the water. The game reserves room for doors, pickups, torches and landmarks before placing plants. Each cluster must fit on its support. If both edges are crowded, the generator tries a smaller cluster or leaves the ledge bare. Roots and swinging hooks sit behind the opaque part of the tile. Both Studio sheets ship as finished art and are independent of the sprite generators.
 
@@ -257,6 +257,29 @@ Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. 
 
 Room entry reveals the new scene over 260 ms while accepting input. Defeated monsters shed wings, shells, caps, claws or petals and release motes that fly to the player. A finishing blow pays out immediately. Lethal damage freezes the fight for a 1.2-second animation as the slime collapses and a sprout rises from the puddle. Retry, replay and new cave commands remain available during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
 
+
+## Creature animation
+
+[Watch four short encounters](../preview/creatures.webp) or [compare all 20 regions](../preview/biomes.png).
+
+Each of the 20 regional species, Rimeheart and Kilnhorn has a dedicated BFL Studio Canvas. All six actions share one approved character design. Each has a separate Blender movement guide and a separate five-second Full HD video. For example, in the right-facing gallop the forepaws land ahead of the fox, sweep left on the ground, tuck up and reach to the right. The left-facing gallop mirrors the same sequence. The cobra uncoils as it moves and coils again for a bite.
+
+The source videos run at 24 fps. Slowing the guide lets each 5-second take capture 120 intervals. The offline process checks the endpoints and character outline, removes the background, aligns the feet and joins nearby loop phases with a few interpolated frames where needed. One palette serves the entire character. The game loads one regional texture for the current room. It needs no video decoder or Studio connection.
+
+Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 112 cells. Read across each row with the ground pivot at (56, 88). [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
+
+| Action | Cells | Timing |
+| --- | --- | --- |
+| Idle | 0–119 | Breathes and blinks at 72 poses per second. |
+| Travel | 120–239 | Loops at 144 poses per second while the creature moves. |
+| Windup | 240–323 | Follows the actual warning window, including faster variants. |
+| Strike | 324–377 | Covers the 380 ms attack window. |
+| Recoil | 378–407 | Plays on impact. A stunned guardian holds the exposed pose. |
+| Defeat | 408–479 | Collapses before fading as the slime absorbs the reward. |
+
+The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
+
+The [frame scan](../tools/check_motion.py) checks every cell. The [timing test](../godot/tests/test_motion.gd) covers action boundaries, movement and room changes. The [render test](../godot/tests/verify_motion.gd) checks a full travel loop at 144 Hz, pause and mirrored pixels.
 
 ## Flight animation
 
