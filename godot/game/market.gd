@@ -31,7 +31,7 @@ func reset_room():
 func present(g):
     return g.checkpoint==g.cave.path[2] and g.room_clear()
 
-# The central lane is continuous in both projections. Search it once per
+# Search the central lane or the exposed banks once per
 # visit, leaving enough room to trade without touching a door, shrine or trap.
 func position(g):
     if _spot!=null: return _spot
@@ -41,7 +41,7 @@ func position(g):
     var sites=c.shrines[room]+c.doors[room].values()
     var best=-INF
     for x in range(int(bounds.position.x)+48,int(bounds.end.x)-48,8):
-        var p=Vector2(x,128 if g.top else c.FLOOR_Y)
+        var p=Vector2(x,128) if g.top else c.footing(room,x)
         if g.top and not c.walkable(room,p): continue
         if not g.top and not c.clear_body(room,p): continue
         var gap=120.0

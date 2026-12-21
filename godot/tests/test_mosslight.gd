@@ -42,10 +42,24 @@ func fail(reason):
     quit(1)
     await create_timer(2.0).timeout
 
+func on_bed():
+    var c=g.cave
+    return g.ground and g.pos.y==minf(c.ground_y(g.checkpoint,g.pos.x-5.99),c.ground_y(g.checkpoint,g.pos.x+5.99))
+
 func walk(target):
     for i in range(800):
         var delta=target-g.pos
         if not g.top: delta.y=0
+        if g.checkpoint in g.cave.floors and target.y==g.cave.ground_y(g.checkpoint,target.x):
+            if delta.length()<3 and on_bed(): return
+            if g.ground and not on_bed():
+                press(KEY_SPACE)
+                await step(Vector2.DOWN)
+                continue
+            if g.ground and g.cave.ground_y(g.checkpoint,g.pos.x+signf(delta.x)*15)<g.pos.y:
+                press(KEY_SPACE)
+            await step(delta.normalized() if delta.length()>=3 else Vector2.ZERO)
+            continue
         if delta.length()<3: return
         if g.top and g.ground:
             for pool in g.cave.pools[g.checkpoint]:
@@ -56,9 +70,11 @@ func walk(target):
 func climb(room,count=99):
     if room not in g.cave.shafts:
         var steps=g.cave.ladders[room]
-        await walk(Vector2(steps[0].get_center().x,Cavern.FLOOR_Y))
+        var x=steps[0].get_center().x
+        await walk(Vector2(x,g.cave.ground_y(room,x)))
         for shelf in steps.slice(0,count):
             press(KEY_SPACE)
+            if shelf.position.y>g.pos.y: jump_until=ticks+7
             for tick in range(75):
                 var dx=shelf.get_center().x-g.pos.x
                 var run=absf(dx)>3
@@ -132,9 +148,9 @@ func descend():
         jump_until=ticks+9
         for i in range(115):
             await step(Vector2.RIGHT)
-            if g.ground and g.pos.y==Cavern.FLOOR_Y: return
+            if on_bed(): return
     for i in range(240):
-        if g.ground and g.pos.y==Cavern.FLOOR_Y: return
+        if on_bed(): return
         if g.ground: press(KEY_SPACE)
         await step(Vector2.DOWN)
     await fail("drop")
@@ -201,7 +217,7 @@ func travel_to(room):
         if not g.in_gallery():
             await return_to_center()
             for corner in g.cave.approaches[g.checkpoint].get(room,[]): await walk(corner)
-    elif door.y<Cavern.FLOOR_Y:
+    elif door.y!=g.cave.ground_y(g.checkpoint,door.x):
         if g.pos.distance_to(door)>26:
             await descend()
             await climb(g.checkpoint,3 if g.checkpoint in g.cave.shafts and door.y==g.cave.shafts[g.checkpoint].position.y else 99)
@@ -246,10 +262,15 @@ func fight():
             if not g.ground and dir.y>18 and dir.y<reach+4 and gap<19 and g.speed.y>0 and g.strike<0 and g.pogo_lock==0:
                 move.y=1
                 press(KEY_J)
-            if g.ground and g.pos.y<Cavern.FLOOR_Y:
+            if g.ground and not on_bed():
                 move=Vector2.DOWN
                 press(KEY_SPACE)
-            elif left<.22 and g.ground: press(KEY_SPACE)
+            elif g.ground and g.cave.ground_y(g.checkpoint,g.pos.x+signf(dir.x)*16)<g.pos.y:
+                move.x=signf(dir.x)
+                press(KEY_SPACE)
+            elif left<.16 and g.ground and g.recharge<=0: press(KEY_SHIFT)
+            elif left<.12 and g.ground: press(KEY_SPACE)
+            if g.ground and on_bed() and absf(dir.y)>=26 and gap<reach: move.x=signf(dir.x)
             if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
         if left<.15 and g.form==2 and g.ability_cd==0: press(KEY_K)
         if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
@@ -444,7 +465,7 @@ func placement_checks(c,number,depth,room):
             continue
         var hanging=item.id in [12,13,14]
         var base=rect.position.y-decor.HOOK if hanging else rect.end.y-decor.ROOT
-        var supported=not hanging and base==Cavern.FLOOR_Y
+        var supported=not hanging and base==c.ground_y(room,rect.position.x) and base==c.ground_y(room,rect.end.x-.01)
         if hanging: rect=rect.grow_individual(3,0,3,0)
         for shelf in shelves:
             if base!=shelf.position.y: continue
@@ -575,20 +596,29 @@ func shrine_checks():
     print("PASS linked shrines, boss state, projectile lock, timing and no remote switching")
 
 func chamber_checks():
-    scene.start(4826,false)
-    g=scene.game
-    for f in g.cave.foes: f.hp=0
-    for room in range(1,Cavern.BOSS):
-        g.enter_room(room)
-        var ridge=g.cave.ridges[room]
-        await climb(room)
-        await walk(ridge.perch)
-        assert(room in g.summit_loot and g.hp==g.max_hp)
-        await descend()
-        assert(g.ground and g.pos.y==Cavern.FLOOR_Y and g.hp==g.max_hp)
-    print("PASS seven distinct climbs, summit rewards and returns in slime form")
+    for number in [17,93,4826]:
+        scene.start(number,false)
+        g=scene.game
+        var replay=Cavern.new(number,1,false)
+        assert(replay.cells==g.cave.cells and replay.ladders==g.cave.ladders and replay.terraces==g.cave.terraces)
+        for f in g.cave.foes: f.hp=0
+        for room in range(1,Cavern.BOSS):
+            g.enter_room(room)
+            var ridge=g.cave.ridges[room]
+            await descend()
+            await climb(room)
+            await walk(ridge.perch)
+            assert(room in g.summit_loot and g.hp==g.max_hp)
+            await descend()
+            assert(on_bed() and g.hp==g.max_hp)
+            for door in g.cave.doors[room].values():
+                if door==ridge.perch: continue
+                await walk(door)
+                assert(g.pos.distance_to(door)<6)
+    print("PASS 21 slime climbs, summit rewards, returns and bank doors")
 
 func geometry():
+    var fallbacks=0
     var orders={}
     for number in range(64):
         var biomes={}
@@ -635,7 +665,8 @@ func geometry():
             var plans=side.structure.slice(1,Cavern.BOSS)
             plans.sort()
             assert(plans==range(7))
-            assert(side.shafts.size()==2)
+            fallbacks+=side.fallbacks
+            assert(side.shafts.keys()==[0])
             for neighbor in side.links[0]: assert(neighbor not in side.shafts)
             var shapes={}
             for id in side.path.slice(1,5): shapes[side.profile[id]]=true
@@ -646,6 +677,8 @@ func geometry():
                 assert(f.kind==side.foes[i].kind and f.hp==side.foes[i].hp)
                 assert(f.sprite==side.foes[i].sprite and f.skin==side.foes[i].skin)
                 assert(f.sprite==f.kind+(3 if f.variant else 0))
+                var home=side.foes[i].home
+                assert(side.clear_body(f.room,home) and side.landing(f.room,home,home)==home.y)
                 population[f.room]+=1
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
             assert(population[0]==mini(depth,3) and population[Cavern.BOSS]==1)
@@ -690,7 +723,7 @@ func geometry():
                     var ridge=side.ridges[i]
                     if i in side.shafts: assert(ridge.teeth.size.x>=352 and ridge.spans.size()>=2)
                     var drop_x=side.rooms[i].end.x-32 if i in side.shafts else ridge.perch.x
-                    for y in range(int(ridge.perch.y),Cavern.FLOOR_Y,16):
+                    for y in range(int(ridge.perch.y),side.ground_y(i,drop_x),16):
                         assert(side.clear_body(i,Vector2(drop_x,y)),"blocked return chute")
                     for span in ridge.spans:
                         assert(side.rock(i,span.launch-Vector2.RIGHT))
@@ -701,15 +734,22 @@ func geometry():
                         var pt=patch.rect.get_center()
                         pt.y=patch.rect.position.y-1 if patch.down else patch.rect.end.y+1
                         assert(side.rock(i,pt))
-                var prev=Vector2(side.ladders[i][0].get_center().x,Cavern.FLOOR_Y) if i!=Cavern.BOSS else Vector2.ZERO
+                var prev=Vector2.ZERO
+                if i!=Cavern.BOSS:
+                    prev.x=side.ladders[i][0].get_center().x
+                    prev.y=side.ground_y(i,prev.x)
                 for shelf in side.ladders[i]:
                     var limit=122 if i in side.shafts else 176
                     assert(absf(shelf.get_center().x-prev.x)<=limit)
                     assert(prev.y-shelf.position.y<=65)
                     prev=Vector2(shelf.get_center().x,shelf.position.y)
-                for x in range(12,side.rooms[i].end.x,16):
-                    assert(side.landing(i,Vector2(x,182),Vector2(x,188))==184)
+                for x in range(8,side.rooms[i].end.x,16):
+                    var y=side.ground_y(i,x)
+                    assert(side.landing(i,Vector2(x,y-2),Vector2(x,y+4))==y)
+                    assert(side.clear_body(i,Vector2(x,y)))
 
+    print("Fallbacks across 2240 chambers: ",fallbacks)
+    assert(fallbacks<112) # Under 5% of the fixed corpus.
     assert(orders.size()==6)
     print("PASS scenery support and doorway clearance across 5760 room views")
 
@@ -785,7 +825,7 @@ func checks():
     assert(not g.top and g.room_clear())
     await travel_to(g.cave.path[1])
     for i in range(2600):
-        await step()
+        await step(Vector2(signf(g.active[0].pos.x-g.pos.x),0))
         if g.mode=="lost": break
         if i==0: press(KEY_J)
     assert(g.mode=="lost")

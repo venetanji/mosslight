@@ -252,7 +252,7 @@ func target_camera():
         return Vector2(camera_axis(game.pos.x,room.position.x-10,room.end.x+10,VIEW.x),
             camera_axis(game.pos.y-14,room.position.y-48,room.end.y+20,VIEW.y))
     var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
-    return Vector2(x,clampf(game.pos.y-VIEW.y*.48,room.position.y,Cavern.FLOOR_Y-VIEW.y+80))
+    return Vector2(x,clampf(game.pos.y-VIEW.y*.48,room.position.y,room.end.y-VIEW.y+80))
 
 func advance(move,attack,dt,jump_held=false,dash_held=false):
     score.update(game,dt)

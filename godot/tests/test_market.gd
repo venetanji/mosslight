@@ -22,7 +22,7 @@ func check_sites(top):
             assert(g.cave.walkable(room,p))
             for pool in g.cave.pools[room]: assert(not pool.rect.grow(30).has_point(p))
         else:
-            assert(g.cave.clear_body(room,p) and p.y==g.Cavern.FLOOR_Y)
+            assert(g.cave.clear_body(room,p) and p.y==g.cave.ground_y(room,p.x))
         if room in g.cave.traps:
             assert(absf(p.x-g.cave.thorn(room,0).x)>=64)
 

@@ -182,8 +182,10 @@ func compose(g):
         var end=c.SPIKE_X-50 if room==0 else bounds.end.x-38
         while x<end:
             var flavor=pick([style,style,(style+g.depth)%4])
-            if not cluster(Vector2(x,c.FLOOR_Y),flavor,rng.randi_range(29,52)):
-                cluster(Vector2(x,c.FLOOR_Y),flavor,19)
+            var y=c.ground_y(room,x)
+            for size in [rng.randi_range(29,52),19]:
+                if c.ground_y(room,x-radius(size))!=y or c.ground_y(room,x+radius(size))!=y: continue
+                if cluster(Vector2(x,y),flavor,size): break
             x+=rng.randi_range(67,99)+[94,30,0,-19][shape]
     var previous=-1
     for shelf in shelves:
