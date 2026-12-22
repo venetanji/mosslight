@@ -69,22 +69,33 @@ static func face(f):
     if f.state in ["windup","strike"] and absf(f.aim.x)>.06: return signf(f.aim.x)
     return f.get("facing",-1.0 if f.aim.x<0 else 1.0)
 
+# Frames 8–18 keep the body off balance, before Vesper unfolds its wings
+# and the other guardians regain their stance. Traverse that span an odd
+# number of times so the recovery always starts on the outgoing pose.
+static func stagger(age,left):
+    const recoil=.10
+    const recovery=.15
+    var span=age+left-recoil-recovery
+    if span<.15:
+        # A last-second hit may finish animating after the shield returns.
+        return once(STAGGER,DEATH,age/maxf(HIT_LENGTH,age+left))
+    if age<recoil: return once(STAGGER,STAGGER+8,age/recoil)
+    if left<recovery: return once(STAGGER+18,DEATH,1-left/recovery)
+    var passes=1+2*floori((span+.001)/.8)
+    var sway=pingpong((age-recoil)*passes/span,1.0)
+    return STAGGER+8+roundi(sway*10)
+
 static func sample(f,t,elapsed):
     var lag=maxf(0,elapsed-t)
     var clock=maxf(0,f.clock-lag)
     if f.state=="windup": return once(WINDUP,STRIKE,clock/maxf(.001,f.wind))
     if f.state=="strike": return once(STRIKE,STAGGER,clock/.38)
-    var hit=t-f.get("reaction",-1.0)
+    var hit=maxf(0,t-f.get("reaction",-INF))
+    if f.state=="open": return stagger(minf(clock,hit),f.stun+lag)
     if hit<HIT_LENGTH: return once(STAGGER,DEATH,hit/HIT_LENGTH)
     if f.state=="jump":
         if clock<Travel.CROUCH: return once(WINDUP,STRIKE,clock/Travel.CROUCH*.68)
         return once(RUN,WINDUP,(clock-Travel.CROUCH)/f.duration)
-    if f.state=="open":
-        # Hold the exposed pose through the vulnerability window. Recover
-        # over the last tenth of a second without replaying the initial hit.
-        var half=HIT_LENGTH*.5
-        var phase=minf(.5,clock/HIT_LENGTH)+.5*clampf(1-(f.stun+lag)/half,0,1)
-        return once(STAGGER,DEATH,phase)
     if f.get("walking",false):
         var timer=maxf(0,t-f.stride_start)
         return RUN+floori(timer*RUN_HZ)%(WINDUP-RUN)

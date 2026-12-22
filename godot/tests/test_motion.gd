@@ -43,8 +43,28 @@ func check_ground_and_defeat():
         assert(overhead.deaths[0].face==last)
     print("PASS grounded regional monsters and consistent facing through defeat")
 
+func check_stagger():
+    for duration in [3.05,2.55]:
+        var seen={}
+        var actor={state="open"}
+        var last=-1
+        var repeated=0
+        for tick in range(ceili(duration*144)):
+            var t=tick/144.0
+            var elapsed=ceilf(t*60)*DT
+            actor.clock=elapsed
+            actor.stun=duration-elapsed
+            var pose=Motion.sample(actor,t,elapsed)
+            repeated=repeated+1 if pose==last else 1
+            assert(repeated<=10 and pose>=Motion.STAGGER and pose<Motion.DEATH)
+            seen[pose]=true
+            last=pose
+        assert(seen.size()==30 and last==Motion.DEATH-1)
+    print("PASS all 30 stagger poses across both shield breaks at 144 Hz")
+
 func _initialize():
     check_ground_and_defeat()
+    check_stagger()
     var m=Motion.new()
     var actor={native=1,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
         aim=Vector2.RIGHT,clock=0.0,state="idle",hp=5,flash=0.0}
@@ -89,13 +109,6 @@ func _initialize():
     assert(m.sample(actor,t,t)==m.STRIKE)
     actor.clock=.38
     assert(m.sample(actor,t,t)==m.STAGGER-1)
-    actor.state="open"
-    actor.clock=1.0
-    actor.stun=1.5
-    var held=m.sample(actor,t,t)
-    assert(held==393)
-    actor.stun=.01
-    assert(m.sample(actor,t,t)>held)
     actor.state="idle"
     actor.flash=.12
     m.track(actor,t+1,DT,false)
@@ -128,6 +141,14 @@ func _initialize():
         m.enter([{native=-1,hp=1},actor])
         assert(m.resident==id and m.sheet!=null)
         assert(m.sheet.get_size()==Vector2(2688,2240))
+        if id in bosses:
+            var frames={}
+            var pixels=m.sheet.get_image()
+            for i in range(m.STAGGER,m.DEATH):
+                var tile=pixels.get_region(Rect2i(m.cell(i)))
+                assert(not tile.is_invisible())
+                frames[hash(tile.get_data())]=true
+            assert(frames.size()==30)
         var handle=m.sheet.get_rid()
         m.enter([actor])
         assert(m.sheet.get_rid()==handle)

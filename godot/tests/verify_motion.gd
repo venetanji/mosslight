@@ -11,6 +11,43 @@ class Mirror extends Node2D:
 
 func _initialize(): call_deferred("run")
 
+func check_guardian_hits(view,f):
+    var g=view.game
+    var m=view.motion
+    g.pos=f.pos-Vector2(29,0)
+    g.expose(f)
+    g.awake=true
+    var contacts=0
+    var paused=0
+    var last=-1
+    var repeated=0
+    var seen={}
+    for tick in 200:
+        var hp=f.hp
+        var time=g.elapsed
+        view.remember_tick()
+        view.advance(Vector2.ZERO,tick in [24,90],1.0/60)
+        if f.state!="open": break
+        var pose=m.sample(f,g.elapsed,g.elapsed)
+        assert(pose>=m.STAGGER and pose<m.DEATH)
+        if f.hp<hp:
+            contacts+=1
+            assert(pose==m.STAGGER)
+        if g.elapsed==time:
+            assert(pose==last)
+            paused+=1
+            continue
+        repeated=repeated+1 if pose==last else 1
+        assert(repeated<=5)
+        last=pose
+        seen[pose]=true
+        if tick%15==0:
+            await process_frame
+            await RenderingServer.frame_post_draw
+            assert(m.resident==f.native)
+    assert(contacts==2 and paused==4 and seen.size()>=24)
+    assert(f.state=="idle" and f.stun==0)
+
 func check_defeats(view):
     view.set_physics_process(false)
     for top in [false,true]:
@@ -29,6 +66,7 @@ func check_defeats(view):
                 if not top and g.Travel.flies(f): f.pos.y-=40
                 view.cam=view.target_camera()
                 view.opening=0
+                if f.boss: await check_guardian_hits(view,f)
                 f.stun=1
                 f.hp=1
                 g.hit(f,2,0,Vector2.RIGHT)
@@ -44,6 +82,7 @@ func check_defeats(view):
                 seen[f.native]=true
         assert(seen.size()==8)
     print("PASS airborne, grounded and guardian defeat animations rendered in both views")
+    print("PASS all five guardians recoil twice, stagger and recover in both views")
 
 func run():
     var view=load("res://game/mosslight.tscn").instantiate()
