@@ -1,6 +1,6 @@
 # Mosslight
 
-[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Co-op proposal](docs/multiplayer.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
 You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 
@@ -40,7 +40,9 @@ Clear the third room along the main route to meet the merchant. Trade spare part
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
-**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+**On a phone**, use the [portrait layout](https://venetanji.github.io/mosslight/?mobile=1). Drag the left stick and hold Strike or Dash with your right thumb. Gold outlines guide you through the first room. The Use button changes to Shift, Enter or Trade when you get close. [Touch controls](docs/guide.md#touch-controls)
+
+**With a keyboard or gamepad**, click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -96,8 +98,9 @@ The GitHub Actions workflow tests pull requests, pushes to `main` and release ta
 | `tools/test_linux.sh` | Checks the archive, controller selection, corrupt and interrupted downloads, offline play, rollback and the round trip through the native game. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
 | `python tools/test_web.py` | Checks the game file, title, journal, difficulty selection, 360p through 4K, fullscreen, audio, pause, tutorial, view switching, fusion and Continue after reload in a compact window. Accepts an optional deployed URL. |
+| `python tools/test_touch.py` | Checks touch menus, held inputs, orientation changes, audio and checkpoint recovery in mobile Chromium emulation. Accepts an optional deployed URL. |
 
-For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
+For the browser checks, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 
 ## Project map
 

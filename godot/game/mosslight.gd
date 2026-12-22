@@ -3,7 +3,7 @@ extends "res://game/pixel_ui.gd"
 const Run=preload("res://game/run.gd")
 const Combat=preload("res://game/combat.gd")
 const Cavern=preload("res://game/cavern.gd")
-const VIEW=Cavern.VIEW
+var VIEW=Cavern.VIEW
 const Pack=preload("res://pack.gd")
 var floor_cache=SubViewport.new()
 var floor_layer=Node2D.new()
@@ -70,6 +70,7 @@ func _process(_dt):
 func _ready():
     var win=get_window()
     win.title="Mosslight"
+    if touch.browser: VIEW=touch.SIZE
     win.content_scale_size=Vector2i(VIEW)
     # Keep the camera and gameplay grid fixed. Draw the extra creature detail
     # into the actual display buffer when it is larger than the cave view.
@@ -295,18 +296,22 @@ func axis(a,b):
     return int(Input.is_key_pressed(a) or Input.is_key_pressed(b))
 
 func _physics_process(dt):
+    if touch.browser:
+        touch.read(self)
+        touch.update(self)
     if title.page:
         title.tick(dt,book)
         return
     input_lock=maxf(0,input_lock-dt)
     var move=Vector2(axis(KEY_RIGHT,KEY_D)-axis(KEY_LEFT,KEY_A),axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W))
+    if move==Vector2.ZERO: move=touch.move
     if move==Vector2.ZERO:
         move=pad.movement()
         if pad_check and move!=Vector2.ZERO: confirm_input("movement")
-    var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping()
-    var dash_held=Input.is_key_pressed(KEY_SHIFT) or pad.dash_held
+    var jump_held=Input.is_key_pressed(KEY_SPACE) or pad.jumping() or touch.held.has("jump")
+    var dash_held=Input.is_key_pressed(KEY_SHIFT) or pad.dash_held or touch.held.has("dash")
     remember_tick()
-    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking(),dt,jump_held,dash_held)
+    advance(move,Input.is_key_pressed(KEY_J) or pad.attacking() or touch.held.has("attack"),dt,jump_held,dash_held)
 
 # Center short rooms, keeping both arena boundaries in view.
 func camera_axis(focus,lo,hi,span):
@@ -359,8 +364,9 @@ func skyline():
     var room=game.cave.rooms[game.checkpoint]
     var center=origin+VIEW*.5-room.position
     var ratio=(center/room.size).clamp(Vector2.ZERO,Vector2.ONE)
-    var offset=Vector2(id%4*512,id/4*288)+(ratio*Vector2(96,54)).round()
-    draw_texture_rect_region(art.worlds,Rect2(Vector2.ZERO,VIEW),Rect2(offset,Vector2(416,234)),Color("aab1c8"))
+    var sample=(VIEW*.65).round()
+    var offset=Vector2(id%4*512,id/4*288)+(ratio*(Vector2(512,288)-sample)).round()
+    draw_texture_rect_region(art.worlds,Rect2(Vector2.ZERO,VIEW),Rect2(offset,sample),Color("aab1c8"))
     box(0,0,VIEW.x,VIEW.y,"07132c38")
 
 func side_view():
@@ -926,13 +932,15 @@ func minimap(paused=false):
             box(q.x-1,q.y-1,3,3,GOLD if int(game.elapsed*5+i)%3 else IVORY)
     else: exit_mark(tip,game.exit_state(game.checkpoint,next))
 
+const MAP_KEY=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
+    ["locked","Form locked"],["change","Change form"],["amber","Shift view"]]
+
 func pause_map():
     panel(510,69,112,222)
     label_at(566,77,"Map %d/%d"%[game.visited.size(),game.cave.grid.size()],AQUA,1,true)
     minimap(true)
     box(519,163,94,1,"324761")
-    var rows=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
-        ["locked","Form locked"],["change","Change form"],["amber","Shift view"]]
+    var rows=MAP_KEY
     for i in range(rows.size()):
         var y=176+17*i
         exit_mark(Vector2(524,y),rows[i][0])
@@ -1041,7 +1049,7 @@ func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0,sink=0.0):
         return
     var m=cast[kind].actions[action]
     var facing="w" if dir.x<0 else "e"
-    if game.top and absf(dir.y)>absf(dir.x): facing="n" if dir.y<0 else "s"
+    if game and game.top and absf(dir.y)>absf(dir.x): facing="n" if dir.y<0 else "s"
     var clip=m.clips[facing+str(skin)]
     var cell=Vector2(m.cell[0],m.cell[1])
     var pivot=Vector2(m.pivot[0],m.pivot[1])
@@ -1552,6 +1560,9 @@ func show_control(action,anchor,caption=""):
     var p=(anchor-origin).round()
     if p.x<0 or p.x>VIEW.x or p.y>VIEW.y: return
     var msg="{"+action+"}"+caption
+    if touch.browser:
+        caption=touch.use_label(game) if action=="door" else touch.LABELS[action]
+        msg=caption
     var half=ceilf(label_width(label_parts(msg))*.5)+4
     var x=clampf(p.x,half,VIEW.x-half)
     var y=clampf(p.y+roundf(1.5*sin(game.elapsed*4)),11,VIEW.y-13)
@@ -1579,21 +1590,24 @@ func hud():
                 tint=AQUA
         var text="Bonus  "+task
         var half=ceili(label_width(label_parts(text))*.5)+7
-        box(320-half,7,half*2,16,"071024da")
-        label_at(320,11,text,tint,1,true)
-    var width=g.max_hp*10
+        var center=VIEW.x/2
+        var line=VIEW.y-24 if touch.browser else 7
+        box(center-half,line,half*2,16,"071024da")
+        label_at(center,line+4,text,tint,1,true)
+    var spacing=9 if touch.browser else 10
+    var width=g.max_hp*spacing
     box(7,7,width+6,16,"071024c0")
     for i in range(g.max_hp):
-        icon(0 if i<g.hp else 1,Vector2(11+i*10,10))
+        icon(0 if i<g.hp else 1,Vector2(11+i*spacing,10))
     for i in range(3):
         var step=floori(width/3.0)
         box(11+i*step,19,step-2,2,AQUA if i<g.xp else "344362")
-    if g.gear.size()>1:
+    if g.gear.size()>1 and (not touch.browser or g.checkpoint!=Cavern.BOSS):
         var center=width+31
         box(center-17,7,35,16,"071024da")
         weapon_art(g.weapon,center,15,29)
         width+=37
-    if score.muted:
+    if score.muted and not touch.browser:
         var x=width+19
         box(x-5,8,19,14,"071024cd")
         box(x-2,13,3,4,DIM)
@@ -1712,11 +1726,12 @@ func equipment():
         var w=Run.WEAPONS[i]
         var have=i in g.gear
         var ready=have or g.can_fuse(i)
-        var selected=pad.layout()!="keyboard" and pad.choice==row
+        var selected=not touch.browser and pad.layout()!="keyboard" and pad.choice==row
         box(18,y-9,364,26,"203954" if selected else "101e35" if row%2==0 else "0c172d")
         if selected:
             box(18,y-9,2,26,AQUA)
             label_at(26,y,">",AQUA)
+        elif touch.browser: label_at(26,y,str(row+1),DIM)
         elif pad.layout()=="keyboard":
             label_at(24,y,"{weapon}" if row==0 else "{"+str(row)+"}")
         weapon_art(i,68,y+4,48)
@@ -1739,6 +1754,9 @@ func equipment():
             label_at(345,y,"+",AQUA if ready else DIM)
             if not ready: mark("lock",367,y,"ff8976")
     box(21,195,358,1,"334964")
+    if touch.browser:
+        label_at(200,206,"Tap a weapon below to fuse or equip",AQUA,1,true)
+        return
     var choose="{weapon} {1} {2} {3}" if pad.layout()=="keyboard" else "{scroll}    {confirm}"
     label_at(200,206,choose+" Fuse / Equip"+g.market.swap_hint()+"    {back} Back",AQUA,1,true)
 
@@ -1763,6 +1781,9 @@ func equipped_line():
 func menu():
     var g=game
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
+    if touch.browser and g.mode=="pause":
+        touch_pause()
+        return
     draw_set_transform((VIEW-Vector2(400,240))*.5)
     if g.mode=="shop":
         g.market.menu(self)
@@ -1815,9 +1836,44 @@ func menu():
     draw_set_transform(Vector2.ZERO)
     if g.mode=="pause" and (g.visited.size()>1 or g.room_clear()): pause_map()
 
+func touch_pause():
+    var g=game
+    panel(12,12,376,336)
+    label_at(200,29,"Paused",AQUA,2,true)
+    label_at(200,59,"%s  /  LV %d  /  Seed %d"%[g.region_name(),g.level,g.world_seed],GOLD,1,true)
+    label_at(200,85,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],IVORY,1,true)
+    draw_set_transform(Vector2(0,-32))
+    equipped_line()
+    draw_set_transform(Vector2.ZERO)
+    box(34,146,332,1,"334964")
+    label_at(103,164,"Map %d/%d"%[g.visited.size(),g.cave.grid.size()],AQUA,1,true)
+    draw_set_transform(Vector2(-463,100))
+    minimap(true)
+    draw_set_transform(Vector2.ZERO)
+    var rows=MAP_KEY
+    for i in rows.size():
+        exit_mark(Vector2(213,166+18*i),rows[i][0])
+        label_at(228,163+18*i,rows[i][1])
+    box(34,278,332,1,"334964")
+    if g.checkpoint==Cavern.BOSS and not g.cleared:
+        label_at(200,304,g.lesson(),GOLD,1,true)
+    else:
+        label_at(200,297,"Hold Strike to keep attacking. Hold Dash to sprint.",IVORY,1,true)
+        label_at(200,316,"Aim up or down with the stick as you strike.",IVORY,1,true)
+
 func _draw():
     if title.page:
+        draw_set_transform(Vector2((VIEW.x-Cavern.VIEW.x)*.5,0))
         title.draw(self)
+        draw_set_transform(Vector2.ZERO)
+        if touch.browser and title.page!="journal":
+            var p=Vector2(VIEW.x/2,260)
+            glow(p-Vector2(0,44),105,"61ffc565")
+            for i in 6:
+                var rock=Rect2(56+i*48,245,48,96)
+                draw_texture_rect_region(art.tiles,rock,Rect2(i%4*16,64,16,32))
+            shadow(p,64)
+            sprite(0,3,Vector2.RIGHT,p,"idle",title.age*5,5,Color.WHITE)
         return
     world()
     var center=(visual_pos-origin).round()

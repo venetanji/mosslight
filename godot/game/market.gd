@@ -286,11 +286,12 @@ func hud(v):
         for slot in [selected,1-selected]:
             if charges[slot]<=0: continue
             var active=slot==selected
-            var width=44+6*str(charges[slot]).length()
+            var offset=0 if v.touch.browser else 23
+            var width=offset+21+6*str(charges[slot]).length()
             v.box(x-3,y-4,width+4,16,"080d22d9")
-            v.label_at(x,y,"{cast}" if active else "{swap}")
-            glyph(v,slot+2,x+23,y)
-            v.label_at(x+35,y,str(charges[slot]),v.IVORY if active and _remaining<=0 else v.DIM)
+            if not v.touch.browser: v.label_at(x,y,"{cast}" if active else "{swap}")
+            glyph(v,slot+2,x+offset,y)
+            v.label_at(x+offset+12,y,str(charges[slot]),v.IVORY if active and _remaining<=0 else v.DIM)
             if active and _remaining>0: v.box(x,y+10,(width-2)*(1-_remaining/CAST_TIME),1,HUES[slot+2])
             x+=width+6
     if keys:
@@ -319,12 +320,13 @@ func menu(v):
         v.label_at(66,64,"Ranks last the whole run",v.DIM)
     for i in 4:
         var y=86+30*i
-        var chosen=not keyboard and v.pad.choice==i+1
+        var chosen=not v.touch.browser and not keyboard and v.pad.choice==i+1
         var ready=available(g,i)
         v.box(18,y-9,364,26,"203954" if chosen else "101e35" if i%2==0 else "0c172d")
         if chosen:
             v.box(18,y-9,2,26,v.AQUA)
             v.label_at(26,y,">",v.AQUA)
+        elif v.touch.browser: v.label_at(26,y,str(i+1),v.DIM)
         elif keyboard: v.label_at(24,y,"{"+str(i+1)+"}")
         if upgrading and i<2: v.mark("speed" if i==0 else "shot",55,y,HUES[i])
         else: glyph(v,i,51,y-4,2)
@@ -338,5 +340,8 @@ func menu(v):
             v.label_at(351,y,str(price(g,i)),v.GOLD if ready else "ff8976",1,true)
             if not ready: v.mark("lock",367,y,"ff8976")
     v.box(21,195,358,1,"334964")
+    if v.touch.browser:
+        v.label_at(200,206,"Tap an item below to buy",v.AQUA,1,true)
+        return
     var buy="{1} {2} {3} {4}" if keyboard else "{scroll}  {confirm}"
     v.label_at(200,206,buy+" Buy"+swap_hint()+"    {back} Back",v.AQUA,1,true)

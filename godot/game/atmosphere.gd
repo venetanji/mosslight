@@ -1,13 +1,14 @@
 extends RefCounted
 
 const Travel=preload("res://game/travel.gd")
-const VIEW=preload("res://game/cavern.gd").VIEW
+var VIEW=preload("res://game/cavern.gd").VIEW
 const SHORE_OFFSET=76
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
 var fire=[]
 
 func attach(view):
+    VIEW=view.VIEW
     for layer in [backdrop,light]:
         layer.size=VIEW
         layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -15,6 +16,7 @@ func attach(view):
         layer.material=ShaderMaterial.new()
         var file="vault" if layer==backdrop else "light"
         layer.material.shader=load("res://game/"+file+".gdshader")
+        layer.material.set_shader_parameter("view_size",VIEW)
         view.add_child(layer)
     backdrop.material.set_shader_parameter("cavern",view.art.worlds)
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080e1b">
   <meta name="description" content="Play Mosslight. Start as a slime, fuse monster parts and steal the shapes of three guardians in a shifting pixel-art maze.">
   <title>Mosslight</title>
@@ -40,6 +40,7 @@
       h1 img{width:32px;height:32px} select {font-size:12px}}
     @media(max-height:470px) and (orientation:landscape){header{display:none}main{width:min(100vw,177.7778dvh)}}
   </style>
+  <link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <main>
@@ -66,6 +67,7 @@
     </div>
   </section>
 </main>
+<script src="touch.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
   const canvas = document.getElementById('canvas');
@@ -90,6 +92,11 @@
     }
   };
   function resizeGame() {
+    if (window.mosslightTouch) {
+      canvas.width = 800;
+      canvas.height = 720;
+      return;
+    }
     const height = Number(resolution.value);
     if (height && canvas.height !== height) {
       canvas.width = height * 16 / 9;

@@ -35,6 +35,19 @@ From the project root, run either command with Godot 4.8 installed.
 
 Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
+## Touch controls
+
+On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.
+
+- Drag the left stick to move. Aim up or down as you strike. Hold down and tap Jump to drop through a shelf.
+- Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Duskwing gets a separate Dive button.
+- Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
+- Tap Forge to equip or fuse a weapon. Pairs switches recipes. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
+- Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
+- Pause at the top right for your map, equipment, checkpoint and title. The speaker controls sound.
+
+<img src="../preview/portrait.png" width="300" alt="Dewfall in portrait with the stick highlighted, action buttons and equipment strip">
+
 ## Controller and keyboard
 
 The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols. Use Square or X while paused to toggle audio, or press M on the keyboard. A crossed-out speaker beside the hearts means sound is off. A late strike on the defeat screen leaves audio alone.

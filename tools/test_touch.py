@@ -1,0 +1,144 @@
+"""Exercise the exported game with Chromium touch events and no keyboard."""
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8614/"
+out = Path("work/touch")
+out.mkdir(parents=True, exist_ok=True)
+errors = []
+
+
+def screen(name):
+    page.wait_for_selector(f'aside[data-page="{name}"]', timeout=90000)
+    page.wait_for_timeout(400)  # Wait out the title's input lock.
+
+
+def tap(key):
+    page.locator(f'[data-key="{key}"]').tap(timeout=8000)
+
+
+def fit(width, height):
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_timeout(250)
+    clipped = page.evaluate("""() => [...document.querySelectorAll('canvas,#stick,button')]
+        .filter(node => {
+          const r = node.getBoundingClientRect();
+          return r.width && (r.x < -1 || r.y < -1 || r.right > innerWidth+1 ||
+            r.bottom > innerHeight+1 || r.height < 43 || r.width < 43);
+        }).map(node => node.outerHTML.slice(0,120))""")
+    assert not clipped, (width, height, clipped)
+
+
+def save():
+    return page.evaluate("localStorage.getItem('mosslight-run')")
+
+
+def point(selector, finger, dx=0.5):
+    r = page.locator(selector).bounding_box()
+    return {"id": finger, "x": r["x"]+r["width"]*dx, "y": r["y"]+r["height"]*.5}
+
+
+def dispatch(kind, *points):
+    cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": list(points)})
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"),
+                                args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    cdp = page.context.new_cdp_session(page)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'getGamepads', {value: () => []});
+        window.AudioContext = class extends AudioContext {
+            constructor(...args) { super(...args); window.gameAudio = this; }
+        };
+    """)
+    page.goto(url, timeout=90000)
+    screen("home")
+    assert page.locator("canvas").evaluate("n => [n.width,n.height]") == [800, 720]
+    tap("row2")
+    screen("journal")
+    tap("back")
+    screen("home")
+    tap("row1")
+    screen("difficulty")
+    fit(320, 568)
+    tap("row0")
+    screen("play")
+    first = save()
+    assert first
+    for size in [(320, 568), (360, 740), (430, 932), (390, 844)]:
+        fit(*size)
+    page.screenshot(path=out/"play.png")
+    page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)
+    tap("pause")
+    screen("pause")
+    assert page.locator('[data-key="sound"]').text_content() == "Mute"
+    tap("sound")
+    page.wait_for_selector('[data-key="sound"]:has-text("Unmute")')
+    tap("sound")
+    tap("pause")
+    screen("play")
+
+    # Each tutorial prompt advances only after the simulation performs that
+    # action. Keep the first finger down while jumping and attacking.
+    page.wait_for_selector("#stick.hint")
+    dispatch("touchStart", point("#stick", 1, .8))
+    page.wait_for_selector('[data-key="jump"].hint', timeout=5000)
+    center = point("#stick", 1)
+    dispatch("touchMove", center)
+    jump = point('[data-key="jump"]', 2)
+    dispatch("touchStart", center, jump)
+    page.wait_for_selector('[data-key="attack"].hint', timeout=5000)
+    dispatch("touchStart", center, jump, point('[data-key="attack"]', 3))
+    page.wait_for_selector('[data-key="attack"].pressed')
+    assert page.locator(".pressed").count() == 3
+    dispatch("touchCancel")
+    page.wait_for_selector(".pressed", state="detached")
+    page.wait_for_selector('[data-key="attack"].hint', state="detached", timeout=5000)
+    tap("pause")
+    screen("pause")
+    assert page.locator('[data-key="swap"]').text_content() == "Replay basics"
+    tap("checkpoint")
+    screen("play")
+    page.wait_for_selector('[data-key="door"].hint')
+    tap("door")
+    page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=first, timeout=5000)
+    shifted = save()
+    tap("forge")
+    screen("forge")
+    tap("form")
+    page.wait_for_selector('button:has-text("Gale twins")')
+    tap("back")
+    screen("play")
+    fit(844, 390)
+    screen("pause")
+    tap("pause")
+    screen("play")
+    fit(568, 320)
+    fit(390, 844)
+    screen("pause")
+    page.reload(timeout=90000)
+    screen("home")
+    tap("row1")
+    screen("difficulty")
+    tap("row2")
+    screen("replace")
+    tap("row0")
+    screen("home")
+    assert shifted == save()
+    tap("row0")
+    screen("play")
+    page.wait_for_selector('[data-key="door"].hint')
+    page.screenshot(path=out/"overhead.png")
+    tap("door")
+    page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=shifted, timeout=5000)
+    assert not errors, errors[:10]
+    browser.close()
+    print("PASS touch menus, small phones, audio, movement, jump, strike, cancellation, pause, rotation, shrine, forge and Continue", url)
