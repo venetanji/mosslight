@@ -77,6 +77,9 @@ func has_stock():
 func cycle():
     if charges[1-selected]>0: selected=1-selected
 
+func swap_hint():
+    return "   {swap} To "+NAMES[2+(1-selected)] if charges.min()>0 else ""
+
 func sale(g):
     return posmod(hash(g.world_seed)+g.depth,UPGRADES.size())
 
@@ -125,7 +128,9 @@ func cast(g):
     if charges[selected]<=0: return false
     _radius=RADIUS+20*upgrades[BLOOM] if selected==NOVA else REACH
     var foes=targets(g,_radius)
-    if foes.is_empty(): return false
+    if foes.is_empty():
+        g.tell("Move closer to cast")
+        return false
     g.awake=true
     _spell=selected
     _remaining=CAST_TIME
@@ -277,12 +282,17 @@ func hud(v):
     var x=10
     var y=40
     if has_stock():
-        v.box(x-3,y-4,53,16,"080d22d9")
-        v.label_at(x,y,"{cast}")
-        glyph(v,selected+2,x+20,y)
-        v.label_at(x+32,y,str(charges[selected]),v.IVORY if _remaining<=0 else v.DIM)
-        if _remaining>0: v.box(x,y+10,46*(1-_remaining/CAST_TIME),1,HUES[selected+2])
-        x+=55
+        # Keep the reserve visible so swapping never needs a menu.
+        for slot in [selected,1-selected]:
+            if charges[slot]<=0: continue
+            var active=slot==selected
+            var width=44+6*str(charges[slot]).length()
+            v.box(x-3,y-4,width+4,16,"080d22d9")
+            v.label_at(x,y,"{cast}" if active else "{swap}")
+            glyph(v,slot+2,x+23,y)
+            v.label_at(x+35,y,str(charges[slot]),v.IVORY if active and _remaining<=0 else v.DIM)
+            if active and _remaining>0: v.box(x,y+10,(width-2)*(1-_remaining/CAST_TIME),1,HUES[slot+2])
+            x+=width+6
     if keys:
         v.box(x-3,y-4,30,16,"080d22d9")
         glyph(v,1,x,y)
@@ -329,4 +339,4 @@ func menu(v):
             if not ready: v.mark("lock",367,y,"ff8976")
     v.box(21,195,358,1,"334964")
     var buy="{1} {2} {3} {4}" if keyboard else "{scroll}  {confirm}"
-    v.label_at(200,206,buy+" Buy    {cast} Equip    {back} Back",v.AQUA,1,true)
+    v.label_at(200,206,buy+" Buy"+swap_hint()+"    {back} Back",v.AQUA,1,true)

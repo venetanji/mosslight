@@ -145,13 +145,18 @@ func check_pad():
     press(pad,JOY_BUTTON_DPAD_DOWN,"shop")
     assert(pad.choice==1 and press(pad,JOY_BUTTON_A,"shop")==KEY_1)
     assert(press(pad,JOY_BUTTON_B,"shop")==KEY_X)
-    assert(press(pad,JOY_BUTTON_BACK,"play")==KEY_F)
-    assert(press(pad,JOY_BUTTON_TOUCHPAD,"forge")==KEY_F)
-    for menu in ["shop","forge"]: assert(press(pad,JOY_BUTTON_RIGHT_SHOULDER,menu)==KEY_E)
+    for button in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]:
+        assert(press(pad,button,"play")==KEY_X and pad.choice==1)
+        assert(press(pad,button,"forge")==KEY_X)
+    for mode in ["play","shop","forge"]:
+        assert(press(pad,JOY_BUTTON_RIGHT_STICK,mode)==KEY_V)
+    for menu in ["shop","forge"]:
+        for button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+            assert(press(pad,button,menu)==KEY_E)
     pad.preference="xbox"
-    assert(pad.glyph("cast")=="view")
+    assert(pad.glyph("cast")=="LT" and pad.glyph("swap")=="RS")
     pad.preference="ps"
-    assert(pad.glyph("cast")=="create")
+    assert(pad.glyph("cast")=="L2" and pad.glyph("swap")=="R3")
 
 func check_pairs(top):
     var g=Run.new([preload("res://pack.gd").load_pack("res://game/slime")],4826,top)

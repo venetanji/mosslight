@@ -57,8 +57,10 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Talk to merchant | △ | Y | Enter |
 | Buy | Up or down, then ✕ | Up or down, then A | 1 to 4 |
-| Cast / cycle spell in shop or forge | Create or touchpad | View | F |
-| Open fusion | L2 | LT | X |
+| Cast the selected spell | L2 | LT | F |
+| Switch spells during play, in the Forge or at the Market | R3 | Click right stick | V |
+| Open Forge | Create or touchpad | View | X |
+| Switch Forge or Market page | L1 or R1 | LB or RB | E |
 | Select a weapon | Up or down | Up or down | Q for the whip, 1 / 2 / 3 for recipes |
 | Confirm / close fusion | ✕ / ○ | A / B | Weapon key / X or Esc |
 | Shift at a violet shrine | △ | Y | Enter |
@@ -134,9 +136,11 @@ Clear the third room of the main path on each floor to reveal the merchant. A go
 | Nova | 3 | Two casts. Hit all enemies within 114 pixels. |
 | Flurry | 3 | Two casts. Each cut targets the nearest living foe within 88 pixels, up to four hits. |
 
-Buying a spell equips it. Use the cast button in the shop or forge to change spells. An empty cast with no nearby enemy costs nothing.
+Buying a spell equips it. Pull **L2** or **LT** once to cast. Release it before casting again. An empty cast with no nearby enemy costs nothing. When you have both spells, the HUD shows the selected spell next to the trigger and the reserve next to the right stick. Click the right stick to swap without spending a charge or interrupting a spell in progress. When one spell runs out, the other equips automatically.
 
-Press **E**, **R1** or **RB** in the Market to buy upgrades for this run. A first rank costs five parts and a second costs eight. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
+On the keyboard, use **F** to cast and **V** to swap spells. The previous **F** menu shortcut also works inside the Forge and Market.
+
+Press **E** or either shoulder button in the Market to buy upgrades for this run. A first rank costs five parts and a second costs eight. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
 
 | Upgrade | Benefit per rank |
 | --- | --- |
@@ -217,7 +221,7 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 
 ## Compare weapons
 
-Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. Combine the pictured parts to keep that weapon for the run. Press **E**, **R1** or **RB** to switch to Pairs and spend two matching parts. Gale twins cut in both directions on a horizontal swing. The Sun maul knocks ordinary foes farther back. The Thorn fan shoots three short-range darts that can hit different enemies. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
+Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Each ordinary enemy drops a part. Combine the pictured parts to keep that weapon for the run. Press **E** or either shoulder button to switch to Pairs and spend two matching parts. Gale twins cut in both directions on a horizontal swing. The Sun maul knocks ordinary foes farther back. The Thorn fan shoots three short-range darts that can hit different enemies. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
 
 ![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
 
@@ -246,7 +250,7 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. Stars appear above a stunned guardian. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. Stars appear above a stunned guardian. Watch the guardian recoil on each hit, sway while exposed and regain its stance as the shield returns. A melee hit briefly pauses the action for two physics ticks. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |

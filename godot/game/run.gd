@@ -424,13 +424,13 @@ func action(key):
         return
     if mode=="shop":
         if key==KEY_E: market.upgrading=not market.upgrading
-        if key==KEY_F: market.cycle()
+        if key in [KEY_V,KEY_F]: market.cycle()
         if key in [KEY_1,KEY_2,KEY_3,KEY_4]: market.trade(self,key-KEY_1+1)
         if key==KEY_X: mode="play"
         return
     if mode=="forge":
         if key==KEY_E: forge_page=1-forge_page
-        if key==KEY_F: market.cycle()
+        if key in [KEY_V,KEY_F]: market.cycle()
         if key==KEY_Q: fuse(0)
         elif key in [KEY_1,KEY_2,KEY_3]: fuse(forge_index(key-KEY_1+1))
         if key==KEY_X: mode="play"
@@ -474,7 +474,17 @@ func action(key):
             if forms.size()==1: tell("No other form")
             else:
                 change_form(forms[(forms.find(form)+1)%forms.size()])
-        KEY_F: market.cast(self)
+        KEY_V:
+            var previous=market.selected
+            market.cycle()
+            if previous!=market.selected:
+                tell(market.NAMES[2+market.selected])
+                sound.emit("guard")
+            else:
+                tell("No other spell" if market.has_stock() else "Buy spells at the market")
+        KEY_F:
+            if not market.has_stock(): tell("Buy spells at the market")
+            else: market.cast(self)
         KEY_K: ability()
         KEY_ENTER: use_door()
 

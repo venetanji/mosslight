@@ -1709,12 +1709,7 @@ func equipment():
             if not ready: mark("lock",367,y,"ff8976")
     box(21,195,358,1,"334964")
     var choose="{weapon} {1} {2} {3}" if pad.layout()=="keyboard" else "{scroll}    {confirm}"
-    if g.market.has_stock():
-        var spell=g.market.selected
-        g.market.glyph(self,spell+2,262,206)
-        label_at(200,206,choose+" Equip    {cast} Spell       {back} Back",AQUA,1,true)
-    else:
-        label_at(200,206,choose+" Fuse / Equip      {back} Back",AQUA,1,true)
+    label_at(200,206,choose+" Fuse / Equip"+g.market.swap_hint()+"    {back} Back",AQUA,1,true)
 
 func equipped_line():
     var g=game
@@ -1751,12 +1746,13 @@ func menu():
         var rows=[
             ["{move} Move","{jump} Jump","{dash} Dash","{door} Door"],
             ["{attack} Strike","{parry} Parry","{form} Form","{door} Shift"],
-            ["{weapon} Weapon","{fuse} Fuse","{skill} Dive" if g.form==1 else "", "{cast} Cast"]]
+            ["{weapon} Weapon","{fuse} Forge","{cast} Cast","{swap} Swap spell"]]
         for row in range(rows.size()):
             for column in range(4):
                 label_at(40+column*82,66+row*18,rows[row][column],IVORY)
         box(38,118,324,1,"334964")
-        label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],AQUA,1,true)
+        var dive="  /  {skill} Dive" if g.form==1 else ""
+        label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form]+dive,AQUA,1,true)
         equipped_line()
         if g.checkpoint==Cavern.BOSS and not g.cleared:
             label_at(200,170,g.lesson(),GOLD,1,true)

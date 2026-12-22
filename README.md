@@ -36,7 +36,7 @@ Two routes on each floor require a particular view. Climb to a summit door in pl
 
 Three rooms per floor offer a bonus for clearing quickly, blocking a hit or taking no damage. Earn a Wing, Horn and Spore together if you succeed. On floors 3–5, look for crowned enemies. Move out of the marked circle or step inside the hollow ring, then strike while the enemy recovers.
 
-Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return. Press **E**, **R1** or **RB** in the Market to see four upgrades. Use the same button in the Forge to make Gale twins, a Sun maul or a Thorn fan from two matching parts.
+Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return. Press **E** or either shoulder button in the Market to see four upgrades. Use the same button in the Forge to make Gale twins, a Sun maul or a Thorn fan from two matching parts.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
@@ -53,9 +53,11 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Upward cut in side view | W or ↑ + J | ↑ + □ | ↑ + X |
 | Duskwing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
-| Fuse parts | X | L2 | LT |
+| Open Forge | X | Create / touchpad | View |
 | Use a door or trade | Enter | △ | Y |
-| Cast spell / cycle in menus | F | Create or touchpad | View |
+| Cast spell | F | L2 | LT |
+| Switch spells in combat or menus | V | R3 | Click right stick |
+| Switch Forge or Market page | E | L1 or R1 | LB or RB |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
