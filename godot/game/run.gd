@@ -20,7 +20,13 @@ const WEAPONS=[
     {name="Gel whip",parts=[],power=2,reach=38,rate=1.0,cooldown=.78,color="72ffc4"},
     {name="Wingblade",parts=[1,2],power=3,reach=48,rate=1.48,cooldown=.58,color="a8ecff"},
     {name="Briar pike",parts=[2,3],power=5,reach=68,rate=.83,cooldown=1.14,color="ffbd64"},
-    {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"}]
+    {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"},
+    {name="Gale twins",parts=[1,1],power=3,reach=34,rate=1.55,cooldown=.55,color="79ffd6",special="Both sides"},
+    {name="Sun maul",parts=[2,2],power=5,reach=47,rate=.90,cooldown=1.03,color="ff9173",special="Heavy push"},
+    {name="Thorn fan",parts=[3,3],power=3,reach=34,rate=1.05,cooldown=1.18,color="cdb1ff",special="Triple shot"}]
+const TWINS=4
+const MAUL=5
+const FAN=6
 signal sound(cue)
 signal room_entered
 signal guardian_defeated
@@ -56,6 +62,7 @@ var level=1
 var bag=[0,0,0,0]
 var gear=[0]
 var weapon=0
+var forge_page=0
 var forms=[0]
 var form=0
 var pos=Vector2.ZERO
@@ -124,19 +131,25 @@ var dive_dir=Vector2.ZERO
 var visited=[]
 var vaults=0
 var hazard_clock=0.0
+var trial=-1
+var trial_time=0.0
+var blocked_hit=false
 const DOOR_COOLDOWN=.55
 var door_cooldown=0.0
 var active=[]
 var rng=RandomNumberGenerator.new()
 
-func _init(packs,number,overhead):
+var legacy=false
+
+func _init(packs,number,overhead,classic=false):
+    legacy=classic
     cast=packs
     world_seed=number
     top=overhead
     load_floor()
 
 func load_floor():
-    cave=Cavern.new(world_seed,depth,top)
+    cave=Cavern.new(world_seed,depth,top,legacy)
     other_cave=null
     summit_loot.clear()
     wing_loot.clear()
@@ -167,7 +180,7 @@ func shift_ready(index=-1):
 
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
-    if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top)
+    if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top,legacy)
     var from=cave
     cave=other_cave
     other_cave=from
@@ -235,6 +248,9 @@ func enter_room(room):
     if room!=0 or depth!=1: practicing=false
     active=[]
     hazard_clock=0.0
+    trial=cave.trials.get(room,-1)
+    trial_time=0.0
+    blocked_hit=false
     wall=0
     last_wall=0
     wall_grace=0
@@ -365,6 +381,7 @@ func lesson():
 
 func use_door():
     if market.near(self):
+        market.upgrading=false
         mode="shop"
         return
     var shrine=shrine_index()
@@ -391,6 +408,7 @@ func use_door():
             sound.emit("clear")
         else:
             depth+=1
+            legacy=false
             load_floor()
             sound.emit("bell")
 
@@ -405,14 +423,16 @@ func action(key):
             mode="pause" if mode=="play" else "play"
         return
     if mode=="shop":
+        if key==KEY_E: market.upgrading=not market.upgrading
         if key==KEY_F: market.cycle()
         if key in [KEY_1,KEY_2,KEY_3,KEY_4]: market.trade(self,key-KEY_1+1)
         if key==KEY_X: mode="play"
         return
     if mode=="forge":
+        if key==KEY_E: forge_page=1-forge_page
         if key==KEY_F: market.cycle()
         if key==KEY_Q: fuse(0)
-        elif key in [KEY_1,KEY_2,KEY_3]: fuse(key-KEY_1+1)
+        elif key in [KEY_1,KEY_2,KEY_3]: fuse(forge_index(key-KEY_1+1))
         if key==KEY_X: mode="play"
         return
     if mode=="lost" and checkpoint==Cavern.BOSS and key==KEY_ENTER:
@@ -420,7 +440,7 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top)
+        var fresh=Cavern.new(world_seed,depth,top,legacy)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
@@ -440,7 +460,9 @@ func action(key):
         KEY_L: parry()
         KEY_J:
             attack_buffer=.14
-        KEY_X: mode="forge"
+        KEY_X:
+            forge_page=0
+            mode="forge"
         KEY_Q:
             if gear.size()==1: tell("No other weapon")
             else:
@@ -495,9 +517,13 @@ func change_form(next):
     tell(FORMS[form])
     sound.emit("shift")
 
+func forge_index(row):
+    return row+3*forge_page if row else 0
+
 func can_fuse(index):
-    for part in WEAPONS[index].parts:
-        if bag[part]<1: return false
+    var parts=WEAPONS[index].parts
+    for part in parts:
+        if bag[part]<parts.count(part): return false
     return index not in gear
 
 func fuse(index):
@@ -587,9 +613,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         # An earlier projectile may still be in flight with its own hit list.
         struck=[]
         attack_buffer=0
-        sound.emit(["whip","blade","pike","wand"][weapon])
+        sound.emit(["whip","blade","pike","wand"][attack_type() if weapon else 0])
     attack_buffer=maxf(0,attack_buffer-dt)
     if attack_buffer<=0: cut_buffer=0.0
+    if awake and trial==Cavern.RUSH: trial_time+=dt
     if awake and checkpoint in cave.traps: hazard_clock+=dt
     if strike>=0: swing(dt)
     # Resolve a live blade before a body touching the same obstacle.
@@ -853,7 +880,7 @@ func above_enemy():
     return top and hop>.085 and hop<HOP_TIME-.085
 
 func start_recovery():
-    recovery=WEAPONS[weapon].cooldown
+    recovery=weapon_cooldown(weapon)
     cooldown=recovery
 
 func has_spikes():
@@ -920,7 +947,10 @@ func down_cut(dt):
         return
 
 func attack_type(index=weapon):
-    return index if index else form
+    return 1+(index-1)%3 if index else form
+
+func weapon_cooldown(index):
+    return WEAPONS[index].cooldown*(1.0-.08*market.upgrades[market.HASTE])
 
 func level_bonus():
     return mini(3,floori((level-1)/3.0))
@@ -930,7 +960,7 @@ func weapon_power(index=weapon):
     return maxi(2,power-1) if index else power
 
 func fires_shot(index=weapon):
-    return index==3 or form==3
+    return index in [3,FAN] or form==3
 
 func swing(dt):
     if pogoing():
@@ -947,7 +977,12 @@ func swing(dt):
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
-        bolts.append({pos=pos,vel=aim*218,ttl=1.05,owner=null,kind=3,power=power,struck=struck})
+        # All three darts share the swing's hit list. A point-blank fan
+        # can catch a crowd, but cannot triple-hit a single enemy.
+        var velocity=218*(1.0+.20*market.upgrades[market.FLIGHT])
+        for angle in ([0.0,-.34,.34] if weapon==FAN else [0.0]):
+            bolts.append({pos=pos,vel=aim.rotated(angle)*velocity,ttl=.72 if weapon==FAN else 1.05,
+                owner=null,kind=3,power=power,struck=struck})
     for f in active:
         if not targetable(f) or f in struck: continue
         var delta=f.pos-pos
@@ -956,11 +991,13 @@ func swing(dt):
         var along=delta.length() if top else absf(delta.dot(aim))
         if not top and aim==Vector2.UP: along-=10
         var near=along<w.reach+9*f.scale and (top or absf(delta.cross(aim))<24+5*f.scale)
-        if near and delta.dot(aim)>-12*f.scale:
+        var reverse=weapon==TWINS and (top or aim!=Vector2.UP) and delta.dot(aim)<0
+        if near and (reverse or delta.dot(aim)>-12*f.scale):
             struck.append(f)
             if f.boss and f.state=="windup" and f.pattern=="Fault" and 1 not in forms:
                 expose(f)
-            hit(f,power,attack_type(),aim,Hit.MELEE)
+            hit(f,power,attack_type(),-aim if reverse else aim,Hit.MELEE)
+            if weapon==MAUL and not f.boss: f.recoil*=1.8
 
 func impact(point,direction,color):
     sparks.append({point=point,dir=direction,age=0.0,color=Color(color)})
@@ -969,14 +1006,26 @@ func push_direction(incoming):
     if not top: incoming.y=0
     return incoming.normalized() if incoming.length_squared()>0 else -face
 
+func trial_seconds():
+    return maxi(0,ceili(16+depth*3-trial_time))
+
+func trial_met():
+    match trial:
+        Cavern.CLEAN: return true
+        Cavern.PARRY: return blocked_hit
+        Cavern.RUSH: return trial_seconds()>0
+    return false
+
 func damage(n,kind,incoming=Vector2.ZERO):
     if invincible>0 or mode!="play": return
     var push=push_direction(incoming)
     var point=pos-Vector2(0,10)-push*7
     if guard>0:
+        blocked_hit=true
         impact(point,-push,"8affe3")
         sound.emit("block")
         return
+    if trial==Cavern.CLEAN: trial=-1
     var taken=Combat.damage(n,kind,form)
     hp=maxi(0,hp-(ceili(taken*.5) if form==2 else taken))
     invincible=.76
@@ -1026,7 +1075,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var typed=Combat.damage(power,kind,f.kind)
-    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER)
+    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite)
     var before=f.hp
     # Even an optimized weakness combo must survive the second pattern.
     var midpoint=f.max_hp/2.0
@@ -1059,7 +1108,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
             max_hp=mini(10+vaults,max_hp+1)
             hp=max_hp
             sound.emit("bell")
-    xp+=3 if f.boss else 1
+    xp+=3 if f.boss else 2 if f.elite else 1
     if xp>=3:
         level+=1
         xp-=3
@@ -1081,19 +1130,26 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
         hp=max_hp
         guardian_defeated.emit()
     else:
-        bag[f.kind]+=1
+        var parts=3 if f.elite else 1
+        bag[f.kind]+=parts
         drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
         if timeout<=0 or not notice.begins_with("Level"):
-            tell("+1",1.15,f.kind)
+            tell("+%d"%parts,1.15,f.kind)
     if checkpoint==cave.vault and room_clear():
         tell("+1 max HP")
+    if trial>=0 and room_clear():
+        if trial_met():
+            for part in [1,2,3]: bag[part]+=1
+            sound.emit("bell")
+            tell("Bonus  +1 of each part",2.0)
+        trial=-1
 
 func start_tell(f):
     if f.combo.is_empty():
-        f.combo=Combat.sequence(f,mini(3,depth) if not f.boss else depth,rng)
+        f.combo=Combat.sequence(f,depth if f.boss or f.elite else mini(3,depth),rng)
         f.turn+=1
     f.pattern=f.combo.pop_front()
-    f.mark=pos
+    f.mark=f.pos if f.pattern=="Crown" else pos
     f.hits=0
     f.wind=Combat.windup(f,mini(3,depth) if not f.boss else depth)
     creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
@@ -1119,7 +1175,12 @@ func expose(f):
 func release(f):
     f.state="strike"
     f.clock=0
-    sound.emit({"Rime":"pulse","Kiln":"slam"}.get(f.pattern,f.pattern.to_lower()))
+    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse"}.get(f.pattern,f.pattern.to_lower()))
+    if f.pattern in ["Brand","Crown"]:
+        f.stun=Combat.PUNISH
+        if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
+            damage(2,f.kind,pos-f.pos)
+        return
     # A successful counter can replace the strike state on this very tick.
     if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
         var center=pos-Vector2(0,12) if f.pattern in ["Pulse","Bloom"] else f.pos
@@ -1178,6 +1239,7 @@ func monster(f,dt):
             expose(f)
         elif f.clock>=f.wind: release(f)
     elif f.state=="strike":
+        if f.stun>0: f.stun=maxf(0,f.stun-dt)
         if f.pattern=="Rush" and f.clock<.31: velocity=f.aim*(215+mini(depth,3)*18)
         if f.pattern in ["Rush","Slam"] and f.clock<(.31 if f.pattern=="Rush" else .14):
             var radius=62 if f.pattern=="Slam" else 14+10*f.scale
@@ -1190,7 +1252,7 @@ func monster(f,dt):
                     f.contacts.append(i)
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
-            f.state="idle"
+            f.state="open" if f.stun>0 else "idle"
             f.cool=Combat.recovery(f,mini(3,depth) if not f.boss else depth)
             f.clock=0
     else:
@@ -1249,6 +1311,7 @@ func body_contact(f):
     if f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
     var away=push_direction(delta)
     if guard>0:
+        blocked_hit=true
         if not f.boss:
             f.recoil=-away*144/f.scale
             f.flash=.12
@@ -1273,6 +1336,7 @@ func effects(dt):
             continue
         if b.owner!=null and pos.distance_to(b.pos)<14:
             if guard>0:
+                blocked_hit=true
                 b.owner=null
                 b.vel=-b.vel
                 impact(b.pos,-b.vel.normalized(),"8affe3")

@@ -639,8 +639,8 @@ def swing_pose(weapon,t,down,rising=False):
             left.append(p+n)
             right.append(p-n)
         poly(color,*left,*reversed(right))
-    reach=[38,48,68,34][weapon]
-    tone=["#58ffd1","#87eaff","#ffbd61","#ff86fd"][weapon]
+    reach=[38,48,68,34,34,47,34][weapon]
+    tone=["#58ffd1","#87eaff","#ffbd61","#ff86fd","#79ffd6","#ff9173","#cdb1ff"][weapon]
     load=ease(0,1.15)
     drive=ease(1.15,2.12)
     finish=ease(2.06,3.55)
@@ -651,6 +651,7 @@ def swing_pose(weapon,t,down,rising=False):
     if down or weapon==2:
         # A straight thrust with paired barbs and a short forked wake.
         angle=-.36*(1-drive)+.22*recover
+        if weapon>=4: angle+=.16*drive*(ease(1,3)-.5)
         length=reach*(.62+.38*drive-.5*recover)
         strength=drive*(1-ease(3,4.65))
         for side in (-1,1):
@@ -660,6 +661,18 @@ def swing_pose(weapon,t,down,rising=False):
                      length+q*2,length*.58+q*6*strength)
                 poly(WHITE,length*.46+q*7*strength,length+q*2,length*.66+q*7*strength)
                 spark(length*.74+q*(5+5*finish),3*strength,tone)
+    elif weapon>=4:
+        # The maul heaves overhead. The knives cross through a low arc
+        # and the flower opens into a fan as the three darts are released.
+        angle=[.32,.09,.22][weapon-4]*finish
+        if weapon==5: angle+=.065*math.sin((t-2.1)*2.7)*drive*(1-recover)
+        angle+=(-1.26 if weapon==5 else .84)*(load-drive)+.24*recover
+        length=reach*(.72+.28*drive-.32*recover)
+        for j in range(3):
+            strength=drive*(1-ease(2.5,4.2))
+            lag=(j+1)*(-.24 if weapon==5 else .22)*strength
+            pt=length*complex(math.cos(angle+lag),math.sin(angle+lag))
+            spark(pt,3*strength,WHITE if j==1 else tone)
     elif weapon==1:
         # Trace the tip's path through the shoulder lunge. The lower edge
         # rolls inward past the target, leaving three split feather streaks.
@@ -749,6 +762,28 @@ def swing_pose(weapon,t,down,rising=False):
                 blade("#bf503b",(x,-6),(x+12,0),(x,6),(x+3,0))
             blade("#ff9046",(49,0),(55,-4),(68,0),(55,4))
             blade(WHITE,(49,0),(55,-3),(68,0))
+        elif weapon==4:
+            blade("#14768b",(9,-3),(25,-1),(34,-6),(27,2),(10,3))
+            blade(tone,(10,-2),(24,0),(34,-6),(22,2),(10,2))
+            blade(WHITE,(10,1),(24,0),(34,-6),(25,1))
+            blade(GOLD,(8,-5),(11,-3),(11,4),(8,5))
+        elif weapon==5:
+            blade(INK,(28,-10),(47,-10),(47,10),(28,10))
+            blade("#bd373c",(29,-8),(46,-8),(46,8),(29,8))
+            blade("#ff803e",(30,-7),(45,-7),(45,3),(30,4))
+            for x in [29,43]: blade(GOLD,(x,-9),(x+3,-9),(x+3,9),(x,9))
+            blade("#d73c3c",(31,0),(37,-7),(44,0),(37,7))
+            blade(WHITE,(33,0),(37,-4),(42,0),(37,4))
+            spark(local(43,-6),4*drive*(1-finish),WHITE)
+        elif weapon==6:
+            for side in [-1,1,0]:
+                y=side*(5+6*drive*(1-recover))
+                x=34-6*abs(side)
+                blade("#7529a4",(10,0),(18,y-4),(x,y),(18,y+4))
+                blade(tone,(11,0),(19,y-3),(x,y),(19,y+2))
+                blade(WHITE,(14,0),(21,y-2),(x,y))
+                spark(local(x,y),3*drive*(1-finish),WHITE)
+            blade(GOLD,(8,0),(13,-5),(18,0),(13,5))
         else:
             for r,color in [(9,INK),(7,"#963ac0"),(5,tone),(3,WHITE)]:
                 blade(color,(25-r,0),(25,-r),(25+r,0),(25,r))
@@ -763,16 +798,19 @@ def swings():
     # 80 poses per weapon and a second 48-pose rising sword cut.
     # Reserve 102 x 100 per pose to fit a 20 x 19 grid in a 2048 texture.
     sheet=Image.new("RGBA",(20*102,19*100))
-    for weapon in range(4):
+    pairs=Image.new("RGBA",(20*102,12*100))
+    for weapon in range(7):
         for down,rising in [(False,False),(True,False)]+([(False,True)] if weapon==1 else []):
             count=32 if down else 48
-            start=320 if rising else weapon*80+(48 if down else 0)
+            start=320 if rising else (weapon%4)*80+(48 if down else 0)
             for j in range(count):
                 frame=swing_pose(weapon,6*j/count,down,rising)
                 l,t,r,b=frame.getbbox()
                 assert l>6 and t>5 and r<108 and b<105,(weapon,down,j,frame.getbbox())
-                sheet.paste(frame.crop((6,5,108,105)),(102*((start+j)%20),100*((start+j)//20)))
+                target=sheet if weapon<4 else pairs
+                target.paste(frame.crop((6,5,108,105)),(102*((start+j)%20),100*((start+j)//20)))
     sheet.save(OUT/"swings.png")
+    pairs.save(OUT/"pairs.png")
 
 
 def build():

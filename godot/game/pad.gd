@@ -150,6 +150,7 @@ func handle(event,mode):
     if mode in ["forge","shop"]:
         if b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F
         match b:
+            JOY_BUTTON_RIGHT_SHOULDER: return KEY_E
             JOY_BUTTON_DPAD_UP: scroll(-1,mode)
             JOY_BUTTON_DPAD_DOWN: scroll(1,mode)
             JOY_BUTTON_A: return KEY_Q if choice==0 else KEY_1+choice-1

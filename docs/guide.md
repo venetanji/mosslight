@@ -136,7 +136,20 @@ Clear the third room of the main path on each floor to reveal the merchant. A go
 
 Buying a spell equips it. Use the cast button in the shop or forge to change spells. An empty cast with no nearby enemy costs nothing.
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
+Press **E**, **R1** or **RB** in the Market to buy upgrades for this run. A first rank costs five parts and a second costs eight. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
+
+| Upgrade | Benefit per rank |
+| --- | --- |
+| Haste | Reduce weapon recovery by 8% of its base duration. |
+| Flight | Increase weapon projectile speed and range by 20%. |
+| Bloom | Add one power and 20 pixels of reach to Nova. |
+| Echo | Add one cut to Flurry. |
+
+The five floors have 12, 14, 16, 18 and 20 rooms. New Run picks a seed outside your journal until all 9,000 are used. A checkpoint from the nine-room version keeps that floor’s layout until the next gate.
+
+Three rooms per floor offer a bonus, two on the main route after the shop and one on a branch. Watch the prompt above the fight. Clear the room without taking damage, block at least one hit, or beat the countdown. The timer starts when you act and carries over when you shift views. Completing the objective and clearing the room awards one of each part. Missing the bonus leaves the exits available once the room is clear.
+
+Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
 
 | Mark | Meaning |
 | --- | --- |
@@ -149,7 +162,7 @@ Each floor has nine rooms. Regular rooms hold three enemies on the first floor, 
 
 When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
-The entrance teaches wall jumps. Between it and the guardian arena, the seed carves seven chambers. The two views share exits and encounters. Each has its own terrain.
+The entrance teaches wall jumps. The seed carves 10–18 chambers between it and the guardian arena. [See the four shapes in a single seeded floor](../preview/chambers.png). Viaducts have long sprint jumps, ravines double back on tight ledges, cascades mix drops with climbs and thickets hide loops around islands. Later cascades chain up to three overhead hazard beds in each arm. The two views share exits and encounters. Each has its own terrain.
 
 **[Platform routes](../preview/platform-growth.jpg)** start on uneven banks. Look up from the lower path to spot the first ledge. Some climbs have a second way up. Follow the tunnel when the ledges double back, then drop through the opening under the summit to return to the lower path.
 
@@ -168,6 +181,12 @@ In side view, hold Up as you attack to strike above your head. You can do this w
 - The Rime Hare and other ground hunters crouch, commit to a landing spot and jump across a step. You can move under them.
 - Chain moles, snappers, asps and snails can dig below the floor. Watch the sparks and eyes in the dirt. Their exit stays fixed for 720 ms. Step clear, then strike as they break the surface.
 - Owls, bats and both predatory fish cross banks in the air and dip toward the slime. A creature’s shape determines how it moves. Its family determines its attacks, resistances and drops.
+
+## Crowned enemies
+
+Starting on floor three, a crowned enemy guards the spring vault. Look for one more near the fourth guardian and two on the last main route. A crown marks a longer fight. Defeat one for two XP and three matching parts.
+
+**Brand** marks where you stood when the windup began. Move clear of the filled circle. On the last floor, **Crown** also threatens a ring around the attacker. Stay close inside the hollow center or move beyond the outer rim. After either blast you have 1.35 seconds to counterattack.
 
 ## Read the fight
 
@@ -198,7 +217,7 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 
 ## Compare weapons
 
-Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. Combine one of each pictured part to keep that weapon for the run. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
+Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. Combine the pictured parts to keep that weapon for the run. Press **E**, **R1** or **RB** to switch to Pairs and spend two matching parts. Gale twins cut in both directions on a horizontal swing. The Sun maul knocks ordinary foes farther back. The Thorn fan shoots three short-range darts that can hit different enemies. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
 
 ![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
 
@@ -210,6 +229,9 @@ Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. C
 | Wingblade | Wing + horn | 2 | 580 ms | Wing |
 | Briar pike | Horn + spore | 4 | 1140 ms | Horn |
 | Star wand | Wing + spore | 2 | 1020 ms | Spore |
+| Gale twins | Two wings | 2 | 550 ms | Wing |
+| Sun maul | Two horns | 4 | 1030 ms | Horn |
+| Thorn fan | Two spores | 2 | 1180 ms | Spore |
 
 Ordinary monsters have 7 to 10 HP. Most take four or five swings with a fresh whip, or three with a heavy weapon. You reach full weapon power at level 10.
 
@@ -264,7 +286,7 @@ This is a short keyboard and controller prototype. There are no party battles or
 
 ## Verification and reuse
 
-`godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` checks 294 uphill and downhill crossings. All 26 enemy types chase the slime across single steps and over ridges or pits with level banks. The test counts swings in 288 weapon duels across both views. It also checks the burrow warning, each power tier, upward attacks with every weapon and how airborne enemies recover from a hit. The display tests use keyboard input and simulated controller events.
+`godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` checks 534 uphill and downhill crossings. All 26 enemy types chase the slime across single steps and over ridges or pits with level banks. The test counts swings in 288 weapon duels across both views. It also checks the burrow warning, each power tier, upward attacks with every weapon and how airborne enemies recover from a hit. The display tests use keyboard input and simulated controller events.
 
 `tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
 

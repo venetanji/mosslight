@@ -10,6 +10,11 @@ const RADIUS=114
 const REACH=88
 const INTERVAL=.105
 const CAST_TIME=.62
+enum { HASTE, FLIGHT, BLOOM, ECHO }
+const UPGRADES=["Haste","Flight","Bloom","Echo"]
+const MAX_RANK=2
+var upgrades=[0,0,0,0]
+var upgrading=false
 var keys=0
 var charges=[0,0]
 var selected=NOVA
@@ -20,6 +25,8 @@ var _spell=NOVA
 var _kind=0
 var _power=0
 var _swings=0
+var _cuts=0
+var _radius=0
 var _center=Vector2.ZERO
 var _slashes=[]
 
@@ -70,9 +77,19 @@ func has_stock():
 func cycle():
     if charges[1-selected]>0: selected=1-selected
 
+func sale(g):
+    return posmod(hash(g.world_seed)+g.depth,UPGRADES.size())
+
+func price(g,slot):
+    if not upgrading: return COST[slot]
+    return 5+3*upgrades[slot]-(2 if slot==sale(g) else 0)
+
+func full(g,slot):
+    if upgrading: return upgrades[slot]>=MAX_RANK
+    return slot==0 and g.hp==g.max_hp
+
 func available(g,slot):
-    if slot==0 and g.hp==g.max_hp: return false
-    return g.bag[1]+g.bag[2]+g.bag[3]>=COST[slot]
+    return not full(g,slot) and g.bag[1]+g.bag[2]+g.bag[3]>=price(g,slot)
 
 func trade(g,index):
     if g.mode!="shop" or index<1 or index>4 or not near(g): return false
@@ -80,17 +97,20 @@ func trade(g,index):
     if not available(g,slot):
         g.sound.emit("block")
         return false
-    for unit in COST[slot]:
+    for unit in price(g,slot):
         var most=1
         for i in [2,3]:
             if g.bag[i]>g.bag[most]: most=i
         g.bag[most]-=1
-    match slot:
-        0: g.hp=mini(g.hp+3,g.max_hp)
-        1: keys+=1
-        _:
-            selected=slot-2
-            charges[selected]+=2
+    if upgrading:
+        upgrades[slot]+=1
+    else:
+        match slot:
+            0: g.hp=mini(g.hp+3,g.max_hp)
+            1: keys+=1
+            _:
+                selected=slot-2
+                charges[selected]+=2
     g.sound.emit("bell")
     return true
 
@@ -103,7 +123,8 @@ func targets(g,radius):
 func cast(g):
     if g.mode!="play" or _remaining>0 or g.recovery_time>0 or g.hit_pause>0 or g.hurt>0: return false
     if charges[selected]<=0: return false
-    var foes=targets(g,RADIUS if selected==NOVA else REACH)
+    _radius=RADIUS+20*upgrades[BLOOM] if selected==NOVA else REACH
+    var foes=targets(g,_radius)
     if foes.is_empty(): return false
     g.awake=true
     _spell=selected
@@ -115,9 +136,10 @@ func cast(g):
     g.sound.emit("magic")
     if _spell==NOVA:
         g.burst(_center,HUES[2],18)
-        for f in foes: g.hit(f,4+g.level_bonus(),_kind,f.pos-g.pos)
+        for f in foes: g.hit(f,4+g.level_bonus()+upgrades[BLOOM],_kind,f.pos-g.pos)
     else:
         _swings=0
+        _cuts=4+upgrades[ECHO]
         _power=2+floori(g.level_bonus()/2.0)
         strike(g,foes)
     return true
@@ -130,7 +152,7 @@ func strike(g,foes):
     var target=foes.front()
     for f in foes:
         if f.pos.distance_squared_to(g.pos)<target.pos.distance_squared_to(g.pos): target=f
-    var angle=[-.88,.81,-.35,.39][_swings-1]
+    var angle=[-.88,.81,-.35,.39,-1.18,1.22][_swings-1]
     _slashes.append({at=target.pos-Vector2(0,11*target.scale),angle=angle,time=_remaining})
     g.hit(target,_power,_kind,target.pos-g.pos)
     g.sound.emit("blade")
@@ -139,7 +161,7 @@ func step(g,dt):
     if _remaining<=0 or g.mode!="play": return
     _remaining=maxf(0,_remaining-dt)
     if _spell==FLURRY:
-        while _swings<4 and CAST_TIME-_remaining>=_swings*INTERVAL:
+        while _swings<_cuts and CAST_TIME-_remaining>=_swings*INTERVAL:
             strike(g,targets(g,REACH))
     if _remaining<=0: _slashes.clear()
 
@@ -221,10 +243,10 @@ func draw_spells(v):
     var t=(CAST_TIME-_remaining)/CAST_TIME
     if _spell==NOVA:
         var p=_center-v.origin
-        v.glow(p,RADIUS,Color(.31,1,.81,.54*(1-t)))
+        v.glow(p,_radius,Color(.31,1,.81,.54*(1-t)))
         for i in 12:
             var angle=i*TAU/12.0+t*.28
-            var tip=p+Vector2.from_angle(angle)*RADIUS*(1-pow(1-t,4))
+            var tip=p+Vector2.from_angle(angle)*_radius*(1-pow(1-t,4))
             v.effect(0,tip,t*6,1.5,angle,Color(.63,1,.86,1-t))
             v.effect(7,p.lerp(tip,.86),t*6+1,1.1,angle+PI*.5,Color(.64,1,.9,1-t))
     else:
@@ -270,17 +292,21 @@ func menu(v):
     var g=v.game
     var keyboard=v.pad.layout()=="keyboard"
     v.panel(8,24,384,202)
-    v.label_at(200,39,"Market",v.AQUA,2,true)
+    v.label_at(200,39,"Upgrades" if upgrading else "Market",v.AQUA,2,true)
+    v.label_at(66,42,"{form} "+("Market" if upgrading else "Upgrades"),v.GOLD)
     v.draw_texture(sprite(),Vector2(21,28))
     for i in range(1,4):
         var x=273+(i-1)*37
         v.part_icon(i,x,42)
         v.label_at(x+12,42,str(g.bag[i]),v.IVORY if g.bag[i] else v.DIM)
     v.box(61,58,318,1,"334964")
-    v.label_at(273,64,"Bag",v.DIM,1,true)
+    v.label_at(273,64,"Rank" if upgrading else "Bag",v.DIM,1,true)
     v.label_at(351,64,"Any parts",v.DIM,1,true)
     var owned=["%d/%d"%[g.hp,g.max_hp],str(keys),str(charges[0]),str(charges[1])]
-    var details=["+3 HP","Open vault","2 casts / Area","2 casts / 4 hits"]
+    var details=["+3 HP","Open vault","2 casts / Area","2 casts / %d hits"%(4+upgrades[ECHO])]
+    if upgrading:
+        details=["-8% recovery","+20% shot speed","Nova +1 / +20 range","Flurry +1 cut"]
+        v.label_at(66,64,"Ranks last the whole run",v.DIM)
     for i in 4:
         var y=86+30*i
         var chosen=not keyboard and v.pad.choice==i+1
@@ -290,14 +316,16 @@ func menu(v):
             v.box(18,y-9,2,26,v.AQUA)
             v.label_at(26,y,">",v.AQUA)
         elif keyboard: v.label_at(24,y,"{"+str(i+1)+"}")
-        glyph(v,i,51,y-4,2)
-        v.label_at(78,y,NAMES[i],HUES[i])
-        v.label_at(146,y,details[i],v.IVORY if ready else v.DIM)
-        v.label_at(273,y,owned[i],v.IVORY,1,true)
-        if i==selected+2 and has_stock(): v.mark("check",298,y,v.AQUA)
-        if i==0 and g.hp==g.max_hp: v.mark("check",347,y,v.AQUA)
+        if upgrading and i<2: v.mark("speed" if i==0 else "shot",55,y,HUES[i])
+        else: glyph(v,i,51,y-4,2)
+        v.label_at(78,y,UPGRADES[i] if upgrading else NAMES[i],HUES[i])
+        v.label_at(137 if upgrading else 146,y,details[i],v.IVORY if ready else v.DIM)
+        v.label_at(273,y,"%d/%d"%[upgrades[i],MAX_RANK] if upgrading else owned[i],v.IVORY,1,true)
+        if not upgrading and i==selected+2 and has_stock(): v.mark("check",298,y,v.AQUA)
+        if full(g,i): v.mark("check",347,y,v.AQUA)
         else:
-            v.label_at(351,y,str(COST[i]),v.GOLD if ready else "ff8976",1,true)
+            if upgrading and i==sale(g): v.label_at(305,y,"Sale",v.GOLD)
+            v.label_at(351,y,str(price(g,i)),v.GOLD if ready else "ff8976",1,true)
             if not ready: v.mark("lock",367,y,"ff8976")
     v.box(21,195,358,1,"334964")
     var buy="{1} {2} {3} {4}" if keyboard else "{scroll}  {confirm}"

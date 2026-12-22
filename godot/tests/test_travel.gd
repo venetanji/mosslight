@@ -12,6 +12,8 @@ func _initialize():
     check_pursuit()
     check_ambush()
     check_duels()
+    check_blasts()
+    check_elites()
     check_live_hits()
     check_cuts()
     check_lift()
@@ -22,7 +24,7 @@ func check_crossings():
     var g=Run.new([],4826,false)
     var crossings=0
     var heights={}
-    for room in range(1,8):
+    for room in g.cave.floors:
         g.enter_room(room)
         var base=g.active[0]
         var bed=g.cave.floors[room]
@@ -75,7 +77,7 @@ func check_pursuit():
         for stage in range(1,Run.LAST_FLOOR+1):
             g.depth=stage
             g.load_floor()
-            for room in range(1,Run.Cavern.BOSS):
+            for room in g.cave.floors:
                 g.enter_room(room)
                 var bed=g.cave.floors[room]
                 var pack=g.active
@@ -176,8 +178,15 @@ func check_duels():
     for stage in range(1,Run.LAST_FLOOR+1):
         g.depth=stage
         g.load_floor()
+        var elite_rooms=[]
         for f in g.cave.foes:
             if f.boss: continue
+            if f.elite:
+                assert(stage>=3 and f.native==g.cave.region(f.room))
+                assert(f.room not in elite_rooms and f.max_hp==[32,48,60][stage-3])
+                assert(f.room==g.cave.vault or f.room in g.cave.path)
+                elite_rooms.append(f.room)
+                continue
             sizes[f.scale]=true
             for level in [1,4,7,10]:
                 g.level=level
@@ -195,7 +204,83 @@ func check_duels():
                 f.hp=f.max_hp
                 g.hit(f,99,g.Combat.WEAK[f.kind])
                 assert(f.hp>0)
+        assert(elite_rooms.size()==maxi(0,stage-2))
+        if stage>=3: assert(g.cave.vault in elite_rooms)
     assert(sizes.size()==3)
+
+func check_blasts():
+    for top in [false,true]:
+        var g=Run.new(cast,4826,top)
+        g.depth=5
+        g.load_floor()
+        g.enter_room(g.cave.vault)
+        var f=g.active.back()
+        g.awake=true
+        for test in [["Brand",0,2],["Brand",37,0],["Crown",40,0],["Crown",72,2],["Crown",97,0]]:
+            g.invincible=0
+            g.hp=g.max_hp
+            g.pos=f.pos-Vector2.RIGHT*60
+            f.combo=[test[0]]
+            g.start_tell(f)
+            assert(f.wind>=.9 and f.mark==(g.pos if test[0]=="Brand" else f.pos))
+            assert(not g.shift_ready())
+            g.pos=f.mark-Vector2.RIGHT*test[1]
+            g.release(f)
+            assert(g.hp==g.max_hp-test[2] and f.stun==g.Combat.PUNISH)
+            for tick in 78: g.monster(f,DT)
+            assert(f.state=="open" and f.stun>0)
+            for tick in 5: g.monster(f,DT)
+            assert(f.state=="idle" and f.stun==0)
+        # A low-power weapon has a damage floor, a spell does not.
+        g.hit(f,1,0,Vector2.ZERO,Run.Hit.MELEE)
+        assert(f.hp==56)
+        g.hit(f,1,0)
+        assert(f.hp==55)
+        g.hit(f,6,g.Combat.WEAK[f.kind],Vector2.ZERO,Run.Hit.MELEE)
+        assert(f.hp==46)
+        g.pos=g.cave.shrines[g.checkpoint][0]
+        g.ground=true
+        g.hurt=0
+        g.hit_pause=0
+        g.shift_at(0)
+        assert(g.top!=top and is_same(f,g.active.back()) and f.hp==46 and f.elite)
+
+func check_elites():
+    # Fight an isolated fifth-floor resident using only normal whip strikes.
+    # Avoid reflecting projectiles so all HP removed comes from landed cuts.
+    var counts=[]
+    for top in [false,true]:
+        for number in [4826,5]:
+            var g=Run.new(cast,number,top)
+            g.depth=5
+            g.level=40
+            g.max_hp=10
+            g.load_floor()
+            g.enter_room(g.cave.path[2])
+            var f=g.active.back()
+            assert(f.elite and f.hp==60)
+            g.active=[f]
+            g.pos=f.pos-Vector2.RIGHT*30
+            if not top: g.pos=g.cave.footing(f.room,g.pos.x)
+            var seen={}
+            var hits=0
+            for tick in range(1200):
+                var delta=f.pos-g.pos
+                var move=delta.normalized() if delta.length()>32 or delta.dot(g.face)<0 else Vector2.ZERO
+                if f.state=="windup":
+                    seen[f.pattern]=true
+                    if f.pattern in ["Brand","Crown","Slam","Rush"] and f.wind-f.clock<.09 and g.ability_cd<=0:
+                        g.action(KEY_L)
+                var before=f.hp
+                g.step(move,true,DT)
+                if f.hp!=before:
+                    assert(before-f.hp==g.weapon_power()+int(top and f.kind==1))
+                    hits+=1
+                if f.hp==0 or g.hp==0: break
+            assert(g.hp>0 and f.hp==0 and hits>=10 and hits<=15)
+            assert("Brand" in seen and "Crown" in seen and g.xp==2 and g.bag[f.kind]==3)
+            counts.append(hits)
+    print("PASS floor 5 live Gel whip hits in side and overhead view ",counts)
 
 func check_live_hits():
     # Count actual swings, including shots that launch within melee range.

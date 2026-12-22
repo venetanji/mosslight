@@ -9,12 +9,15 @@ func check_ground_and_defeat():
     # The axolotl in this room shares an attack family with the moth.
     # Only the original moth should bob above the game's collision floor.
     var g=Run.new([],4826,false)
-    g.enter_room(1)
+    g.enter_room(g.cave.path[1])
     var ground=0
     for f in g.active:
         if f.native<0 or f.sprite!=4: continue
         assert(f.native==0)
         g.awake=true
+        # Test grounded motion on the flat entrance bank, away from jumps.
+        f.home=g.cave.footing(g.checkpoint,40)
+        f.pos=f.home
         g.pos=f.pos+Vector2(140,0)
         f.cool=3.0
         for frame in 30:

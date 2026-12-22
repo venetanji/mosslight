@@ -76,7 +76,7 @@ func _ready():
     win.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","icons","weapons","type","swings","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
+    for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -119,8 +119,17 @@ func confirm_input(action):
 func start(number,top):
     bind_game(Run.new(cast,number,top))
 
+func fresh_seed():
+    var seen={}
+    for record in book.journal: seen[record.seed]=true
+    var number=randi_range(1000,9999)
+    for i in range(9000):
+        if number not in seen: return number
+        number=1000+(number-999)%9000
+    return number
+
 func new_run(difficulty):
-    var next=Run.new(cast,randi_range(1000,9999),false)
+    var next=Run.new(cast,fresh_seed(),false)
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -857,13 +866,15 @@ func doors():
 
 func minimap(paused=false):
     var c=game.cave
-    var start=Vector2(532,94) if paused else Vector2(VIEW.x-59,14)
-    var gap=Vector2(34,27) if paused else Vector2(23,19)
+    var span=Vector2(c.dimensions-Vector2i.ONE)
+    var gap=Vector2(minf(34,22*4/span.x),54/span.y).floor() if paused else Vector2(20,18)
+    var size=span*gap+Vector2(17,17)
+    var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)
     var next=game.next_exit()
     if not paused:
-        box(start.x-8,start.y-8,63,55,"060b1cc9")
-        for dx in [-8,54]:
-            for dy in [-8,46]: box(start.x+dx,start.y+dy,1,1,"59718c")
+        box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
+        for dx in [-8,size.x-9]:
+            for dy in [-8,size.y-9]: box(start.x+dx,start.y+dy,1,1,"59718c")
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
         for j in c.links[i]:
@@ -904,7 +915,7 @@ func minimap(paused=false):
     var tip=target.clamp(Vector2(10,10),VIEW-Vector2(10,12))
     if tip==target and next not in game.visited: return
     if tip==target: tip.x+=17
-    if tip.x>VIEW.x-78: tip.y=maxf(71,tip.y)
+    if tip.x>start.x-20: tip.y=maxf(size.y+16,tip.y)
     if tip.x<42+game.max_hp*10: tip.y=maxf(43,tip.y)
     glow(tip,15,"ffc74b81")
     if next in game.visited:
@@ -917,7 +928,7 @@ func minimap(paused=false):
 
 func pause_map():
     panel(510,69,112,222)
-    label_at(566,77,"Map",AQUA,1,true)
+    label_at(566,77,"Map %d/%d"%[game.visited.size(),game.cave.grid.size()],AQUA,1,true)
     minimap(true)
     box(519,163,94,1,"324761")
     var rows=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
@@ -1117,8 +1128,50 @@ func burrow_warning(f):
     var progress=(t-Run.Travel.RUMBLE)/(Run.Travel.RISE-Run.Travel.RUMBLE)
     fx.rupture(self,(f.destination-origin).round(),t,progress)
 
+func elite_blast(f):
+    var center=(f.mark-origin).round()
+    var ring=f.pattern=="Crown"
+    var outer=Combat.CROWN_OUTER if ring else Combat.BRAND_RADIUS
+    var inner=Combat.CROWN_INNER if ring else 0
+    var charging=f.state=="windup"
+    var progress=f.clock/f.wind if charging else f.clock/.38
+    var alpha=.55+.45*progress if charging else 1-progress
+    var hot=Color(1,.36,.19,.28*alpha)
+    if ring:
+        draw_arc(center,(outer+inner)*.5,0,TAU,65,hot,outer-inner)
+    else:
+        draw_circle(center,outer,hot)
+    for radius in ([inner,outer] if ring else [outer]):
+        draw_arc(center,radius,0,TAU,65,Color(1,.53,.27,alpha),2)
+    # Embers close over the dangerous band. The inner circle stays clear.
+    for j in range(24 if ring else 12):
+        var angle=j*TAU/(24 if ring else 12)+.35*progress
+        var dir=Vector2.from_angle(angle)
+        var q=center+dir*lerpf(outer,inner,progress if charging else 1-progress)
+        if charging:
+            box(q.x-1,q.y-1,3,3,IVORY)
+        else:
+            effect(4,q,f.clock*14,.8,angle+PI/2,Color(1,1,1,alpha))
+
+func elite_mark(f,q):
+    var color=AQUA if f.stun>0 else GOLD
+    var left=q.x-19
+    box(left-1,q.y,40,5,INK)
+    box(left,q.y+1,38.0*f.hp/f.max_hp,3,color)
+    for i in range(1,4): box(left+roundi(i*9.5),q.y+1,1,3,INK)
+    var x=left-8
+    glow(Vector2(x,q.y),13,"ff9b4269")
+    box(x-6,q.y-5,13,10,INK)
+    for side in [-1,0,1]:
+        box(x+4*side-1,q.y-3,3,5,color)
+        box(x+5*side,q.y-4,1,2,IVORY)
+    box(x-5,q.y,11,3,color)
+    box(x-1,q.y-1,3,2,INK)
+
 func monster(f):
     var p=(display_position(f)-origin).round()
+    if f.pattern in ["Brand","Crown"] and f.state in ["windup","strike"]:
+        elite_blast(f)
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
     var tint=cover.tint(false,p.y,f.flash>.05,motion.LIGHT.get(f.native,1.0))
     if f.state=="burrow":
@@ -1179,11 +1232,12 @@ func monster(f):
     if f.rank:
         var rank_color=GOLD if f.rank==1 else "ff8066"
         for j in range(f.rank):
-            var left=q.x-22-j*6
+            var left=q.x-(33 if f.elite else 22)-j*6
             var y=q.y-6
             mark("speed",left,y+1,INK)
             mark("speed",left,y,IVORY if wind else rank_color)
     if f.boss: shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
+    elif f.elite: elite_mark(f,q)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
@@ -1297,12 +1351,17 @@ func hero():
         var rising=g.weapon==1 and g.rising_cut and not down
         var pivot=p-Vector2(0,13 if g.form==1 else 10)
         draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
-        draw_texture_rect_region(art.swings,Rect2(-26,-51,102,100),swing_cell(g.weapon,t,down,rising))
+        var sheet=art.pairs if g.weapon>=Run.TWINS else art.swings
+        var cell=swing_cell(g.weapon,t,down,rising)
+        draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
+        if g.weapon==Run.TWINS and (g.top or dir.y==0):
+            draw_set_transform(pivot,dir.angle()+PI,Vector2(1,-1 if flip else 1))
+            draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
         draw_set_transform(Vector2.ZERO)
 
 func swing_cell(weapon,t,down,rising=false):
     var count=32 if down else 48
-    var start=320 if rising else weapon*80+(48 if down else 0)
+    var start=320 if rising else (weapon%4)*80+(48 if down else 0)
     var index=start+clampi(floori(count*t/6.0),0,count-1)
     return Rect2(index%20*102,floori(index/20.0)*100,102,100)
 
@@ -1475,6 +1534,22 @@ func show_control(action,anchor,caption=""):
 func hud():
     var g=game
     g.market.hud(self)
+    if g.trial>=0 and not g.room_clear():
+        var task="Take no damage"
+        var tint=GOLD
+        if g.trial==Cavern.RUSH:
+            task="Clear in %ds"%g.trial_seconds()
+            if not g.trial_met(): task="Time up"
+            if g.trial_seconds()<6: tint="ff957b"
+        elif g.trial==Cavern.PARRY:
+            task="{parry} Block a hit"
+            if g.blocked_hit:
+                task="Blocked"
+                tint=AQUA
+        var text="Bonus  "+task
+        var half=ceili(label_width(label_parts(text))*.5)+7
+        box(320-half,7,half*2,16,"071024da")
+        label_at(320,11,text,tint,1,true)
     var width=g.max_hp*10
     box(7,7,width+6,16,"071024c0")
     for i in range(g.max_hp):
@@ -1565,7 +1640,7 @@ func part_icon(kind,x,y):
     else: mark("gel",x,y,AQUA)
 
 func weapon_art(i,x,y,width):
-    var length=[37,47,69,35][i]
+    var length=[37,47,69,35,34,47,35][i]
     var h=mini(16,roundi(16.0*width/length))
     var w=mini(length,width)
     draw_texture_rect_region(art.weapons,Rect2(roundf(x-w*.5),y-floori(h*.5),w,h),Rect2(0,16*i,length,16))
@@ -1582,15 +1657,16 @@ func weapon_stats(i,x,y):
     # Rate melee reach and swing frequency separately from the ranged shot.
     var reach=inverse_lerp(Run.WEAPONS[3].reach,Run.WEAPONS[2].reach,w.reach)
     rating(x+58,y,clampi(1+ceili(4*reach),1,5),"8acfff")
-    var speed=inverse_lerp(Run.WEAPONS[2].cooldown,Run.WEAPONS[1].cooldown,w.cooldown)
+    var speed=inverse_lerp(Run.WEAPONS[2].cooldown,Run.WEAPONS[1].cooldown,game.weapon_cooldown(i))
     rating(x+104,y,clampi(roundi(1+4*speed),1,5),GOLD)
     if game.fires_shot(i): mark("shot",x+136,y,"ffabed")
 
 func equipment():
     var g=game
     panel(8,24,384,202)
-    label_at(200,41,"Forge",AQUA,2,true)
-    label_at(23,42,"LV "+str(g.level),GOLD)
+    label_at(200,41,"Pairs" if g.forge_page else "Forge",AQUA,2,true)
+    label_at(23,42,"{form} "+("Forge" if g.forge_page else "Pairs"),GOLD)
+    label_at(105,42,"LV "+str(g.level),DIM)
     for i in range(1,4):
         var x=273+(i-1)*37
         part_icon(i,x,42)
@@ -1599,20 +1675,22 @@ func equipment():
     for title in [[125,"Weapon"],[180,"Type"],[211,"Hit"],[249,"Reach"],[295,"Speed"],[355,"Parts"]]:
         label_at(title[0],65,title[1],DIM,1,true)
     var foe=nearest_foe()
-    for i in range(4):
-        var y=86+30*i
+    for row in range(4):
+        var i=g.forge_index(row)
+        var y=86+30*row
         var w=Run.WEAPONS[i]
         var have=i in g.gear
         var ready=have or g.can_fuse(i)
-        var selected=pad.layout()!="keyboard" and pad.choice==i
-        box(18,y-9,364,26,"203954" if selected else "101e35" if i%2==0 else "0c172d")
+        var selected=pad.layout()!="keyboard" and pad.choice==row
+        box(18,y-9,364,26,"203954" if selected else "101e35" if row%2==0 else "0c172d")
         if selected:
             box(18,y-9,2,26,AQUA)
             label_at(26,y,">",AQUA)
         elif pad.layout()=="keyboard":
-            label_at(24,y,"{weapon}" if i==0 else "{"+str(i)+"}")
+            label_at(24,y,"{weapon}" if row==0 else "{"+str(row)+"}")
         weapon_art(i,68,y+4,48)
-        label_at(100,y,w.name,w.color if ready else DIM)
+        if "special" in w: label_at(100,y+5,w.special,DIM)
+        label_at(100,y-5 if "special" in w else y,w.name,w.color if ready else DIM)
         weapon_stats(i,176,y)
         if foe:
             var kind=g.attack_type(i)
@@ -1626,7 +1704,7 @@ func equipment():
                 var part=w.parts[j]
                 var x=334+19*j
                 part_icon(part,x,y)
-                if g.bag[part]==0: box(x,y+10,8,1,"ff786e")
+                if g.bag[part]<=w.parts.slice(0,j).count(part): box(x,y+10,8,1,"ff786e")
             label_at(345,y,"+",AQUA if ready else DIM)
             if not ready: mark("lock",367,y,"ff8976")
     box(21,195,358,1,"334964")

@@ -59,15 +59,20 @@ func valid_record(r):
 func load_files():
     journal=read_file("journal",[]).filter(valid_record)
     slot=read_file("run",{})
-    if not valid_record(slot) or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
+    if not valid_record(slot) or not slot.get("expanded",false) is bool or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
             or not valid_snapshot(slot.get("current")) or not valid_anchor(slot.get("shrine")) \
             or slot.floor.anchor[1]!=0 or slot.floor.anchor[2]!=-1:
         slot={}
 
+# Original saves have no layout field. Keep the original graph and foe
+# indices for the rest of this floor, then upgrade at the next gate.
+func classic_floor():
+    return not slot.get("expanded",false)
+
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
-    if not a[1] is int or not a[2] is int or a[1] not in range(9) or a[2] not in range(-1,3): return false
-    var cave=Run.Cavern.new(slot.seed,slot.depth,a[0])
+    if not a[1] is int or not a[2] is int or a[1] not in range(Run.Cavern.room_count(slot.depth,classic_floor())) or a[2] not in range(-1,3): return false
+    var cave=Run.Cavern.new(slot.seed,slot.depth,a[0],classic_floor())
     return a[2]<cave.shrines[a[1]].size()
 
 func numbers(values,count,limit):
@@ -78,19 +83,28 @@ func numbers(values,count,limit):
 
 func valid_snapshot(s):
     if not s is Dictionary or not valid_anchor(s.get("anchor")): return false
-    var cave=Run.Cavern.new(slot.seed,slot.depth,s.anchor[0])
+    var cave=Run.Cavern.new(slot.seed,slot.depth,s.anchor[0],classic_floor())
+    if "trial" in s:
+        if not s.trial is int or s.trial not in [-1,cave.trials.get(s.anchor[1],-1)]: return false
+        if not s.get("blocked_hit") is bool or not s.get("trial_time") is float or not is_finite(s.trial_time) or s.trial_time<0: return false
     for key in ["hp","max_hp","xp","level","weapon","form","vaults","wall_lessons","keys","selected"]:
         if not s.get(key) is int or s[key]<0: return false
-    for key in ["gear","forms","visited","summit","wing","eaten"]:
-        if not s.get(key) is Array or not numbers(s[key],s[key].size(),3 if key in ["gear","forms"] else 8): return false
+    if not s.get("gear") is Array or not numbers(s.gear,s.gear.size(),Run.WEAPONS.size()-1): return false
+    if "upgrades" in s and not numbers(s.upgrades,4,preload("res://game/market.gd").MAX_RANK): return false
+    for key in ["forms","visited","summit","wing","eaten"]:
+        if not s.get(key) is Array or not numbers(s[key],s[key].size(),3 if key=="forms" else cave.grid.size()-1): return false
     return s.anchor[1] in s.visited and s.hp>0 and s.hp<=s.max_hp and s.selected<2 and s.form in s.forms and s.weapon in s.gear \
         and s.get("spike_reward") is bool and s.get("cleared") is bool and numbers(s.get("bag"),4,1000000) \
         and numbers(s.get("charges"),2,1000000) and numbers(s.get("dead"),cave.foes.size(),1) \
         and numbers(s.get("rank"),cave.foes.size(),2)
 
 func snapshot(g,anchor,heal=false):
-    var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,
+    var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
+    if anchor[1]==g.checkpoint:
+        s.trial=g.trial
+        s.trial_time=g.trial_time
+        s.blocked_hit=g.blocked_hit
     for key in PLAYER: s[key]=g[key]
     if heal: s.hp=g.max_hp
     for i in range(g.cave.food.size()):
@@ -102,12 +116,13 @@ func snapshot(g,anchor,heal=false):
 
 func restore(cast):
     var s=slot.current.duplicate(true)
-    var g=Run.new(cast,slot.seed,s.anchor[0])
+    var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
     if slot.depth!=1:
         g.depth=slot.depth
         g.load_floor()
     for key in PLAYER: g[key]=s[key]
     for key in ["keys","selected","charges"]: g.market[key]=s[key]
+    if "upgrades" in s: g.market.upgrades=s.upgrades
     for room in s.summit: g.summit_loot[room]=true
     for room in s.wing: g.wing_loot[room]=true
     for room in s.eaten: g.cave.food[room]=null
@@ -117,6 +132,10 @@ func restore(cast):
         if s.dead[i]: f.hp=0
     g.checkpoint=s.anchor[1]
     g.enter_room(g.checkpoint)
+    if "trial" in s:
+        g.trial=s.trial
+        g.trial_time=s.trial_time
+        g.blocked_hit=s.blocked_hit
     if s.anchor[2]>=0:
         g.pos=g.cave.shrines[g.checkpoint][s.anchor[2]]
         g.safe_ground=g.pos
@@ -145,6 +164,7 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
+        slot.expanded=not g.legacy
         slot.depth=g.depth
         slot.spent=false
         slot.shrine=anchor
