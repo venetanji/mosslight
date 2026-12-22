@@ -1110,6 +1110,8 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,
         face=f.get("facing",f.aim.x),
         push=f.recoil.normalized(),start=elapsed,duration=.96 if f.boss else .58,boss=f.boss})
+    if f.boss and f.state=="open":
+        deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
     if room_clear():
         bolts.clear()

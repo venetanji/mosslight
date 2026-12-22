@@ -1168,6 +1168,34 @@ func elite_mark(f,q):
     box(x-5,q.y,11,3,color)
     box(x-1,q.y-1,3,2,INK)
 
+# Offsets from the foot pivot to each collapsed guardian's head, facing right.
+const DAZE_CENTER=[Vector2.ZERO,Vector2(8,-40),Vector2(19,-52),
+    Vector2(-14,-56),Vector2(22,-42),Vector2(7,-45)]
+
+func dazed_stars(f,p):
+    var lag=maxf(0,game.elapsed-visual_time)
+    var age=maxf(0,f.clock-lag)
+    var left=f.stun+lag
+    var amount=smoothstep(.13,motion.FALL_TIME,age)*smoothstep(.1,motion.RISE_TIME,left)
+    if amount<=0: return
+    var offset=DAZE_CENTER[f.guardian]
+    var center=p+Vector2(offset.x*motion.face(f),offset.y-12*(1-amount))
+    for i in 3:
+        var angle=age*TAU*1.12+i*TAU/3
+        var front=sin(angle)>0
+        for j in range(3,0,-1):
+            var a=angle-.19*j
+            var tail=(center+Vector2(19*cos(a),6*sin(a))).round()
+            box(tail.x,tail.y,2,1,Color("ffbd52",amount*(1-.23*j)))
+        var q=(center+Vector2(19*cos(angle),6*sin(angle))).round()
+        var r=5 if front else 4
+        glow(q,14,Color("ffb640",amount*.65))
+        for y in range(-r,r+1):
+            var w=[r,2,1,0,0,0][abs(y)]
+            box(q.x-w-1,q.y+y,2*w+3,1,Color(INK,amount))
+            box(q.x-w,q.y+y,2*w+1,1,Color("ffcd49" if front else "ff9c33",amount))
+        box(q.x-1,q.y-1,3,3,Color(IVORY,amount))
+
 func monster(f):
     var p=(display_position(f)-origin).round()
     if f.pattern in ["Brand","Crown"] and f.state in ["windup","strike"]:
@@ -1214,7 +1242,8 @@ func monster(f):
         if f.boss and f.guardian==1:
             # Vesper hangs above its shadow and drops when stunned.
             var lift=1.0
-            if f.state=="open": lift=1-smoothstep(0,.15,minf(f.clock,f.stun))
+            if f.state=="open":
+                lift=1-smoothstep(0,motion.FALL_TIME,f.clock)*smoothstep(0,motion.RISE_TIME,f.stun)
             at.y-=(6+sin(visual_time*4)*2)*lift
         elif game.top and f.native in Cavern.Regions.FLYING:
             at.y-=4+sin(visual_time*4+f.slot)*2
@@ -1236,7 +1265,9 @@ func monster(f):
             var y=q.y-6
             mark("speed",left,y+1,INK)
             mark("speed",left,y,IVORY if wind else rank_color)
-    if f.boss: shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
+    if f.boss:
+        shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
+        if f.state=="open": dazed_stars(f,p)
     elif f.elite: elite_mark(f,q)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)

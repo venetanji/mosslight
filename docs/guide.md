@@ -250,7 +250,9 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. Stars appear above a stunned guardian. Watch the guardian recoil on each hit, sway while exposed and regain its stance as the shield returns. A melee hit briefly pauses the action for two physics ticks. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. When the guardian falls and gold stars circle its head, move in. Hits keep it on the ground without extending the opening. As the stars fade, the guardian rises and the shield returns. A melee hit briefly pauses the action for two physics ticks. The button above the guardian shows the counter to use. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+
+![All five guardians knocked down, in platform and overhead views](../preview/knockdown.png)
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
@@ -332,8 +334,9 @@ Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 
 | Travel | 120–239 | Loops at 144 poses per second while the creature moves. |
 | Windup | 240–323 | Follows the actual warning window, including faster variants. |
 | Strike | 324–377 | Covers the 380 ms attack window. |
-| Recoil | 378–407 | Plays on impact. A stunned guardian holds the exposed pose. |
-| Defeat | 408–479 | Collapses before fading as the slime absorbs the reward. |
+| Recoil | 378–407 | Regular hit reactions and crowned enemy recovery. |
+| Guardian knockdown | 422–458 | Fall for 320 ms, breathe on the ground, then rise over the final 380 ms of the opening. |
+| Defeat | 408–479 | A guardian already on the ground continues from its fallen pose and fades as you absorb the reward. |
 
 The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
 

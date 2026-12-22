@@ -13,6 +13,12 @@ const DEATH=408
 const END=480
 const RUN_HZ=144.0
 const HIT_LENGTH=(DEATH-STAGGER)/RUN_HZ
+const FALL_TIME=.32
+const RISE_TIME=.38
+# All five guardian takes share a grounded stretch before the final rest.
+const FALL_START=DEATH+14
+const KNEEL=DEATH+40
+const PRONE=DEATH+50
 const Regions=preload("res://game/regions.gd")
 const Travel=preload("res://game/travel.gd")
 # Keep the darker shells and membranes legible against unlit stone. This
@@ -46,8 +52,8 @@ static func cell(frame):
 static func once(first,after,progress):
     return first+clampi(floori(progress*(after-first)),0,after-first-1)
 
-static func death(t):
-    return once(DEATH,END,t/.86)
+static func death(t,first=DEATH):
+    return once(first,END,t/.86)
 
 # Called once per completed simulation tick. Keep presentation data out of
 # hit detection and never advance animation while a contact frame is held.
@@ -69,9 +75,7 @@ static func face(f):
     if f.state in ["windup","strike"] and absf(f.aim.x)>.06: return signf(f.aim.x)
     return f.get("facing",-1.0 if f.aim.x<0 else 1.0)
 
-# Frames 8–18 keep the body off balance, before Vesper unfolds its wings
-# and the other guardians regain their stance. Traverse that span an odd
-# number of times so the recovery always starts on the outgoing pose.
+# Crowned enemies stay upright during their shorter attack recovery.
 static func stagger(age,left):
     const recoil=.10
     const recovery=.15
@@ -85,13 +89,25 @@ static func stagger(age,left):
     var sway=pingpong((age-recoil)*passes/span,1.0)
     return STAGGER+8+roundi(sway*10)
 
+static func knockdown(age,left,hit=INF):
+    # The shield timer owns the fall and rise. A hit only jars the body
+    # against the ground, even when several Flurry cuts land in succession.
+    if age<FALL_TIME:
+        return roundi(lerpf(FALL_START,PRONE,age/FALL_TIME))
+    var breath=.5+.5*cos((age-FALL_TIME)*TAU/.84)
+    var jolt=1-smoothstep(.02,.18,hit)
+    var low=lerpf(KNEEL,PRONE,maxf(breath,jolt))
+    return roundi(lerpf(FALL_START,low,clampf(left/RISE_TIME,0,1)))
+
 static func sample(f,t,elapsed):
     var lag=maxf(0,elapsed-t)
     var clock=maxf(0,f.clock-lag)
     if f.state=="windup": return once(WINDUP,STRIKE,clock/maxf(.001,f.wind))
     if f.state=="strike": return once(STRIKE,STAGGER,clock/.38)
     var hit=maxf(0,t-f.get("reaction",-INF))
-    if f.state=="open": return stagger(minf(clock,hit),f.stun+lag)
+    if f.state=="open":
+        if f.get("boss",false): return knockdown(clock,f.stun+lag,hit)
+        return stagger(minf(clock,hit),f.stun+lag)
     if hit<HIT_LENGTH: return once(STAGGER,DEATH,hit/HIT_LENGTH)
     if f.state=="jump":
         if clock<Travel.CROUCH: return once(WINDUP,STRIKE,clock/Travel.CROUCH*.68)

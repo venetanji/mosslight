@@ -281,7 +281,9 @@ func absorb(v,d):
     if d.get("native",-1)>=0:
         var scale=d.scale*(1-.46*smoothstep(.61,1,t))
         var light=v.motion.LIGHT.get(d.native,1.0)
-        v.motion.draw(v,d.native,v.motion.death(t),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
+        # A defeated guardian should never stand up to fall a second time.
+        var first=v.motion.knockdown(d.fallen.age,d.fallen.left) if "fallen" in d else v.motion.DEATH
+        v.motion.draw(v,d.native,v.motion.death(t,first),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
     else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)
