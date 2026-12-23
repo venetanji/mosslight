@@ -743,25 +743,25 @@ func shrine_art(p,ready,amber=false):
     var ink="201937"
     var q=p-Vector2(0,31+roundf(pulse*2))
     glow(q,42+pulse*4,("ffaf3987" if amber else "b657ff87") if ready else "603fa540")
-    # A horizontal pool with orbiting shards, visible around the hero's feet.
-    var center=p-Vector2(0,3)
-    for y in range(-7,8):
-        var w=[23,23,22,21,19,16,12,7][abs(y)]
+    # In profile the bottom pixel sits just above the ledge's front face.
+    var center=p.round()-Vector2(0,0 if game.top else 5)
+    for y in range(-4,5):
+        var w=[13,13,12,10,6][abs(y)]
         box(center.x-w-1,center.y+y,2*w+3,1,ink)
         box(center.x-w,center.y+y,2*w+1,1,hue)
-        if abs(y)<6:
-            var inner=[21,21,20,18,15,10][abs(y)]
-            box(center.x-inner,center.y+y,2*inner+1,1,ink)
         if abs(y)<4:
-            var core=[15,14,12,8][abs(y)]
+            var inner=[11,11,10,6][abs(y)]
+            box(center.x-inner,center.y+y,2*inner+1,1,ink)
+        if abs(y)<2:
+            var core=8-abs(y)*2
             box(center.x-core,center.y+y,2*core+1,1,shade)
-    box(center.x-8,center.y-1,17,2,shine)
+    box(center.x-4,center.y,9,1,shine)
     for i in 4:
         var angle=visual_time*1.8+i*PI*.5
-        var orbit=Vector2(cos(angle)*23,sin(angle)*7).round()
+        var orbit=Vector2(cos(angle)*13,sin(angle)*4).round()
         var a=center+orbit
-        box(a.x-1,a.y-1,3,3,shine)
-        var b=q+orbit*.8+Vector2(0,6)
+        box(a.x-1,a.y,3,1,shine)
+        var b=q+orbit+Vector2(0,6)
         box(b.x-1,b.y-3,3,7,shade)
         box(b.x-2,b.y-1,5,3,hue)
         box(b.x,b.y-2,1,5,shine)

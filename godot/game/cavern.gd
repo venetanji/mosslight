@@ -917,7 +917,14 @@ func tributary(i,side,depth,pick):
     if legacy: pools[i][-1].kind+=pick.randi_range(0,2)
     if side<0:
         shrine_paths[i]=route+[door]
-        shrines[i].append(door+Vector2(56,0))
+        var site=door+Vector2(56,0)
+        # The narrowest landing has only four tiles on the door's right.
+        # Keep the rim and the shift destination together on clear floor.
+        for y in [-4,4]:
+            if Vector2i(((site+Vector2(17,y))/CELL).floor()) not in cells[i]:
+                site.x-=11
+                break
+        shrines[i].append(site)
     for to in links[i]:
         if grid[to].y-grid[i].y==side:
             approaches[i][to]=route
