@@ -10,6 +10,36 @@ const BRAND_RADIUS=36
 const CROWN_INNER=48
 const CROWN_OUTER=96
 const PUNISH=1.35
+const PULSE_HEIGHT=23
+const FAULT_RADIUS=40
+const RIME_RADIUS=54
+const SLAM_RADIUS=62
+const RUSH_DURATION=.31
+const BOLT_LIFE=2.4
+const BOLT_RADIUS=14
+
+static func warning_alpha(progress):
+    return lerpf(.4,.7,clampf(progress,0,1))
+
+static func counter_window(g,f):
+    if f.pattern=="Pulse": return .39 if g.top else .62
+    if f.pattern=="Bloom": return .45 if 2 in g.forms else .38
+    return 0
+
+static func rush_radius(f):
+    return 14+10*f.scale
+
+static func rush_speed(depth):
+    return 215+mini(depth,3)*18
+
+static func bolt_angles(pattern):
+    return [-.38,0,.38] if pattern=="Fan" else [0]
+
+static func bolt_speed(depth):
+    return 102+mini(depth,3)*13
+
+static func bolt_blocked(g,p):
+    return not g.cave.walkable(g.checkpoint,p) if g.top else g.cave.rock(g.checkpoint,p-Vector2(0,10))
 
 # Both circles lock when the tell begins. A Crown has a safe center.
 static func in_blast(pattern,distance):

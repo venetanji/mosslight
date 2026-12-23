@@ -822,9 +822,17 @@ func geometry():
                 assert(side.shrines[i].size()==top.shrines[i].size())
                 for site in top.shrines[i]:
                     assert(top.walkable(i,site))
+                    # The 29 x 9 pool needs floor under its rim, beyond the player hitbox.
+                    for x in [-14,14]:
+                        for y in [-4,4]:
+                            assert(Vector2i(((site.round()+Vector2(x,y))/Cavern.CELL).floor()) in top.cells[i])
                     for pool in top.pools[i]: assert(not pool.rect.grow(20).has_point(site))
                 for site in side.shrines[i]:
                     assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
+                    for x in [-14,14]:
+                        var rim=site+Vector2(x,0)
+                        assert(not side.rock(i,rim-Vector2.DOWN))
+                        assert(side.landing(i,rim-Vector2.DOWN,rim+Vector2.DOWN)==rim.y)
                 if i>0 and i!=Cavern.BOSS:
                     assert(population[i]==2+mini(depth,3))
                     if i in side.shafts:

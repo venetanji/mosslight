@@ -20,7 +20,7 @@ html.mobile {
   width:min(100%, calc((var(--height) - 286px)*10/9)); aspect-ratio:10/9;
   align-self:center; justify-self:center; box-shadow:0 0 0 1px #416174,0 10px 22px #02050c77;
 }
-.mobile canvas {aspect-ratio:10/9;image-rendering:auto}
+.mobile canvas {aspect-ratio:10/9}
 .mobile #bar,.mobile .row,.mobile #belt {display:flex;align-items:center;gap:8px}
 .mobile #bar {padding:0 14px; color:var(--mint); letter-spacing:1.6px; text-transform:uppercase}
 .mobile #bar strong {margin-right:auto}

@@ -166,7 +166,86 @@ func check_shield_feedback():
             assert(boss.feedback==str(before-boss.hp))
             assert(boss.effectiveness==signi(before-boss.hp-2))
         assert(boss.stun>0 and boss.clock==0)
-    print("PASS shield pulse, wordless break and damage modifiers in both views")
+    print("PASS shield pulse, break and damage modifiers in both views")
+
+func check_boss_prompts():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        g.enter_room(g.Cavern.BOSS)
+        var boss=g.active[0]
+        for pattern in ["Rush","Bolt","Fan","Slam","Fault","Bloom","Kiln","Rime","Pulse"]:
+            boss.combo=[pattern]
+            g.start_tell(boss)
+            if pattern in ["Pulse","Bloom"]:
+                assert(view.boss_button(boss)=="")
+            boss.clock=boss.wind-.24
+            var button=view.boss_button(boss)
+            var expected={"Pulse":"dash" if top else "jump","Rime":"dash","Fault":"attack","Bloom":"parry","Kiln":"attack"}
+            assert(button==expected.get(pattern,""),pattern)
+            var text=view.boss_hint(boss,button)
+            assert(not text.is_empty())
+            if button: assert(view.interaction()==[button,null])
+            for layout in ["auto","ps","xbox"]:
+                view.pad.preference=layout
+                assert(view.label_width(view.label_parts(text))+66<view.touch.SIZE.x)
+            view.pad.preference="auto"
+        boss.pattern="Fault"
+        g.forms.append(1)
+        assert(view.boss_button(boss)=="form")
+        g.form=1
+        g.pos=boss.pos-Vector2(50,0)
+        assert(view.boss_button(boss)=="skill")
+        boss.pattern="Bloom"
+        g.forms.append(2)
+        assert(view.boss_button(boss)=="form")
+        g.form=2
+        assert(view.boss_button(boss)=="parry")
+        g.expose(boss)
+        assert(view.boss_button(boss)=="")
+    print("PASS timed boss hints and counter inputs in both views")
+
+func check_trajectories():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        g.enter_room(g.Cavern.BOSS)
+        g.awake=true
+        var boss=g.active[0]
+        for depth in [1,5]:
+            g.depth=depth
+            boss.pos=boss.home
+            boss.combo=["Fan","Rush"]
+            g.start_tell(boss)
+            var ends=[]
+            for angle in g.Combat.bolt_angles(boss.pattern):
+                ends.append(view.fx.bolt_end(g,boss,boss.aim.rotated(angle)))
+            g.release(boss)
+            # Step each ray to the last live sample, away from the player.
+            g.pos=Vector2(-1000,0)
+            var shots=g.bolts.duplicate()
+            assert(shots.size()==3)
+            for i in range(shots.size()):
+                var b=shots[i]
+                g.bolts=[b]
+                var last=b.pos
+                for tick in range(150):
+                    last=b.pos
+                    g.effects(DT)
+                    if g.bolts.is_empty(): break
+                assert(last.distance_to(ends[i])<.01)
+            g.pos=boss.pos+Vector2(130,65 if top else 0)
+            g.start_tell(boss)
+            var end=view.fx.rush_end(g,boss)
+            g.release(boss)
+            # Contact is checked before movement, including the last tick.
+            var last=boss.pos
+            while boss.clock+DT<g.Combat.RUSH_DURATION:
+                last=boss.pos
+                g.monster(boss,DT)
+            assert(last.distance_to(end)<.01)
+            g.pos=g.cave.spawn(g.checkpoint)
+    print("PASS guardian warning endpoints match strikes in both views")
 
 func check_dive():
     for top in [false,true]:
@@ -275,9 +354,11 @@ func run():
     root.size=Vector2i(640,360)
     await process_frame
     check_audio()
+    check_trajectories()
     check_dive()
     check_parry()
     check_shield_feedback()
+    check_boss_prompts()
     check_deaths(false)
     check_deaths(true)
     check_overlap(false)
