@@ -219,7 +219,9 @@ Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and
 
 ## Read the fight
 
-Touching a hostile body costs one heart and knocks you away. Smaller enemies also recoil. Guarding, timing a dodge, diving and countering a guardian give you safe ways through. During the first lesson enemies wait until you strike.
+Touching a regular monster or miniboss costs one heart and knocks you away. Guardians only deal damage through attacks. When a guardian hits you, look under its health bar for the attack name and hearts lost. The defeat screen also shows the final hit.
+
+The **Crowned Cinder Fox** takes half damage while its orange armor is up. Dodge its rush and punish the opening after a blast. At half health it turns for a second rush, then fires a volley before its next blast. Watch for the safe band during Flare.
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
 
@@ -287,10 +289,10 @@ Each phase shortens the opening and changes the attack sequence. Starting in pha
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
 | Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
-| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and extends the parry window. |
-| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and parry with the 0.39-second brace available during this duel. | Morel adds a Spore shot to melee attacks. |
+| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. Retreat outside the circle to avoid the blast if you miss. | Ironhorn halves damage after resistances and extends the parry window. |
+| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, parry as Slime. Both forms get a 0.58-second guard during Bloom. | Morel adds a Spore shot to melee attacks. |
 | Rimeheart | Escape the ring of ice before it bursts. Dash toward open space. | Two Flurry charges. |
-| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. | Victory and the choice to start again with your forms and gear. |
+| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Victory and the choice to start again with your forms and gear. |
 
 Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. The last two grant Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 

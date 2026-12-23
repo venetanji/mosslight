@@ -107,6 +107,8 @@ var struck=[]
 var elapsed=0.0
 var invincible=0.0
 var hurt=0.0
+var last_hit=""
+var hit_caption_time=0.0
 var checkpoint=0
 var notice=""
 var notice_part=0
@@ -245,6 +247,8 @@ func shift_at(index):
     sound.emit("shift")
 
 func enter_room(room):
+    last_hit=""
+    hit_caption_time=0
     market.reset_room()
     var previous=checkpoint
     checkpoint=room
@@ -498,8 +502,8 @@ func action(key):
 
 func parry():
     if ability_cd>0 or dash>0: return
-    if form==0 and checkpoint==Cavern.BOSS and cave.boss_kind==3 and 2 not in forms:
-        guard=.39
+    if checkpoint==Cavern.BOSS and active[0].pattern=="Bloom" and active[0].state=="windup" and (form==2 or (form==0 and 2 not in forms)):
+        guard=Combat.BLOOM_GUARD
         ability_cd=1.2
         sound.emit("guard")
     else:
@@ -589,6 +593,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
     hurt=maxf(0,hurt-dt)
+    hit_caption_time=maxf(0,hit_caption_time-dt)
     shake=maxf(0,shake-dt)
     recharge=maxf(0,recharge-dt)
     dash=maxf(0,dash-dt)
@@ -694,7 +699,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     if diving: ability()
     if dash_buffer>0 and recharge<=0 and dive<=0 and guard<=0:
         dash=.19 if form==1 else .13
-        dash_window=.40
+        dash_window=Combat.PULSE_DASH if checkpoint==Cavern.BOSS and active[0].pattern=="Pulse" else .40
         dash_dir=face
         recharge=.6
         invincible=maxf(invincible,dash+.07)
@@ -1049,7 +1054,7 @@ func trial_met():
         Cavern.RUSH: return trial_seconds()>0
     return false
 
-func damage(n,kind,incoming=Vector2.ZERO):
+func damage(n,kind,incoming=Vector2.ZERO,source=""):
     if invincible>0 or mode!="play": return
     var push=push_direction(incoming)
     var point=pos-Vector2(0,10)-push*7
@@ -1060,7 +1065,10 @@ func damage(n,kind,incoming=Vector2.ZERO):
         return
     if trial==Cavern.CLEAN: trial=-1
     var taken=Combat.damage(n,kind,form)
-    hp=maxi(0,hp-(ceili(taken*.5) if form==2 else taken))
+    var loss=mini(hp,ceili(taken*.5) if form==2 else taken)
+    last_hit="%s  -%d HP"%[source,loss] if source else ""
+    hit_caption_time=1.15 if source else 0.0
+    hp-=loss
     invincible=.76
     hurt=.22
     shake=.12
@@ -1109,6 +1117,9 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var typed=Combat.damage(power,kind,f.kind)
     var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite,depth)
+    if Combat.crowned_fox(f) and f.stun<=0:
+        dealt=ceili(dealt*.5)
+        f.recoil=Vector2.ZERO
     var before=f.hp
     # A heavy swing can only finish the current segment.
     var limit=f.max_hp*(f.stages-Combat.phase(f))/f.stages if f.boss else 0
@@ -1123,7 +1134,6 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
         bolts.clear()
         burst(f.pos-Vector2(0,20),"ff8655",24)
         sound.emit("bell")
-        tell("Phase %d / %d"%[Combat.phase(f),f.stages],.85)
     else:
         f.hp=maxi(0,f.hp-dealt)
     f.feedback=str(before-f.hp)
@@ -1223,7 +1233,7 @@ func release(f):
     if f.pattern in Combat.BLASTS:
         if not f.boss: f.stun=Combat.PUNISH
         if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
-            damage(Combat.strike_power(f),f.kind,pos-f.pos)
+            damage(Combat.strike_power(f),f.kind,pos-f.pos,f.pattern)
         return
     # A successful counter can replace the strike state on this very tick.
     if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
@@ -1237,16 +1247,14 @@ func release(f):
             expose(f)
         elif f.pattern=="Bloom" and guard>0 and (form==2 or (form==0 and 2 not in forms)):
             expose(f)
-        else:
-            # These tests cannot be bypassed by ordinary invincibility.
-            invincible=0
-            guard=0
-            damage(1+Combat.strike_power(f),f.kind,pos-f.pos)
+        elif f.pattern not in Combat.BURST_RADIUS or pos.distance_to(f.pos)<=Combat.BURST_RADIUS[f.pattern]:
+            # Avoiding the impact preserves health. Only a counter opens the shield.
+            damage(1+Combat.strike_power(f),f.kind,pos-f.pos,f.pattern)
     elif f.pattern in ["Bolt","Fan","Volley"]:
         var aim=f.aim
         for angle in Combat.bolt_angles(f.pattern):
             bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth),
-                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=Combat.strike_power(f)})
+                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=Combat.strike_power(f),pattern=f.pattern})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
@@ -1289,7 +1297,7 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
-                damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta)
+                damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta,f.pattern)
             for i in range(active.size()):
                 var other=active[i]
                 if other!=f and targetable(other) and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
@@ -1311,6 +1319,7 @@ func monster(f,dt):
             lip=cave.next_lip(checkpoint,rear,pos.x)
             if not flying and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
+        if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
         if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
@@ -1352,7 +1361,8 @@ func body_contact(f):
             struck.append(f)
             hit(f,2+level_bonus(),1,dive_dir)
         return
-    if f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
+    # Guardians deal damage through their signalled attacks alone.
+    if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
     var away=push_direction(delta)
     if guard>0:
         blocked_hit=true
@@ -1386,7 +1396,7 @@ func effects(dt):
                 impact(b.pos,-b.vel.normalized(),"8affe3")
                 sound.emit("block")
                 continue
-            damage(b.power,b.kind,b.vel)
+            damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
             bolts.erase(b)
             if mode=="lost": return
             continue

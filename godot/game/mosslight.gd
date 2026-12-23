@@ -1385,7 +1385,18 @@ func monster(f):
     if f.boss:
         if wind: fx.guardian_cue(self,game,f,p,origin)
         if f.state=="open": dazed_stars(f,p)
-    elif f.elite: elite_mark(f,q)
+    elif f.elite:
+        elite_mark(f,q)
+        if Combat.crowned_fox(f):
+            if wind: fx.guardian_cue(self,game,f,p,origin)
+            var open=f.stun>0
+            if not open:
+                var center=p-Vector2(0,16)
+                draw_arc(center,26,0,TAU,33,Color("ff9338a0"),1)
+                for j in 5:
+                    var spark=center+Vector2.from_angle(visual_time*2+j*TAU/5)*26
+                    box(spark.x-1,spark.y-1,3,3,GOLD)
+            label_at(q.x,q.y-15,"Open" if open else "Armor",AQUA if open else GOLD,1,true)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
@@ -1577,6 +1588,9 @@ func world():
         var p=display_position(b)-origin-Vector2(0,10)
         glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
         effect(0 if b.owner==null else b.kind,p,visual_time*16,1,b.vel.angle())
+        if b.owner!=null and b.owner.boss:
+            draw_arc(p,8,0,TAU,17,Color("ffaf57"),2)
+            box(p.x-2,p.y-2,4,4,IVORY)
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
@@ -1677,8 +1691,9 @@ func boss_hud(f):
     box(x+5,18,88.0*f.hp/f.max_hp,4,["ff6275","ff9456","ffd05e","fff1ac"][phase-1])
     for i in range(1,f.stages):
         box(x+5+roundf(88.0*i/f.stages),17,2,6,INK)
-    box(x+4,25,91,12,"070e20ed")
-    label_at(x+49,27,"Phase %d/%d"%[phase,f.stages],GOLD,1,true)
+    if game.hit_caption_time>0 and game.last_hit:
+        box(x+38,26,108,13,"270e19ee")
+        label_at(x+92,29,game.last_hit,"ffab8d",1,true)
     shield_mark(f,Vector2(x+110,15))
     label_at(x+154,11,"Open" if broken else "Shielded",tint,1,true)
     if broken:
@@ -1988,6 +2003,8 @@ func menu():
         label_at(200,53,"Dawn breaks" if won else "Dissolved",GOLD,2,true)
         label_at(200,85,"Five guardians defeated" if won else "Lost in "+g.region_name(),IVORY,1,true)
         label_at(200,107,"Level %d   /   %d weapons fused"%[g.level,g.gear.size()-1],AQUA,1,true)
+        if not won and g.last_hit:
+            label_at(200,124,"Last hit   "+g.last_hit,"ffab8d",1,true)
         label_at(200,141,"Seed "+str(g.world_seed),DIM,1,true)
         if not direct and not won:
             label_at(200,159,"{confirm} "+(loss_action if book.slot else "Run ended / Title"),AQUA,1,true)

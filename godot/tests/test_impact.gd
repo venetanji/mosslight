@@ -247,6 +247,62 @@ func check_trajectories():
             g.pos=g.cave.spawn(g.checkpoint)
     print("PASS guardian warning endpoints match strikes in both views")
 
+func check_boss_damage():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        g.enter_room(g.Cavern.BOSS)
+        var f=g.active[0]
+        g.awake=true
+        g.pos=f.pos
+        for state in ["idle","windup","strike","open"]:
+            f.state=state
+            g.body_contact(f)
+            assert(g.hp==g.max_hp and g.last_hit.is_empty())
+        for pattern in ["Fault","Kiln"]:
+            for offset in [1,0]:
+                g.pos=f.pos-Vector2.RIGHT*(g.Combat.BURST_RADIUS[pattern]+offset)
+                f.combo=[pattern]
+                g.start_tell(f)
+                g.release(f)
+                assert(f.stun==0)
+                if offset: assert(g.hp==g.max_hp and g.last_hit.is_empty())
+                else: assert(g.hp==g.max_hp-3 and g.last_hit.begins_with(pattern))
+                g.enter_room(g.Cavern.BOSS)
+                g.hp=g.max_hp
+            g.pos=f.pos
+            g.invincible=.1
+            g.release(f)
+            assert(g.hp==g.max_hp and g.invincible>0 and f.stun==0)
+        for pattern in ["Bolt","Fan","Volley","Rush","Slam"]:
+            f.pattern=pattern
+            for health in [f.max_hp,1]:
+                f.hp=health
+                assert(g.Combat.windup(f,5)>=.65)
+        for pattern in ["Bloom","Pulse"]:
+            if pattern=="Pulse" and not top: continue
+            g.enter_room(g.Cavern.BOSS)
+            f.combo=[pattern]
+            g.start_tell(f)
+            f.clock=f.wind-.5
+            g.action(KEY_L if pattern=="Bloom" else KEY_SHIFT)
+            for tick in 32: g.step(Vector2.ZERO,false,DT)
+            assert(f.state=="open" and g.hp==g.max_hp)
+            f.stun=0
+            g.ability_cd=0
+        # A late projectile still names the attack that launched it.
+        g.enter_room(g.Cavern.BOSS)
+        f.hp=f.max_hp
+        f.combo=["Volley"]
+        g.start_tell(f)
+        g.release(f)
+        f.pattern="Rush"
+        g.hp=1
+        g.pos=f.pos-Vector2(6,0)
+        g.effects(DT)
+        assert(g.mode=="lost" and g.last_hit.begins_with("Volley"))
+    print("PASS safe guardian contact, bounded shield attacks, dodge protection and hit attribution")
+
 func check_phases():
     for top in [false,true]:
         view.start(4826,top)
@@ -403,6 +459,7 @@ func run():
     await process_frame
     check_audio()
     check_trajectories()
+    check_boss_damage()
     check_phases()
     check_dive()
     check_parry()

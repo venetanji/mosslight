@@ -15,6 +15,9 @@ const BLASTS=["Brand","Crown","Flare"]
 const PUNISH=1.35
 const PULSE_HEIGHT=23
 const FAULT_RADIUS=40
+const BURST_RADIUS={"Fault":96,"Kiln":120}
+const PULSE_DASH=.56
+const BLOOM_GUARD=.58
 const RIME_RADIUS=54
 const SLAM_RADIUS=62
 const RUSH_DURATION=.31
@@ -25,9 +28,12 @@ static func warning_alpha(progress):
     return lerpf(.4,.7,clampf(progress,0,1))
 
 static func counter_window(g,f):
-    if f.pattern=="Pulse": return .39 if g.top else .62
-    if f.pattern=="Bloom": return .45 if 2 in g.forms else .38
+    if f.pattern=="Pulse": return PULSE_DASH-.03 if g.top else .62
+    if f.pattern=="Bloom": return BLOOM_GUARD-.03
     return 0
+
+static func crowned_fox(f):
+    return f.get("elite",false) and f.native==1
 
 static func rush_radius(f):
     return 14+10*f.scale
@@ -71,6 +77,7 @@ static func phase(f):
     return 1+mini(f.stages-1,floori(float(f.max_hp-f.hp)*f.stages/f.max_hp))
 
 static func strike_power(f):
+    if crowned_fox(f): return 4 if f.hp*2<=f.max_hp else 3
     if not f.boss: return 2
     return 2+int(phase(f)>=3)+int(phase(f)==4)
 
@@ -105,6 +112,12 @@ static func guardian_sequence(f,depth,rng):
 
 static func sequence(f,depth,rng):
     if f.boss: return guardian_sequence(f,depth,rng)
+    if crowned_fox(f):
+        # Re-aim the return rush after a separate warning.
+        if f.turn==0: return ["Rush","Brand"]
+        if f.hp*2<=f.max_hp:
+            return ["Rush","Rush","Volley","Flare" if f.turn%2==0 else "Crown"]
+        return ["Fan","Rush","Crown"] if f.turn%2 else ["Rush","Slam","Brand"]
     if f.get("elite",false):
         # Introduce the new move alone, then alternate with a regional attack.
         # Each blast is followed by a long opening, even when the slime blocks.
@@ -149,14 +162,17 @@ static func recovery(f,depth):
 
 static func windup(f,depth):
     if f.pattern=="Flare": return 1.2
-    if f.pattern=="Volley": return .78-.04*(phase(f)-1)
+    if f.pattern=="Volley": return .86 if f.boss else .78
     if f.pattern in ["Brand","Crown"]: return 1.13-.08*f.rank
-    if f.pattern=="Kiln": return 2.35
-    if f.pattern=="Rime": return 1.18
+    if f.pattern=="Kiln": return 2.7
+    if f.pattern=="Rime": return 1.4
     if f.pattern in TRIAL:
-        return (1.65 if f.turn==1 else 1.24) if f.pattern=="Fault" else (1.4 if f.turn==1 else 1.05)
+        return (1.9 if f.turn==1 else 1.6) if f.pattern=="Fault" else (1.6 if f.turn==1 else 1.32)
+    if f.boss:
+        var base=.98 if f.pattern=="Slam" else .88
+        return base-.035*(depth-1)-.03*(phase(f)-1)
+    if crowned_fox(f): return .74 if f.pattern=="Slam" else .62
     var duration=.82 if f.pattern=="Slam" else .66
-    if f.boss: duration-=.055*(phase(f)-1)
     return maxf(.42,(duration-.055*(depth-1))*[1.0,.88,.76][f.rank])
 
 static func lesson(depth,top):

@@ -269,15 +269,22 @@ func check_elites():
                 var move=delta.normalized() if delta.length()>32 or delta.dot(g.face)<0 else Vector2.ZERO
                 if f.state=="windup":
                     seen[f.pattern]=true
+                    if f.pattern in ["Volley","Fan"] and f.wind-f.clock<.07 and g.recharge<=0:
+                        g.action(KEY_SHIFT)
                     if f.pattern in ["Brand","Crown","Slam","Rush"] and f.wind-f.clock<.09 and g.ability_cd<=0:
                         g.action(KEY_L)
                 var before=f.hp
+                var armored=g.Combat.crowned_fox(f) and f.stun<=0
                 g.step(move,true,DT)
                 if f.hp!=before:
-                    assert(before-f.hp==g.weapon_power()+int(top and f.kind==1))
+                    var power=g.weapon_power()+int(top and f.kind==1)
+                    assert(before-f.hp==mini(before,ceili(power*.5) if armored else power))
                     hits+=1
                 if f.hp==0 or g.hp==0: break
-            assert(g.hp>0 and f.hp==0 and hits>=10 and hits<=15)
+            assert(g.hp>0 and f.hp==0)
+            if g.Combat.crowned_fox(f):
+                assert(hits>15 and "Flare" in seen and "Volley" in seen and "Rush" in seen)
+            else: assert(hits>=10 and hits<=15)
             assert("Brand" in seen and "Crown" in seen and g.xp==2 and g.bag[f.kind]==3)
             counts.append(hits)
     print("PASS floor 5 live Gel whip hits in side and overhead view ",counts)
