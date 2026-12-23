@@ -41,7 +41,7 @@ func die(g):
 func win_guardian(g):
     g.enter_room(g.Cavern.BOSS)
     var boss=g.active[0]
-    for i in range(2):
+    for i in range(boss.stages):
         boss.stun=.5
         g.hit(boss,200,0)
     assert(g.cleared and boss.hp==0)
@@ -270,6 +270,15 @@ func expedition():
     g.shift_at(0)
     g=reload_slot()
     assert(not g.top and g.trial_time==9.5 and g.trial_seconds()==13)
+    g.depth=g.LAST_FLOOR
+    g.load_floor()
+    win_guardian(g)
+    h.book.load_files()
+    assert(h.book.slot.is_empty() and h.book.journal[0].guardians==5)
+    assert(g.finale and g.deaths.size()==1)
+    g.action(KEY_ENTER)
+    for i in 70: g.step(Vector2.ZERO,false,1.0/60)
+    assert(g.mode=="won" and g.deaths.is_empty())
     h.book.journal.clear()
     for n in range(1000,9999): h.book.journal.append({seed=n})
     assert(h.fresh_seed()==9999)

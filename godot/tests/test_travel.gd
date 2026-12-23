@@ -182,8 +182,8 @@ func check_duels():
         for f in g.cave.foes:
             if f.boss: continue
             if f.elite:
-                assert(stage>=3 and f.native==g.cave.region(f.room))
-                assert(f.room not in elite_rooms and f.max_hp==[32,48,60][stage-3])
+                assert(f.native==g.cave.region(f.room))
+                assert(f.room not in elite_rooms and f.max_hp==[16,24,32,48,60][stage-1])
                 assert(f.room==g.cave.vault or f.room in g.cave.path)
                 elite_rooms.append(f.room)
                 continue
@@ -196,16 +196,16 @@ func check_duels():
                         g.form=form
                         var attack=g.attack_type(weapon)
                         var typed=g.Combat.damage(g.weapon_power(weapon),attack,f.kind)
-                        var harm=g.Combat.pack_damage(typed,f.max_hp,g.level_bonus()==3,true)
+                        var harm=g.Combat.pack_damage(typed,f.max_hp,g.level_bonus()==3,true,false,stage)
                         var blows=ceili(float(f.max_hp)/harm)
                         if level<10: assert(blows>=3 and blows<=5)
+                        elif stage>=4: assert(blows in [3,4])
                         elif attack==g.Combat.RESISTS[f.kind]: assert(blows==3)
                         else: assert(blows==2)
                 f.hp=f.max_hp
                 g.hit(f,99,g.Combat.WEAK[f.kind])
                 assert(f.hp>0)
-        assert(elite_rooms.size()==maxi(0,stage-2))
-        if stage>=3: assert(g.cave.vault in elite_rooms)
+        assert(elite_rooms.size()==stage and g.cave.vault in elite_rooms)
     assert(sizes.size()==3)
 
 func check_blasts():
@@ -256,7 +256,7 @@ func check_elites():
             g.level=40
             g.max_hp=10
             g.load_floor()
-            g.enter_room(g.cave.path[2])
+            g.enter_room(g.cave.champions[1])
             var f=g.active.back()
             assert(f.elite and f.hp==60)
             g.active=[f]

@@ -140,10 +140,10 @@ func check_deaths(top):
         g.enter_room(g.Cavern.BOSS)
         assert(score.theme_for(g)==g.BOSSES[g.cave.boss_kind].to_lower().trim_prefix("queen "))
         var boss=g.active[0]
-        for phase in range(2):
+        for phase in range(boss.stages):
             g.expose(boss)
             g.hit(boss,500,1,Vector2.RIGHT)
-            assert(g.deaths.size()==phase)
+            assert(g.deaths.size()==int(phase==boss.stages-1))
         assert(g.cleared and g.deaths[0].boss and g.form==boss.kind)
         assert(score.theme_for(g)==floor_theme)
         g.enter_room(0)
@@ -174,7 +174,7 @@ func check_boss_prompts():
         var g=view.game
         g.enter_room(g.Cavern.BOSS)
         var boss=g.active[0]
-        for pattern in ["Rush","Bolt","Fan","Slam","Fault","Bloom","Kiln","Rime","Pulse"]:
+        for pattern in ["Rush","Bolt","Fan","Volley","Brand","Crown","Flare","Slam","Fault","Bloom","Kiln","Rime","Pulse"]:
             boss.combo=[pattern]
             g.start_tell(boss)
             if pattern in ["Pulse","Bloom"]:
@@ -215,7 +215,7 @@ func check_trajectories():
         for depth in [1,5]:
             g.depth=depth
             boss.pos=boss.home
-            boss.combo=["Fan","Rush"]
+            boss.combo=["Fan" if depth==1 else "Volley","Rush"]
             g.start_tell(boss)
             var ends=[]
             for angle in g.Combat.bolt_angles(boss.pattern):
@@ -224,7 +224,7 @@ func check_trajectories():
             # Step each ray to the last live sample, away from the player.
             g.pos=Vector2(-1000,0)
             var shots=g.bolts.duplicate()
-            assert(shots.size()==3)
+            assert(shots.size()==(3 if depth==1 else 5))
             for i in range(shots.size()):
                 var b=shots[i]
                 g.bolts=[b]
@@ -247,6 +247,54 @@ func check_trajectories():
             g.pos=g.cave.spawn(g.checkpoint)
     print("PASS guardian warning endpoints match strikes in both views")
 
+func check_phases():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        for depth in range(1,6):
+            g.depth=depth
+            g.load_floor()
+            g.enter_room(g.Cavern.BOSS)
+            var boss=g.active[0]
+            assert(boss.stages==[2,2,3,3,4][depth-1])
+            var counter=g.Combat.TRIAL[boss.guardian]
+            assert(g.Combat.sequence(boss,depth,g.rng)==[counter])
+            boss.turn=1
+            for phase in range(1,boss.stages+1):
+                assert(g.Combat.phase(boss)==phase and not g.cleared)
+                var seen={}
+                for i in 24:
+                    var moves=g.Combat.sequence(boss,depth,g.rng)
+                    assert(moves.pop_back()==counter)
+                    var heavy=0
+                    for j in moves.size():
+                        if j: assert(moves[j]!=moves[j-1])
+                        if moves[j] in g.Combat.BLASTS or moves[j]=="Volley": heavy+=1
+                    assert((heavy>0)==(phase>1) and ("Flare" in moves)==(phase==4))
+                    seen[str(moves)]=true
+                assert(seen.size()>1)
+                g.expose(boss)
+                g.hit(boss,999,0)
+                assert(boss.hp==boss.max_hp*(boss.stages-phase)/boss.stages)
+                if boss.hp>0:
+                    assert(boss.stun==0 and boss.combo.is_empty())
+                    g.hit(boss,999,0)
+                    assert(g.Combat.phase(boss)==phase+1)
+        g.form=0 # Measure the blast without affinity or Ironhorn armor.
+        for distance in [0,36,37,87,88,136,137]:
+            var boss=g.cave.foes.back()
+            boss.hp=1
+            boss.stun=0
+            boss.combo=["Flare"]
+            g.hp=10
+            g.invincible=0
+            g.pos=Vector2(80,128 if top else g.Cavern.FLOOR_Y)
+            g.start_tell(boss)
+            g.pos.x+=distance
+            g.release(boss)
+            assert(boss.stun==0 and g.hp==(6 if distance in [0,36,88,136] else 10))
+    print("PASS phase gates, randomized heavy attacks and final Flare safe zones")
+
 func check_dive():
     for top in [false,true]:
         for form in range(4):
@@ -266,7 +314,7 @@ func check_dive():
                 continue
             assert(g.dive>0 and g.dash==0 and g.strike<0 and g.attack_buffer==0 and g.dash_buffer==0)
             assert(g.speed.x==405)
-            var hp=12-g.Combat.damage(2,1,f.kind)
+            var hp=12-g.Combat.damage(2+int(top and f.kind==1),1,f.kind)
             assert(f.hp==hp)
             for i in range(5):
                 f.pos=g.pos+Vector2(8,0)
@@ -355,6 +403,7 @@ func run():
     await process_frame
     check_audio()
     check_trajectories()
+    check_phases()
     check_dive()
     check_parry()
     check_shield_feedback()

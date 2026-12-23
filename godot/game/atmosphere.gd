@@ -231,7 +231,7 @@ func warning(v,g,f,p,cam):
             for i in range(12):
                 var dir=Vector2.from_angle(i*TAU/12)
                 v.effect(4,p+dir*Combat.SLAM_RADIUS,1,.84,dir.angle()+PI/2,warm)
-        "Rush","Bolt","Fan":
+        "Rush","Bolt","Fan","Volley":
             var rush=f.pattern=="Rush"
             for a in Combat.bolt_angles(f.pattern):
                 var dir=f.aim.rotated(a)
@@ -248,7 +248,7 @@ func guardian_cue(v,g,f,p,cam):
     var tint=Color(1,1,1,alpha)
     var target=g.pos-cam-Vector2(0,12)
     match f.pattern:
-        "Bolt","Fan":
+        "Bolt","Fan","Volley":
             var start=p-Vector2(0,10)
             for a in Combat.bolt_angles(f.pattern):
                 var dir=f.aim.rotated(a)

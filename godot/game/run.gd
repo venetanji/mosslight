@@ -55,6 +55,7 @@ var wing_loot={}
 var bank=Vector2.ZERO
 var wall_lessons=0
 var mode="play"
+var finale=false
 var hp=6
 var max_hp=6
 var xp=0
@@ -151,6 +152,7 @@ func _init(packs,number,overhead,classic=false):
     load_floor()
 
 func load_floor():
+    finale=false
     cave=Cavern.new(world_seed,depth,top,legacy)
     other_cave=null
     summit_loot.clear()
@@ -309,7 +311,9 @@ func enter_room(room):
     bolts.clear()
     drops.clear()
     timeout=0
-    if room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
+    if room in cave.champions and active.back().hp>0:
+        tell("Crowned "+Cavern.Regions.SPECIES[cave.region(room)],1.75)
+    elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
     room_entered.emit()
 
@@ -421,6 +425,7 @@ func tell(msg,duration=1.15,part=0):
     timeout=duration
 
 func action(key):
+    if finale: return
     if key in [KEY_P,KEY_ESCAPE]:
         if mode in ["play","pause","forge","shop"]:
             mode="pause" if mode=="play" else "play"
@@ -572,6 +577,13 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     for spark in sparks.duplicate():
         spark.age+=dt
         if spark.age>=.18: sparks.erase(spark)
+    if finale:
+        effects(dt)
+        if deaths.is_empty():
+            finale=false
+            mode="won"
+            sound.emit("clear")
+        return
     shift_cd=maxf(0,shift_cd-dt)
     door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
@@ -1096,17 +1108,22 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var typed=Combat.damage(power,kind,f.kind)
-    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite)
+    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite,depth)
     var before=f.hp
-    # Even an optimized weakness combo must survive the second pattern.
-    var midpoint=f.max_hp/2.0
-    if f.boss and f.hp>midpoint and f.hp-dealt<=midpoint:
-        f.hp=int(midpoint)
+    # A heavy swing can only finish the current segment.
+    var limit=f.max_hp*(f.stages-Combat.phase(f))/f.stages if f.boss else 0
+    if limit>0 and f.hp-dealt<=limit:
+        f.hp=limit
         f.stun=0
         f.state="idle"
-        f.cool=.7
+        f.clock=0
+        f.cool=.85
+        f.recoil=Vector2.ZERO
         f.combo.clear()
-        tell("Phase 2")
+        bolts.clear()
+        burst(f.pos-Vector2(0,20),"ff8655",24)
+        sound.emit("bell")
+        tell("Phase %d / %d"%[Combat.phase(f),f.stages],.85)
     else:
         f.hp=maxi(0,f.hp-dealt)
     f.feedback=str(before-f.hp)
@@ -1145,13 +1162,17 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
             tell(FORMS[form]+" absorbed",1.6)
-        else:
+        elif depth<LAST_FLOOR:
             market.charges[1]+=2
             market.selected=1
             tell("Flurry +2",1.6)
         bolts.clear()
         hp=max_hp
         guardian_defeated.emit()
+        if depth==LAST_FLOOR:
+            finale=true
+            completed.emit()
+            tell("Kilnhorn defeated")
     else:
         var parts=3 if f.elite else 1
         bag[f.kind]+=parts
@@ -1180,14 +1201,14 @@ func start_tell(f):
     f.clock=0
     f.contacts.clear()
     var target=pos-f.pos
-    if not top and f.pattern not in ["Bolt","Fan"] and not (f.pattern=="Rush" and Travel.flies(f)):
+    if not top and f.pattern not in ["Bolt","Fan","Volley"] and not (f.pattern=="Rush" and Travel.flies(f)):
         target.y=0
     if target.length()>1: f.aim=target.normalized()
 
 func expose(f):
     f.state="open"
     f.clock=0
-    f.stun=3.05 if f.hp*2>f.max_hp else 2.55
+    f.stun=3.05-.3*(Combat.phase(f)-1)
     f.combo.clear()
     f.feedback=""
     f.feedback_time=0
@@ -1198,11 +1219,11 @@ func expose(f):
 func release(f):
     f.state="strike"
     f.clock=0
-    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse"}.get(f.pattern,f.pattern.to_lower()))
-    if f.pattern in ["Brand","Crown"]:
-        f.stun=Combat.PUNISH
+    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}.get(f.pattern,f.pattern.to_lower()))
+    if f.pattern in Combat.BLASTS:
+        if not f.boss: f.stun=Combat.PUNISH
         if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
-            damage(2,f.kind,pos-f.pos)
+            damage(Combat.strike_power(f),f.kind,pos-f.pos)
         return
     # A successful counter can replace the strike state on this very tick.
     if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
@@ -1220,12 +1241,12 @@ func release(f):
             # These tests cannot be bypassed by ordinary invincibility.
             invincible=0
             guard=0
-            damage(3,f.kind,pos-f.pos)
-    elif f.pattern in ["Bolt","Fan"]:
+            damage(1+Combat.strike_power(f),f.kind,pos-f.pos)
+    elif f.pattern in ["Bolt","Fan","Volley"]:
         var aim=f.aim
         for angle in Combat.bolt_angles(f.pattern):
             bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth),
-                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=2})
+                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=Combat.strike_power(f)})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
@@ -1268,7 +1289,7 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
-                damage(2,f.kind,f.aim if f.pattern=="Rush" else delta)
+                damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta)
             for i in range(active.size()):
                 var other=active[i]
                 if other!=f and targetable(other) and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
@@ -1294,7 +1315,7 @@ func monster(f,dt):
         if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
-            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+mini(depth,3)*4)
+            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
     if f.sprite==4 and top and f.state=="idle":
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":

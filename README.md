@@ -36,7 +36,9 @@ Look for **gold stars** on unexplored exits and **blue checks** on doors you hav
 
 Two routes on each floor require a particular view. Climb to a summit door in platform view. At a different summit, shift into the isolated overhead passage and weave through hazards. An amber crystal points to the shift. Reaching the far room opens a shortcut for the return trip.
 
-Three rooms per floor offer a bonus for clearing quickly, blocking a hit or taking no damage. Earn a Wing, Horn and Spore together if you succeed. On floors 3–5, look for crowned enemies. Move out of the marked circle or step inside the hollow ring, then strike while the enemy recovers.
+Each biome has three familiar enemies. One species lives only there, and two others share the habitat. Three rooms per floor offer a bonus for clearing quickly, blocking a hit or taking no damage. Earn a Wing, Horn and Spore together if you succeed.
+
+Each floor adds another crowned miniboss, from one on the first floor to five on the last. Guardians regain their shields at each mark on the health bar and mix stronger attacks into their next phase. Defeat Kilnhorn in all four phases to finish the run. Practice against the [Crowned Cinder Fox](https://venetanji.github.io/mosslight/?demo=crown) or [Kilnhorn](https://venetanji.github.io/mosslight/?demo=final) with a late-game loadout.
 
 Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return. Press **E** or either shoulder button in the Market to see four upgrades. Use the same button in the Forge to make Gale twins, a Sun maul or a Thorn fan from two matching parts.
 

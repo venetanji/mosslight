@@ -15,6 +15,14 @@ const SPECIES=[
 # Travel follows the creature's anatomy, independently of its combat family.
 const FLYING=[2,5,7,8,10,14,16]
 const BURROWING=[4,6,12,15]
+# One member per drop family (Wing, Horn, Spore). Zero is the local
+# species. The other two are fixed sprites from Run.KINDS.
+const ROSTERS=[
+    [0,2,3], [1,0,6], [0,5,6], [1,0,3], # Dewfall to Frostpine
+    [4,0,3], [0,2,6], [1,2,0], [0,5,6],
+    [0,5,3], [4,0,6], [0,2,3], [4,2,0],
+    [1,5,0], [1,0,6], [0,2,6], [1,2,0],
+    [0,5,3], [1,0,3], [4,0,6], [1,0,3]]
 # Indexed by guardian identity, independent of the shuffled floor order.
 const GUARDIANS=[-1,22,23,24,20,21]
 # These paintings already have their own cavern walls and ceilings.
