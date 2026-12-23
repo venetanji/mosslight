@@ -221,18 +221,23 @@ func traversal():
                 for direction in [axis,-axis]:
                     hop_across(room,pool.rect,direction,1,0)
                     hop_across(room,pool.rect,direction,1,4)
+                    hop_across(room,pool.rect,direction,1,0,3)
                     hop_across(room,pool.rect,direction,13,0)
                     # Gallery buttresses leave less room on the approach.
                     if axis==Vector2.DOWN: hop_across(room,pool.rect,direction,22,0)
     assert(kinds.size()==6)
     print("PASS shaft climbs and two-way jumps across all six overhead hazards")
 
-func hop_across(room,rect,dir,lead,delay):
+func hop_across(room,rect,dir,lead,delay,approach=0):
     g.enter_room(room)
     for f in g.active: f.hp=0
     g.hp=g.max_hp
     var half=absf(dir.dot(rect.size))*.5
     g.pos=rect.get_center()-dir*(half+lead)
+    for tick in range(approach):
+        g.step(dir,false,DT)
+        assert(g.hp==g.max_hp and g.poison==0 and g.recovery_time==0,"Hit before jump on approach tick %d at %s"%[tick,rect])
+    if approach: assert(rect.has_point(g.pos))
     g.action(KEY_SPACE)
     for tick in range(30):
         g.step(Vector2.ZERO if tick<delay else dir,false,DT)
@@ -263,6 +268,17 @@ func hop_landing():
         g.step(Vector2.UP if tick<5 else Vector2.ZERO,false,DT)
         if g.recovery_time>0: break
     assert(g.recovery_time>0 and g.hp==g.max_hp-1)
+    # Neither holding still on the lip nor sprinting across grants a free pass.
+    for motion in ["stop","walk","sprint"]:
+        g.enter_room(room)
+        g.hp=g.max_hp
+        g.pos=bed.get_center()-Vector2.DOWN*(bed.size.y*.5+1)
+        for tick in range(8):
+            var dir=Vector2.ZERO if motion=="stop" and tick>0 else Vector2.DOWN
+            g.step(dir,false,DT,false,motion=="sprint")
+            if g.recovery_time>0: break
+        assert(g.recovery_time>0 and g.hp==g.max_hp-1,motion)
+    print("PASS late takeoff, landing damage and grounded hazard contact")
 
 func ridge_contacts():
     # Both kinds of hanging patch clear a tap but interrupt a full jump.

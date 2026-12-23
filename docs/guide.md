@@ -88,7 +88,7 @@ When you or a monster walk behind crystals or plants in overhead view, [the hidd
 
 ## Shift shrines
 
-Stand by a violet shrine and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of violet shrines.
+Look for a violet crystal floating over a glowing pool. Stand beside it and press △, Y or Enter. The first shrine in the starting room takes you to the left crystal overhead. Walk to the right crystal and shift back to the shelf at the foot of the shaft. Each regular room has two pairs of violet shrines.
 
 A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, during a burrow and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
 
@@ -140,7 +140,7 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 The five floors contain [20 regions](../preview/biomes.png). The run starts in Dewfall. Every floor deals three regions along the main path and a fourth on its branches. Entering a new region changes the landscape, local species, palette, weather and some overhead hazards. Pause to see the region name.
 
-Clear the third room of the main path on each floor to reveal the merchant. A gold key on the map marks the shop. Approach the lantern and use the door button. Purchases spend the most plentiful part first. Keys and charges carry across rooms and floors.
+Mint brackets mark your current room on both maps. When they surround a gold key, you're in the market. The corner map says **Market closed** until you defeat the last enemy there. Approach the merchant's lantern and use the door button. Purchases spend the most plentiful part first. Keys and charges carry across rooms and floors.
 
 | Item | Parts | Use |
 | --- | ---: | --- |
@@ -263,7 +263,9 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. When the guardian falls and gold stars circle its head, move in. Hits keep it on the ground without extending the opening. As the stars fade, the guardian rises and the shield returns. A melee hit briefly pauses the action for two physics ticks. The button above the guardian shows the counter to use. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Look beside the guardian's health bar for **Shielded** or **Open**. The violet shield flashes gold when it blocks a hit. Translucent warnings show the attack path or danger zone. They brighten as the attack approaches, then the attack lands in solid color. The strip at the bottom names the attack, shows what to do and fills as you run out of time. For Pulse and Bloom, the flash marks when to act.
+
+Counter the guardian's special move to split the shield. When the guardian falls and gold stars circle its head, move in. The mint bar under **Open** shows how much time you have left. Hits keep the guardian on the ground without extending the opening. The shield returns when the bar empties or the guardian reaches half health. Dodge the longer attack chain and repeat the counter. Pause during the duel to review the counter.
 
 ![All five guardians knocked down, in platform and overhead views](../preview/knockdown.png)
 

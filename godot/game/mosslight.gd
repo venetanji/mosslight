@@ -64,10 +64,17 @@ func sample_frame(alpha):
 func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
+func apply_art(style_c):
+    motion.select_art(style_c)
+    # Sample scenery, sprites, particles and lighting on one common grid.
+    # Art A keeps the original display-resolution canvas for comparison.
+    var win=get_window()
+    win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT if style_c else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    queue_redraw()
+
 func _process(_dt):
     if art_browser and art_browser.pixelStyleC!=motion.style_c:
-        motion.select_art(art_browser.pixelStyleC)
-        queue_redraw()
+        apply_art(art_browser.pixelStyleC)
     if is_physics_processing() and (title.page or game.mode=="play"):
         queue_redraw()
 
@@ -76,9 +83,7 @@ func _ready():
     win.title="Mosslight"
     if touch.browser: VIEW=touch.SIZE
     win.content_scale_size=Vector2i(VIEW)
-    # Keep the camera and gameplay grid fixed. Draw the extra creature detail
-    # into the actual display buffer when it is larger than the cave view.
-    win.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    apply_art(motion.style_c)
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
     for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
@@ -111,11 +116,28 @@ func _ready():
     if art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
-        var demo=Run.new(cast,4826,false)
+        var demo=Run.new(cast,4826,art_browser.pixelDemo in ["jump","market"])
         book.begin(demo,"Easy")
         bind_game(demo)
         if art_browser.pixelDemo=="boss":
             game.enter_room(Cavern.BOSS)
+            opening=0
+        elif game.top:
+            # This practice seed has a horizontal hazard in the first branch.
+            var jumping=art_browser.pixelDemo=="jump"
+            var room=1 if jumping else game.cave.path[2]
+            if not jumping: game.visited=game.cave.path.slice(0,3)
+            for foe in game.cave.foes:
+                if foe.room==room: foe.hp=0
+            game.enter_room(room)
+            if jumping:
+                var bed=game.cave.pools[room].back().rect
+                game.pos=Vector2(bed.get_center().x,bed.position.y-3)
+                game.face=Vector2.DOWN
+            else:
+                game.pos=game.market.position(game)-Vector2(30,0)
+            game.safe_ground=game.pos
+            cam=target_camera()
             opening=0
         else:
             var f=game.active[0]
@@ -264,8 +286,7 @@ func _input(event):
             return
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_C and not art_browser:
-            motion.select_art(not motion.style_c)
-            queue_redraw()
+            apply_art(not motion.style_c)
             return
         if event.keycode==KEY_F2:
             pad.preference=pad.FAMILIES[(pad.FAMILIES.find(pad.preference)+1)%pad.FAMILIES.size()]
@@ -714,35 +735,49 @@ func overhead():
 
 
 func shrine_art(p,ready,amber=false):
-    if p.x< -32 or p.x>672 or p.y<0 or p.y>425: return
+    if p.x< -32 or p.x>VIEW.x+32 or p.y< -10 or p.y>VIEW.y+56: return
     var pulse=sin(visual_time*3)
-    var hue="d99bff" if ready else "877caa"
-    if amber and ready: hue=GOLD
+    var hue=(GOLD if amber else "e2acff") if ready else "877caa"
+    var shade=("c46332" if amber else "9148ee") if ready else "47385e"
+    var shine=IVORY if ready else "9484a5"
     var ink="201937"
-    var q=p-Vector2(0,32+roundf(pulse*3))
-    glow(q,40+pulse*4,("ffaf3987" if amber else "b657ff87") if ready else "603fa540")
-    for side in [-1,1]:
-        var x=p.x+side*14
-        box(x-5,p.y-5,11,6,ink)
-        box(x-4,p.y-6,9,2,"8b70a7")
-        box(x-3,p.y-21,7,15,"24203e")
-        box(x-side*2,p.y-19,1,12,hue)
-        box(x-4,p.y-22,9,3,"625884")
-        box(x-4,p.y-23,9,1,"af92be")
-        for j in range(4):
-            box(x-side*j-2,p.y-24-j*2,5,2,"56456b")
-        var a=q+Vector2(side*10,0)
-        draw_polyline(PackedVector2Array([a+Vector2(-side*3,-4),a,a+Vector2(-side*3,4)]),Color(hue),1)
-    for y in range(-10,11):
-        var w=floori((10-abs(y))*.64)
+    var q=p-Vector2(0,31+roundf(pulse*2))
+    glow(q,42+pulse*4,("ffaf3987" if amber else "b657ff87") if ready else "603fa540")
+    # A horizontal pool with orbiting shards, visible around the hero's feet.
+    var center=p-Vector2(0,3)
+    for y in range(-7,8):
+        var w=[23,23,22,21,19,16,12,7][abs(y)]
+        box(center.x-w-1,center.y+y,2*w+3,1,ink)
+        box(center.x-w,center.y+y,2*w+1,1,hue)
+        if abs(y)<6:
+            var inner=[21,21,20,18,15,10][abs(y)]
+            box(center.x-inner,center.y+y,2*inner+1,1,ink)
+        if abs(y)<4:
+            var core=[15,14,12,8][abs(y)]
+            box(center.x-core,center.y+y,2*core+1,1,shade)
+    box(center.x-8,center.y-1,17,2,shine)
+    for i in 4:
+        var angle=visual_time*1.8+i*PI*.5
+        var orbit=Vector2(cos(angle)*23,sin(angle)*7).round()
+        var a=center+orbit
+        box(a.x-1,a.y-1,3,3,shine)
+        var b=q+orbit*.8+Vector2(0,6)
+        box(b.x-1,b.y-3,3,7,shade)
+        box(b.x-2,b.y-1,5,3,hue)
+        box(b.x,b.y-2,1,5,shine)
+    for y in range(-11,12):
+        var w=roundi((11-abs(y))*.75)
         box(q.x-w-1,q.y+y,2*w+3,1,ink)
         box(q.x-w,q.y+y,w+1,1,hue)
-        box(q.x+1,q.y+y,w,1,("b85b36" if amber else "8747dc") if ready else "47385e")
-    box(q.x,q.y-7,1,13,IVORY if ready else "746980")
+        box(q.x+1,q.y+y,w,1,shade)
+    box(q.x,q.y-7,1,15,shine)
+    box(q.x-1,q.y-4,3,9,shine)
+    box(q.x-2,q.y-2,5,5,shine)
+    box(q.x-3,q.y,7,1,shine)
     if ready:
         for j in range(7):
             var age=fposmod(visual_time*.49+j*.39,1)
-            box(q.x+sin(3*age+9*j)*17,q.y+26-age*46,1,2,Color(.94,.68,1,sin(age*PI)))
+            box(q.x+sin(3*age+9*j)*17,q.y+26-age*46,1,2,Color(Color(hue),sin(age*PI)))
 
 func shaft_art():
     var c=game.cave
@@ -895,6 +930,16 @@ func doors():
             icon(g.required_form(to)+1,crest+Vector2(7,0))
             if g.blocked(to): box(q.x-12,q.y+9,25,2,"da7dff")
 
+func current_room_mark(p):
+    # Leave the center open for the market key or guardian.
+    for dx in [-1,1]:
+        for dy in [-1,1]:
+            var x=p.x+dx*6-(1 if dx<0 else 0)
+            var y=p.y+dy*6-(1 if dy<0 else 0)
+            box(p.x+dx*5-2,y,5,2,AQUA)
+            box(x,p.y+dy*5-2,2,5,AQUA)
+            box(x,y,2,2,IVORY)
+
 func minimap(paused=false):
     var c=game.cave
     var span=Vector2(c.dimensions-Vector2i.ONE)
@@ -906,6 +951,7 @@ func minimap(paused=false):
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
             for dy in [-8,size.y-9]: box(start.x+dx,start.y+dy,1,1,"59718c")
+    var here=start+Vector2(c.grid[game.checkpoint])*gap
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
         for j in c.links[i]:
@@ -919,23 +965,29 @@ func minimap(paused=false):
                 var state=game.exit_state(i,j)
                 draw_line(p,tip,Color(EXIT_TINT[state]),2)
                 exit_mark(tip,state)
+    if next in game.visited:
+        var dest=start+Vector2(c.grid[next])*gap
+        var q=here.lerp(dest,.26+.48*fposmod(game.elapsed*1.4,1)).round()
+        box(q.x-2,q.y-2,5,5,INK)
+        box(q.x-1,q.y-1,3,3,GOLD)
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
         box(p.x-4,p.y-3,9,7,INK)
         box(p.x-3,p.y-2,7,5,AQUA if i==game.checkpoint else "6989a8")
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
         elif i==game.checkpoint: box(p.x-1,p.y-1,3,3,IVORY)
-    if next in game.visited:
-        var p=start+Vector2(c.grid[game.checkpoint])*gap
-        var dest=start+Vector2(c.grid[next])*gap
-        var q=p.lerp(dest,.26+.48*fposmod(game.elapsed*1.4,1)).round()
-        box(q.x-2,q.y-2,5,5,INK)
-        box(q.x-1,q.y-1,3,3,GOLD)
     var trader=c.path[2]
-    if trader in game.visited and (trader!=game.checkpoint or game.room_clear()):
+    if trader in game.visited:
         var place=start+Vector2(c.grid[trader])*gap
         box(place.x-4,place.y-4,9,8,INK)
         game.market.glyph(self,1,place.x-3,place.y-4)
+        if not paused and trader==game.checkpoint:
+            var text="Market" if game.room_clear() else "Market closed"
+            var width=maxf(size.x,text.length()*6+8)
+            box(VIEW.x-4-width,6+size.y,width,12,"060b1cc9")
+            label_at(VIEW.x-4-width*.5,8+size.y,text,GOLD,1,true)
+            size.y+=12
+    current_room_mark(here)
     if paused or next<0: return
     # One small beacon on the way out of a cleared room, even if the arch
     # is a screen away. It also leads out of a completed dead end.
@@ -957,21 +1009,33 @@ func minimap(paused=false):
             box(q.x-1,q.y-1,3,3,GOLD if int(game.elapsed*5+i)%3 else IVORY)
     else: exit_mark(tip,game.exit_state(game.checkpoint,next))
 
-const MAP_KEY=[["new","Unexplored"],["visited","Visited"],["fight","Clear foes"],
-    ["locked","Form locked"],["change","Change form"],["amber","Shift view"]]
+const MAP_KEY=[["here","You are here"],["market","Market"],["new","Unexplored"],
+    ["visited","Visited"],["fight","Clear foes"],["locked","Form locked"],
+    ["change","Change form"],["amber","Shift view"],["back","Way back"]]
+
+func map_legend(x,y):
+    for row in MAP_KEY:
+        var tint=IVORY
+        match row[0]:
+            "here":
+                current_room_mark(Vector2(x,y))
+                tint=AQUA
+            "market":
+                game.market.glyph(self,1,x-3,y-4)
+                tint=GOLD
+            "back":
+                for i in 3: box(x-5+4*i,y-1,3,3,GOLD)
+                tint=GOLD
+            _: exit_mark(Vector2(x,y),row[0])
+        label_at(x+12,y-3,row[1],tint)
+        y+=13
 
 func pause_map():
     panel(510,69,112,222)
     label_at(566,77,"Map %d/%d"%[game.visited.size(),game.cave.grid.size()],AQUA,1,true)
     minimap(true)
     box(519,163,94,1,"324761")
-    var rows=MAP_KEY
-    for i in range(rows.size()):
-        var y=176+17*i
-        exit_mark(Vector2(524,y),rows[i][0])
-        label_at(535,y-3,rows[i][1],IVORY)
-    for i in range(3): box(519+4*i,276,3,3,GOLD)
-    label_at(535,275,"Way back",GOLD)
+    map_legend(524,175)
 
 func landmark_variant(seed_number,depth,room,right):
     var roll=posmod(seed_number+room*7+depth,3)
@@ -1168,7 +1232,7 @@ func elite_blast(f):
     var inner=Combat.CROWN_INNER if ring else 0
     var charging=f.state=="windup"
     var progress=f.clock/f.wind if charging else f.clock/.38
-    var alpha=.55+.45*progress if charging else 1-progress
+    var alpha=Combat.warning_alpha(progress) if charging else 1-smoothstep(.4,1,progress)
     var hot=Color(1,.36,.19,.28*alpha)
     if ring:
         draw_arc(center,(outer+inner)*.5,0,TAU,65,hot,outer-inner)
@@ -1182,7 +1246,7 @@ func elite_blast(f):
         var dir=Vector2.from_angle(angle)
         var q=center+dir*lerpf(outer,inner,progress if charging else 1-progress)
         if charging:
-            box(q.x-1,q.y-1,3,3,IVORY)
+            box(q.x-1,q.y-1,3,3,Color(IVORY,alpha))
         else:
             effect(4,q,f.clock*14,.8,angle+PI/2,Color(1,1,1,alpha))
 
@@ -1266,7 +1330,7 @@ func monster(f):
     if wind: fx.warning(self,game,f,p,origin)
     if f.state=="strike" and f.pattern=="Rush":
         for j in range(1,4):
-            effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,.8-j*.15))
+            effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,1-.3*(j-1)))
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     if f.native>=0:
         var pose=motion.sample(f,visual_time,game.elapsed)
@@ -1299,15 +1363,15 @@ func monster(f):
             mark("speed",left,y+1,INK)
             mark("speed",left,y,IVORY if wind else rank_color)
     if f.boss:
-        shield_mark(f,Vector2(q.x,maxf(39,q.y-10)))
+        if wind: fx.guardian_cue(self,game,f,p,origin)
         if f.state=="open": dazed_stars(f,p)
     elif f.elite: elite_mark(f,q)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
-    if wind and f.pattern not in Combat.TRIAL:
+    if wind and not f.boss and f.pattern not in Combat.TRIAL:
         glow(p-Vector2(0,15),36,"fc413672")
-        var y=maxf(24,q.y+(1 if f.boss else -6))
+        var y=maxf(24,q.y-6)
         var x=clampf(q.x,23,VIEW.x-23)
         box(x-13,y,26,2,INK)
         box(x-13,y,26*f.clock/f.wind,2,"ff7959")
@@ -1315,8 +1379,7 @@ func monster(f):
         damage_mark(f,q)
 
 func damage_mark(f,anchor):
-    # Keep numbers clear of hit flashes and the shield, including on a
-    # strike that triggers the phase change and restores the shield.
+    # Keep numbers clear of hit flashes and the dazed stars.
     var offset=31 if f.boss else 20
     var x=roundi(anchor.x+offset if anchor.x+offset<VIEW.x-14 else anchor.x-offset)
     var y=roundi(maxf(47,anchor.y-5-25*(.45-f.feedback_time)))
@@ -1539,11 +1602,11 @@ func boss_button(boss):
     var left=boss.wind-boss.clock
     match boss.pattern:
         "Rime":
-            if g.pos.distance_to(boss.mark)<=54: return "dash"
+            if g.pos.distance_to(boss.mark)<=Combat.RIME_RADIUS: return "dash"
         "Kiln": return "attack"
         "Pulse":
-            if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-23): return ""
-            if left<(.39 if g.top else .73): return "dash" if g.top else "jump"
+            if (g.dash_window>left if g.top else g.pos.y<Cavern.FLOOR_Y-Combat.PULSE_HEIGHT): return ""
+            if left<Combat.counter_window(g,boss): return "dash" if g.top else "jump"
         "Fault":
             if 1 not in g.forms: return "attack"
             if g.form!=1: return "form"
@@ -1551,10 +1614,64 @@ func boss_button(boss):
         "Bloom":
             var need=2 if 2 in g.forms else 0
             if g.form!=need: return "form"
-            if g.guard<=left and left<(.45 if need else .38): return "parry"
+            if g.guard<=left and left<Combat.counter_window(g,boss): return "parry"
     return ""
 
-# Exactly one contextual control, anchored to the object it acts on.
+# Timed inputs share the touch hint. Only show a button when it's time to act.
+func boss_hint(f,button):
+    var key="{"+button+"} " if button else ""
+    match f.pattern:
+        "Rush": return "Dodge the charge"
+        "Bolt": return "Dodge the shot"
+        "Fan": return "Weave between shots"
+        "Slam": return "Leave the circle"
+        "Rime": return key+"Escape the ice" if button else "Stay outside"
+        "Kiln": return key+("Hit twice" if f.hits==0 else "One more hit")
+        "Fault":
+            match button:
+                "form": return key+"Switch to Duskwing"
+                "attack": return key+"Strike up close"
+                "skill": return key+"Dive into Cairn"
+            return "Move closer"
+        "Pulse":
+            if button: return key+("Dash now" if game.top else "Hold jump")
+            if game.top: return "Dash on flash" if game.dash_window<=f.wind-f.clock else "Dashing"
+            return "Jump on flash" if game.pos.y>=Cavern.FLOOR_Y-Combat.PULSE_HEIGHT else "Stay airborne"
+        "Bloom":
+            if button=="form": return key+("Switch to Ironhorn" if 2 in game.forms else "Switch to Slime")
+            if button=="parry": return key+"Parry now"
+            return "Parry on flash" if game.guard<=f.wind-f.clock else "Guarding"
+    return ""
+
+func boss_hud(f):
+    var center=VIEW.x/2
+    var x=maxf(center-92,152)
+    var broken=f.stun>0
+    var tint=AQUA if broken else "d4afff"
+    box(x,5,184,20,"070e20ed")
+    label_at(x+49,8,Run.BOSSES[f.guardian],IVORY,1,true)
+    box(x+5,18,88,4,"461f42")
+    box(x+5,18,88.0*f.hp/f.max_hp,4,"ff6275")
+    shield_mark(f,Vector2(x+110,15))
+    label_at(x+154,11,"Open" if broken else "Shielded",tint,1,true)
+    if broken:
+        box(x+130,21,48,2,"264658")
+        box(x+130,21,48*f.stun/(f.stun+f.clock),2,AQUA)
+    if f.state!="windup": return
+    var button=boss_button(f)
+    var hint=boss_hint(f,button)
+    var color=GOLD if f.pattern in Combat.TRIAL else "ff957b"
+    var width=maxi(192,label_width(label_parts(hint))+66)
+    var left=roundi(center-width*.5)
+    var y=VIEW.y-32
+    box(left,y,width,23,"070e20ed")
+    label_at(left+23,y+6,f.pattern,color,1,true)
+    box(left+46,y+4,1,12,"526785")
+    label_at(center+23,y+6,hint,GOLD if button else IVORY,1,true)
+    box(left+3,y+18,width-6,3,"344362")
+    box(left+3,y+18,(width-6)*f.clock/f.wind,3,color)
+
+# Boss counters live in the fixed attack strip. Other controls follow their target.
 func interaction():
     var g=game
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
@@ -1567,9 +1684,7 @@ func interaction():
         if not g.cleared:
             var boss=g.cave.foes.back()
             var button=boss_button(boss)
-            if button!="":
-                var height=[0,34,25,32][boss.kind]*boss.scale+31
-                return [button,boss.pos-Vector2(0,height)]
+            if button!="": return [button,null]
             return []
         if g.pos.distance_to(g.cave.gate)<34:
             return ["door",g.cave.gate-Vector2(0,64)]
@@ -1646,13 +1761,7 @@ func hud():
             label_at(23,26,"+1",GOLD)
         else: label_at(11,26,g.notice,GOLD)
     if g.checkpoint==Cavern.BOSS and not g.cleared:
-        var boss=g.cave.foes.back()
-        label_at(VIEW.x/2,8,Run.BOSSES[boss.guardian],AQUA if boss.stun>0 else IVORY,1,true)
-        box(VIEW.x/2-53,17,106,6,INK)
-        box(VIEW.x/2-52,18,104,4,"461f42")
-        box(VIEW.x/2-52,18,104.0*boss.hp/boss.max_hp,4,"ff6275")
-        if boss.stun>0: box(VIEW.x/2-52,23,104*boss.stun/3.05,2,AQUA)
-        elif boss.state=="windup": box(VIEW.x/2-52,23,104*boss.clock/boss.wind,2,GOLD)
+        boss_hud(g.cave.foes.back())
     elif g.visited.size()>1 or g.room_clear(): minimap()
     # A single edge pip points to the next fight in a long chamber.
     if not intro and g.checkpoint!=Cavern.BOSS:
@@ -1666,7 +1775,7 @@ func hud():
                 glow(tip,14,"ff764273")
                 draw_polyline(PackedVector2Array([tip-direction*5+normal*4,tip,tip-direction*5-normal*4]),Color("ffac71"),2)
     var cue=interaction()
-    if cue:
+    if cue and cue[1]!=null:
         show_control(cue[0],cue[1])
     elif intro:
         var action=intro_action()
@@ -1875,10 +1984,7 @@ func touch_pause():
     draw_set_transform(Vector2(-463,100))
     minimap(true)
     draw_set_transform(Vector2.ZERO)
-    var rows=MAP_KEY
-    for i in rows.size():
-        exit_mark(Vector2(213,166+18*i),rows[i][0])
-        label_at(228,163+18*i,rows[i][1])
+    map_legend(213,161)
     box(34,278,332,1,"334964")
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         label_at(200,304,g.lesson(),GOLD,1,true)

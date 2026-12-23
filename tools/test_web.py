@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:8614/"
@@ -131,7 +131,11 @@ with sync_playwright() as p:
     page.locator("#full").click()
     page.wait_for_function("document.fullscreenElement !== null")
     wait_for("fullscreen",lambda img: playing(img) and move_prompt(img))
-    assert Image.open(out / "fullscreen.png").size==(1920,1080)
+    full=Image.open(out / "fullscreen.png").convert("RGB")
+    assert full.size==(1920,1080)
+    # At 3x every landscape, actor and effect pixel should fill the same grid.
+    logical=full.resize((640,360),Image.Resampling.NEAREST)
+    assert ImageChops.difference(full,logical.resize(full.size,Image.Resampling.NEAREST)).getbbox() is None
     page.evaluate("document.exitFullscreen()")
     canvas.click()
     page.wait_for_function("audioPeak() > 0.001", timeout=15000)

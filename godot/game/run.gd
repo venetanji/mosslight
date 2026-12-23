@@ -91,6 +91,8 @@ var cut_buffer=0.0
 var dash_buffer=0.0
 const HOP_TIME=.42
 var hop=0.0
+var pool_grace=0.0
+var pool_edge=Vector2.ZERO
 const DASH_SPEED=293.0
 var dash=0.0
 var sprinting=false
@@ -291,6 +293,7 @@ func enter_room(room):
     dash_buffer=0
     sprinting=false
     hop=0
+    pool_grace=0
     dash=0
     dash_window=0
     guard=0
@@ -601,6 +604,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
     var down_cut_queued=not top and down_pressed and (not ground or buffer>0)
     var diving=form==1 and combo and not pogoing() and not down_cut_queued
+    var footing=pos if top and ground else null
     move(dir,dt,jump_held,dash_held,diving)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
@@ -635,7 +639,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         if thorn.distance_to(pos-Vector2(0,9))<17 and not above_hazard() and (top or impact_time<=0):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
-    if top: check_pools(dt)
+    if top: check_pools(dt,footing)
     elif checkpoint in cave.ridges: check_ridge()
     if recovery_time>0:
         held_direction=dir.normalized()
@@ -854,14 +858,21 @@ func recover_at(footing):
     recovery_time=RECOVERY
     burst(pos,"95f6df",16)
 
-func check_pools(dt):
+func check_pools(dt,footing=null):
     var grounded=not above_hazard() and dash<=0 and dive<=0
+    pool_grace=maxf(0,pool_grace-dt) if grounded and footing!=null else 0.0
     var on_poison=false
     var safe=grounded and ground
     for pool in cave.pools[checkpoint]:
         # Leave enough dry ground to begin a fresh hop after recovery.
         if pool.rect.grow(14).has_point(pos): safe=false
         if not pool.rect.has_point(pos) or above_hazard(): continue
+        # A walk onto the lip may precede the jump input by a few ticks.
+        # Keep landings immediate and never let a sprint skip the whole bed.
+        if grounded and footing!=null and not pool.rect.has_point(footing):
+            pool_grace=.065
+            pool_edge=footing
+        if pool_grace>0 and pos.distance_to(pool_edge)<=7: continue
         # The raised beds require height. A dash can still clear liquid or pits.
         if pool.kind>=Cavern.SPIKES:
             recover_at(safe_ground)
@@ -1199,9 +1210,9 @@ func release(f):
         if f.pattern=="Rime": center=f.mark
         flashes.append({pattern=f.pattern,pos=center,target=pos,age=0.0})
     if f.pattern in Combat.TRIAL:
-        if f.pattern=="Rime" and pos.distance_to(f.mark)>54:
+        if f.pattern=="Rime" and pos.distance_to(f.mark)>Combat.RIME_RADIUS:
             expose(f)
-        elif f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-23):
+        elif f.pattern=="Pulse" and (dash_window>0 if top else pos.y<Cavern.FLOOR_Y-Combat.PULSE_HEIGHT):
             expose(f)
         elif f.pattern=="Bloom" and guard>0 and (form==2 or (form==0 and 2 not in forms)):
             expose(f)
@@ -1212,9 +1223,9 @@ func release(f):
             damage(3,f.kind,pos-f.pos)
     elif f.pattern in ["Bolt","Fan"]:
         var aim=f.aim
-        for angle in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
-            bolts.append({pos=f.pos,vel=aim.rotated(angle)*(102+mini(depth,3)*13),
-                ttl=2.4,owner=f,kind=f.kind,power=2})
+        for angle in Combat.bolt_angles(f.pattern):
+            bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth),
+                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=2})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
@@ -1245,16 +1256,16 @@ func monster(f,dt):
             f.state="idle"
             f.cool=.32
     elif f.state=="windup":
-        if f.pattern=="Fault" and dive>0 and form==1 and delta.length()<40:
+        if f.pattern=="Fault" and dive>0 and form==1 and delta.length()<Combat.FAULT_RADIUS:
             dive=0
             speed=Vector2.ZERO
             expose(f)
         elif f.clock>=f.wind: release(f)
     elif f.state=="strike":
         if f.stun>0: f.stun=maxf(0,f.stun-dt)
-        if f.pattern=="Rush" and f.clock<.31: velocity=f.aim*(215+mini(depth,3)*18)
-        if f.pattern in ["Rush","Slam"] and f.clock<(.31 if f.pattern=="Rush" else .14):
-            var radius=62 if f.pattern=="Slam" else 14+10*f.scale
+        if f.pattern=="Rush" and f.clock<Combat.RUSH_DURATION: velocity=f.aim*Combat.rush_speed(depth)
+        if f.pattern in ["Rush","Slam"] and f.clock<(Combat.RUSH_DURATION if f.pattern=="Rush" else .14):
+            var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
                 damage(2,f.kind,f.aim if f.pattern=="Rush" else delta)
@@ -1343,10 +1354,10 @@ func effects(dt):
         if bolts.is_empty(): break
         b.ttl-=dt
         b.pos+=b.vel*dt
-        if b.ttl<=0 or (top and not cave.walkable(checkpoint,b.pos)) or (not top and cave.rock(checkpoint,b.pos-Vector2(0,10))):
+        if b.ttl<=0 or Combat.bolt_blocked(self,b.pos):
             bolts.erase(b)
             continue
-        if b.owner!=null and pos.distance_to(b.pos)<14:
+        if b.owner!=null and pos.distance_to(b.pos)<Combat.BOLT_RADIUS:
             if guard>0:
                 blocked_hit=true
                 b.owner=null

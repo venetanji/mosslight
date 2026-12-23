@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Combat=preload("res://game/combat.gd")
 const Travel=preload("res://game/travel.gd")
 var VIEW=preload("res://game/cavern.gd").VIEW
 const SHORE_OFFSET=76
@@ -49,14 +50,15 @@ func update(g,cam,player,t):
 # Little rocks lift faster as the ground gives way. The eyes blink once.
 func rupture(v,p,t,progress):
     var hot=progress>.72
-    var light_color="fff296" if hot else "ff904d"
+    var alpha=Combat.warning_alpha(progress)
+    var light_color=Color("fff296" if hot else "ff904d",alpha)
     var width=6+roundi(progress*5)
-    v.glow(p,18+progress*17,"ff743db5" if hot else "ff511872")
-    v.box(p.x-width,p.y-2,width*2+1,4,"180e24")
+    v.glow(p,18+progress*17,Color("ff743d" if hot else "ff5118",alpha))
+    v.box(p.x-width,p.y-2,width*2+1,4,Color("180e24",alpha))
     for j in range(-width,width+1,3):
         var h=absi(j*7)%4
         v.box(p.x+j-1,p.y-2+h,4,2,light_color)
-        v.box(p.x+j,p.y-3+h,2,1,"fff9c6")
+        v.box(p.x+j,p.y-3+h,2,1,Color("fff9c6",alpha))
     # Throw grit past the player's outline when they stand on the seam.
     # The seam itself stays narrow enough to fit the smallest ledge.
     for i in range(10):
@@ -64,13 +66,13 @@ func rupture(v,p,t,progress):
         var life=fposmod(t*2+progress*progress+floori(i/2.0)*.37,1)
         var x=p.x+side*(7+life*(13+i))
         var y=p.y-3-(9+progress*(i+11))*4*life*(1-life)
-        v.box(x-1,y-1,4,4,"321e32")
-        v.box(x,y,2,2,light_color if i%4<2 else "dc8556")
-        if i%4<2: v.box(x,y,2,1,"fff8bc")
+        v.box(x-1,y-1,4,4,Color("321e32",alpha))
+        v.box(x,y,2,2,light_color if i%4<2 else Color("dc8556",alpha))
+        if i%4<2: v.box(x,y,2,1,Color("fff8bc",alpha))
     if progress<1 and (progress<.43 or progress>.54):
         for side in [-1,1]:
             var x=p.x+side*4
-            v.box(x-3,p.y-7,7,6,"150f28")
+            v.box(x-3,p.y-7,7,6,Color("150f28",alpha))
             v.box(x-2,p.y-5,4,2,light_color)
             v.box(x+side*2,p.y-6,1,2,light_color)
 
@@ -148,64 +150,179 @@ func obstacle(v,g,cam):
     v.glow(p,33,"ff332e8c")
     v.effect(5,p,g.hazard_clock*12)
 
+# Use the same fixed steps as the strike. Rush checks contact before moving,
+# whereas a bolt moves before it checks for walls or contact.
+func rush_end(g,f):
+    var hz=Engine.physics_ticks_per_second
+    var step=f.aim*Combat.rush_speed(g.depth)/hz
+    var room=g.cave.rooms[g.checkpoint]
+    var end=f.pos
+    for tick in range(1,ceili(Combat.RUSH_DURATION*hz)-1):
+        if g.top:
+            end=g.cave.slide(g.checkpoint,end,step)
+            end=end.clamp(room.position+Vector2(16,16),room.end-Vector2(16,16))
+        else:
+            end.x=clampf(end.x+step.x,22,room.end.x-22)
+    return end
+
+func bolt_end(g,f,dir):
+    var dt=1.0/Engine.physics_ticks_per_second
+    var step=dir*Combat.bolt_speed(g.depth)*dt
+    var end=f.pos
+    var ttl=Combat.BOLT_LIFE
+    while ttl>dt:
+        if Combat.bolt_blocked(g,end+step): break
+        end+=step
+        ttl-=dt
+    return end
+
+func edge_color(t,color="ff764d"):
+    var tone=Color(color).lerp(Color("fff3b4"),smoothstep(.65,1,t))
+    return Color(tone,Combat.warning_alpha(t))
+
+func chevron(v,p,dir,t,size=4):
+    var wing=dir.orthogonal()*size
+    var back=p-dir*size
+    var arrow=PackedVector2Array([(back+wing).round(),p.round(),(back-wing).round()])
+    v.draw_polyline(arrow,Color(v.INK,Combat.warning_alpha(t)),4)
+    v.draw_polyline(arrow,edge_color(t,"ffaf5c"),2)
+
 # Telegraphs follow simulation time. They freeze with the actor during hit stop.
 func warning(v,g,f,p,cam):
     var t=f.clock/f.wind
     var beat=f.clock*14
-    var target=g.pos-cam
-    var warm=Color(1.4,.88,.68,.55+.45*t)
+    var alpha=Combat.warning_alpha(t)
+    var warm=Color(1.4,.88,.68,alpha)
+    if f.boss:
+        var edge=edge_color(t)
+        var ink=Color(v.INK,alpha)
+        var fill=Color(1,.22,.1,.24*alpha)
+        match f.pattern:
+            "Rush":
+                var end=rush_end(g,f)-cam
+                var radius=Combat.rush_radius(f)
+                var angle=(end-p).angle()-PI/2
+                var outline=PackedVector2Array()
+                for center in [end,p]:
+                    for j in range(25):
+                        outline.append(center+Vector2.from_angle(angle+PI*j/24)*radius)
+                    angle+=PI
+                v.draw_colored_polygon(outline,fill)
+                outline.append(outline[0])
+                v.draw_polyline(outline,ink,4)
+                v.draw_polyline(outline,edge,2)
+            "Rime","Slam":
+                var ice=f.pattern=="Rime"
+                var center=f.mark-cam if ice else p
+                var radius=Combat.RIME_RADIUS if ice else Combat.SLAM_RADIUS
+                v.draw_circle(center,radius,Color(.16,.65,1,.28*alpha) if ice else fill)
+                v.draw_arc(center,radius,0,TAU,65,ink,4)
+                v.draw_arc(center,radius,0,TAU,65,edge_color(t,"65dbff") if ice else edge,2)
+                for j in range(12):
+                    var dir=Vector2.from_angle(j*TAU/12)
+                    if ice:
+                        v.effect(1,center+dir*(radius-40*t),beat+j,.85,(-dir).angle(),Color(1,1,1,alpha))
+                    else:
+                        v.effect(4,center+dir*radius,1,.84,dir.angle()+PI/2,warm)
+            "Pulse":
+                if not g.top:
+                    var room=g.cave.rooms[g.checkpoint]
+                    var start=Vector2(room.position.x,g.Cavern.FLOOR_Y-Combat.PULSE_HEIGHT)-cam
+                    var end=start+Vector2(room.size.x,0)
+                    v.box(start.x,start.y,room.size.x,Combat.PULSE_HEIGHT,fill)
+                    v.draw_line(start,end,ink,4)
+                    v.draw_line(start,end,edge,2)
+                    for x in range(20,int(room.size.x),40):
+                        var q=start+Vector2(x,11+sin(beat+x)*3)
+                        v.effect(1,q,beat+x,1+t*.35,0,warm)
+        return
     match f.pattern:
-        "Rime":
-            var center=f.mark-cam
-            for j in range(12):
-                var dir=Vector2.from_angle(j*TAU/12)
-                v.effect(1,center+dir*54,beat+j,.62+t*.32,(-dir).angle(),Color(.6,1,1,.55+t*.45))
-                v.effect(1,center+dir*(52-48*t),beat+j,.62,(-dir).angle())
-        "Kiln":
-            for side in [-1,1]:
-                if f.hits>0 and side<0: continue
-                var horn=p+Vector2(20*side,-38)
-                v.glow(horn,20+t*18,"ff744faa")
-                v.effect(4,horn,beat,1+t,side*.6,warm)
         "Slam":
             for i in range(12):
                 var dir=Vector2.from_angle(i*TAU/12)
-                v.effect(4,p+dir*64,1,.84,dir.angle()+PI/2,warm)
-        "Pulse":
-            # A flock assembling along the floor marks the jump height.
-            if g.top:
-                for j in range(12):
-                    var dir=Vector2.from_angle(j*TAU/12)
-                    v.effect(1,target+dir*(100-t*79),beat+j,1.1,(-dir).angle(),warm)
-            else:
-                for j in range(10):
-                    var q=Vector2(20+j*40,g.Cavern.FLOOR_Y-12)-cam
-                    q.y+=sin(beat+j)*4
-                    v.effect(1,q,beat+j,1+t*.35,0,warm)
-        "Bloom":
-            for j in range(7):
-                var a=j*TAU/7.0+t*2
-                var q=target-Vector2(0,13)+Vector2.from_angle(a)*(83-60*t)
-                v.effect(8,q,beat+j,.55+.43*t,0,warm)
-        "Fault":
-            var dir=target-p
-            for j in range(1,9):
-                var q=p+dir*j/9.0
-                q.y-=4+sin(beat+j)*2
-                v.effect(2,q,beat,.7,(-dir).angle(),warm)
+                v.effect(4,p+dir*Combat.SLAM_RADIUS,1,.84,dir.angle()+PI/2,warm)
         "Rush","Bolt","Fan":
             var rush=f.pattern=="Rush"
-            for a in ([-.38,0,.38] if f.pattern=="Fan" else [0]):
+            for a in Combat.bolt_angles(f.pattern):
                 var dir=f.aim.rotated(a)
                 for i in range(18,83 if rush else 145,18):
                     var q=p-Vector2(0,10)+dir*(i+fmod(beat,3)*3)
                     v.effect(2 if rush else f.kind,q,beat,.64 if rush else .49,dir.angle(),warm)
 
+# Keep the direction, timing and counter cues visible in front of the guardian.
+func guardian_cue(v,g,f,p,cam):
+    var t=f.clock/f.wind
+    var beat=f.clock*14
+    var alpha=Combat.warning_alpha(t)
+    var ink=Color(v.INK,alpha)
+    var tint=Color(1,1,1,alpha)
+    var target=g.pos-cam-Vector2(0,12)
+    match f.pattern:
+        "Bolt","Fan":
+            var start=p-Vector2(0,10)
+            for a in Combat.bolt_angles(f.pattern):
+                var dir=f.aim.rotated(a)
+                var end=bolt_end(g,f,dir)-cam-Vector2(0,10)
+                if start.distance_to(end)<1: continue
+                v.draw_line(start,end,ink,3)
+                v.draw_line(start,end,edge_color(t),1)
+                for i in range(10,int(start.distance_to(end)),25):
+                    var q=start+dir*minf(start.distance_to(end),i+fmod(t*50,25))
+                    chevron(v,q,dir,t,3)
+        "Rush":
+            var end=rush_end(g,f)-cam
+            var dir=p.direction_to(end) if p.distance_to(end)>1 else f.aim
+            for i in range(8,int(p.distance_to(end))+13,19):
+                chevron(v,p+dir*(i+fmod(t*57,19)),dir,t,6)
+        "Rime","Slam":
+            var ice=f.pattern=="Rime"
+            var center=f.mark-cam if ice else p
+            var radius=Combat.RIME_RADIUS if ice else Combat.SLAM_RADIUS
+            for j in range(8):
+                var dir=Vector2.from_angle(j*PI/4)
+                var q=center+dir*radius
+                v.box(q.x-2,q.y-2,5,5,ink)
+                v.box(q.x-1,q.y-1,3,3,Color(v.IVORY,alpha))
+        "Bloom","Pulse":
+            var bloom=f.pattern=="Bloom"
+            var since=Combat.counter_window(g,f)-(f.wind-f.clock)
+            var flash=1-smoothstep(0,.18,since) if since>=0 else 0
+            if flash>0:
+                v.glow(target,64,Color(1,.9,.57,.83*flash))
+                v.draw_arc(target,24+12*(1-flash),0,TAU,48,Color(1,1,.84,flash),3)
+            if not bloom and not g.top:
+                if flash>0:
+                    var room=g.cave.rooms[g.checkpoint]
+                    var start=Vector2(room.position.x,g.Cavern.FLOOR_Y-Combat.PULSE_HEIGHT)-cam
+                    v.box(start.x,start.y-1,room.size.x,3,Color(1,1,.86,flash))
+                return
+            var radius=lerpf(78,16,t)
+            for j in range(8):
+                var angle=j*PI/4+t*2
+                var dir=Vector2.from_angle(angle)
+                v.draw_arc(target,radius,angle-.23,angle+.23,8,ink,4)
+                v.draw_arc(target,radius,angle-.23,angle+.23,8,edge_color(t,"ff91b2" if bloom else "ff9848"),2)
+                v.effect(8 if bloom else 1,target+dir*radius,beat+j,.82,0 if bloom else (-dir).angle(),tint)
+        "Fault":
+            var center=p-Vector2(0,12)
+            var dir=target.direction_to(center)
+            for side in [-1,1]:
+                chevron(v,center+Vector2(side*(Combat.FAULT_RADIUS-6*t),0),Vector2(-side,0),t,6)
+            for i in range(60,int(center.distance_to(target))-10,19):
+                chevron(v,center-dir*(i-fmod(beat,4)*3),dir,t)
+        "Kiln":
+            for side in [-1,1]:
+                if f.hits>0 and side<0: continue
+                var horn=p+Vector2(21*side,-38)
+                v.glow(horn,20+t*18,Color("ff744f",alpha))
+                v.effect(4,horn,beat,1+t,side*.6,tint)
+                chevron(v,horn+Vector2(side*8,0),Vector2(-side,0),t,6)
+
 func release(v,g,cam):
     for burst in g.flashes:
         var t=burst.age/.34
         var p=burst.pos-cam
-        var tint=Color(1,1,1,1-t*t)
+        var tint=Color(1,1,1,1-smoothstep(.14,.34,burst.age))
         var frame=mini(5,int(t*6))
         if burst.pattern=="Pulse" and not g.top:
             for j in range(16):
@@ -217,9 +334,14 @@ func release(v,g,cam):
                 v.effect(4,q-Vector2(0,14),frame,1,0,tint)
         else:
             var row={"Slam":4,"Bloom":8,"Pulse":1,"Rime":1,"Kiln":4}[burst.pattern]
+            var radius=32+13*t if row==4 else 20+75*t
+            if burst.pattern in ["Slam","Rime"]:
+                var ice=burst.pattern=="Rime"
+                radius=Combat.RIME_RADIUS if ice else Combat.SLAM_RADIUS
+                v.draw_arc(p,radius,0,TAU,65,Color("a5faff" if ice else "ffb550",tint.a),2)
             for j in range(12):
                 var dir=Vector2.from_angle(j*TAU/12)
-                var q=p+dir*(32+13*t if row==4 else 20+75*t)
+                var q=p+dir*radius
                 v.effect(row,q,frame,1.15,dir.angle()+PI/2 if row==4 else dir.angle(),tint)
 
 func contacts(v,g,origin):

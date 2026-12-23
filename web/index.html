@@ -54,7 +54,7 @@
   <header>
     <h1><img alt="" width="42" height="42" src="index.icon.png">Mosslight</h1>
     <nav>
-      <button id="art" aria-pressed="true" title="Switch creature art (C)" aria-label="Switch between original A and new C art">Art C</button>
+      <button id="art" aria-pressed="true" title="Switch art style (C)" aria-label="Switch between original A and new C art">Art C</button>
       <span class="shortcut"><kbd>P</kbd> Pause</span>
       <a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener" title="Field guide">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 1 4V16Q6 14 10 17Q14 14 19 16V4Q14 2 10 5V17"/></svg>Field guide</a>
@@ -81,7 +81,7 @@
   const canvas = document.getElementById('canvas');
   window.pixelStyleC = true;
   const trial = new URLSearchParams(location.search).get("demo");
-  window.pixelDemo = ["room","boss"].includes(trial) ? trial : "";
+  window.pixelDemo = ["room","boss","jump","market"].includes(trial) ? trial : "";
   const art = document.getElementById("art");
   function switchArt() {
     window.pixelStyleC = !window.pixelStyleC;
