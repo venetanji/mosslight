@@ -75,6 +75,11 @@ with sync_playwright() as p:
     assert first
     for size in [(320, 568), (360, 740), (430, 932), (390, 844)]:
         fit(*size)
+    art = page.locator("#art")
+    art.tap()
+    assert art.text_content() == "Art A"
+    art.tap()
+    assert art.text_content() == "Art C"
     page.screenshot(path=out/"play.png")
     page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)
     tap("pause")

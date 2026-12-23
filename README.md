@@ -22,6 +22,8 @@ Watch the fox pull back before a lunge or the cobra tighten its coils before it 
 
 [![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
 
+**Art C** gives the regional monsters and guardians chunkier outlines and fewer colors. Press **C** or tap the art button to compare the original artwork in the same fight. Try [the axolotl](https://venetanji.github.io/mosslight/?demo=room) or [Cairn](https://venetanji.github.io/mosslight/?demo=boss). These practice links leave your campaign checkpoint and journal alone.
+
 The resolution selector changes the detail while you play. Choose **1080p** for a full HD screen, **4K** on a larger display or **720p** or **360p** for a lighter load. Your position, camera and attack timing stay the same.
 
 Cave bats and your Duskwing form share a 96-pose wingbeat. The 20 regional monsters and all five guardians have 120 travel poses each. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
@@ -90,7 +92,7 @@ The GitHub Actions workflow tests pull requests, pushes to `main` and release ta
 
 | Command | What it checks or builds |
 | --- | --- |
-| `python tools/check_motion.py` | Checks all 12,000 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
+| `python tools/check_motion.py` | Checks all 12,000 poses in each art style for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
 | `tools/check.sh` | 144 Hz playback, mirrored sprites, 534 terrain crossings, 280 climbs, 1,744 directional hops, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Both build scripts fetch checksum-pinned templates with curl and Python 3. The fallback needs 1.4 GB of free space. |

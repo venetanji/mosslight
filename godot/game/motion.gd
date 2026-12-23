@@ -27,6 +27,7 @@ const LIGHT={
     0:1.21,2:1.23,4:1.56,7:1.14,8:1.2,9:1.7,
     21:1.22,22:1.57,23:1.24,24:1.32}
 
+var style_c=true
 var resident=-1
 var sheet: Texture2D
 
@@ -44,10 +45,24 @@ func use(id):
     # of uncompressed animation textures on the GPU.
     sheet=null
     resident=id
-    if id>=0: sheet=load("res://game/motion/%d.png"%id)
+    if id>=0:
+        var library="pixel_c" if style_c else "motion"
+        sheet=load("res://game/%s/%d.png"%[library,id])
 
-static func cell(frame):
-    return Rect2((frame%COLUMNS)*CELL,floori(float(frame)/COLUMNS)*CELL,CELL,CELL)
+func select_art(next):
+    if style_c==next: return
+    style_c=next
+    var current=resident
+    use(-1)
+    use(current)
+
+func cell_size():
+    if not style_c or resident<0: return CELL
+    return 100 if resident>=Regions.SPECIES.size() else 56
+
+func cell(frame):
+    var side=cell_size()
+    return Rect2((frame%COLUMNS)*side,floori(float(frame)/COLUMNS)*side,side,side)
 
 static func once(first,after,progress):
     return first+clampi(floori(progress*(after-first)),0,after-first-1)
@@ -120,8 +135,23 @@ static func sample(f,t,elapsed):
 
 func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     use(id)
-    view.draw_set_transform(p,0,Vector2(-1 if direction<0 else 1,1)*ratio)
     var src=cell(frame)
+    if style_c:
+        # Snap the art to world pixels while leaving simulation coordinates intact.
+        var side=src.size.x
+        var pivot=roundf(side*88.0/CELL)
+        var size=roundf(56*ratio)
+        var foot=roundf(44*ratio)
+        var height=side
+        if sink>0: height=ceili(pivot*(1-sink))
+        var top=foot if sink<=0 else roundf(height*size/side)
+        var target=Rect2(-roundf(size/2),-top,size,size if sink<=0 else top)
+        src.size.y=height
+        view.draw_set_transform(p.round(),0,Vector2(-1 if direction<0 else 1,1))
+        view.draw_texture_rect_region(sheet,target,src,tint)
+        view.draw_set_transform(Vector2.ZERO)
+        return
+    view.draw_set_transform(p,0,Vector2(-1 if direction<0 else 1,1)*ratio)
     var dest=Rect2(-28,-44,56,56)
     if sink>0:
         src.size.y=ceilf(88*(1-sink))

@@ -166,14 +166,21 @@ func _initialize():
         actor.native=id
         m.enter([{native=-1,hp=1},actor])
         assert(m.resident==id and m.sheet!=null)
-        assert(m.sheet.get_size()==Vector2(2688,2240))
+        var side=100 if id in bosses else 56
+        assert(m.sheet.get_size()==Vector2(side*24,side*20))
+        assert(m.cell(479).end==m.sheet.get_size())
+        m.select_art(false)
+        assert(m.resident==id and m.sheet.get_size()==Vector2(2688,2240))
+        assert(m.cell(479).end==m.sheet.get_size())
+        m.select_art(true)
+        assert(m.resident==id and m.sheet.get_size()==Vector2(side*24,side*20))
         if id in bosses:
             var frames={}
             var pixels=m.sheet.get_image()
             var upright=pixels.get_region(Rect2i(m.cell(m.IDLE))).get_used_rect()
             for i in range(m.KNEEL,m.PRONE+1):
                 var low=pixels.get_region(Rect2i(m.cell(i))).get_used_rect()
-                assert(absi(low.end.y-88)<=1 and low.size.y<=upright.size.y-8)
+                assert(absi(low.end.y-79)<=1 and low.size.y<=upright.size.y-8)
             for i in range(m.STAGGER,m.DEATH):
                 var tile=pixels.get_region(Rect2i(m.cell(i)))
                 assert(not tile.is_invisible())

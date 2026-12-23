@@ -7,6 +7,7 @@
   canvas.setAttribute('aria-label', 'Mosslight game with touch controls');
   const main = document.querySelector('main');
   const panel = document.createElement('aside');
+  const artButton = document.getElementById("art");
   const bar = document.createElement('div');
   bar.id = 'bar';
   main.prepend(bar);
@@ -143,6 +144,7 @@
     if (updateBar) bar.innerHTML = s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound')+
         (s.page==='play' ? button('pause','Pause','symbol','pause') : '') :
         '<strong>Mosslight</strong><a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener">Field guide</a>';
+    if (updateBar) bar.firstElementChild.after(artButton);
     if (s.page !== 'play') {
       stick = null;
       panel.innerHTML = '<div class="menu">'+menu(s)+'</div>';

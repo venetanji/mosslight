@@ -28,6 +28,7 @@ var origin=Vector2.ZERO
 var pad_check=false
 # Tests can leave this empty to avoid reading or changing player preferences.
 var intro_file="user://basics-v1"
+var art_browser=JavaScriptBridge.get_interface("window") if OS.has_feature("web") else null
 var intro=false
 var practiced={}
 var intro_delay=0.0
@@ -64,6 +65,9 @@ func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
 func _process(_dt):
+    if art_browser and art_browser.pixelStyleC!=motion.style_c:
+        motion.select_art(art_browser.pixelStyleC)
+        queue_redraw()
     if is_physics_processing() and (title.page or game.mode=="play"):
         queue_redraw()
 
@@ -103,7 +107,24 @@ func _ready():
     pad_check="--pad-check" in OS.get_cmdline_user_args()
     intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
     direct=direct or pad_check or "--top" in OS.get_cmdline_user_args()
-    if direct:
+    # Practice links use their own file and localStorage slots.
+    if art_browser and art_browser.pixelDemo:
+        intro_file=""
+        book.prefix="user://pixel-demo-"
+        var demo=Run.new(cast,4826,false)
+        book.begin(demo,"Easy")
+        bind_game(demo)
+        if art_browser.pixelDemo=="boss":
+            game.enter_room(Cavern.BOSS)
+            opening=0
+        else:
+            var f=game.active[0]
+            f.pos=Vector2(184,Cavern.FLOOR_Y)
+            f.home=f.pos
+            f.scale=1.0
+            f.aim=Vector2.LEFT
+            f.facing=-1
+    elif direct:
         start(number,"--top" in OS.get_cmdline_user_args())
     else:
         fx.light.hide()
@@ -242,6 +263,10 @@ func _input(event):
             if not title.page and game.mode in ["forge","shop"]: queue_redraw()
             return
     elif event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode==KEY_C and not art_browser:
+            motion.select_art(not motion.style_c)
+            queue_redraw()
+            return
         if event.keycode==KEY_F2:
             pad.preference=pad.FAMILIES[(pad.FAMILIES.find(pad.preference)+1)%pad.FAMILIES.size()]
             queue_redraw()
