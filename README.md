@@ -1,6 +1,6 @@
 # Mosslight
 
-[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Co-op proposal](docs/multiplayer.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
 You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 
@@ -10,17 +10,19 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Run Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.
 
-Explore five floors of nine rooms each. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order and give you forms. Rimeheart and Kilnhorn guard the final two floors.
+Explore 80 rooms across five floors. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order and give you forms. Rimeheart and Kilnhorn guard the final two floors.
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
-The seed shapes [seven platform chambers](preview/platform-growth.jpg) on each floor. Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. In [overhead view](preview/overhead-growth.jpg), winding paths widen into clearings and sometimes loop back around rock islands. The same seed brings back the same bends, crossings and shrine landings. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
+Look for long viaducts, steep ravines, broken cascades and twisting thickets. [Compare four rooms in both views](preview/chambers.png). Jump between banks, look for a second approach to the upper ledges and drop through the summit to return. In [overhead view](preview/overhead-growth.jpg), winding paths widen into clearings and sometimes loop back around rock islands. The same seed brings back the same bends, crossings and shrine landings. Each room combines plants and broken stone around its landmarks. Regular encounters grow from three enemies on the first floor to five on the last. A small amber arrow points toward the nearest offscreen foe. Contact costs one heart and knocks you back.
 
 Rime hares leap over banks. When a mole dives, watch for glowing eyes and flying dirt underfoot. Hold **Up + Strike** to catch a swooping owl or a fanged Pearlfin. [Watch seven encounters](preview/hunting.webp) · [Learn how enemies move](docs/guide.md#hunting-on-uneven-ground).
 
 Watch the fox pull back before a lunge or the cobra tighten its coils before it strikes. Each regional creature and all five guardians have separate animations for rest, travel, windup, attack, recoil and defeat. [Compare the old and new designs for seven monsters and three guardians](preview/bestiary.png).
 
 [![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
+
+**Art C** gives the regional monsters and guardians chunkier outlines and fewer colors. Press **C** or tap the art button to compare the original artwork in the same fight. Try [the axolotl](https://venetanji.github.io/mosslight/?demo=room) or [Cairn](https://venetanji.github.io/mosslight/?demo=boss). These practice links leave your campaign checkpoint and journal alone.
 
 The resolution selector changes the detail while you play. Choose **1080p** for a full HD screen, **4K** on a larger display or **720p** or **360p** for a lighter load. Your position, camera and attack timing stay the same.
 
@@ -34,11 +36,15 @@ Look for **gold stars** on unexplored exits and **blue checks** on doors you hav
 
 Two routes on each floor require a particular view. Climb to a summit door in platform view. At a different summit, shift into the isolated overhead passage and weave through hazards. An amber crystal points to the shift. Reaching the far room opens a shortcut for the return trip.
 
-Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return.
+Three rooms per floor offer a bonus for clearing quickly, blocking a hit or taking no damage. Earn a Wing, Horn and Spore together if you succeed. On floors 3–5, look for crowned enemies. Move out of the marked circle or step inside the hollow ring, then strike while the enemy recovers.
+
+Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return. Press **E** or either shoulder button in the Market to see four upgrades. Use the same button in the Forge to make Gale twins, a Sun maul or a Thorn fan from two matching parts.
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
-**Use a keyboard or gamepad.** Click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
+**On a phone**, use the [portrait layout](https://venetanji.github.io/mosslight/?mobile=1). Drag the left stick and hold Strike or Dash with your right thumb. Gold outlines guide you through the first room. The Use button changes to Shift, Enter or Trade when you get close. [Touch controls](docs/guide.md#touch-controls)
+
+**With a keyboard or gamepad**, click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 
 | Action | Keyboard | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -51,9 +57,11 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Upward cut in side view | W or ↑ + J | ↑ + □ | ↑ + X |
 | Duskwing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
-| Fuse parts | X | L2 | LT |
+| Open Forge | X | Create / touchpad | View |
 | Use a door or trade | Enter | △ | Y |
-| Cast spell / cycle in menus | F | Create or touchpad | View |
+| Cast spell | F | L2 | LT |
+| Switch spells in combat or menus | V | R3 | Click right stick |
+| Switch Forge or Market page | E | L1 or R1 | LB or RB |
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
@@ -84,16 +92,17 @@ The GitHub Actions workflow tests pull requests, pushes to `main` and release ta
 
 | Command | What it checks or builds |
 | --- | --- |
-| `python tools/check_motion.py` | Checks all 12,000 poses for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
-| `tools/check.sh` | 144 Hz playback, mirrored sprites, 294 terrain crossings, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
+| `python tools/check_motion.py` | Checks all 12,000 poses in each art style for empty cells, clipping, transparency and repeated travel frames. Requires Pillow. |
+| `tools/check.sh` | 144 Hz playback, mirrored sprites, 534 terrain crossings, 280 climbs, 1,744 directional hops, both routes, 320 paired layouts, markets, spells, intro prompts, movement, combat, controller events and checkpoint recovery on all three difficulties. Requires Godot, Xvfb, xauth and Mesa. |
 | `tools/render.sh --seed=5` | Plays both views in a virtual display and writes screenshots under `work/render/`. |
 | `tools/build.sh` | Imports assets and exports into `build/`. Both build scripts fetch checksum-pinned templates with curl and Python 3. The fallback needs 1.4 GB of free space. |
 | `tools/build_linux.sh` | Exports the native game, version picker, notices and artwork into a portable ZIP under `work/linux/`. |
 | `tools/test_linux.sh` | Checks the archive, controller selection, corrupt and interrupted downloads, offline play, rollback and the round trip through the native game. |
 | `python3 -m http.server 8614 --bind 127.0.0.1 --directory build` | Serves the local export for a browser test. |
 | `python tools/test_web.py` | Checks the game file, title, journal, difficulty selection, 360p through 4K, fullscreen, audio, pause, tutorial, view switching, fusion and Continue after reload in a compact window. Accepts an optional deployed URL. |
+| `python tools/test_touch.py` | Checks touch menus, held inputs, orientation changes, audio and checkpoint recovery in mobile Chromium emulation. Accepts an optional deployed URL. |
 
-For the browser check, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
+For the browser checks, install `pip install -r requirements-web.txt` in a virtual environment and run `playwright install chromium`, or set `CHROMIUM` to an installed Chrome binary. For optional asset regeneration, use `requirements.txt` and the [generator instructions](docs/guide.md#source-and-limits).
 
 ## Project map
 

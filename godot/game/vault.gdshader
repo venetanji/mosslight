@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+uniform vec2 view_size;
+
 uniform sampler2D cavern : filter_nearest, repeat_disable;
 uniform vec2 scroll;
 uniform float seconds;
@@ -11,7 +13,7 @@ float streak(float x, float y, float t) {
 }
 
 void fragment() {
-    vec2 pixel = floor(UV * vec2(640.0,360.0));
+    vec2 pixel = floor(UV * view_size);
     vec2 p = vec2(pixel.x * 0.65, pixel.y) + floor(scroll);
     float shore = 147.0;
     bool water = p.y >= shore;

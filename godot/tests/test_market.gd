@@ -145,12 +145,106 @@ func check_pad():
     press(pad,JOY_BUTTON_DPAD_DOWN,"shop")
     assert(pad.choice==1 and press(pad,JOY_BUTTON_A,"shop")==KEY_1)
     assert(press(pad,JOY_BUTTON_B,"shop")==KEY_X)
-    assert(press(pad,JOY_BUTTON_BACK,"play")==KEY_F)
-    assert(press(pad,JOY_BUTTON_TOUCHPAD,"forge")==KEY_F)
+    for button in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]:
+        assert(press(pad,button,"play")==KEY_X and pad.choice==1)
+        assert(press(pad,button,"forge")==KEY_X)
+    for mode in ["play","shop","forge"]:
+        assert(press(pad,JOY_BUTTON_RIGHT_STICK,mode)==KEY_V)
+    for menu in ["shop","forge"]:
+        for button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+            assert(press(pad,button,menu)==KEY_E)
     pad.preference="xbox"
-    assert(pad.glyph("cast")=="view")
+    assert(pad.glyph("cast")=="LT" and pad.glyph("swap")=="RS")
     pad.preference="ps"
-    assert(pad.glyph("cast")=="create")
+    assert(pad.glyph("cast")=="L2" and pad.glyph("swap")=="R3")
+
+func check_pairs(top):
+    var g=Run.new([preload("res://pack.gd").load_pack("res://game/slime")],4826,top)
+    var front=g.active[0]
+    var back=front.duplicate(true)
+    g.active=[front,back]
+    front.pos=g.pos+Vector2.RIGHT*25
+    back.pos=g.pos-Vector2.RIGHT*25
+    for part in range(1,4):
+        g.action(KEY_X)
+        g.action(KEY_E)
+        g.bag[part]=1
+        g.action(KEY_1+part-1)
+        assert(g.mode=="forge" and g.bag[part]==1)
+        g.bag[part]=2
+        g.action(KEY_1+part-1)
+        assert(g.mode=="play" and g.weapon==3+part and g.bag[part]==0)
+        assert(g.attack_type()==part)
+        for f in g.active:
+            f.max_hp=40
+            f.hp=40
+        g.aim=Vector2.RIGHT
+        g.strike=2.2
+        g.struck=[]
+        g.swing(0)
+        assert(front.hp<40 and (back.hp<40)==(g.weapon==Run.TWINS))
+        if g.weapon==Run.TWINS: assert(front.recoil.x>0 and back.recoil.x<0)
+        if g.weapon==Run.MAUL: assert(front.recoil.x>280/front.scale)
+        if g.weapon==Run.FAN:
+            assert(g.bolts.size()==3 and g.bolts[1].vel.y<0 and g.bolts[2].vel.y>0)
+            var hp=front.hp
+            for tick in 60: g.effects(1.0/60)
+            assert(front.hp==hp and g.bolts.is_empty())
+
+func check_upgrades(top):
+    var g=Run.new([preload("res://pack.gd").load_pack("res://game/slime")],4826,top)
+    g.enter_room(g.cave.path[2])
+    for f in g.active: f.hp=0
+    g.pos=g.market.position(g)
+    g.action(KEY_ENTER)
+    g.action(KEY_E)
+    var m=g.market
+    assert(m.upgrading)
+    for slot in 4:
+        for rank in 2:
+            var cost=5+3*rank-(2 if slot==m.sale(g) else 0)
+            g.bag=[0,cost-1,0,0]
+            assert(not m.trade(g,slot+1))
+            g.bag[2]+=1
+            g.action(KEY_1+slot)
+            assert(m.upgrades[slot]==rank+1 and g.bag==[0,0,0,0])
+        g.bag[1]=100
+        assert(not m.trade(g,slot+1) and g.bag[1]==100)
+    g.action(KEY_X)
+    var sale=m.sale(g)
+    g.depth+=1
+    g.load_floor()
+    assert(m.sale(g)!=sale and m.upgrades==[2,2,2,2])
+    var f=g.active[0]
+    f.kind=2
+    f.max_hp=40
+    f.hp=40
+    f.pos=g.pos+Vector2.RIGHT*149
+    m.charges=[1,1]
+    g.action(KEY_F)
+    assert(f.hp==34)
+    m.step(g,1)
+    f.pos=g.pos+Vector2.RIGHT*50
+    g.action(KEY_F)
+    m.step(g,1)
+    assert(f.hp==22)
+    g.gear.append(Run.FAN)
+    g.weapon=Run.FAN
+    g.start_recovery()
+    assert(is_equal_approx(g.cooldown,Run.WEAPONS[Run.FAN].cooldown*.84))
+    g.strike=2.2
+    g.swing(0)
+    assert(is_equal_approx(g.bolts[0].vel.length(),218*1.4))
+    var book=preload("res://game/checkpoints.gd").new()
+    var snap=book.snapshot(g,[g.top,g.checkpoint,-1])
+    book.slot={current=snap,depth=g.depth,seed=g.world_seed,expanded=true}
+    assert(book.valid_snapshot(snap))
+    var restored=book.restore([])
+    assert(restored.weapon==Run.FAN and restored.market.upgrades==m.upgrades)
+    snap.upgrades[0]=3
+    assert(not book.valid_snapshot(snap))
+    snap.erase("upgrades")
+    assert(book.valid_snapshot(snap) and book.restore([]).market.upgrades==[0,0,0,0])
 
 func run():
     check_pad()
@@ -159,5 +253,8 @@ func run():
         check_trades(top)
         check_spells(top)
         check_kiln(top)
+        check_pairs(top)
+        check_upgrades(top)
+    print("PASS paired weapons, two-rank upgrades, seeded shop discounts and save compatibility")
     print("PASS market placement, trades, vault key, controller, spell charges, resistance, room boundaries and Kiln")
     quit()

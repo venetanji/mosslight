@@ -16,6 +16,7 @@ alphabet={
 "2":"0e11010204081f","3":"1e01010e01011e","4":"02060a121f0202","5":"1f10101e01011e",
 "6":"0e10101e11110e","7":"1f010204080808","8":"0e11110e11110e","9":"0e11110f01010e",
 ".":"00000000000606","-":"0000001f000000","+":"0004041f040400","/":"01010204081010",
+"%":"19190204081313",
 "!":"04040404040004",":":"00040000040000",">":"00100804081000","?":"0e110102040004",
 }
 im=Image.new("RGBA",(96*6,8))
@@ -41,7 +42,7 @@ for i,icon in enumerate(icons):
         for x,k in enumerate(row):
             if k!=".": ImageDraw.Draw(im).point((i*8+x,y),"#"+colors[k])
 im.save(path/"icons.png")
-im=Image.new("RGBA",(72,16*4))
+im=Image.new("RGBA",(72,16*7))
 p=ImageDraw.Draw(im)
 for i,(a,b,c) in enumerate([("187994","35e9a6","deffcd"),("305583","7ec3f4","f2ffff"),("924638","ff9249","ffed97"),("64347e","e17cec","ffdbff")]):
     y=8+i*16
@@ -73,6 +74,31 @@ for i,(a,b,c) in enumerate([("187994","35e9a6","deffcd"),("305583","7ec3f4","f2f
             poly(a,(16,0),(25,-7),(34,0),(25,7))
             poly(b,(19,0),(25,-6),(33,0),(25,6))
             poly(c,(23,0),(26,-4),(29,0),(26,4))
+# Two matching knives, a brass sunburst hammer and a three-leaf fan.
+y=8+4*16
+for shift in [-3,3]:
+    y+=shift
+    bar("346c77",1,10,1)
+    bar("ffda82",8,2,3)
+    poly("148b92",(11,-2),(24,-1),(33,-4),(25,2),(11,2))
+    poly("9fffe5",(11,-2),(23,-1),(33,-4),(21,0),(11,1))
+    y-=shift
+y+=16
+bar("873a39",1,37,2)
+bar("ffb14d",1,37,0)
+bar("ffdd84",3,2,2)
+bar("a43736",29,16,6)
+bar("ff7c46",30,14,5)
+for x in [28,43]: bar("ffd16b",x,3,7)
+poly("cf3840",(31,0),(37,-6),(43,0),(37,6))
+poly("fff9ad",(33,0),(37,-4),(41,0),(37,4))
+y+=16
+bar("945bb4",1,16,1)
+for tip in [-5,5,0]:
+    x=34-abs(tip)
+    poly("8546b1",(12,0),(20,tip-2),(x,tip),(20,tip+2))
+    poly("ffc7ff",(12,0),(22,tip-1),(x,tip))
+poly("ffda82",(8,0),(13,-4),(18,0),(13,4))
 im.save(path/"weapons.png")
 
 # Inline controls share the HUD font, with a 13px face and a 1px shadow.

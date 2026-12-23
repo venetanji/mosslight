@@ -57,6 +57,7 @@ func run():
     print("PASS live Mosslight controls, side movement and jump, perspective swap, overhead movement and attack, fuse panel")
     await movement(h)
     await forge_inputs(h)
+    await spell_inputs(h)
     await parry_inputs(h)
     await dive_inputs(h)
     await controller(h)
@@ -184,8 +185,7 @@ func forge_inputs(h):
     var g=h.game
     g.bag=[0,1,1,0]
     for expected in [1,0]:
-        await motion(h,JOY_AXIS_TRIGGER_LEFT,.91)
-        await motion(h,JOY_AXIS_TRIGGER_LEFT,.0)
+        await tap(h,JOY_BUTTON_BACK)
         if expected==0:
             await tap(h,JOY_BUTTON_DPAD_UP)
             assert(h.pad.choice==0)
@@ -195,6 +195,52 @@ func forge_inputs(h):
         await tap(h,JOY_BUTTON_A)
         assert(g.mode=="play" and g.weapon==expected and g.bag==[0,0,0,0])
     print("PASS four forge rows, wraparound, ingredient costs and re-equipping the whip")
+
+func spell_inputs(h):
+    for layout in ["ps","xbox"]:
+        h.start(4826,layout=="ps")
+        h.pad.select(7)
+        h.pad.family=layout
+        var g=h.game
+        var m=g.market
+        m.charges=[2,2]
+        var foe=g.active[0]
+        foe.pos=g.pos+Vector2.RIGHT*48
+        foe.hp=100
+        foe.max_hp=100
+        foe.cool=10
+        var forge=JOY_BUTTON_TOUCHPAD if layout=="ps" else JOY_BUTTON_BACK
+        await tap(h,forge)
+        assert(g.mode=="forge")
+        await tap(h,JOY_BUTTON_RIGHT_STICK)
+        assert(m.selected==m.FLURRY and g.mode=="forge")
+        # Trigger held across a menu boundary must not cast on return.
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.9)
+        await tap(h,JOY_BUTTON_B)
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.97)
+        assert(g.mode=="play" and m.charges==[2,2])
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.1)
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.85)
+        assert(m.charges==[2,1] and foe.hp<100)
+        await tap(h,JOY_BUTTON_RIGHT_STICK)
+        assert(m.selected==m.NOVA and m.charges==[2,1])
+        for i in 45: await physics_frame
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.6)
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,1.0)
+        assert(m.charges==[2,1])
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,0)
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,.9)
+        assert(m.charges==[1,1] and g.mode=="play")
+        await motion(h,JOY_AXIS_TRIGGER_LEFT,0)
+        g.enter_room(g.cave.path[2])
+        for f in g.active: f.hp=0
+        g.pos=m.position(g)
+        await tap(h,JOY_BUTTON_Y)
+        await tap(h,JOY_BUTTON_RIGHT_STICK)
+        assert(g.mode=="shop" and m.selected==m.FLURRY and m.charges==[1,1])
+        await tap(h,JOY_BUTTON_B)
+        assert(g.mode=="play")
+    print("PASS trigger casts, held input, live spell swaps and menu selection on both layouts")
 
 func parry_inputs(h):
     for layout in ["ps","xbox"]:
@@ -259,7 +305,7 @@ func controller(h):
     await tap(h,JOY_BUTTON_START)
     assert(h.pad.layout()=="ps" and g.mode=="play")
     h.pad.family="xbox"
-    assert(h.pad.glyph("fuse")=="LT" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="RB")
+    assert(h.pad.glyph("fuse")=="view" and h.pad.glyph("weapon")=="LB" and h.pad.glyph("form")=="RB")
     var initial=g.pos
     await motion(h,JOY_AXIS_LEFT_X,.1)
     assert(g.pos==initial)
@@ -272,8 +318,7 @@ func controller(h):
     await button(h,JOY_BUTTON_X,true)
     assert(h.pad.attacking() and g.strike>=0)
     await button(h,JOY_BUTTON_X,false)
-    await motion(h,JOY_AXIS_TRIGGER_LEFT,.91)
-    await motion(h,JOY_AXIS_TRIGGER_LEFT,.0)
+    await tap(h,JOY_BUTTON_TOUCHPAD)
     assert(g.mode=="forge")
     g.bag=[0,1,1,1]
     await tap(h,JOY_BUTTON_DPAD_DOWN)

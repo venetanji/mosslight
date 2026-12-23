@@ -116,13 +116,17 @@ func landmark_keys(g):
     art.seed=g.world_seed*97+g.depth*331
     var unused=range(12)
     var primary=-1
-    for i in range(1,c.BOSS):
+    for i in range(1,c.grid.size()):
+        if i==c.BOSS: continue
+        if unused.is_empty(): unused=range(12)
         var family=family_for(c,i)
         var preferred=unused.filter(func(key): return key%4==family)
         var options=preferred if not preferred.is_empty() and art.randf()<.65 else unused
         var key=options[art.randi_range(0,options.size()-1)]
         unused.erase(key)
         if i==g.checkpoint: primary=key
+    if unused.is_empty(): unused=range(12)
+    unused.erase(primary)
     return [primary,pick(unused)]
 
 # Give larger silhouettes first choice of space. The overhead bank supports
@@ -146,7 +150,9 @@ func place_landmarks(g,sites):
         if landmarks.size()==count: break
 
 func supported(c,room,area,full=false):
-    for col in range(floori(area.position.x/16),ceili(area.end.x/16)):
+    # The spring samples both rim points, including a seam on the right.
+    var end=floori(area.end.x/16)+1 if full else ceili(area.end.x/16)
+    for col in range(floori(area.position.x/16),end):
         if overhead:
             var first=area.position.y if full else area.end.y
             for row in range(floori(first/16),floori(area.end.y/16)+1):

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080e1b">
   <meta name="description" content="Play Mosslight. Start as a slime, fuse monster parts and steal the shapes of three guardians in a shifting pixel-art maze.">
   <title>Mosslight</title>
@@ -39,13 +39,22 @@
     @media(max-width:420px){nav {gap:8px} h1 {font-size:15px;letter-spacing:1px;gap:5px}
       h1 img{width:32px;height:32px} select {font-size:12px}}
     @media(max-height:470px) and (orientation:landscape){header{display:none}main{width:min(100vw,177.7778dvh)}}
+    #art {border:1px solid #459e90; background:#133839; border-radius:5px; padding:6px 10px;
+      color:#91ffdc; font:bold 13px monospace; white-space:nowrap; letter-spacing:.5px}
+    #art.original {background:#382f25;color:#ffcd80;border-color:#a27c44}
+    .mobile #bar #art {font-size:11px; padding:3px 6px;min-width:48px;box-shadow:none}
+    .mobile #bar {gap:3px;padding:0 8px}
+    .mobile #bar strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    @media(max-width:600px){nav a,.shortcut {display:none}}
   </style>
+  <link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <main>
   <header>
     <h1><img alt="" width="42" height="42" src="index.icon.png">Mosslight</h1>
     <nav>
+      <button id="art" aria-pressed="true" title="Switch creature art (C)" aria-label="Switch between original A and new C art">Art C</button>
       <span class="shortcut"><kbd>P</kbd> Pause</span>
       <a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener" title="Field guide">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 1 4V16Q6 14 10 17Q14 14 19 16V4Q14 2 10 5V17"/></svg>Field guide</a>
@@ -66,19 +75,36 @@
     </div>
   </section>
 </main>
+<script src="touch.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
   const canvas = document.getElementById('canvas');
+  window.pixelStyleC = true;
+  const trial = new URLSearchParams(location.search).get("demo");
+  window.pixelDemo = ["room","boss"].includes(trial) ? trial : "";
+  const art = document.getElementById("art");
+  function switchArt() {
+    window.pixelStyleC = !window.pixelStyleC;
+    art.textContent = window.pixelStyleC ? "Art C" : "Art A";
+    art.classList.toggle("original", !window.pixelStyleC);
+    art.setAttribute('aria-pressed', String(window.pixelStyleC));
+    canvas.focus({preventScroll:true});
+  }
+  art.onclick = switchArt;
+  window.addEventListener("keydown", e => {
+    if (e.code==="KeyC" && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) switchArt();
+  });
+  const savePrefix = window.pixelDemo ? 'pixel-demo-' : 'mosslight-';
   const resolution = document.getElementById('resolution');
   // Godot flushes user:// to IndexedDB on a later frame. Keep the latest
   // checksummed record available even if the player closes the tab first.
   window.mosslightSaves = {
     readSlot(name) {
-      try { return localStorage.getItem('mosslight-' + name); }
+      try { return localStorage.getItem(savePrefix + name); }
       catch { return null; }
     },
     writeSlot(name, data) {
-      const key = 'mosslight-' + name;
+      const key = savePrefix + name;
       try {
         localStorage.setItem(key, data);
         return true;
@@ -90,6 +116,11 @@
     }
   };
   function resizeGame() {
+    if (window.mosslightTouch) {
+      canvas.width = 800;
+      canvas.height = 720;
+      return;
+    }
     const height = Number(resolution.value);
     if (height && canvas.height !== height) {
       canvas.width = height * 16 / 9;

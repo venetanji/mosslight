@@ -237,6 +237,43 @@ func terrain():
         assert(g.cave.cells[2]==tiles and g.active.map(func(f): return f.home)==homes)
         assert(h.scenery.pieces==pieces and h.scenery.landmarks==landmarks)
 
+func expedition():
+    var g=h.Run.new(h.cast,4826,false,true)
+    h.book.begin(g,"Normal")
+    # Checkpoints from the nine-room build have no expansion fields.
+    h.book.slot.erase("expanded")
+    for s in [h.book.slot.current,h.book.slot.floor]:
+        for key in ["upgrades","trial","trial_time","blocked_hit"]: s.erase(key)
+    h.book.write_file("run",h.book.slot)
+    g=reload_slot()
+    assert(g.legacy and g.cave.grid.size()==9 and g.market.upgrades==[0,0,0,0])
+    win_guardian(g)
+    g.pos=g.cave.gate
+    g.use_door()
+    g=reload_slot()
+    assert(not g.legacy and g.depth==2 and g.cave.grid.size()==14)
+    g.enter_room(13)
+    g.summit_loot[13]=true
+    g.cave.food[13]=null
+    g.gear.append(g.FAN)
+    g.weapon=g.FAN
+    g.market.upgrades=[1,0,1,2]
+    g.pos=g.cave.shrines[13][0]
+    g.shift_at(0)
+    g=reload_slot()
+    assert(g.top and g.checkpoint==13 and g.cave.food[13]==null and 13 in g.summit_loot)
+    assert(g.weapon==g.FAN and g.market.upgrades==[1,0,1,2])
+    var room=g.cave.trials.find_key(g.Cavern.RUSH)
+    g.enter_room(room)
+    g.trial_time=9.5
+    g.pos=g.cave.shrines[room][0]
+    g.shift_at(0)
+    g=reload_slot()
+    assert(not g.top and g.trial_time==9.5 and g.trial_seconds()==13)
+    h.book.journal.clear()
+    for n in range(1000,9999): h.book.journal.append({seed=n})
+    assert(h.fresh_seed()==9999)
+
 func storage():
     # Start with a file-only save from the original release.
     var g=h.Run.new(h.cast,4826,false)
@@ -274,6 +311,7 @@ func run():
         "journal": journal()
         "terrain": terrain()
         "storage": storage()
+        "expedition": expedition()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)

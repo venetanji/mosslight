@@ -123,6 +123,11 @@ with sync_playwright() as p:
     page.wait_for_timeout(450)
     page.keyboard.press("Enter")
     wait_for("platform",lambda img: playing(img) and slime(img,(48,246,80,282)) and move_prompt(img))
+    assert page.locator("#art").text_content()=="Art C"
+    page.keyboard.press("c")
+    assert page.locator("#art").text_content()=="Art A"
+    page.locator("#art").click()
+    assert page.locator("#art").text_content()=="Art C"
     page.locator("#full").click()
     page.wait_for_function("document.fullscreenElement !== null")
     wait_for("fullscreen",lambda img: playing(img) and move_prompt(img))

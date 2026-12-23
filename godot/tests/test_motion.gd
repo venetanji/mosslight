@@ -9,12 +9,15 @@ func check_ground_and_defeat():
     # The axolotl in this room shares an attack family with the moth.
     # Only the original moth should bob above the game's collision floor.
     var g=Run.new([],4826,false)
-    g.enter_room(1)
+    g.enter_room(g.cave.path[1])
     var ground=0
     for f in g.active:
         if f.native<0 or f.sprite!=4: continue
         assert(f.native==0)
         g.awake=true
+        # Test grounded motion on the flat entrance bank, away from jumps.
+        f.home=g.cave.footing(g.checkpoint,40)
+        f.pos=f.home
         g.pos=f.pos+Vector2(140,0)
         f.cool=3.0
         for frame in 30:
@@ -40,8 +43,54 @@ func check_ground_and_defeat():
         assert(overhead.deaths[0].face==last)
     print("PASS grounded regional monsters and consistent facing through defeat")
 
+func check_stagger():
+    for duration in [3.05,2.55]:
+        var seen={}
+        var actor={state="open"}
+        var last=-1
+        var repeated=0
+        for tick in range(ceili(duration*144)):
+            var t=tick/144.0
+            var elapsed=ceilf(t*60)*DT
+            actor.clock=elapsed
+            actor.stun=duration-elapsed
+            var pose=Motion.sample(actor,t,elapsed)
+            repeated=repeated+1 if pose==last else 1
+            assert(repeated<=10 and pose>=Motion.STAGGER and pose<Motion.DEATH)
+            seen[pose]=true
+            last=pose
+        assert(seen.size()==30 and last==Motion.DEATH-1)
+    print("PASS upright elite recovery at 144 Hz")
+
+func check_knockdown():
+    for duration in [3.05,2.55]:
+        var actor={state="open",boss=true}
+        var last=Motion.FALL_START
+        var low={}
+        for tick in range(ceili(duration*144)):
+            var t=tick/144.0
+            var elapsed=ceilf(t*60)*DT
+            actor.clock=elapsed
+            actor.stun=duration-elapsed
+            var pose=Motion.sample(actor,t,elapsed)
+            if t<Motion.FALL_TIME:
+                assert(pose>=last)
+            elif duration-t>Motion.RISE_TIME:
+                assert(pose>=Motion.KNEEL and pose<=Motion.PRONE)
+                low[pose]=true
+                actor.reaction=t
+                assert(Motion.sample(actor,t,elapsed)==Motion.PRONE)
+                actor.erase("reaction")
+            else:
+                assert(pose<=last+1)
+            last=pose
+        assert(low.size()==Motion.PRONE-Motion.KNEEL+1 and last<=Motion.FALL_START+1)
+    print("PASS guardian collapse, grounded hits and rise in both vulnerability windows")
+
 func _initialize():
     check_ground_and_defeat()
+    check_stagger()
+    check_knockdown()
     var m=Motion.new()
     var actor={native=1,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
         aim=Vector2.RIGHT,clock=0.0,state="idle",hp=5,flash=0.0}
@@ -86,13 +135,6 @@ func _initialize():
     assert(m.sample(actor,t,t)==m.STRIKE)
     actor.clock=.38
     assert(m.sample(actor,t,t)==m.STAGGER-1)
-    actor.state="open"
-    actor.clock=1.0
-    actor.stun=1.5
-    var held=m.sample(actor,t,t)
-    assert(held==393)
-    actor.stun=.01
-    assert(m.sample(actor,t,t)>held)
     actor.state="idle"
     actor.flash=.12
     m.track(actor,t+1,DT,false)
@@ -124,7 +166,26 @@ func _initialize():
         actor.native=id
         m.enter([{native=-1,hp=1},actor])
         assert(m.resident==id and m.sheet!=null)
-        assert(m.sheet.get_size()==Vector2(2688,2240))
+        var side=100 if id in bosses else 56
+        assert(m.sheet.get_size()==Vector2(side*24,side*20))
+        assert(m.cell(479).end==m.sheet.get_size())
+        m.select_art(false)
+        assert(m.resident==id and m.sheet.get_size()==Vector2(2688,2240))
+        assert(m.cell(479).end==m.sheet.get_size())
+        m.select_art(true)
+        assert(m.resident==id and m.sheet.get_size()==Vector2(side*24,side*20))
+        if id in bosses:
+            var frames={}
+            var pixels=m.sheet.get_image()
+            var upright=pixels.get_region(Rect2i(m.cell(m.IDLE))).get_used_rect()
+            for i in range(m.KNEEL,m.PRONE+1):
+                var low=pixels.get_region(Rect2i(m.cell(i))).get_used_rect()
+                assert(absi(low.end.y-79)<=1 and low.size.y<=upright.size.y-8)
+            for i in range(m.STAGGER,m.DEATH):
+                var tile=pixels.get_region(Rect2i(m.cell(i)))
+                assert(not tile.is_invisible())
+                frames[hash(tile.get_data())]=true
+            assert(frames.size()==30)
         var handle=m.sheet.get_rid()
         m.enter([actor])
         assert(m.sheet.get_rid()==handle)

@@ -35,6 +35,19 @@ From the project root, run either command with Godot 4.8 installed.
 
 Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
+## Touch controls
+
+On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.
+
+- Drag the left stick to move. Aim up or down as you strike. Hold down and tap Jump to drop through a shelf.
+- Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Duskwing gets a separate Dive button.
+- Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
+- Tap Forge to equip or fuse a weapon. Pairs switches recipes. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
+- Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
+- Pause at the top right for your map, equipment, checkpoint and title. The speaker controls sound.
+
+<img src="../preview/portrait.png" width="300" alt="Dewfall in portrait with the stick highlighted, action buttons and equipment strip">
+
 ## Controller and keyboard
 
 The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols. Use Square or X while paused to toggle audio, or press M on the keyboard. A crossed-out speaker beside the hearts means sound is off. A late strike on the defeat screen leaves audio alone.
@@ -57,8 +70,10 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session.
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Talk to merchant | △ | Y | Enter |
 | Buy | Up or down, then ✕ | Up or down, then A | 1 to 4 |
-| Cast / cycle spell in shop or forge | Create or touchpad | View | F |
-| Open fusion | L2 | LT | X |
+| Cast the selected spell | L2 | LT | F |
+| Switch spells during play, in the Forge or at the Market | R3 | Click right stick | V |
+| Open Forge | Create or touchpad | View | X |
+| Switch Forge or Market page | L1 or R1 | LB or RB | E |
 | Select a weapon | Up or down | Up or down | Q for the whip, 1 / 2 / 3 for recipes |
 | Confirm / close fusion | ✕ / ○ | A / B | Weapon key / X or Esc |
 | Shift at a violet shrine | △ | Y | Enter |
@@ -134,9 +149,24 @@ Clear the third room of the main path on each floor to reveal the merchant. A go
 | Nova | 3 | Two casts. Hit all enemies within 114 pixels. |
 | Flurry | 3 | Two casts. Each cut targets the nearest living foe within 88 pixels, up to four hits. |
 
-Buying a spell equips it. Use the cast button in the shop or forge to change spells. An empty cast with no nearby enemy costs nothing.
+Buying a spell equips it. Pull **L2** or **LT** once to cast. Release it before casting again. An empty cast with no nearby enemy costs nothing. When you have both spells, the HUD shows the selected spell next to the trigger and the reserve next to the right stick. Click the right stick to swap without spending a charge or interrupting a spell in progress. When one spell runs out, the other equips automatically.
 
-Each floor has nine rooms. Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
+On the keyboard, use **F** to cast and **V** to swap spells. The previous **F** menu shortcut also works inside the Forge and Market.
+
+Press **E** or either shoulder button in the Market to buy upgrades for this run. A first rank costs five parts and a second costs eight. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
+
+| Upgrade | Benefit per rank |
+| --- | --- |
+| Haste | Reduce weapon recovery by 8% of its base duration. |
+| Flight | Increase weapon projectile speed and range by 20%. |
+| Bloom | Add one power and 20 pixels of reach to Nova. |
+| Echo | Add one cut to Flurry. |
+
+The five floors have 12, 14, 16, 18 and 20 rooms. New Run picks a seed outside your journal until all 9,000 are used. A checkpoint from the nine-room version keeps that floor’s layout until the next gate.
+
+Three rooms per floor offer a bonus, two on the main route after the shop and one on a branch. Watch the prompt above the fight. Clear the room without taking damage, block at least one hit, or beat the countdown. The timer starts when you act and carries over when you shift views. Completing the objective and clearing the room awards one of each part. Missing the bonus leaves the exits available once the room is clear.
+
+Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
 
 | Mark | Meaning |
 | --- | --- |
@@ -149,7 +179,7 @@ Each floor has nine rooms. Regular rooms hold three enemies on the first floor, 
 
 When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
-The entrance teaches wall jumps. Between it and the guardian arena, the seed carves seven chambers. The two views share exits and encounters. Each has its own terrain.
+The entrance teaches wall jumps. The seed carves 10–18 chambers between it and the guardian arena. [See the four shapes in a single seeded floor](../preview/chambers.png). Viaducts have long sprint jumps, ravines double back on tight ledges, cascades mix drops with climbs and thickets hide loops around islands. Later cascades chain up to three overhead hazard beds in each arm. The two views share exits and encounters. Each has its own terrain.
 
 **[Platform routes](../preview/platform-growth.jpg)** start on uneven banks. Look up from the lower path to spot the first ledge. Some climbs have a second way up. Follow the tunnel when the ledges double back, then drop through the opening under the summit to return to the lower path.
 
@@ -168,6 +198,12 @@ In side view, hold Up as you attack to strike above your head. You can do this w
 - The Rime Hare and other ground hunters crouch, commit to a landing spot and jump across a step. You can move under them.
 - Chain moles, snappers, asps and snails can dig below the floor. Watch the sparks and eyes in the dirt. Their exit stays fixed for 720 ms. Step clear, then strike as they break the surface.
 - Owls, bats and both predatory fish cross banks in the air and dip toward the slime. A creature’s shape determines how it moves. Its family determines its attacks, resistances and drops.
+
+## Crowned enemies
+
+Starting on floor three, a crowned enemy guards the spring vault. Look for one more near the fourth guardian and two on the last main route. A crown marks a longer fight. Defeat one for two XP and three matching parts.
+
+**Brand** marks where you stood when the windup began. Move clear of the filled circle. On the last floor, **Crown** also threatens a ring around the attacker. Stay close inside the hollow center or move beyond the outer rim. After either blast you have 1.35 seconds to counterattack.
 
 ## Read the fight
 
@@ -198,7 +234,7 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 
 ## Compare weapons
 
-Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. Combine one of each pictured part to keep that weapon for the run. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
+Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Each ordinary enemy drops a part. Combine the pictured parts to keep that weapon for the run. Press **E** or either shoulder button to switch to Pairs and spend two matching parts. Gale twins cut in both directions on a horizontal swing. The Sun maul knocks ordinary foes farther back. The Thorn fan shoots three short-range darts that can hit different enemies. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
 
 ![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
 
@@ -210,6 +246,9 @@ Open the forge with **L2**, **LT** or **X**. Each ordinary enemy drops a part. C
 | Wingblade | Wing + horn | 2 | 580 ms | Wing |
 | Briar pike | Horn + spore | 4 | 1140 ms | Horn |
 | Star wand | Wing + spore | 2 | 1020 ms | Spore |
+| Gale twins | Two wings | 2 | 550 ms | Wing |
+| Sun maul | Two horns | 4 | 1030 ms | Horn |
+| Thorn fan | Two spores | 2 | 1180 ms | Spore |
 
 Ordinary monsters have 7 to 10 HP. Most take four or five swings with a fresh whip, or three with a heavy weapon. You reach full weapon power at level 10.
 
@@ -224,7 +263,9 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 ## Break a boss shield
 
-Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. Stars appear above a stunned guardian. Watch for the button above the guardian, then attack during the mint opening. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+Each arena contains one boss. Vesper summons a flock, Cairn lowers its horn and Queen Morella draws a cluster of blossoms around you. A [violet shield](../preview/shield.gif) above the guardian flashes gold when it blocks a hit. Counter the guardian’s move to split the shield and attack. When the guardian falls and gold stars circle its head, move in. Hits keep it on the ground without extending the opening. As the stars fade, the guardian rises and the shield returns. A melee hit briefly pauses the action for two physics ticks. The button above the guardian shows the counter to use. Pause during the duel for a description of its counter. The shield returns at half health. Dodge the longer attack chain and repeat the lesson. The upper bar shows boss HP. The lower bar times the warning or the opening. Each boss has a counter you can perform even if you encounter it first.
+
+![All five guardians knocked down, in platform and overhead views](../preview/knockdown.png)
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
@@ -264,7 +305,7 @@ This is a short keyboard and controller prototype. There are no party battles or
 
 ## Verification and reuse
 
-`godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` checks 294 uphill and downhill crossings. All 26 enemy types chase the slime across single steps and over ridges or pits with level banks. The test counts swings in 288 weapon duels across both views. It also checks the burrow warning, each power tier, upward attacks with every weapon and how airborne enemies recover from a hit. The display tests use keyboard input and simulated controller events.
+`godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` checks 534 uphill and downhill crossings. All 26 enemy types chase the slime across single steps and over ridges or pits with level banks. The test counts swings in 288 weapon duels across both views. It also checks the burrow warning, each power tier, upward attacks with every weapon and how airborne enemies recover from a hit. The display tests use keyboard input and simulated controller events.
 
 `tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
 
@@ -298,7 +339,7 @@ Each of the 20 regional species and all five guardians has a dedicated BFL Studi
 
 The 150 source videos run at 24 fps. Slowing the guide lets each 5-second take capture 120 intervals. The offline process checks the endpoints and character outline, removes the background, aligns the feet and joins nearby loop phases with a few interpolated frames where needed. One palette serves the entire character. The game holds one regional or guardian animation texture at a time. It needs no video decoder or Studio connection.
 
-Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 112 cells. Read across each row with the ground pivot at (56, 88). [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
+Press **C** or tap the browser’s art button to switch styles during play. Both sets use 24 columns and 20 rows. [Art C](../godot/game/pixel_c/) starts with 56 × 56 cells and 18 colors for regular creatures. Guardians use 100 × 100 cells and 26 colors. The renderer aligns their outlines to whole world pixels. [Art A](../godot/game/motion/) keeps the original 112 × 112 cells and (56, 88) ground pivot. [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
 
 | Action | Cells | Timing |
 | --- | --- | --- |
@@ -306,8 +347,9 @@ Each [texture](../godot/game/motion/) contains 24 columns and 20 rows of 112 × 
 | Travel | 120–239 | Loops at 144 poses per second while the creature moves. |
 | Windup | 240–323 | Follows the actual warning window, including faster variants. |
 | Strike | 324–377 | Covers the 380 ms attack window. |
-| Recoil | 378–407 | Plays on impact. A stunned guardian holds the exposed pose. |
-| Defeat | 408–479 | Collapses before fading as the slime absorbs the reward. |
+| Recoil | 378–407 | Regular hit reactions and crowned enemy recovery. |
+| Guardian knockdown | 422–458 | Fall for 320 ms, breathe on the ground, then rise over the final 380 ms of the opening. |
+| Defeat | 408–479 | A guardian already on the ground continues from its fallen pose and fades as you absorb the reward. |
 
 The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
 

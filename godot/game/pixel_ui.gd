@@ -7,6 +7,7 @@ const DIM="93b0ca"
 const INK="080e21"
 var art={}
 var buttons=JSON.parse_string(FileAccess.get_file_as_string("res://game/buttons.json"))
+var touch=preload("res://game/touch.gd").new()
 var pad=preload("res://game/pad.gd").new()
 
 func box(x,y,w,h,col):
@@ -18,6 +19,12 @@ func glow(p,r,col):
 # Measure and draw from the same run of text and button sprites. Inline
 # glyphs share the 7px font's center line, including on narrow HUD rows.
 func label_parts(msg):
+    if touch.browser:
+        # Touch buttons already carry action names. Keep the caption.
+        var spans=msg.split("{")
+        var clean=spans[0]
+        for i in range(1,spans.size()): clean+=spans[i].get_slice("}",1)
+        return [clean.strip_edges()]
     if "{skill}" in msg: msg=msg.replace("{skill}",pad.dive_prompt())
     var spans=msg.split("{")
     var parts=[spans[0]]

@@ -6,6 +6,15 @@ const RESISTS=[0,3,1,2]
 const WEAK=[0,2,3,1]
 const TRIAL=["","Pulse","Fault","Bloom","Rime","Kiln"]
 const TINT=["72ffc4","a8ecff","ffbd64","ffa2f5"]
+const BRAND_RADIUS=36
+const CROWN_INNER=48
+const CROWN_OUTER=96
+const PUNISH=1.35
+
+# Both circles lock when the tell begins. A Crown has a safe center.
+static func in_blast(pattern,distance):
+    if pattern=="Brand": return distance<=BRAND_RADIUS
+    return pattern=="Crown" and distance>=CROWN_INNER and distance<=CROWN_OUTER
 
 static func damage(power,attack,target):
     if not attack or not target: return power
@@ -15,11 +24,20 @@ static func damage(power,attack,target):
 
 # Resolve affinity first. Limit the number of weapon hits a bad matchup
 # can cost, without giving the same damage floor to friendly fire or spells.
-static func pack_damage(typed,health,peak,weapon):
+static func pack_damage(typed,health,peak,weapon,elite=false):
+    # The regular pack's damage floor would reduce a 60 HP elite to three hits.
+    # Keep the weak weapon fallback and let an affinity advantage pay off.
+    if elite: return maxi(typed,ceili(health/15.0) if weapon else 1)
     var minimum=ceili(health/(3.0 if peak else 5.0)) if weapon else 1
     return clampi(typed,minimum,ceili(health/(2.0 if peak else 3.0)))
 
 static func sequence(f,depth,rng):
+    if f.get("elite",false):
+        # Introduce the new move alone, then alternate with a regional attack.
+        # Each blast is followed by a long opening, even when the slime blocks.
+        var blast="Crown" if depth>=5 and f.turn%2 else "Brand"
+        if f.turn==0: return [blast]
+        return [["Rush","Bolt","Slam","Fan"][(f.native+f.turn)%4],blast]
     # The first boss tell always presents the lesson. Subsequent cycles add
     # attacks ahead of it. Every link has its own aim lock and warning.
     var options=[[],["Rush","Bolt"],["Rush","Slam"],["Bolt","Fan"]][f.kind].duplicate()
@@ -65,6 +83,7 @@ static func recovery(f,depth):
     return gap*[1.0,.82,.65][f.rank]
 
 static func windup(f,depth):
+    if f.pattern in ["Brand","Crown"]: return 1.13-.08*f.rank
     if f.pattern=="Kiln": return 2.35
     if f.pattern=="Rime": return 1.18
     if f.pattern in TRIAL:

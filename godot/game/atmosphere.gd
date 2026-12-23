@@ -1,13 +1,14 @@
 extends RefCounted
 
 const Travel=preload("res://game/travel.gd")
-const VIEW=preload("res://game/cavern.gd").VIEW
+var VIEW=preload("res://game/cavern.gd").VIEW
 const SHORE_OFFSET=76
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
 var fire=[]
 
 func attach(view):
+    VIEW=view.VIEW
     for layer in [backdrop,light]:
         layer.size=VIEW
         layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -15,6 +16,7 @@ func attach(view):
         layer.material=ShaderMaterial.new()
         var file="vault" if layer==backdrop else "light"
         layer.material.shader=load("res://game/"+file+".gdshader")
+        layer.material.set_shader_parameter("view_size",VIEW)
         view.add_child(layer)
     backdrop.material.set_shader_parameter("cavern",view.art.worlds)
 
@@ -281,7 +283,9 @@ func absorb(v,d):
     if d.get("native",-1)>=0:
         var scale=d.scale*(1-.46*smoothstep(.61,1,t))
         var light=v.motion.LIGHT.get(d.native,1.0)
-        v.motion.draw(v,d.native,v.motion.death(t),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
+        # A defeated guardian should never stand up to fall a second time.
+        var first=v.motion.knockdown(d.fallen.age,d.fallen.left) if "fallen" in d else v.motion.DEATH
+        v.motion.draw(v,d.native,v.motion.death(t,first),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
     else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)

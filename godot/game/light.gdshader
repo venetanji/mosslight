@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+uniform vec2 view_size;
+
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_nearest;
 uniform vec2 source;
 uniform vec2 fire_a;
@@ -15,7 +17,7 @@ float falloff(vec2 p, vec2 center, float radius) {
 
 void fragment() {
     // Lights use cave coordinates at every backing resolution.
-    vec2 p=floor(UV*vec2(640.,360.));
+    vec2 p=floor(UV*view_size);
     vec3 scene=textureLod(screen_tex,SCREEN_UV,0.0).rgb;
     float player=falloff(p,source,92.0+4.0*sin(seconds*2.6)+flash*26.0);
     float flicker=sin(seconds*8.0)+cos(seconds*12.1);

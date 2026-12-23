@@ -592,7 +592,7 @@ func map_checks():
         assert(g.visited.size()==3)
         g.enter_room(c.passage)
         assert(g.exit_state(c.passage,c.beyond)=="amber")
-        g.visited=range(9)
+        g.visited=range(c.grid.size())
         g.cleared=true
         assert(g.next_exit() in c.links[c.passage])
         g.enter_room(Cavern.BOSS)
@@ -770,18 +770,26 @@ func geometry():
                 if j in side.locks: assert(side.order.find(side.locks[j])<depth-1)
             for j in side.traps:
                 assert(side.thorn(j,0)!=side.thorn(j,.4))
-            assert(top.walkable(Cavern.BOSS,top.gate) and top.links.back().size()==1)
+            assert(top.walkable(Cavern.BOSS,top.gate) and top.links[Cavern.BOSS].size()==1)
             var seen=[0]
             var turns=[]
             for room in seen:
                 for j in top.links[room]:
                     if j not in seen: seen.append(j)
-            assert(seen.size()==9)
+            assert(seen.size()==10+depth*2 and seen.size()==top.grid.size())
+            assert(top.path.size()>=6+depth and top.links[top.vault].size()==1)
+            for edge in [[top.ascent,top.summit_exit],[top.passage,top.beyond]]:
+                var reachable=[0]
+                for room in reachable:
+                    for j in top.links[room]:
+                        if room==edge[0] and j==edge[1]: continue
+                        if j not in reachable: reachable.append(j)
+                assert(Cavern.BOSS not in reachable)
             for i in range(1,top.path.size()):
                 turns.append((top.grid[top.path[i]]-top.grid[top.path[i-1]]).y)
             assert(-1 in turns and 1 in turns and top.path.back()==Cavern.BOSS)
             assert(side.layouts==top.layouts and top.foes.size()==side.foes.size())
-            assert(side.profile==top.profile and top.banks.size()==7)
+            assert(side.profile==top.profile and top.banks.size()==seen.size()-2)
             fallbacks+=side.fallbacks
             repairs+=top.repairs
             for room in top.banks:
@@ -795,7 +803,9 @@ func geometry():
             var shapes={}
             for id in side.path.slice(1,5): shapes[side.profile[id]]=true
             assert(shapes.size()==4)
-            var population=[0,0,0,0,0,0,0,0,0]
+            var population=[]
+            population.resize(seen.size())
+            population.fill(0)
             for i in range(top.foes.size()):
                 var f=top.foes[i]
                 assert(f.kind==side.foes[i].kind and f.hp==side.foes[i].hp)
@@ -806,7 +816,7 @@ func geometry():
                 population[f.room]+=1
                 assert(top.walkable(f.room,f.home) and f.boss==(f.room==Cavern.BOSS))
             assert(population[0]==mini(depth,3) and population[Cavern.BOSS]==1)
-            for i in range(9):
+            for i in range(seen.size()):
                 placement_checks(side,number,depth,i)
                 placement_checks(top,number,depth,i)
                 assert(side.shrines[i].size()==top.shrines[i].size())
@@ -815,7 +825,7 @@ func geometry():
                     for pool in top.pools[i]: assert(not pool.rect.grow(20).has_point(site))
                 for site in side.shrines[i]:
                     assert(side.landing(i,site-Vector2.DOWN,site+Vector2.DOWN)==site.y)
-                if i>0 and i<Cavern.BOSS:
+                if i>0 and i!=Cavern.BOSS:
                     assert(population[i]==2+mini(depth,3))
                     if i in side.shafts:
                         assert(side.rooms[i].size.x>=1088 and side.ladders[i].size()==2)
@@ -872,12 +882,12 @@ func geometry():
                     assert(side.landing(i,Vector2(x,y-2),Vector2(x,y+4))==y)
                     assert(side.clear_body(i,Vector2(x,y)))
 
-    print("Overhead path repairs ",repairs,", rooms blocking a straight central crossing ",bends," of 2240")
-    assert(bends>560 and repairs<112)
-    print("Fallbacks across 2240 chambers: ",fallbacks)
-    assert(fallbacks<112) # Under 5% of the fixed corpus.
+    print("Overhead path repairs ",repairs,", rooms blocking a straight central crossing ",bends," of 4480")
+    assert(bends>1120 and repairs<224)
+    print("Fallbacks across 4480 chambers: ",fallbacks)
+    assert(fallbacks<224) # Under 5% of the fixed corpus.
     assert(orders.size()==6)
-    print("PASS scenery support and doorway clearance across 5760 room views")
+    print("PASS scenery support and doorway clearance across 10240 room views")
 
 func tutorial_checks():
     for top in [false,true]:

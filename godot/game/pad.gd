@@ -3,7 +3,7 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
-    JOY_BUTTON_BACK:KEY_F, JOY_BUTTON_TOUCHPAD:KEY_F,
+    JOY_BUTTON_RIGHT_STICK:KEY_V,
     JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_L, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
     JOY_BUTTON_RIGHT_SHOULDER:KEY_E, JOY_BUTTON_START:KEY_P
@@ -22,8 +22,9 @@ const GLYPHS={
     "parry":     ["L","circle","xbox_B"],
     "weapon":    ["Q","L1","LB"],
     "form":      ["E","R1","RB"],
-    "fuse":      ["X","L2","LT"],
-    "cast":      ["F","create","view"],
+    "fuse":      ["X","create","view"],
+    "cast":      ["F","L2","LT"],
+    "swap":      ["V","R3","RS"],
     "view":      ["V","create","view"],
     "pause":     ["P","menu","menu"],
     "mute":      ["M","square","xbox_X"],
@@ -57,7 +58,7 @@ var device=-1
 var showing=false
 var stick=Vector2.ZERO
 var held={}
-var trigger=false
+var cast_latched=false
 var dash_held=false
 var dash_latched=false
 var choice=1
@@ -69,7 +70,7 @@ func select(id):
     if showing: family=detect(Input.get_joy_name(id))
     stick=Vector2.ZERO
     held.clear()
-    trigger=false
+    cast_latched=false
     dash_held=false
     dash_latched=false
     nav=0
@@ -118,12 +119,12 @@ func handle(event,mode):
                 if dash_held: return KEY_SHIFT
             return 0
         if event.axis==JOY_AXIS_TRIGGER_LEFT:
-            if value<.3: trigger=false
-            if value>.65 and not trigger:
-                trigger=true
+            if value<.3: cast_latched=false
+            if value>.65 and not cast_latched:
+                cast_latched=true
                 showing=true
-                choice=1
-                return KEY_X
+                if mode=="play": return KEY_F
+            return 0
         if event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]: return 0
         if absf(value)>.3: showing=true
         if event.axis==JOY_AXIS_LEFT_X: stick.x=value
@@ -147,13 +148,17 @@ func handle(event,mode):
             JOY_BUTTON_A,JOY_BUTTON_START: return KEY_ENTER
             JOY_BUTTON_B: return KEY_X
         return 0
+    if mode=="play" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]:
+        choice=1
+        return KEY_X
     if mode in ["forge","shop"]:
-        if b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F
         match b:
+            JOY_BUTTON_RIGHT_STICK: return KEY_V
+            JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER: return KEY_E
             JOY_BUTTON_DPAD_UP: scroll(-1,mode)
             JOY_BUTTON_DPAD_DOWN: scroll(1,mode)
             JOY_BUTTON_A: return KEY_Q if choice==0 else KEY_1+choice-1
-            JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_RIGHT_STICK: return KEY_X
+            JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD: return KEY_X
         return 0
     if mode=="pause" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]: return KEY_F6
     if mode in ["pause","won","lost"]:

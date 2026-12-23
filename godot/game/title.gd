@@ -91,6 +91,9 @@ func draw(v):
     else:
         var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
         v.label_at(185,61,title,v.AQUA,5)
+    if v.touch.browser and page!="journal":
+        if v.book.write_failed: v.label_at(320,322,"Local save failed",v.GOLD,1,true)
+        return
     if page=="opening":
         v.label_at(320,326,"{confirm} Skip",v.IVORY,1,true)
         return
@@ -111,7 +114,7 @@ func draw(v):
                 v.label_at(303,y,"Floor "+str(r.depth),v.IVORY)
                 v.label_at(387,y,"%d / 5"%r.guardians,v.GOLD)
             v.label_at(320,289,"%d - %d  /  %d"%[offset+1,mini(offset+6,book.journal.size()),book.journal.size()],v.DIM,1,true)
-        v.label_at(320,326,"{move} Scroll    {back} Back",v.IVORY,1,true)
+        if not v.touch.browser: v.label_at(320,326,"{move} Scroll    {back} Back",v.IVORY,1,true)
         return
     var rows=["Continue","New Run","Run Journal"]
     var lines=[]

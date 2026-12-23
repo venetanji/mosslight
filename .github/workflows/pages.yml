@@ -47,6 +47,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           CHROMIUM="$(command -v google-chrome)" work/web-test/bin/python tools/test_web.py
+          CHROMIUM="$(command -v google-chrome)" work/web-test/bin/python tools/test_touch.py
       - name: Stage verified Linux release
         if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
