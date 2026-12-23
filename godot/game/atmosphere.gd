@@ -3,7 +3,9 @@ extends RefCounted
 const Combat=preload("res://game/combat.gd")
 const Travel=preload("res://game/travel.gd")
 var VIEW=preload("res://game/cavern.gd").VIEW
-const SHORE_OFFSET=76
+const PANEL=Vector2(512,288)
+const PAN_SCALE=.65
+const ROCK_SIZE=Vector2(896,480)
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
 var fire=[]
@@ -20,19 +22,36 @@ func attach(view):
         layer.material.set_shader_parameter("view_size",VIEW)
         view.add_child(layer)
     backdrop.material.set_shader_parameter("cavern",view.art.worlds)
+    backdrop.material.set_shader_parameter("panel_size",PANEL)
+    backdrop.material.set_shader_parameter("pan_scale",PAN_SCALE)
+    backdrop.material.set_shader_parameter("grottoes",preload("res://game/grottoes.png"))
 
 func update(g,cam,player,t):
     var room=g.checkpoint
-    backdrop.visible=not g.top and room==0 and g.cave.region(room)==0
+    var id=g.cave.region(room)
+    var spring=not g.top and room==0 and id==0
+    backdrop.visible=true
     light.visible=g.mode=="play"
-    if backdrop.visible:
-        var tone=Vector3.ONE
-        var light_tint=[Vector3(1.27,.85,.82),Vector3(.96,.81,1.23),Vector3(1.1,1.09,.87),Vector3(.8,1.14,.81)]
-        if room!=g.Cavern.BOSS: tone*=light_tint[g.cave.layouts[room]]
-        var offset=Vector2(clampf(15+cam.x*.15,12,84),-SHORE_OFFSET+cam.y*.21)
+    backdrop.material.set_shader_parameter("spring",spring)
+    backdrop.material.set_shader_parameter("panel_origin",Vector2(id%4,id/4)*PANEL)
+    var bounds=g.cave.rooms[room]
+    var ratio=((cam+VIEW*.5-bounds.position)/bounds.size).clamp(Vector2.ZERO,Vector2.ONE)
+    var offset=ratio*(PANEL-VIEW*PAN_SCALE)
+    var outside=id not in g.cave.Regions.INTERIORS
+    backdrop.material.set_shader_parameter("outside",outside)
+    if outside:
+        var variant=posmod(g.world_seed+room*3+id*5+g.depth,8)
+        var rock=Vector2(variant%4,variant/4)*ROCK_SIZE
+        # Keep the same framing on phones. The closer rock travels faster than the horizon.
+        var shift=ratio-Vector2(.5,.5)
+        rock+=(ROCK_SIZE-VIEW)*.5+shift*Vector2(248,112)
+        offset=(PANEL-VIEW*PAN_SCALE)*.5+shift*Vector2(76,38)
+        backdrop.material.set_shader_parameter("rock_origin",rock.round())
+        backdrop.material.set_shader_parameter("bounce",Color(g.cave.Regions.HUE[id]))
+    if spring:
+        offset=Vector2(clampf(15+cam.x*.15,12,84),-76+cam.y*.21)
         backdrop.material.set_shader_parameter("seconds",t)
-        backdrop.material.set_shader_parameter("tone",tone)
-        backdrop.material.set_shader_parameter("scroll",offset)
+    backdrop.material.set_shader_parameter("scroll",offset)
     var mat=light.material
     fire.clear()
     for prop in g.cave.props[room]:
@@ -101,37 +120,8 @@ func spring(v,p,t):
             v.box(q.x,q.y,2,1,Color(.5,1,.92,1-age))
     steam(v,p,t)
 
-func moss(v,p,length,t,near):
-    if p.x< -16 or p.x>VIEW.x+16: return
-    var frame=posmod(roundi((t*1.4+p.x*.013)*64/TAU),64)+(64 if near else 0)
-    var src=Rect2(frame%32*32,floori(frame/32.0)*112,32,length)
-    v.draw_texture_rect_region(v.art.curtains,Rect2(p.round()-Vector2(15,0),src.size),src)
-    var drop=fposmod(t*.41+p.x*.013,1.0)
-    if drop<.6: v.box(p.x,p.y+length+drop*drop*152,1,2,"8de3d7a3")
-
-func middle(v,g,cam):
+func embers(v):
     var t=v.visual_time
-    # Three speeds separate distant water, suspended moss and walkable stone.
-    var scroll=(cam*Vector2(.55,.42)).round()
-    for i in range(19):
-        var p=Vector2(fposmod(i*39-13-scroll.x,741)-35,0)
-        var length=17+posmod(i*67+g.checkpoint*17,51)
-        moss(v,p,length,t,false)
-    var pool_y=147+SHORE_OFFSET-floorf(cam.y*.21)
-    for i in range(6):
-        var x=[122,244,370,722,844,970][i]-(g.checkpoint*48)%159-floorf(cam.x*.23)
-        if x< -16 or x>VIEW.x+16: continue
-        steam(v,Vector2(x,pool_y),t+i)
-        for j in range(13):
-            var age=fposmod(t*1.6+j*.078,1.0)
-            v.box(x+sin(j*29.0)*(age*18+3),pool_y-28*age*(1-age),2,1,"95ede9ac")
-
-func foreground(v,g,cam):
-    var t=v.visual_time
-    for i in range(8):
-        var x=fposmod(i*97+37-cam.x*1.22,776)-35
-        if x>41 and x<VIEW.x-42: continue
-        moss(v,Vector2(x,-8),72+(i*19)%38,t,true)
     for p in fire:
         if p.x< -16 or p.x>VIEW.x+16: continue
         for j in range(8):

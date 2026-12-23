@@ -140,6 +140,8 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 The five floors contain [20 regions](../preview/biomes.png). The run starts in Dewfall. Every floor deals three regions along the main path and a fourth on its branches. Entering a new region changes the landscape, local species, palette, weather and some overhead hazards. Pause to see the region name.
 
+Look through the rock openings for the lighthouse and waves in [Saltwind](https://venetanji.github.io/mosslight/?demo=coast) or the flowering hills in [Honeystep](https://venetanji.github.io/mosslight/?demo=climb). Both practice links start at a shift shrine so you can explore both views without changing your campaign save.
+
 Mint brackets mark your current room on both maps. When they surround a gold key, you're in the market. The corner map says **Market closed** until you defeat the last enemy there. Approach the merchant's lantern and use the door button. Purchases spend the most plentiful part first. Keys and charges carry across rooms and floors.
 
 | Item | Parts | Use |

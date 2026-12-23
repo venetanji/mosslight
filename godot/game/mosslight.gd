@@ -86,7 +86,7 @@ func _ready():
     apply_art(motion.style_c)
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","curtains","grotto","fragments","fall","worlds","willow"]:
+    for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","grotto","fragments","fall","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
@@ -116,11 +116,19 @@ func _ready():
     if art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
-        var demo=Run.new(cast,4826,art_browser.pixelDemo in ["jump","market"])
+        var demo_seed=5100 if art_browser.pixelDemo=="coast" else 4826
+        var demo=Run.new(cast,demo_seed,art_browser.pixelDemo in ["jump","market"])
         book.begin(demo,"Easy")
         bind_game(demo)
         if art_browser.pixelDemo=="boss":
             game.enter_room(Cavern.BOSS)
+            opening=0
+        elif art_browser.pixelDemo in ["climb","coast"]:
+            # Both seeds have a shift shrine on the upper shelf.
+            game.enter_room(1)
+            game.pos=game.cave.shrines[1][1]
+            game.safe_ground=game.pos
+            cam=target_camera()
             opening=0
         elif game.top:
             # This practice seed has a horizontal hazard in the first branch.
@@ -404,22 +412,8 @@ func region_id():
 func hue():
     return Color(Cavern.Regions.HUE[region_id()])
 
-func skyline():
-    # Pan within a single illustration, keeping atlas boundaries out of view.
-    var id=region_id()
-    var room=game.cave.rooms[game.checkpoint]
-    var center=origin+VIEW*.5-room.position
-    var ratio=(center/room.size).clamp(Vector2.ZERO,Vector2.ONE)
-    var sample=(VIEW*.65).round()
-    var offset=Vector2(id%4*512,id/4*288)+(ratio*(Vector2(512,288)-sample)).round()
-    draw_texture_rect_region(art.worlds,Rect2(Vector2.ZERO,VIEW),Rect2(offset,sample),Color("aab1c8"))
-    box(0,0,VIEW.x,VIEW.y,"07132c38")
-
 func side_view():
     var c=game.cave
-    if region_id()!=0 or game.checkpoint!=0: skyline()
-    scenery.parallax(self,origin)
-    fx.middle(self,game,origin)
     # Stone covers the roots and hook pivots, including during a swing.
     landscape()
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
@@ -681,7 +675,6 @@ func draw_floor():
                 if row==128: floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
 
 func overhead():
-    skyline()
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
     if game.in_gallery():
         var r=game.cave.gallery
@@ -1547,7 +1540,7 @@ func world():
             if f.hp>0 and f.state=="burrow": burrow_warning(f)
     g.market.draw_spells(self)
     fx.obstacle(self,g,origin)
-    fx.foreground(self,g,origin)
+    fx.embers(self)
     for food in [g.cave.food[g.checkpoint]]:
         if food==null: continue
         var p=food-origin-Vector2(4,5+roundf(sin(g.elapsed*3)*2))
@@ -1571,17 +1564,17 @@ func weather():
     var wind=[0,7,0,11,-40,-17,57][style]
     var fall=[-7,-21,-16,22,182,18,-6][style]
     var t=visual_time
-    var count=72 if game.top else 114
+    var count=30 if game.top else 44
     for j in count:
         var speed=.74+(j%8)*.09
         var drift=sin(t*speed+j*21)*5 if style!=Cavern.Regions.RAIN else 0
         var x=fposmod(93*j+drift+t*wind*speed-origin.x*.78,VIEW.x)
         var y=fposmod(j*133+t*fall*speed-origin.y*.8,VIEW.y)
-        var alpha=.26+.32*speed
+        var alpha=.12+.19*speed
         match style:
             Cavern.Regions.RAIN:
-                box(x,y,1,4,Color(color,.32))
-                box(x-1,y+4,1,3,Color(color,.25))
+                box(x,y,1,4,Color(color,.19))
+                box(x-1,y+4,1,3,Color(color,.14))
             Cavern.Regions.BUBBLES:
                 box(x,y,1,1,Color(color,alpha))
                 if j%5==0:
@@ -1594,7 +1587,6 @@ func weather():
             _:
                 var d=2 if j%5==0 and style==Cavern.Regions.SNOW else 1
                 box(x,y,d,d,Color(color.lerp(Color.WHITE,.36),alpha))
-                if j%5==1: glow(Vector2(x,y),8,Color(color,.4))
 
 func boss_button(boss):
     var g=game
