@@ -1162,7 +1162,6 @@ func scenery_checks():
             for piece in first:
                 assert(piece.id>=0 and piece.id<16)
                 used[piece.id]=true
-            for item in scene.scenery.distant: used[item.id]=true
             g.enter_room(0)
             assert(first!=scene.scenery.pieces)
             g.enter_room(room)
@@ -1170,7 +1169,7 @@ func scenery_checks():
             assert(landmarks==scene.scenery.landmarks and spring==scene.scenery.spring)
         assert(density[Cavern.THICKET]>density[Cavern.OPEN])
     for id in range(16):
-        assert(used.has(id))
+        assert(used.has(id)==(id!=9)) # No decorative door arches.
     print("PASS persistent modular scenery in both views")
 
 func animation_checks():

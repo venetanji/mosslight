@@ -7,7 +7,6 @@ const ACCENTS=[[0,1,2,3],[0,4,6,7],[0,3,7,10],[0,1,2,3]]
 const GLOW={4:"b062ff",5:"f287ff",6:"ffb042",11:"58eeff",14:"ffab31"}
 var rng=RandomNumberGenerator.new()
 var pieces=[]
-var distant=[]
 var anchors=[]
 var landmarks=[]
 var spring=Vector2.ZERO
@@ -82,7 +81,8 @@ func cluster(base,style,size):
         if p.distance_squared_to(other.at)<144*144: nearby.append(other.id)
     var choices=ANCHORS[style].filter(func(id): return id not in nearby)
     if choices.is_empty():
-        choices=range(12).filter(func(id): return id not in nearby)
+        # The decorative arch reads as an exit even without a direction arrow.
+        choices=range(12).filter(func(id): return id!=9 and id not in nearby)
     if choices.is_empty(): choices=ANCHORS[style]
     var id=pick(choices)
     anchors.append({id=id,at=p})
@@ -194,7 +194,6 @@ func compose(g):
     overhead=g.top
     occupied.clear()
     pieces.clear()
-    distant.clear()
     var c=g.cave
     var room=g.checkpoint
     reserve(c,room)
@@ -267,18 +266,11 @@ func compose(g):
                     var y=bounds.get_center().y+sign_y*(bounds.size.y*.5-54)
                     cluster(Vector2(x,y),style,rng.randi_range(33,48))
         return
-    # Ruins and trees on the far shore scroll slower than the hanging rock.
     if room in c.floors:
         var sites=[]
         for col in range(4,c.floors[room].size()-3):
             sites.append(Vector2(col*16,c.ground_y(room,col*16)))
         place_landmarks(g,sites)
-    var x=rng.randi_range(30,220)
-    while x<bounds.size.x*.45+420:
-        var choices=[8,9,10,15]
-        if not distant.is_empty(): choices.erase(distant.back().id)
-        distant.append({x=x,size=rng.randi_range(78,156),id=pick(choices)})
-        x+=rng.randi_range(214,355)
     var shelves=c.ladders[room]+c.terraces[room]
     if room in c.ridges:
         var route=c.ridges[room]
@@ -288,7 +280,7 @@ func compose(g):
         if rng.randf()<[.42,.58,.76,.9][shape]:
             plant_shelf(shelf,pick([style,family,rng.randi_range(0,3)]))
     if not boss:
-        x=rng.randi_range(40,105)
+        var x=rng.randi_range(40,105)
         var end=c.SPIKE_X-50 if room==0 else bounds.end.x-38
         while x<end:
             var flavor=pick([style,family,rng.randi_range(0,3)])
@@ -300,30 +292,6 @@ func compose(g):
     var previous=-1
     for shelf in shelves:
         if shelf.size.x>=80 and rng.randf()<[.08,.32,.54,.69][shape]: previous=hang(shelf,previous)
-    # The physical roof occludes this distant layer.
-    x=0
-    while x<bounds.size.x*.55+390:
-        var size=rng.randi_range(46,92)
-        distant.append({x=x,size=size,id=13})
-        x+=rng.randi_range(65,135)
-
-func parallax(v,origin):
-    for item in distant:
-        var d=item.size
-        var x=roundf(item.x-origin.x*(.55 if item.id==13 else .34))
-        if x< -d or x>v.VIEW.x+d: continue
-        var shore=223-floorf(origin.y*.21)
-        var y=-12 if item.id==13 else shore-d+2
-        var tint=Color("7186bfbb") if item.id==13 else Color("505da38c")
-        var src=Rect2(item.id%4*64,floori(item.id/4.0)*64,64,64)
-        var left=x-floorf(d*.5)
-        v.draw_texture_rect_region(v.art.fragments,Rect2(left,y,d,d),src,tint)
-        if item.id!=13:
-            for i in range(5):
-                var offset=roundf(sin(v.visual_time*2+i*2.1)*3)
-                var reflection=Rect2(left+offset,shore+i*4,d,-3)
-                var band=Rect2(src.position+Vector2(0,61-3*i),Vector2(64,3))
-                v.draw_texture_rect_region(v.art.fragments,reflection,band,Color(.24,.42,.72,.42-.07*i))
 
 func draw(v,origin,t):
     for mark in landmarks:

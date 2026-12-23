@@ -64,12 +64,42 @@ func run():
     await retry_audio(h)
     h.set_physics_process(false)
     await crystal_depth(h)
+    await check_backdrops(h)
     h.score.silence()
     OS.delay_msec(150)
     h.queue_free()
     await process_frame
     await process_frame
     quit()
+
+func check_backdrops(h):
+    if DisplayServer.get_name()=="headless": return
+    # Isolate the rendered backdrop from lights, actors and HUD.
+    var layer=h.fx.backdrop
+    layer.z_index=2
+    for top in [false,true]:
+        h.start(4826,top)
+        var g=h.game
+        var seen={}
+        for id in g.cave.Regions.NAMES.size():
+            g.cave.biomes[0]=id
+            h.queue_redraw()
+            await RenderingServer.frame_post_draw
+            assert(layer.material.get_shader_parameter("spring")== (id==0 and not top))
+            var image=root.get_texture().get_image()
+            var brightest=0.0
+            var samples=PackedColorArray()
+            for y in range(8,360,16):
+                for x in range(8,640,16):
+                    var color=image.get_pixel(x,y)
+                    brightest=maxf(brightest,color.get_luminance())
+                    samples.append(color)
+            assert(brightest>.08 and brightest<.45,"Backdrop brightness in %s"%g.cave.Regions.NAMES[id])
+            var signature=hash(samples)
+            assert(signature not in seen,"Duplicate background in %s"%g.cave.Regions.NAMES[id])
+            seen[signature]=true
+    layer.z_index=-1
+    print("PASS distinct low-contrast backgrounds across all regions in both views")
 
 func button(h,code,down):
     var event=InputEventJoypadButton.new()

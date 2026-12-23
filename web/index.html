@@ -81,7 +81,7 @@
   const canvas = document.getElementById('canvas');
   window.pixelStyleC = true;
   const trial = new URLSearchParams(location.search).get("demo");
-  window.pixelDemo = ["room","boss","jump","market"].includes(trial) ? trial : "";
+  window.pixelDemo = ["room","boss","jump","market","climb"].includes(trial) ? trial : "";
   const art = document.getElementById("art");
   function switchArt() {
     window.pixelStyleC = !window.pixelStyleC;
