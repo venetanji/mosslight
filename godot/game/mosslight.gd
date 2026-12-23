@@ -116,14 +116,15 @@ func _ready():
     if art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
-        var demo=Run.new(cast,4826,art_browser.pixelDemo in ["jump","market"])
+        var demo_seed=5100 if art_browser.pixelDemo=="coast" else 4826
+        var demo=Run.new(cast,demo_seed,art_browser.pixelDemo in ["jump","market"])
         book.begin(demo,"Easy")
         bind_game(demo)
         if art_browser.pixelDemo=="boss":
             game.enter_room(Cavern.BOSS)
             opening=0
-        elif art_browser.pixelDemo=="climb":
-            # Start on the upper shrine shelf in Honeystep, with both views available.
+        elif art_browser.pixelDemo in ["climb","coast"]:
+            # Both seeds have a shift shrine on the upper shelf.
             game.enter_room(1)
             game.pos=game.cave.shrines[1][1]
             game.safe_ground=game.pos

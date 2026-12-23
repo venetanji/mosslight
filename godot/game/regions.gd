@@ -17,6 +17,8 @@ const FLYING=[2,5,7,8,10,14,16]
 const BURROWING=[4,6,12,15]
 # Indexed by guardian identity, independent of the shuffled floor order.
 const GUARDIANS=[-1,22,23,24,20,21]
+# These paintings already have their own cavern walls and ceilings.
+const INTERIORS=[0,2,5,7,10,15]
 const HUE=[
     "89ede2","ff8864","75fff4","92caff",
     "e7bf73","b599ff","ffcd83","ffaacb",

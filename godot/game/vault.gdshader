@@ -10,6 +10,10 @@ uniform vec2 panel_origin;
 uniform vec2 panel_size;
 uniform float pan_scale;
 uniform bool spring;
+uniform bool outside;
+uniform sampler2D grottoes : filter_nearest, repeat_disable;
+uniform vec2 rock_origin;
+uniform vec4 bounce;
 
 // Filter only the distant artwork, leaving a half texel at every atlas seam.
 vec3 landscape(vec2 p) {
@@ -61,5 +65,12 @@ void fragment() {
     // Keep the regional hue while rolling off bright features behind the player.
     vec3 haze = vec3(.025,.042,.085);
     vec3 distant = mix(vec3(value),col,.73) * vec3(.57,.64,.69);
-    COLOR = vec4(haze + distant / (1.0 + 1.2 * value),1.0);
+    vec3 background = haze + distant / (1.0 + 1.2 * value);
+    if (outside) {
+        // White is open air. Lower values encode reflected light on the rock.
+        float rock = texture(grottoes,(pixel+rock_origin)/vec2(textureSize(grottoes,0))).r;
+        vec3 stone = vec3(.026,.043,.09) + rock*(vec3(.115,.18,.27) + .19*bounce.rgb);
+        background = rock < .75 ? stone : background + vec3(.023,.038,.05);
+    }
+    COLOR = vec4(background,1.0);
 }

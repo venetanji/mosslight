@@ -5,6 +5,7 @@ const Travel=preload("res://game/travel.gd")
 var VIEW=preload("res://game/cavern.gd").VIEW
 const PANEL=Vector2(512,288)
 const PAN_SCALE=.65
+const ROCK_SIZE=Vector2(896,480)
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
 var fire=[]
@@ -23,6 +24,7 @@ func attach(view):
     backdrop.material.set_shader_parameter("cavern",view.art.worlds)
     backdrop.material.set_shader_parameter("panel_size",PANEL)
     backdrop.material.set_shader_parameter("pan_scale",PAN_SCALE)
+    backdrop.material.set_shader_parameter("grottoes",preload("res://game/grottoes.png"))
 
 func update(g,cam,player,t):
     var room=g.checkpoint
@@ -35,6 +37,17 @@ func update(g,cam,player,t):
     var bounds=g.cave.rooms[room]
     var ratio=((cam+VIEW*.5-bounds.position)/bounds.size).clamp(Vector2.ZERO,Vector2.ONE)
     var offset=ratio*(PANEL-VIEW*PAN_SCALE)
+    var outside=id not in g.cave.Regions.INTERIORS
+    backdrop.material.set_shader_parameter("outside",outside)
+    if outside:
+        var variant=posmod(g.world_seed+room*3+id*5+g.depth,8)
+        var rock=Vector2(variant%4,variant/4)*ROCK_SIZE
+        # Keep the same framing on phones. The closer rock travels faster than the horizon.
+        var shift=ratio-Vector2(.5,.5)
+        rock+=(ROCK_SIZE-VIEW)*.5+shift*Vector2(248,112)
+        offset=(PANEL-VIEW*PAN_SCALE)*.5+shift*Vector2(76,38)
+        backdrop.material.set_shader_parameter("rock_origin",rock.round())
+        backdrop.material.set_shader_parameter("bounce",Color(g.cave.Regions.HUE[id]))
     if spring:
         offset=Vector2(clampf(15+cam.x*.15,12,84),-76+cam.y*.21)
         backdrop.material.set_shader_parameter("seconds",t)
