@@ -396,13 +396,13 @@ Pause with **P** and use the **Mix** panel on the left. Select a row with Up or 
 | Channel | What it changes |
 | --- | --- |
 | Music | Exploration and guardian themes |
-| Ambience | Occasional gusts and cues near a spring |
+| Ambience | Regional weather, gusts, nearby springs and braziers |
 | Effects | Movement, interaction, weapons and pickups |
 | Warnings | Creature calls, attack releases, damage, shield breaks and victory or defeat cues |
 
 **Reduced** turns off ambience and lowers the volume and number of simultaneous ordinary effects. It preserves the warning level you chose. You can also start with `./play.sh --reduced-audio`. **M** still mutes everything without changing the four levels. The four levels, master mute and Reduced audio persist on this device. They stay separate from exported runs.
 
-A shrine shift keeps the current loop playing and replaces the door sound with the shift cue. Entering or clearing a guardian room crossfades the two tracks over 0.55 seconds. The music softens in overhead exploration and during danger. Environmental events wait while enemies wind up. The current [biome profiles](../godot/game/soundscape.gd) reuse the existing short `slash` and `cast` clips at low volume for gusts and spring proximity. Some regions deliberately stay quiet.
+A shrine shift keeps the current loop playing and replaces the door sound with the shift cue. Entering or clearing a guardian room crossfades the two tracks over 0.55 seconds. The music softens in overhead exploration and during danger. Environmental events wait while enemies wind up. Each of the 20 regions has its own ambience. Crossing into a different biome fades the sound over 0.85 seconds. Pause and the map freeze world sounds while you adjust the mix.
 
 The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second crossfade at the seam. Music continues across doors on a floor. Guardians keep their themes in every boss order and the exploration music returns when a guardian falls. The final two floors and guardians reuse the first two exploration and guardian tracks. Pause, the shop and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
 
@@ -415,9 +415,9 @@ The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second cr
 | Cairn | The Mountain Strikes | 80 s |
 | Queen Morella | Morella’s Wild Waltz | 96 s |
 
-Suno also generated the victory and defeat stingers and the source sounds for doors, jumps, blades, magic, impacts and three creature calls. The edited clips are included in `godot/sound`. Run `tools.sound` to rebuild the synthesized effects, then `tools.foley` to layer them with the included clips. The game plays 35 distinct effects. Sound generation and playback are separate, so playing requires no Suno connection.
+Suno also generated the victory and defeat stingers and the source sounds for doors, jumps, blades, magic, impacts and three creature calls. The edited clips are included in `godot/sound`. Run `tools.sound` to rebuild the synthesized effects, then `tools.foley` to layer them with the included clips. The [field sound guide](field-sound.md) covers the new OpenAI Sound recordings. All playback is local.
 
-Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Each attack pattern has a separate release cue. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
+Enemy voices mark the start of a windup. Larger monsters call at a lower pitch. Related attacks share release cues. A Fan sounds like three quick notes, while a Bolt has a single sharp attack. A blocked strike, resisted hit and weakness hit each sound different.
 
 Room entry reveals the new scene over 260 ms while accepting input. Defeated monsters shed wings, shells, caps, claws or petals and release motes that fly to the player. A finishing blow pays out immediately. Lethal damage freezes the fight for a 1.2-second animation as the slime collapses and a sprout rises from the puddle. You can retry or return to the title during the animation. Run `godot --headless --fixed-fps 60 --path godot --script res://tests/test_impact.gd` to check combat feedback, music switching, transitions and retries. Run with a display and omit `--headless` to save frames in `work/hit`.
 

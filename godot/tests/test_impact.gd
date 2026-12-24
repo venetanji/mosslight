@@ -471,7 +471,8 @@ func check_parry():
 
 func check_audio():
     var score=view.score
-    for player in score.effects.values():
+    for name in score.LEVELS:
+        var player=score.effects[name]
         assert(player.stream!=null and player.stream.get_length()>.1)
     view.start(4826,false)
     var g=view.game
@@ -493,20 +494,25 @@ func check_audio():
         g=view.game
         var f=g.active[0]
         f.kind=kind
+        f.native=-1
+        f.sprite=kind
         f.scale=.8
         g.start_tell(f)
-        var voice=score.effects[g.KINDS[kind]]
+        var voice=score.effects[score.active.back()]
+        assert(voice.stream==score.samples["call%d"%(24+kind)])
         assert(voice.playing and voice.pitch_scale>1)
         f.scale=1.8
         g.start_tell(f)
-        assert(voice.pitch_scale<1)
+        voice=score.effects[score.active.back()]
+        assert(voice.playing and voice.pitch_scale<1)
         for pattern in ["Rush","Slam","Fan","Bolt"]:
             f.pattern=pattern
             g.release(f)
-            assert(score.effects[pattern.to_lower()].playing)
+            var strike=score.effects[score.active.back()]
+            assert(strike.playing and strike.stream==score.effects[pattern.to_lower()].stream)
     view.command(KEY_M)
     g.start_tell(g.active[0])
-    assert(not score.effects.cap.playing)
+    assert(score.active.is_empty() and not score.effects.cap.playing)
     view.command(KEY_M)
 
 func run():

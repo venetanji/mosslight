@@ -130,6 +130,10 @@ def main():
             raise SystemExit(f"Expected Godot 4.8 stable, found {engine}")
         if args.check == "routes":
             run("import", "godot", "--headless", "--path", "godot", "--import")
+            audio = run("field-audio", "godot", "--headless", "--audio-driver", "Dummy", "--path", "godot",
+                        "--script", "res://tests/test_field_audio.gd", "--", "--groves")
+            if "PASS field audio teardown" not in audio:
+                raise SystemExit("Incomplete field audio checks")
             log = run("routes", "godot", "--headless", "--fixed-fps", "60", "--path", "godot",
                       "--script", "res://tests/audit_routes.gd", "--", *map(str, args.seeds))
             result, floors = summarize(log, args.seeds)

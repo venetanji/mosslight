@@ -21,10 +21,10 @@ func check_profiles(view):
     var scene=Landscape.new()
     g.cave.biomes[0]=0
     var water=g.pos+Vector2(22,0)
-    assert(scene.advance(g,water,DT)=="cast" and scene.pan>0)
+    assert(scene.advance(g,water,DT)=="spring" and scene.pan>0)
     assert(scene.advance(g,water,3)=="")
     assert(scene.advance(g,Vector2.INF,DT)=="")
-    assert(scene.advance(g,g.pos-Vector2(20,0),DT)=="cast" and scene.pan<0)
+    assert(scene.advance(g,g.pos-Vector2(20,0),DT)=="spring" and scene.pan<0)
     g.cave.biomes[0]=8
     scene.advance(g,Vector2.INF,DT)
     var delay=scene.next_gust
@@ -32,7 +32,7 @@ func check_profiles(view):
     assert(scene.advance(g,Vector2.INF,delay)=="")
     assert(scene.encounter=="danger" and scene.next_gust==delay)
     g.active[0].state="idle"
-    assert(scene.advance(g,Vector2.INF,delay)=="slash")
+    assert(scene.advance(g,Vector2.INF,delay)=="gust")
     print("PASS deterministic biome events, spring direction and windup suppression")
 
 func check_transitions(view):

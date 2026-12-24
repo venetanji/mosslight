@@ -32,7 +32,7 @@ signal credited(foe)
 signal guardian_defeated
 signal dissolved
 signal completed
-signal creature(kind,scale)
+signal creature(foe,event)
 var cast
 var world_seed
 var depth=1
@@ -1278,6 +1278,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     f.flash=.12
     shake=maxf(shake,.055)
     burst(f.pos-Vector2(0,12),"ffca71",8)
+    creature.emit(f,"hit" if f.hp>0 else "death")
     sound.emit("smack" if typed==power else "weak" if typed>power else "resist")
     if f.hp>0: return
     # Capture only presentation data. Rewards and exits unlock on the hit.
@@ -1352,7 +1353,7 @@ func start_tell(f):
     f.hits=0
     f.wind=Combat.windup(f,mini(3,depth) if not f.boss else depth)
     if habitat: f.wind=maxf(f.wind,Ecology.TELL)
-    creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
+    creature.emit(f,"tell")
     f.state="windup"
     f.clock=0
     f.contacts.clear()
@@ -1375,7 +1376,7 @@ func expose(f):
 func release(f):
     f.state="strike"
     f.clock=0
-    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}.get(f.pattern,f.pattern.to_lower()))
+    creature.emit(f,"attack")
     if f.pattern in Combat.BLASTS:
         if not f.boss: f.stun=Combat.PUNISH
         if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():

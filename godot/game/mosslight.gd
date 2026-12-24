@@ -275,7 +275,7 @@ func bind_game(next):
     game.sound.connect(play_cue)
     game.room_entered.connect(arrive)
     game.mechanism_changed.connect(grove_progress)
-    game.creature.connect(score.voice)
+    game.creature.connect(score.actor)
     if intro: begin_intro()
     motion.enter(game.active)
     scenery.compose(game)
@@ -336,6 +336,7 @@ func on_victory():
     title.camp.record(book,game,"win")
 
 func grove_progress():
+    score.grove(game)
     if not direct: book.boundary(game)
     refresh_floor()
 

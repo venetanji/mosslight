@@ -54,7 +54,7 @@ static func jump(g,f,dt):
     if f.clock<CROUCH: return
     if f.clock-dt<CROUCH:
         g.burst(f.pos,"8ebc8b",4)
-        g.sound.emit("land")
+        g.creature.emit(f,"move")
     # Use the same gravity and separate horizontal/vertical collision as
     # the slime. At a tall step take off vertically until the feet clear it.
     var left=maxf(dt,f.duration-(f.clock-CROUCH)+dt)
@@ -89,9 +89,9 @@ static func burrow(g,f,dt):
     var x=lerpf(f.departure.x,f.destination.x,smoothstep(SINK,RUMBLE,t))
     f.pos=Vector2(x,g.cave.ground_y(f.room,x))
     if t>=RUMBLE and t-dt<RUMBLE:
-        g.creature.emit(g.KINDS[f.kind],f.scale*1.35)
+        g.creature.emit(f,"rumble")
     if t>=RISE and t-dt<RISE:
-        g.sound.emit("land")
+        g.creature.emit(f,"surface")
         g.burst(f.destination,"eeb374",11)
     if t>=SURFACE:
         f.state="jump"

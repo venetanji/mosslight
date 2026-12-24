@@ -11,6 +11,7 @@ const LEVELS={
     "bat":-18,"beetle":-16,"cap":-16,"rush":-15,"slam":-13,"fan":-16,"bolt":-16,
     "pulse":-13,"fault":-13,"bloom":-13
 }
+const Field=preload("res://game/field.gd")
 const Landscape=preload("res://game/soundscape.gd")
 const CHANNELS=["Music","Ambience","Effects","Warnings"]
 const FADE_SECONDS=.55
@@ -23,9 +24,13 @@ var levels={}
 var active=[]
 var weights={}
 var music_db=-19.0
-var ambience=AudioStreamPlayer.new()
+var field=Field.new()
+var ambience
+var detail_db=0.0
+var slots=[]
+var ranks={}
 var samples={}
-var panner
+var paused=false
 var view
 var muted=false:
     set(value):
@@ -34,8 +39,13 @@ var muted=false:
 var reduced=false:
     set(value):
         reduced=value
-        if reduced:
+        if reduced and ambience:
             ambience.stop()
+            field.stop_beds()
+            for slot in slots:
+                if slot in active and rank_of(slot)==0:
+                    effects[slot].stop()
+                    active.erase(slot)
             while active.size()>LOW_LIMIT: evict(4)
 
 func player_for(bus):
@@ -61,14 +71,14 @@ func attach(host):
         player.stream.loop=true
         player.volume_db=-60
         themes[theme]=player
-    ambience.bus="Ambience"
-    ambience.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-    view.add_child(ambience)
-    panner=AudioServer.get_bus_effect(AudioServer.get_bus_index("Ambience"),0)
-    for profile in scene.PROFILES.values():
-        for clip in [profile.air,profile.water]:
-            if clip!="" and not samples.has(clip):
-                samples[clip]=load("res://sound/"+clip+".wav")
+    ambience=point_player("Ambience")
+    field.beds=[player_for("Ambience"),player_for("Ambience")]
+    samples=Field.sample_bank()
+    for i in FULL_LIMIT:
+        var slot="field%d"%i
+        slots.append(slot)
+        effects[slot]=point_player("Effects")
+    view.tree_exiting.connect(silence)
     reduced="--reduced-audio" in OS.get_cmdline_user_args()
     view.add_child(preload("res://game/mix_panel.gd").new())
 
@@ -85,6 +95,9 @@ func stop_cues():
     active.clear()
 
 func silence():
+    pause_world(false)
+    field.stop_beds()
+    field.reset_room()
     stop_cues()
     for player in themes.values(): player.stop()
     weights.clear()
@@ -97,8 +110,8 @@ func silence():
 func evict(priority):
     var victim=""
     for name in active:
-        var rank=scene.PRIORITY.get(name,0)
-        if rank<=priority and (victim=="" or rank<scene.PRIORITY.get(victim,0)):
+        var rank=rank_of(name)
+        if rank<=priority and (victim=="" or rank<rank_of(victim)):
             victim=name
     if victim=="": return false
     effects[victim].stop()
@@ -107,17 +120,12 @@ func evict(priority):
 
 func play_effect(name,pitch):
     if muted or not effects.has(name): return
-    for i in range(active.size()-1,-1,-1):
-        if not effects[active[i]].playing: active.remove_at(i)
-    var rank=scene.PRIORITY.get(name,0)
-    active.erase(name)
-    if active.size()>=(LOW_LIMIT if reduced else FULL_LIMIT) and not evict(rank): return
-    if rank>=2: scene.duck=.38
+    var rank=rank_of(name)
+    if not reserve(name,rank): return
     var player=effects[name]
     player.pitch_scale=pitch
     player.volume_db=LEVELS[name]-(5 if reduced and rank<2 else 0)
     player.play()
-    active.append(name)
 
 func voice(kind,size):
     play_effect(kind,clampf(1.0/sqrt(maxf(.01,size)),.75,1.18))
@@ -129,9 +137,15 @@ func cue(name):
         # arrive() also runs on a shrine swap. Its shift event follows on
         # the same tick and takes the place of the door sound.
         stop_cues()
+        field.reset_room()
+        ambience.stop()
         scene.duck=0
         scene.near_water=false
         if view.game.shift_cd>0: return
+    if name=="bounce" and not reduced:
+        var key="call%d"%Field.FORMS[view.game.form]
+        spatial(key,Vector2.ZERO,1,-13,scene.variation(key))
+        return
     play_effect(name,scene.pitch(name))
 
 func theme_for(game):
@@ -160,16 +174,110 @@ func crossfade(target,dt):
             weights[key]=weight
             themes[key].volume_db=music_db+linear_to_db(maxf(.001,weight))
 
+func point_player(bus):
+    var player=AudioStreamPlayer2D.new()
+    player.bus=bus
+    player.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+    player.max_distance=4096
+    player.attenuation=0.01 # distance gain is applied once in Field.place
+    player.max_polyphony=1
+    view.add_child(player)
+    return player
+
+func rank_of(name):
+    return ranks.get(name,scene.PRIORITY.get(name,0))
+
+func prune():
+    for i in range(active.size()-1,-1,-1):
+        var player=effects[active[i]]
+        if not player.playing and not player.stream_paused: active.remove_at(i)
+
+func reserve(name,rank):
+    prune()
+    active.erase(name)
+    if active.size()>=(LOW_LIMIT if reduced else FULL_LIMIT) and not evict(rank): return false
+    if rank>=2: scene.duck=.38
+    active.append(name)
+    return true
+
+func spatial(key,offset,rank,gain,pitch):
+    if muted or (rank<2 and offset.length()>Field.RANGE): return
+    if reduced and rank==0: return
+    prune()
+    if active.size()==FULL_LIMIT and not evict(rank): return
+    var slot=slots.front()
+    for candidate in slots:
+        if candidate not in active:
+            slot=candidate
+            break
+    if not reserve(slot,rank): return
+    var player=effects[slot]
+    ranks[slot]=rank
+    player.bus="Warnings" if rank>=2 else "Effects"
+    player.stream=samples[key] if key in samples else effects[key].stream
+    player.pitch_scale=pitch
+    player.volume_db=gain+Field.place(player,offset,rank>=2)-(5 if reduced and rank<2 else 0)
+    player.play()
+
+func actor(f,event):
+    if muted or view.game.mode!="play": return
+    var offset=f.pos-view.game.pos
+    var id=Field.identity(f)
+    var key="call%d"%id
+    var pitch=clampf(1.0/sqrt(f.scale),.84,1.14)*scene.variation(key)
+    match event:
+        "tell","rumble":
+            if event=="rumble": offset=f.destination-view.game.pos
+            spatial(key,offset,3,-8,pitch*(.86 if event=="rumble" else 1))
+        "attack":
+            var effect=Field.RELEASE.get(f.pattern,f.pattern.to_lower())
+            if f.pattern in ["Brand","Crown","Flare","Rime"]: offset=f.mark-view.game.pos
+            spatial(effect,offset,2,LEVELS[effect],scene.variation(effect))
+        "surface":
+            spatial("dig",f.destination-view.game.pos,1,-13,pitch)
+        "move":
+            if field.allow("motion",.6):
+                spatial("wings" if Field.Travel.flies(f) else "paws",offset,0,-20,pitch)
+        "idle","death","hit":
+            if event=="hit" and not field.allow("hit",.2): return
+            var death=event=="death"
+            var level=-14 if death else -21
+            spatial("reply%d"%id,offset,1 if death else 0,level,pitch*{"idle":.96,"hit":1.24,"death":.72}[event])
+
+func grove(game):
+    if muted: return
+    var cue=Field.mechanism(game)
+    spatial(cue[0],cue[1]-game.pos,1,-11,scene.variation(cue[0]))
+
+func pause_world(value):
+    if value==paused: return
+    paused=value
+    for player in field.beds+[ambience]: player.stream_paused=value
+    for name in active: effects[name].stream_paused=value
+
 func update(game,dt):
     if muted or game.mode in ["lost","won"]: return
-    var event=scene.advance(game,view.scenery.spring,dt)
+    pause_world(game.mode in ["pause","atlas"])
+    var event=scene.advance(game,view.scenery.spring,0 if paused else dt)
     crossfade(theme_for(game),dt)
-    if not reduced and event!="" and not ambience.playing:
-        panner.pan=scene.pan
-        ambience.stream=samples[event]
-        ambience.volume_db=-38
-        ambience.play()
+    if paused: return
+    if game.mode=="play": field.tick(self,game,dt)
+    if reduced: return
+    field.blend(scene,dt)
+    if not ambience.playing and scene.encounter=="quiet" and scene.duck==0:
+        var offset=view.scenery.spring-game.pos if event=="spring" else Vector2(scene.pan*220,0)
+        if event=="":
+            offset=field.lamp(game,dt)
+            if offset.is_finite(): event="embers"
+        if event!="": detail(event,offset)
     if ambience.playing:
-        var db=-31 if scene.overhead else -34
-        if scene.encounter!="quiet" or scene.duck>0: db=-52
-        ambience.volume_db=move_toward(ambience.volume_db,db,dt*120)
+        var db=-21 if scene.overhead else -24
+        if scene.encounter!="quiet" or scene.duck>0: db=-45
+        ambience.volume_db=move_toward(ambience.volume_db,db+detail_db,dt*120)
+
+func detail(event,offset):
+    detail_db=Field.place(ambience,offset,false)
+    ambience.stream=samples[event]
+    ambience.volume_db=-28+detail_db
+    ambience.pitch_scale=scene.variation(event)
+    ambience.play()

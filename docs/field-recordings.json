@@ -1,0 +1,1177 @@
+{
+  "provider": "OpenAI Sound plugin, audiogen:generate-audio. Only the selected nonverbal takes are used.",
+  "format": "Mono 22050 Hz. High-pass at 65 Hz, level matched, faded edges. Calls and replies in PCM16 banks. Loop layers mixed and wrapped with a 470 ms equal-power overlap, 4 ms edge fades and Vorbis q2.",
+  "sources": {
+    "c0": {
+      "sha256": "617068d47a42a5b7c53e05052b135549bc89f15cc0e76c3395c4bd24132680dc",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "A clean dry fantasy video game sound effects library reel of four separate nonverbal animal calls, each two-second slot starts with its own crisp close call, a second short answering variation and a pause of silence. Change creature on every cut. Upfront mono isolated detail. No speech, no human sounds, no music, no background."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "tiny aquatic axolotl, soft nasal peep then a wet double glup"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "smoky fox, short raspy yip then a crackling snarl"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "little hovering fish, two glassy dolphin-like whistles and bubbles"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "snow hare, squeaky shiver then a breathy chirrup"
+          }
+        ]
+      }
+    },
+    "c2": {
+      "sha256": "70d9868fe2c2b6963f720182820dd8366400df48bac568f35a45b907cee975b1",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Four different dry game sound effects with short silence between consecutive sounds, closely miked expressive fantasy creatures, distinct timbres. 0s seabird, two strident gull squawks. Close, isolated. 2s jungle cat, rolling trill then a short wild feline hiss. Close, isolated. 4s mechanical owl, hollow double hoot with ratcheting beak. Close, isolated. 6s swamp toad, rubbery bass croak followed by two wet clicks. Close, isolated. No music, no human speech or words. Clean quiet background."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "text": "seabird, two strident gull squawks. Close, isolated.",
+            "start": 0,
+            "end": 1.65
+          },
+          {
+            "text": "jungle cat, rolling trill then a short wild feline hiss. Close, isolated.",
+            "start": 2,
+            "end": 3.65
+          },
+          {
+            "text": "mechanical owl, hollow double hoot with ratcheting beak. Close, isolated.",
+            "start": 4,
+            "end": 5.65
+          },
+          {
+            "text": "swamp toad, rubbery bass croak followed by two wet clicks. Close, isolated.",
+            "start": 6,
+            "end": 7.65
+          }
+        ]
+      }
+    },
+    "r1": {
+      "sha256": "7dcb6426bb1b84868e1da10373b939e68c76509868adb6a55b80b77efe59c913",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. large marsh turtle, deep throaty croak with a snapping beak. Then tiny bell imp, hollow metallic tinkling chatter in two bursts. Then sand viper, dry sandpaper hiss then a staccato tail rattle. Then flying koi, fluting birdlike coo with a fluttering wet pop. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "large marsh turtle, deep throaty croak with a snapping beak"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "tiny bell imp, hollow metallic tinkling chatter in two bursts"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "sand viper, dry sandpaper hiss then a staccato tail rattle"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "flying koi, fluting birdlike coo with a fluttering wet pop"
+          }
+        ]
+      }
+    },
+    "r3": {
+      "sha256": "5589dc674c63ab31ecf269d21ab0828152a0422f02e097a7f9aebfec9a05bee5",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. giant snail, slow sticky suction then a shell knock. Then wild boar, low grunting snort followed by a squeal. Then wax-armored flying insect, buzzy wing drone with two chitin clacks. Then burrowing mole, scratchy squeak with a short chain jangle. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "giant snail, slow sticky suction then a shell knock"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "wild boar, low grunting snort followed by a squeal"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "wax-armored flying insect, buzzy wing drone with two chitin clacks"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "burrowing mole, scratchy squeak with a short chain jangle"
+          }
+        ]
+      }
+    },
+    "r4": {
+      "sha256": "6440341d0b57b62587f9bfbfb827e4790ec9634f95a68f1ba6e12c0eb90ff205",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. abyss squid, eerie wobbling subaquatic whistle then sucking click. Then bone hound, barking growl ending with teeth chattering. Then mantis, brittle insect stridulation and springing pincer click. Then igneous ram, nasal goat bleat with a gravelly puff. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "abyss squid, eerie wobbling subaquatic whistle then sucking click"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "bone hound, barking growl ending with teeth chattering"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "mantis, brittle insect stridulation and springing pincer click"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "igneous ram, nasal goat bleat with a gravelly puff"
+          }
+        ]
+      }
+    },
+    "r5": {
+      "sha256": "4b716dafdca8de8befcb492374bf9b20a532ff9b51c2d68189bc2ebd5e05fd7b",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. ice beast Rimeheart, low brittle crystalline howl with ice splitting. Then volcanic giant Kilnhorn, guttural bellow with a furnace roar. Then giant flying bat Vesper, piercing descending shriek then wing snap. Then armored giant beetle Cairn, angry insect roar with granite grinding. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "ice beast Rimeheart, low brittle crystalline howl with ice splitting"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "volcanic giant Kilnhorn, guttural bellow with a furnace roar"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "giant flying bat Vesper, piercing descending shriek then wing snap"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "armored giant beetle Cairn, angry insect roar with granite grinding"
+          }
+        ]
+      }
+    },
+    "r6": {
+      "sha256": "f88aaed2e0f96ea073003b9b2a4458815c040e17b8dad59a58f03ce8d0b1fb6d",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. fungus queen Morella, uncanny layered croak then bursting spore sacs. Then small cave bat, very short high chirps and flapping. Then stout ground beetle, scraping mandibles then carapace knocks. Then stumpy mushroom, hollow rubber pop then wobbling squelch. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "fungus queen Morella, uncanny layered croak then bursting spore sacs"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "small cave bat, very short high chirps and flapping"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "stout ground beetle, scraping mandibles then carapace knocks"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "stumpy mushroom, hollow rubber pop then wobbling squelch"
+          }
+        ]
+      }
+    },
+    "r7": {
+      "sha256": "363165229127f84750fdad43a07e888a946eb23902b3ce881b7d2cce17b18a49",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Sound effects only. Clean dry nonverbal game creature sound effects, no human sounds, absolutely no words, no speech or narration. Isolated animal sounds in sequence, each short sound followed by silence. dust moth, rapid feathery wing tremolo then a soft click. Then reef crab, wooden claw snaps and fizz. Then thorn bud, pinched squeal and crunchy leaves opening. Then player slime, gentle gelatinous wobble then bubbly plip. No background, no music."
+        },
+        "sections": [
+          {
+            "label": "Take 1",
+            "start": 0,
+            "end": 2,
+            "description": "dust moth, rapid feathery wing tremolo then a soft click"
+          },
+          {
+            "label": "Take 2",
+            "start": 2,
+            "end": 4,
+            "description": "reef crab, wooden claw snaps and fizz"
+          },
+          {
+            "label": "Take 3",
+            "start": 4,
+            "end": 6,
+            "description": "thorn bud, pinched squeal and crunchy leaves opening"
+          },
+          {
+            "label": "Take 4",
+            "start": 6,
+            "end": 8,
+            "description": "player slime, gentle gelatinous wobble then bubbly plip"
+          }
+        ]
+      }
+    },
+    "b0": {
+      "sha256": "676381fda42461edffbb0dfa761d4ca93f547697daa44b451f50b719764cbfaf",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: delicate freshwater trickle and sparse round drips echo softly in a resonant grotto. Hard cut at eight seconds to a different location for last eight seconds: a small ember fire crackles and dry pine bark sizzles. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "delicate freshwater trickle and sparse round drips echo softly in a resonant grotto"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "a small ember fire crackles and dry pine bark sizzles"
+          }
+        ]
+      }
+    },
+    "b1": {
+      "sha256": "61a2a620c04c33f65b348e898be25a8fcceb62071b3b139df05d601716dfb60d",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: submerged reef, streams of tiny effervescent bubbles, low muffled currents. Hard cut at eight seconds to a different location for last eight seconds: soft gusty alpine breeze hissing through snowy pine needles. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "submerged reef, streams of tiny effervescent bubbles, low muffled currents"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "soft gusty alpine breeze hissing through snowy pine needles"
+          }
+        ]
+      }
+    },
+    "b2": {
+      "sha256": "ae0b51d289504c176e38531976e7ee68766803d62fc7473cf3d5c3d585038fd6",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: dense fine rain pattering on a marsh pool and distant low crickets. Hard cut at eight seconds to a different location for last eight seconds: haunting hollow breeze inside tall stone chimneys with delicate metallic vibrations. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "dense fine rain pattering on a marsh pool and distant low crickets"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "haunting hollow breeze inside tall stone chimneys with delicate metallic vibrations"
+          }
+        ]
+      }
+    },
+    "b3": {
+      "sha256": "7592124a71c6193b238cb0d784cf21d61d5d131c84612fb12d04708d0685aba7",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: dry grains of sand skittering over sandstone and whistling desert wind. Hard cut at eight seconds to a different location for last eight seconds: paper thin petals brushing together, fragile glass leaves softly clinking. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "dry grains of sand skittering over sandstone and whistling desert wind"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "paper thin petals brushing together, fragile glass leaves softly clinking"
+          }
+        ]
+      }
+    },
+    "b4": {
+      "sha256": "bdcac1e684357473e2e92e3600d8a2cafe7ea4192cad2931d3b6b89450b00f56",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: storm rain on a rocky shore, surf washing over pebbles. Hard cut at eight seconds to a different location for last eight seconds: dense broadleaf canopy rustling with warm insect trills. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "storm rain on a rocky shore, surf washing over pebbles"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "dense broadleaf canopy rustling with warm insect trills"
+          }
+        ]
+      }
+    },
+    "b5": {
+      "sha256": "11cf4c9cae9893fdbc02424e6633a54ff92b5f971c9a432feeab6a217e35feb2",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: pressurized steam hissing out of an old furnace, a muffled gear rumble. Hard cut at eight seconds to a different location for last eight seconds: thick viscous mud bubbles plopping and spores fizzing in a cavern. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "pressurized steam hissing out of an old furnace, a muffled gear rumble"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "thick viscous mud bubbles plopping and spores fizzing in a cavern"
+          }
+        ]
+      }
+    },
+    "b6": {
+      "sha256": "fffb60d2db851f4e0261d199b459fec0384c83322eeb49b46d37ba29b350a0d0",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: gentle deep well water rippling with long resonant plinks. Hard cut at eight seconds to a different location for last eight seconds: heavy downpour drumming against thorny branches and muddy earth. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "gentle deep well water rippling with long resonant plinks"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "heavy downpour drumming against thorny branches and muddy earth"
+          }
+        ]
+      }
+    },
+    "b7": {
+      "sha256": "6739ee1d20a08ca59c4680cd722757ff84323c57026b09ce1937e4b4d1672e63",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: distant colony of bees humming through rustling wildflowers. Hard cut at eight seconds to a different location for last eight seconds: old copper watermill, slow turning chain creaks and soft splashing. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "distant colony of bees humming through rustling wildflowers"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "old copper watermill, slow turning chain creaks and soft splashing"
+          }
+        ]
+      }
+    },
+    "b8": {
+      "sha256": "6b98b7d068265af88b10919877e62ea7cf232988f0adf6c3e292770ea8fc09c9",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: shimmering ice crystals tinkling softly in a cold steady high wind. Hard cut at eight seconds to a different location for last eight seconds: chalky bone fragments rattling in dusty hot gusts. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "shimmering ice crystals tinkling softly in a cold steady high wind"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "chalky bone fragments rattling in dusty hot gusts"
+          }
+        ]
+      }
+    },
+    "b9": {
+      "sha256": "f45d706905548aee02bf83a465a29cd11c7b0a33c8fda3c6dbe9764a442485e7",
+      "prompt": {
+        "seconds": 16,
+        "caption": {
+          "description": "Two contrasting environmental field recordings for video game ambience loops. First eight seconds: rain ticking against hollow bamboo reeds in a fast flowing delta. Hard cut at eight seconds to a different location for last eight seconds: deep low lava lake rumbling and hot gas bursting through smouldering slag. Steady immersive location sound throughout each half, no prominent events, no human sounds, no music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "rain ticking against hollow bamboo reeds in a fast flowing delta"
+          },
+          {
+            "start": 8,
+            "end": 16,
+            "text": "deep low lava lake rumbling and hot gas bursting through smouldering slag"
+          }
+        ]
+      }
+    },
+    "f0": {
+      "sha256": "7be146285f331bdda9c1b2d9056194afde6f1b7e22cd1f680880eec1c0999bb3",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Four isolated short dry foley effects separated by a second of silence. 0s a tiny freshwater splash with a round plip. 2s dry brush leaves swishing in a breeze. 4s two fast leathery wing flutters. 6s quick soft paws scurrying on grit. Clean close foreground, quiet background. No music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 1.4,
+            "text": "a tiny freshwater splash with a round plip"
+          },
+          {
+            "start": 2,
+            "end": 3.4,
+            "text": "dry brush leaves swishing in a breeze"
+          },
+          {
+            "start": 4,
+            "end": 5.4,
+            "text": "two fast leathery wing flutters"
+          },
+          {
+            "start": 6,
+            "end": 7.4,
+            "text": "quick soft paws scurrying on grit"
+          }
+        ]
+      }
+    },
+    "f1": {
+      "sha256": "cde9deaf9454839ad5c1defc013a9571eec177f90e07f0ad02e7f7c75c72f845",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Four isolated short dry foley effects separated by a second of silence. 0s heavy boulder grinding over stone with a clunk. 2s a tiny bright seed pod popping open with a glassy ping. 4s a pick striking hard ore, brittle crystal crack and fragments falling. 6s tight vines snapping and foliage unfurling. Clean close foreground, quiet background. No music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 1.4,
+            "text": "heavy boulder grinding over stone with a clunk"
+          },
+          {
+            "start": 2,
+            "end": 3.4,
+            "text": "a tiny bright seed pod popping open with a glassy ping"
+          },
+          {
+            "start": 4,
+            "end": 5.4,
+            "text": "a pick striking hard ore, brittle crystal crack and fragments falling"
+          },
+          {
+            "start": 6,
+            "end": 7.4,
+            "text": "tight vines snapping and foliage unfurling"
+          }
+        ]
+      }
+    },
+    "f2": {
+      "sha256": "608a35b551819ee2939aca2937974066f1228547e5718e5d3fec92f8fd231751",
+      "prompt": {
+        "seconds": 8,
+        "caption": {
+          "description": "Four isolated short dry foley effects separated by a second of silence. 0s a digging animal showering fine dirt and gravel. 2s bright springy sprout blooming in water. 4s short hollow wooden mechanism clicks back down. 6s a cluster of fluttering moths beating delicate wings. Clean close foreground, quiet background. No music, no speech."
+        },
+        "transcript_mode": "description",
+        "transcript": [
+          {
+            "start": 0,
+            "end": 1.4,
+            "text": "a digging animal showering fine dirt and gravel"
+          },
+          {
+            "start": 2,
+            "end": 3.4,
+            "text": "bright springy sprout blooming in water"
+          },
+          {
+            "start": 4,
+            "end": 5.4,
+            "text": "short hollow wooden mechanism clicks back down"
+          },
+          {
+            "start": 6,
+            "end": 7.4,
+            "text": "a cluster of fluttering moths beating delicate wings"
+          }
+        ]
+      }
+    }
+  },
+  "creature_columns": [
+    "source",
+    "call_start_s",
+    "call_end_s",
+    "reply_start_s",
+    "reply_end_s",
+    "speed"
+  ],
+  "creatures": [
+    [
+      "c0",
+      0.12,
+      0.39,
+      0.95,
+      1.4,
+      0.97
+    ],
+    [
+      "c2",
+      0.83,
+      1.36,
+      0.46,
+      0.81,
+      1.42
+    ],
+    [
+      "c0",
+      2.91,
+      3.46,
+      3.5,
+      3.92,
+      1.28
+    ],
+    [
+      "c0",
+      4.84,
+      5.36,
+      6.67,
+      7.16,
+      1.13
+    ],
+    [
+      "r1",
+      0,
+      0.56,
+      0.93,
+      1.54,
+      0.9
+    ],
+    [
+      "r1",
+      2,
+      2.48,
+      2.62,
+      3.12,
+      0.93
+    ],
+    [
+      "r1",
+      4.37,
+      4.88,
+      4.94,
+      5.43,
+      0.81
+    ],
+    [
+      "r1",
+      6.05,
+      6.63,
+      7.24,
+      7.75,
+      1.1
+    ],
+    [
+      "c2",
+      0.044,
+      0.56,
+      0.59,
+      0.98,
+      0.99
+    ],
+    [
+      "c2",
+      2.06,
+      2.61,
+      2.84,
+      3.3,
+      0.88
+    ],
+    [
+      "c2",
+      4.27,
+      4.78,
+      4.95,
+      5.44,
+      1.25
+    ],
+    [
+      "r6",
+      6.02,
+      6.46,
+      6.73,
+      7.22,
+      0.72
+    ],
+    [
+      "r3",
+      0.06,
+      0.5,
+      0.89,
+      1.4,
+      0.83
+    ],
+    [
+      "r3",
+      2.02,
+      2.59,
+      3.03,
+      3.58,
+      0.9
+    ],
+    [
+      "r3",
+      4.88,
+      5.43,
+      4.12,
+      4.69,
+      1.06
+    ],
+    [
+      "r3",
+      6.45,
+      6.99,
+      7.13,
+      7.66,
+      0.92
+    ],
+    [
+      "r4",
+      0.07,
+      0.61,
+      0.78,
+      1.24,
+      0.72
+    ],
+    [
+      "r4",
+      2.69,
+      3.23,
+      2.09,
+      2.52,
+      0.76
+    ],
+    [
+      "r4",
+      4.44,
+      5,
+      5.16,
+      5.71,
+      1.1
+    ],
+    [
+      "r4",
+      6.14,
+      6.63,
+      6.89,
+      7.47,
+      0.93
+    ],
+    [
+      "r5",
+      4.38,
+      4.87,
+      4.97,
+      5.48,
+      0.67
+    ],
+    [
+      "r5",
+      0.025,
+      0.56,
+      0.83,
+      1.53,
+      0.78
+    ],
+    [
+      "r5",
+      4.05,
+      4.52,
+      5.12,
+      5.75,
+      1.13
+    ],
+    [
+      "r5",
+      0.61,
+      1.18,
+      1.34,
+      1.96,
+      1.1
+    ],
+    [
+      "r6",
+      0.12,
+      0.63,
+      1.22,
+      1.88,
+      0.87
+    ],
+    [
+      "c2",
+      6.08,
+      6.56,
+      6.82,
+      7.31,
+      1.18
+    ],
+    [
+      "r6",
+      4.03,
+      4.58,
+      5.01,
+      5.58,
+      0.82
+    ],
+    [
+      "r6",
+      6.74,
+      7.34,
+      6.02,
+      6.48,
+      1.34
+    ],
+    [
+      "r7",
+      0.08,
+      0.61,
+      0.87,
+      1.36,
+      0.89
+    ],
+    [
+      "r3",
+      5.2,
+      5.53,
+      4.99,
+      5.21,
+      0.71
+    ],
+    [
+      "r7",
+      5.02,
+      5.53,
+      5.54,
+      5.97,
+      0.93
+    ],
+    [
+      "r7",
+      6.88,
+      7.34,
+      6.96,
+      7.21,
+      1.02
+    ]
+  ],
+  "prop_columns": [
+    "key",
+    "source",
+    "start_s",
+    "end_s",
+    "speed"
+  ],
+  "props": [
+    [
+      "spring",
+      "b6",
+      9.82,
+      10.63,
+      1.3
+    ],
+    [
+      "gust",
+      "f0",
+      0.53,
+      1.47,
+      0.78
+    ],
+    [
+      "wings",
+      "f0",
+      2.28,
+      2.99,
+      1.21
+    ],
+    [
+      "paws",
+      "f0",
+      4.05,
+      4.66,
+      1.42
+    ],
+    [
+      "stone",
+      "f2",
+      4.29,
+      5.36,
+      0.79
+    ],
+    [
+      "seed",
+      "r6",
+      6.82,
+      7.24,
+      1.76
+    ],
+    [
+      "ore",
+      "f1",
+      3.01,
+      3.57,
+      0.84
+    ],
+    [
+      "vines",
+      "f1",
+      2.16,
+      2.99,
+      0.85
+    ],
+    [
+      "dig",
+      "f2",
+      2.89,
+      3.84,
+      0.77
+    ],
+    [
+      "bloom_pick",
+      "r1",
+      7.32,
+      7.84,
+      1.41
+    ],
+    [
+      "reset",
+      "f2",
+      6.29,
+      6.96,
+      0.94
+    ],
+    [
+      "moth_wings",
+      "f0",
+      5.81,
+      7.45,
+      1.32
+    ],
+    [
+      "embers",
+      "b0",
+      8.83,
+      9.99,
+      1.08
+    ]
+  ],
+  "bed_columns": [
+    "name",
+    "source",
+    "start_s",
+    "end_s",
+    "speed",
+    "detail_source",
+    "detail_start_s",
+    "detail_gain"
+  ],
+  "beds": [
+    [
+      "dewfall",
+      "b0",
+      0.15,
+      7.75,
+      0.93,
+      "b2",
+      0.4,
+      0.19
+    ],
+    [
+      "cinderwood",
+      "b0",
+      8.14,
+      15.95,
+      1.13,
+      "b9",
+      9,
+      0.22
+    ],
+    [
+      "opal_reef",
+      "b1",
+      0.1,
+      7.85,
+      0.84,
+      "b6",
+      1.9,
+      0.64
+    ],
+    [
+      "frostpine",
+      "b1",
+      8.2,
+      15.88,
+      1.06,
+      "b4",
+      1,
+      0.52
+    ],
+    [
+      "amber_fen",
+      "b2",
+      0.12,
+      7.86,
+      1,
+      "b6",
+      9,
+      0.68
+    ],
+    [
+      "velvet_spires",
+      "b2",
+      8.05,
+      15.78,
+      0.78,
+      "b8",
+      1.7,
+      0.16
+    ],
+    [
+      "saffron_sea",
+      "b3",
+      0.22,
+      7.9,
+      0.85,
+      "b1",
+      6.3,
+      0.45
+    ],
+    [
+      "roseglass",
+      "b3",
+      8.13,
+      15.9,
+      1.12,
+      "b8",
+      2,
+      0.72
+    ],
+    [
+      "saltwind",
+      "b4",
+      0.05,
+      7.9,
+      0.86,
+      "b9",
+      0,
+      0.24
+    ],
+    [
+      "sunroot",
+      "b4",
+      8.04,
+      15.88,
+      1.1,
+      "b3",
+      8,
+      0.26
+    ],
+    [
+      "cloudforge",
+      "b5",
+      0.12,
+      7.9,
+      0.73,
+      "b7",
+      8,
+      0.45
+    ],
+    [
+      "sporeheart",
+      "b6",
+      1.7,
+      8.47,
+      0.66,
+      "b5",
+      9,
+      0.18
+    ],
+    [
+      "moonwell",
+      "b6",
+      7.38,
+      15.9,
+      0.91,
+      "b2",
+      6,
+      0.38
+    ],
+    [
+      "blackbriar",
+      "b9",
+      0.1,
+      6.3,
+      0.99,
+      "b6",
+      10,
+      0.49
+    ],
+    [
+      "honeystep",
+      "b7",
+      0.04,
+      7.75,
+      1.08,
+      "b4",
+      11,
+      0.35
+    ],
+    [
+      "verdigris",
+      "b7",
+      8.08,
+      15.85,
+      0.72,
+      "b8",
+      7,
+      0.54
+    ],
+    [
+      "starfall",
+      "b8",
+      0.15,
+      7.96,
+      1.07,
+      "b4",
+      2,
+      0.65
+    ],
+    [
+      "bone_dunes",
+      "b8",
+      8.05,
+      15.93,
+      0.68,
+      "b3",
+      2,
+      0.66
+    ],
+    [
+      "jade_delta",
+      "b9",
+      1.87,
+      8.03,
+      1.15,
+      "b0",
+      0.2,
+      0.54
+    ],
+    [
+      "ash_crown",
+      "b9",
+      8.14,
+      15.9,
+      0.74,
+      "b5",
+      4,
+      0.15
+    ]
+  ]
+}

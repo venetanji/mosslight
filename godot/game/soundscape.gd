@@ -1,13 +1,12 @@
 extends RefCounted
 
-# No generated beds. A profile chooses occasional existing one-shots and
-# a small offset to the floor mix. An empty event slot is intentional.
+# Sparse foreground details over the continuous regional bed.
 const PROFILES={
-    "spring": {music=-1,air="",interval=0,water="cast"},
-    "reef":   {music=-2,air="",interval=0,water="cast"},
-    "drift":  {music=-1,air="slash",interval=11,water=""},
-    "wind":   {music=0,air="slash",interval=7,water=""},
-    "rain":   {music=-2,air="slash",interval=9,water="cast"},
+    "spring": {music=-1,air="",interval=0,water="spring"},
+    "reef":   {music=-2,air="",interval=0,water="spring"},
+    "drift":  {music=-1,air="gust",interval=11,water=""},
+    "wind":   {music=0,air="gust",interval=7,water=""},
+    "rain":   {music=-2,air="gust",interval=9,water="spring"},
     "stone":  {music=0,air="",interval=0,water=""}
 }
 # Same order as Regions.NAMES. Changing the deck never changes a biome's mix.
@@ -40,6 +39,9 @@ func bus_for(name):
 # Pitch variation is independent of global RNG, gameplay and other cues.
 func pitch(name):
     if name not in VARIED: return 1.0
+    return variation(name)
+
+func variation(name):
     var n=sequence.get(name,0)
     sequence[name]=n+1
     return .94+.01*posmod(hash(Vector2i(name.hash(),n)),13)
