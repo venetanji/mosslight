@@ -189,7 +189,9 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
-    bind_game(Run.new(cast,number,top))
+    var next=Run.new(cast,number,top)
+    if "--routes" in OS.get_cmdline_user_args(): next.with_routes()
+    bind_game(next)
 
 func fresh_seed():
     var seen={}
@@ -201,7 +203,7 @@ func fresh_seed():
     return number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false)
+    var next=Run.new(cast,fresh_seed(),false).with_routes()
     book.begin(next,difficulty)
     bind_game(next)
 

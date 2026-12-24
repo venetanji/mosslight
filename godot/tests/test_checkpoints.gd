@@ -249,7 +249,7 @@ func migration():
     for name in ["classic","expanded"]:
         var g=fixture(name)
         var classic=name=="classic"
-        assert(g.legacy==classic and g.top!=classic and g.checkpoint==1)
+        assert(not g.composed and g.legacy==classic and g.top!=classic and g.checkpoint==1)
         assert(g.pos==g.cave.shrines[1][1] and g.bag[1]==4)
         assert(g.active.front().rank==2 and g.active.back().hp==0 and g.cave.food[1]==null)
         for top in [true,false]:
@@ -336,6 +336,40 @@ func expedition():
     for n in range(1000,9999): h.book.journal.append({seed=n})
     assert(h.fresh_seed()==9999)
 
+func composed():
+    h.new_run("Normal")
+    unlock()
+    var g=h.game
+    assert(g.composed and h.book.slot.generator=="routes-1")
+    for depth in [1,3,5]:
+        if depth!=1:
+            g.depth=depth
+            g.load_floor()
+        var room=g.cave.routes.keys().front()
+        g.enter_room(room)
+        g.active[0].hp=0
+        g.active[1].hp=2
+        g.cave.food[room]=null
+        g.summit_loot[room]=true
+        for index in [0,1]:
+            g.shift_cd=0
+            g.pos=g.cave.shrines[room][index]
+            var before=g.top
+            g.action(KEY_ENTER)
+            assert(g.top!=before)
+            assert(g.active[0].hp==0 and g.active[1].hp==2)
+            var c=g.cave
+            g=reload_slot()
+            assert(g.composed and g.cave.cells[room]==c.cells[room])
+            assert(g.cave.doors[room]==c.doors[room] and g.pos==c.shrines[room][index])
+            assert(g.cave.food[room]==null and room in g.summit_loot)
+            assert(g.active[0].hp==0 and g.active[1].hp==g.active[1].max_hp)
+            g.active[1].hp=2
+    die(g)
+    g=reload_slot()
+    assert(g.composed and g.depth==5 and g.checkpoint==0)
+    assert(h.book.journal.front().generator=="routes-1")
+
 func storage():
     # Start with a file-only save from the original release.
     var g=h.Run.new(h.cast,4826,false)
@@ -375,6 +409,7 @@ func run():
         "storage": storage()
         "expedition": expedition()
         "migration": migration()
+        "composed": composed()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)
