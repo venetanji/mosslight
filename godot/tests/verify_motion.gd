@@ -11,6 +11,33 @@ class Mirror extends Node2D:
 
 func _initialize(): call_deferred("run")
 
+# Record only poses requested by the real wing renderer. A fallback to
+# the six-frame bat sheet would never reach this method.
+class CampView extends "res://game/mosslight.gd":
+    var wing_poses={}
+    func flight_frame(seconds):
+        var pose=super.flight_frame(seconds)
+        wing_poses[pose]=true
+        return pose
+
+func check_camp():
+    var camp=CampView.new()
+    camp.book.prefix="user://motion-test-"
+    camp.intro_file=""
+    root.add_child(camp)
+    camp.score.muted=true
+    camp.title.home(camp.book)
+    camp.title.companions=[1,2,3,4,5,6]
+    for i in 100:
+        await process_frame
+        await RenderingServer.frame_post_draw
+    assert(camp.game==null and camp.wing_poses.size()==96)
+    for id in [0,2,3,4,5,6]:
+        assert(is_equal_approx(camp.idle_frame(id)*4,camp.visual_time*28))
+    camp.queue_free()
+    await process_frame
+    print("PASS all 96 Duskwing poses and form idle timing at the title before a run")
+
 func check_guardian_hits(view,f):
     var g=view.game
     var m=view.motion
@@ -91,13 +118,14 @@ func check_defeats(view):
     print("PASS all five guardians fall, take two hits while down and recover in both views")
 
 func run():
+    root.size=Vector2i(640,360)
+    await check_camp()
     var view=load("res://game/mosslight.tscn").instantiate()
     view.direct=true
     view.intro_file=""
     root.add_child(view)
     view.score.muted=true
     view.pad.select(-1)
-    root.size=Vector2i(640,360)
     await process_frame
     view.start(4826,false)
     var g=view.game

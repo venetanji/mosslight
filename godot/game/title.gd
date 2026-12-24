@@ -129,7 +129,7 @@ func draw(v):
     if page in ["settings","restore"]:
         settings.draw(v)
         return
-    if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,age,companions)
+    if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,v.visual_time,companions)
     if v.touch.browser and page!="journal":
         if v.book.write_failed: v.label_at(320,322,"Local save failed",v.GOLD,1,true)
         return

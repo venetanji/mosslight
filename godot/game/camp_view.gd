@@ -38,7 +38,7 @@ static func hearth(v,t,companions):
         v.box(90+sin(t+i)*8,283-drift,1,2,v.GOLD)
     var slime=Vector2(49,GROUND)
     v.shadow(slime,18)
-    v.sprite(0,3,Vector2.RIGHT,slime,"idle",t*5,1.5,Color.WHITE)
+    v.sprite(0,3,Vector2.RIGHT,slime,"idle",v.idle_frame(0),1.5,Color.WHITE)
     var ground=companions.filter(func(id): return id not in [1,4])
     # The second pair settles on a shelf above the fire.
     if ground.size()>2:
@@ -51,14 +51,13 @@ static func hearth(v,t,companions):
         var p=Vector2(x,219 if left else GROUND)
         v.shadow(p,16)
         var scale_px=1.2 if ground[i] in [5,6] else 1.5
-        v.sprite(ground[i],3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",t*5+i*2,scale_px,Color.WHITE)
+        v.sprite(ground[i],3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",v.idle_frame(ground[i])+i*2,scale_px,Color.WHITE)
     for id in [1,4]:
         if id not in companions: continue
         var left=id==4
         var p=Vector2(76 if left else 570, (155 if ground.size()>2 else 246) if left else 237)
         p+=Vector2(sin(t+id)*7,sin(t*2+id)*5)
-        # Use authored idle clips. The in-game flight clock is stopped at boot.
-        v.sprite(id,3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",t*5,Vector2(1.5,1.5),Color.WHITE)
+        v.sprite(id,3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",v.idle_frame(id),1.5,Color.WHITE)
 
 static func touch_hearth(v,t,companions):
     var p=Vector2(v.VIEW.x/2,260)
@@ -70,15 +69,15 @@ static func touch_hearth(v,t,companions):
         if id in [1,4]:
             var side=1 if id==1 else -1
             var at=p+Vector2(100*side,-68+sin(t*2+id)*5)
-            v.sprite(id,3,Vector2(-side,0),at,"idle",t*5,Vector2(1.7,1.7),Color.WHITE)
+            v.sprite(id,3,Vector2(-side,0),at,"idle",v.idle_frame(id),1.5 if id==1 else 1.7,Color.WHITE)
         else:
             var side=1 if count%2 else -1
             var at=p+Vector2((77 if count<2 else 121)*side,0)
             v.shadow(at,17)
-            v.sprite(id,3,Vector2(-side,0),at,"idle",t*5+id,1.2,Color.WHITE)
+            v.sprite(id,3,Vector2(-side,0),at,"idle",v.idle_frame(id)+id,1.2,Color.WHITE)
             count+=1
     v.shadow(p,50)
-    v.sprite(0,3,Vector2.RIGHT,p,"idle",t*5,4 if count else 5,Color.WHITE)
+    v.sprite(0,3,Vector2.RIGHT,p,"idle",v.idle_frame(0),4 if count else 5,Color.WHITE)
 
 static func runs(v,camp,n):
     var rows=v.book.journal
@@ -109,7 +108,7 @@ static func runs(v,camp,n):
     v.label_at(216,257,v.Run.WEAPONS[r.weapon].name+" / "+v.Run.FORMS[v.Run.body_id(r.form,row.get("variants",0))],v.IVORY)
     v.label_at(216,275,"Last seen in "+Regions.NAMES[r.region],v.DIM)
 
-static func beast(v,camp,n,age):
+static func beast(v,camp,n):
     var id=camp.creatures.keys()[n]
     var f=camp.creatures[id]
     var hue=Regions.HUE[f.region]
@@ -127,8 +126,8 @@ static func beast(v,camp,n,age):
     # space so it also fits the 400px phone viewport.
     var offset=Vector2((v.VIEW.x-640)*.5,0)
     var p=Vector2(207,257)+offset
-    if id>=0: v.motion.draw(v,id,int(age*48)%120,p,1,2.0,Color.WHITE)
-    else: v.sprite(-id,0,Vector2.RIGHT,p,"idle",age*5,Vector2(2,2),Color.WHITE)
+    if id>=0: v.motion.draw(v,id,v.motion.idle_frame(v.visual_time),p,1,2.0,Color.WHITE)
+    else: v.sprite(-id,0,Vector2.RIGHT,p,"idle",v.idle_frame(-id),2,Color.WHITE)
     v.draw_set_transform(offset)
 
 static func recipe(v,camp,n):
@@ -162,7 +161,7 @@ static func draw(v,title):
     else:
         match title.tab:
             0: runs(v,camp,n)
-            1: beast(v,camp,n,title.age)
+            1: beast(v,camp,n)
             2: recipe(v,camp,n)
         v.label_at(320,291,"%d / %d"%[n+1,count],v.DIM,1,true)
     if not v.touch.browser:

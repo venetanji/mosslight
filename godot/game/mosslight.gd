@@ -1312,7 +1312,7 @@ func flight(skin,dir,p,action,frame,ratio,color,offset):
     if ratio>1.5: ratio=2.0
     var beat=flight_frame(visual_time+offset)
     var facing=0
-    if game.top and absf(dir.y)>absf(dir.x): facing=2 if dir.y<0 else 1
+    if game and game.top and absf(dir.y)>absf(dir.x): facing=2 if dir.y<0 else 1
     var mouth=0
     if action=="windup": mouth=clampi(int(frame),0,5)
     elif action=="strike": mouth=clampi(8-int(frame)*2,0,5)
@@ -1323,6 +1323,11 @@ func flight(skin,dir,p,action,frame,ratio,color,offset):
     var head=Rect2((skin*6+mouth)*32,1536+facing*64,32,32)
     draw_texture_rect_region(art.flight,Rect2(-16,-16,32,32),head,color)
     draw_set_transform(Vector2.ZERO)
+
+# Sprite actions use a six-frame timeline, even for denser idle sheets.
+func idle_frame(kind):
+    var idle=cast[kind].actions.idle
+    return visual_time*idle.fps*6.0/idle.frames
 
 func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0,sink=0.0):
     if kind==1 and action in ["idle","run","windup","strike"] and not (ratio is Vector2):
@@ -1638,7 +1643,8 @@ func hero():
     var blink=(g.invincible>0 or g.dodge_time>0) and int(g.elapsed*12)%3==0
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
-    var frame=g.strike if attacking else g.phase if g.moving else visual_time*7
+    var body=g.body()
+    var frame=g.strike if attacking else g.phase if g.moving else idle_frame(body)
     var move="strike" if attacking else "run" if g.moving else "idle"
     if g.guard>0 and g.form in [0,2]:
         move="guard"
@@ -1647,7 +1653,6 @@ func hero():
         move="dive"
         frame=clampi(int((1-g.dive/.29)*6),0,5)
         dir=g.dive_dir
-    var body=g.body()
     if g.stagger>0:
         if g.form==0:
             sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73),cover.tint(true,feet,true))
@@ -2240,11 +2245,16 @@ func touch_pause():
 
 func _draw():
     if title.page:
+        # No world clock exists on a cold start. Sample between title
+        # ticks so fast wingbeats can advance on every display frame.
+        visual_time=title.age
+        if is_physics_processing():
+            visual_time+=Engine.get_physics_interpolation_fraction()/Engine.physics_ticks_per_second
         draw_set_transform(Vector2((VIEW.x-Cavern.VIEW.x)*.5,0))
         title.draw(self)
         draw_set_transform(Vector2.ZERO)
         if touch.browser and title.page not in ["journal","settings","restore","pool"]:
-            title.CampView.touch_hearth(self,title.age,title.companions)
+            title.CampView.touch_hearth(self,visual_time,title.companions)
         return
     world()
     var center=(visual_pos-origin).round()

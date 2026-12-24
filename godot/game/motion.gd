@@ -114,6 +114,10 @@ static func knockdown(age,left,hit=INF):
     var low=lerpf(KNEEL,PRONE,maxf(breath,jolt))
     return roundi(lerpf(FALL_START,low,clampf(left/RISE_TIME,0,1)))
 
+static func idle_frame(t,slot=0):
+    # Give breathing and blinking a little more room than a sprint.
+    return IDLE+(floori(t*72.0)+slot*37)%(RUN-IDLE)
+
 static func sample(f,t,elapsed):
     var lag=maxf(0,elapsed-t)
     var clock=maxf(0,f.clock-lag)
@@ -130,8 +134,7 @@ static func sample(f,t,elapsed):
     if f.get("walking",false):
         var timer=maxf(0,t-f.stride_start)
         return RUN+floori(timer*RUN_HZ)%(WINDUP-RUN)
-    # Give breathing and blinking a little more room than a sprint.
-    return IDLE+(floori(t*72.0)+f.slot*37)%(RUN-IDLE)
+    return idle_frame(t,f.slot)
 
 func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     use(id)
