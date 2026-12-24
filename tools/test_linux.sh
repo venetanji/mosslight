@@ -60,3 +60,9 @@ test "$(grep -c 'Mosslight launcher |' work/linux-window.log)" = 2
 grep -Fq "Mosslight game | $tag" work/linux-window.log
 test "$(cat "$GAME/versions/selected")" = "$tag"
 echo "PASS Linux $tag offline launcher, game, return to versions and exit"
+
+# Use the binary and launcher from the archive, including the real TLS path.
+timeout 80 "$GAME/launch.sh" --party --check |& tee work/linux-party.log
+grep -q '^Both party seats ready / groves-1' work/linux-party.log
+if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' work/linux-party.log; then exit 1; fi
+echo "PASS Linux packaged WSS host and two clients"

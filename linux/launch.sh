@@ -7,6 +7,58 @@ export MOSSLIGHT_OFFLINE=1
 export MOSSLIGHT_LIBRARY="$PWD"
 export LC_NUMERIC=C
 root=./Mosslight.x86_64
+# The opt-in playtest paths always use this bundled binary.
+case ${1:-} in
+    --duo|--join) exec "$root" -- "$@" ;;
+    --party)
+        shift
+        client_flags=()
+        if [[ ${1:-} == --check ]]; then
+            shift
+            client_flags=(--headless --quit-after 720)
+        fi
+        umask 077
+        private=$(mktemp -d)
+        children=()
+        cleanup_party() {
+            for pid in "${children[@]}"; do kill "$pid" 2>/dev/null || true; done
+            rm -rf -- "$private"
+        }
+        trap cleanup_party EXIT
+        trap 'exit 130' INT TERM
+        export MOSS_CA="$private/leaf.crt"
+        openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
+            -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -days 1 \
+            -keyout "$private/key.key" -out "$MOSS_CA" 2>"$private/cert.log" || {
+            cat "$private/cert.log" >&2
+            exit 1
+        }
+        invite=$(openssl rand -hex 5)
+        MOSS_BIND=127.0.0.1 MOSS_PORT=8443 MOSS_CODE="$invite" MOSS_KEY="$private/key.key" \
+            MOSS_CERT="$MOSS_CA" stdbuf -oL "$root" --headless -- --party-host "$@" >"$private/host.log" 2>&1 &
+        children+=("$!")
+        for i in {1..300}; do
+            if grep -q '^Private party listening' "$private/host.log"; then break; fi
+            kill -0 "${children[0]}" 2>/dev/null || break
+            sleep .1
+        done
+        cat "$private/host.log"
+        grep -q '^Private party listening' "$private/host.log" || exit 1
+        for seat in 1 2; do
+            MOSS_LOCAL_INVITE="$invite" "$root" "${client_flags[@]}" -- --join --local-invite &
+            children+=("$!")
+        done
+        for i in {1..300}; do
+            if grep -q '^Both party seats ready' "$private/host.log"; then break; fi
+            sleep .1
+        done
+        grep '^Both party seats ready' "$private/host.log" || {
+            cat "$private/host.log" >&2
+            exit 1
+        }
+        wait -n
+        exit 0 ;;
+esac
 flags=(--fullscreen)
 if [[ -n ${SteamGameId:-} && -n ${DISPLAY:-} ]]; then
     flags+=(--display-driver x11 --resolution 1920x1080)

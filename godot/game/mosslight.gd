@@ -81,6 +81,13 @@ func _process(_dt):
         queue_redraw()
 
 func _ready():
+    if not direct and art_browser and "party=1" in str(art_browser.location.search).trim_prefix("?").split("&"):
+        get_tree().change_scene_to_file.call_deferred("res://net/join.tscn")
+        set_process(false)
+        set_physics_process(false)
+        set_process_input(false)
+        hide()
+        return
     var win=get_window()
     win.title="Mosslight"
     if touch.browser: VIEW=touch.SIZE

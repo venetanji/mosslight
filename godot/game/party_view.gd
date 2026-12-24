@@ -46,9 +46,10 @@ func _draw():
             if foe.hp>0 and foe.state=="windup" and foe.has("seat"):
                 var pos_on_screen=foe.pos-origin
                 label_at(pos_on_screen.x,pos_on_screen.y-48,"P%d"%(foe.seat+1),COLORS[foe.seat],1,true)
-    box(222,3,196,16,"0b1324e0")
-    label_at(231,7,"P%d  %d HP"%[seat+1,game.hp],COLORS[seat])
-    label_at(331,7,"P%d  %d HP"%[2-seat,other.hp],tint)
+    var center_x=VIEW.x/2
+    box(center_x-98,3,196,16,"0b1324e0")
+    label_at(center_x-89,7,"P%d  %d HP"%[seat+1,game.hp],COLORS[seat])
+    label_at(center_x+11,7,"P%d  %d HP"%[2-seat,other.hp],tint)
     var status=""
     if party.ended: status="Victory" if game.mode=="won" else "Party down / R Retry"
     elif party.paused: status="Paused / Either player resumes"
@@ -59,5 +60,5 @@ func _draw():
     elif party.ready[seat]>=0: status="Ready / Waiting for partner"
     elif party.ready[1-seat]>=0: status="Join partner and press Use"
     if status:
-        box(182,VIEW.y-47,276,19,"0b1324ef")
-        label_at(320,VIEW.y-42,status,GOLD,1,true)
+        box(center_x-138,VIEW.y-47,276,19,"0b1324ef")
+        label_at(center_x,VIEW.y-42,status,GOLD,1,true)

@@ -42,7 +42,7 @@ func read(v):
             v.command(KEY_ENTER)
         elif event in KEYS:
             if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
-            if event in ["attack","dash","jump"]: held[event]=true
+            if event in ["attack","dash","jump","door"]: held[event]=true
             v.command(KEYS[event])
         if page(v)!=previous.get("page",""):
             held.clear()
