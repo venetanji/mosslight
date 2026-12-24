@@ -23,6 +23,7 @@ var book=preload("res://game/checkpoints.gd").new()
 # Seeded launches, pad diagnostics and simulation fixtures bypass local saves.
 var direct=false
 var rehearsal=""
+var wall_floor=0
 var loss_action=""
 var input_lock=0.0
 var cam=Vector2.ZERO
@@ -118,6 +119,9 @@ func _ready():
         rehearsal=art_browser.pixelBuild
         overhead=art_browser.pixelTop
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--walls="):
+            wall_floor=clampi(int(arg.trim_prefix("--walls=")),1,Run.LAST_FLOOR)
+            direct=true
         if arg.begins_with("--build="): rehearsal=arg.trim_prefix("--build=")
         if arg.begins_with("--glyphs=") and arg.trim_prefix("--glyphs=") in pad.FAMILIES:
             pad.preference=arg.trim_prefix("--glyphs=")
@@ -208,6 +212,9 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
+    if wall_floor:
+        start_walls(number)
+        return
     var next=Run.new(cast,number,top)
     if "--groves" in OS.get_cmdline_user_args():
         next.with_regions(true,true,"--shuffle-start" in OS.get_cmdline_user_args())
@@ -227,6 +234,25 @@ func start(number,top):
         next.timeout=0
         cam=target_camera()
         opening=0
+
+func start_walls(number):
+    var next=Run.new(cast,number,false)
+    next.depth=wall_floor
+    next.with_regions(true,true,true)
+    next.roll_forms()
+    var c=next.cave
+    var room=c.ascent
+    for f in c.foes:
+        if f.room==room: f.hp=0
+    next.enter_room(room)
+    var shelf=c.ladders[room].back()
+    next.pos=Vector2(c.shafts[room].front().get_center().x,shelf.position.y)
+    next.safe_ground=next.pos
+    next.bank=next.pos
+    next.timeout=0
+    intro=false
+    bind_game(next)
+    opening=0
 
 func start_rehearsal(style,overhead):
     direct=true
@@ -645,7 +671,7 @@ func draw_bedrock():
             if not rim and hash_id==7:
                 for k in range(5): stone_rect(x+2*k,y+9-k,2,2,"354465")
 
-    if room in c.shafts: root_wall(c.shafts[room])
+    for shaft in c.shafts.get(room,[]): root_wall(shaft)
 
 # The thick roots and leaf shadows are part of the room texture. Only the
 # tiny spores animate. Keep the bright edge on the actual gripping surface.
@@ -929,8 +955,9 @@ func shrine_art(p,ready,amber=false):
 func shaft_art():
     var c=game.cave
     var room=game.checkpoint
-    if room not in c.shafts: return
-    var r=c.shafts[room]
+    for shaft in c.shafts.get(room,[]): shaft_glow(shaft)
+
+func shaft_glow(r):
     if origin.x>r.end.x+24: return
     for side in [-1,1]:
         var x=r.get_center().x+side*r.size.x*.5-origin.x

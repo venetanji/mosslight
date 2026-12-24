@@ -63,10 +63,13 @@ func roster():
         for i in int(call.mix_rate*.03):
             peak=maxi(peak,absi(pcm.decode_s16(i*2)))
         assert(peak>2600,"late onset for call %d"%id)
-    for form in 4:
-        h.game.form=form
-        score.cue("bounce")
-        assert(last().stream==score.samples["call%d"%Field.FORMS[form]])
+    for roll in [0,7]:
+        h.game.variants=roll
+        for form in 4:
+            h.game.form=form
+            var body=form+3 if roll and form else form
+            score.cue("bounce")
+            assert(last().stream==score.samples["call%d"%Field.FORMS[body]])
     print("PASS 31 encounter identities, slime, 77 distinct cuts, 13 releases, hit and death in both views")
 
 func travel():
@@ -121,6 +124,8 @@ func transitions():
         score.update(g,1)
         var player=field.beds[field.ids.find(i)]
         assert(player.playing and player.stream.loop and player.stream.get_length()>4)
+        if i==0: assert(is_equal_approx(player.volume_db,field.bed_db))
+        if i==13: assert(is_equal_approx(player.volume_db,field.bed_db-6))
         paths[player.stream.resource_path]=true
         var stream=player.get_stream_playback()
         if i==0:
@@ -129,6 +134,12 @@ func transitions():
             assert(h.game.top and player.get_stream_playback()==stream)
             g=h.game
     assert(paths.size()==20)
+    for event in ["spring","gust","embers"]:
+        score.detail(event,Vector2.ZERO)
+        assert(score.ambience.volume_db==(-28 if event=="embers" else -34))
+        score.update(g,.1)
+        assert(score.ambience.volume_db==(-21 if event=="embers" else -27))
+        score.ambience.stop()
     for i in 12:
         g.cave.biomes[0]=i
         score.update(g,.11)

@@ -155,7 +155,11 @@ Cross three hazard beds on the first floor, four on the second and five on each 
 
 ## Wall climbs and crossings
 
-In a chimney, jump onto the low shelf, then toward the opening above the shrine. Look for braided green roots and small leaves. Push against a vine-covered wall to slide. Smooth stone gives no grip. Jump toward the opposite wall and repeat until you can land on the right lip. Hold dash and take off close to the edge to clear the wide gaps. A missed jump drops you into the chamber below.
+Look for braided green roots and small leaves above a shelf. Jump into the opening and push against the vines to slide. Smooth stone gives no grip. Press Jump again and steer toward the opposite wall. Alternate sides until your feet clear the rim, then steer onto the ledge. At the entrance, the ledge is on the right. Hold dash and take off close to the edge to clear the wide gaps beyond it.
+
+In shuffled solo runs, the summit door and the amber shrine each have a wall climb on every floor. The door route gains a second shaft on floor three and the shrine route gains one on floor four. Look for a torch at the turn. If you slip in the upper shaft, the landing catches you. Both routes work as Slime.
+
+To practice on Linux, run `./play.sh --walls=4 --seed=4826`. You start on the launch shelf in a cleared room. Choose a floor from 1 to 5 or omit the seed for a random climb. Pause and press **R** to restart. Practice leaves the campaign checkpoint alone.
 
 Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
 
@@ -292,6 +296,8 @@ Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and
 ## Read the fight
 
 Touching a regular monster or miniboss costs one heart and knocks you away. Guardians only deal damage through attacks. When a guardian hits you, look under its health bar for the attack name and hearts lost. The defeat screen also shows the final hit.
+
+The **Briar boar** picks a direction when it flashes. Jump over its charge, sidestep it overhead, or tap **L**, **B** or **○** just before impact to knock it back and stun it. At half health a crowned boar turns for a second charge. Parrying the first cancels the second.
 
 The **Crowned Cinder Fox** takes half damage while its orange armor is up. Dodge its rush and punish the opening after a blast. At half health it turns for a second rush, then fires a volley before its next blast. Watch for the safe band during Flare.
 

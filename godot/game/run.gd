@@ -959,9 +959,12 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         jump_time=-1
 
 func climb_wall(side,dir):
-    var shaft=cave.shafts[checkpoint]
-    if not shaft.has_point(pos) or dir.x!=side or hurt>0 or dive>0: return
-    wall=side
+    if dir.x!=side or hurt>0 or dive>0: return
+    for shaft in cave.shafts[checkpoint]:
+        if shaft.has_point(pos):
+            wall=side
+            break
+    if wall==0: return
     last_wall=side
     wall_grace=.1
     speed.y=minf(speed.y,32)
@@ -1366,7 +1369,8 @@ func grant_credit(f):
 
 func start_tell(f):
     var habitat=Ecology.applies(self)
-    if habitat:
+    # Boars keep their charge even in districts with ranged attack rules.
+    if habitat and not Combat.briar_boar(f):
         Ecology.plan(self,f)
     else:
         if f.combo.is_empty():
@@ -1469,6 +1473,9 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
+                if guard>0 and f.pattern=="Rush" and Combat.briar_boar(f):
+                    block_contact(f,f.aim)
+                    return
                 if guard>0 and f.pattern=="Rush": f.contacts.append("parried")
                 damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta,f.pattern)
             for i in range(active.size()):
@@ -1477,6 +1484,8 @@ func monster(f,dt):
                     f.contacts.append(i)
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
+            if f.elite and Combat.briar_boar(f) and f.combo.is_empty():
+                f.stun=Combat.PUNISH-.38
             f.state="open" if f.stun>0 else "idle"
             f.cool=Combat.recovery(f,mini(3,depth) if not f.boss else depth)
             f.clock=0
@@ -1523,6 +1532,20 @@ func monster(f,dt):
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 
+func block_contact(f,away):
+    blocked_hit=true
+    f.recoil=-away*144/f.scale
+    f.flash=.12
+    if Combat.briar_boar(f) and f.state=="strike" and f.pattern=="Rush":
+        # Stop the charge before it can finish inside the player and deal
+        # contact damage when the short guard expires. Also covers a partner.
+        f.state="open"
+        f.clock=0
+        f.stun=Combat.PUNISH if f.elite else .75
+        f.combo.clear()
+    impact(pos-Vector2(0,10),-away,"8affe3")
+    sound.emit("block")
+
 func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
@@ -1547,11 +1570,7 @@ func body_contact(f):
     if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)
     if guard>0:
-        blocked_hit=true
-        f.recoil=-away*144/f.scale
-        f.flash=.12
-        impact(pos-Vector2(0,10),-away,"8affe3")
-        sound.emit("block")
+        block_contact(f,away)
         return
     # Dodge frames evade attacks, but bodies stop a dash.
     var rushing=dash>0 or sprinting

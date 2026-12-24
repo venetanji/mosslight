@@ -184,7 +184,7 @@ func traversal():
         for room in range(8):
             g.enter_room(room)
             if room not in g.cave.shafts: continue
-            var shaft=g.cave.shafts[room]
+            var shaft=g.cave.shafts[room].front()
             g.pos=Vector2(shaft.get_center().x,Cavern.BASE)
             var dir=Vector2.RIGHT
             var kicks=0

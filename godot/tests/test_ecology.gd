@@ -2,6 +2,7 @@ extends "res://tests/test_composed.gd"
 
 const Ecology=preload("res://game/ecology.gd")
 var blooms=0
+var charges=0
 var wardens=0
 var tells=0
 var playing=false
@@ -50,7 +51,13 @@ func inspect(top,floor_id):
                 assert(g.Combat.pack_damage(1,f.hp,false,true)*5>=f.hp)
         var caster=g.active[1]
         var fruit=c.food[room]
-        if fruit!=null and not Ecology.sheltered(g,fruit):
+        if g.Combat.briar_boar(caster):
+            if fruit!=null: g.pos=fruit
+            g.start_tell(caster)
+            assert(caster.pattern=="Rush" and caster.wind>=Ecology.TELL)
+            assert(not Ecology.available(g))
+            charges+=1
+        elif fruit!=null and not Ecology.sheltered(g,fruit):
             g.pos=fruit
             g.start_tell(caster)
             assert(caster.pattern=="Brand" and caster.mark==fruit)
@@ -115,7 +122,7 @@ func run():
         for floor_id in range(1,6): inspect(top,floor_id)
         for floor_id in [1,3,5]:
             for weapon in [4,3,5]: await replay(top,floor_id,weapon)
-    assert(wardens==8 and blooms>0 and tells>0)
+    assert(wardens==8 and blooms>0 and tells>0 and charges>0)
     print("PASS district ecology, 18 trails, ",wardens," wardens, ",blooms," fruit targets, ",tells," tells")
     scene.score.silence()
     scene.queue_free()

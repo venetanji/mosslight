@@ -12,6 +12,7 @@ func _ready():
     score=host.score
     pad=host.pad
     touch=host.touch
+    if touch.browser: touch.mixer_pressed.connect(pointer)
     art=host.art
     z_index=3
     visible=false
@@ -48,6 +49,9 @@ func pointer(p):
 
 func _input(event):
     if not visible: return
+    # Mobile canvas presses already arrive via Touch.read. A second
+    # delivery through the engine would immediately close the mixer.
+    if touch.browser and (event is InputEventScreenTouch or event is InputEventMouseButton): return
     if event is InputEventScreenTouch and event.pressed:
         pointer(event.position)
     elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:

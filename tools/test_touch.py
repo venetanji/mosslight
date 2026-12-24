@@ -36,9 +36,24 @@ def fit(width, height):
 
 def check_mixer():
     canvas = page.locator("canvas")
-    box = canvas.bounding_box()
+
+    def capture():
+        return Image.open(io.BytesIO(canvas.screenshot())).convert("RGB")
+
+    # The HTML controls switch to pause on the physics tick. Wait for
+    # the canvas to paint the mint Mix label before sending a single tap.
+    for _ in range(12):
+        frame = capture()
+        label = frame.crop((round(frame.width * 304 / 400), round(frame.height * 27 / 360),
+                            round(frame.width * 340 / 400), round(frame.height * 43 / 360)))
+        if any(g > 210 and b > 165 and r < 170 for r, g, b in label.get_flattened_data()):
+            break
+        page.wait_for_timeout(150)
+    else:
+        raise AssertionError("Mix button did not appear after closing Settings")
 
     def press(x, y):
+        box = canvas.bounding_box()
         page.touchscreen.tap(box["x"] + box["width"] * x / 400,
                              box["y"] + box["height"] * y / 360)
 
@@ -46,7 +61,7 @@ def check_mixer():
         # Sample the right end of the mint music meter on the 400x360 grid.
         for _ in range(12):
             page.wait_for_timeout(150)
-            frame = Image.open(io.BytesIO(page.screenshot(clip=box))).convert("RGB")
+            frame = capture()
             r, g, b = frame.getpixel((round(frame.width * .72), round(frame.height * 100 / 360)))
             if (g > 210 and b > 165 if full else 65 < g < 105 and b > g > r):
                 return

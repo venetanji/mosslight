@@ -80,7 +80,7 @@ func gather_at(room,stage):
                 await descend()
                 if door.y!=g.cave.ground_y(g.checkpoint,door.x):
                     var shaft=g.cave.shafts.get(g.checkpoint)
-                    await climb(g.checkpoint,3 if shaft!=null and door.y==shaft.position.y else 99)
+                    await climb(g.checkpoint,3 if shaft!=null and door.y==shaft.front().position.y else 99)
             await walk(door)
         for i in 12: await step()
     navigator=-1

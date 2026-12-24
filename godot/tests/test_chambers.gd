@@ -26,8 +26,70 @@ func climb(g,room):
             if g.ground: break
         assert(g.ground and g.pos.y==ledge.position.y and absf(g.pos.x-ledge.get_center().x)<ledge.size.x*.5,
             str([g.world_seed,g.depth,room,c.profile[room],ledge,g.pos]))
+    if room in c.shafts: climb_vines(g,room)
     assert(room in g.summit_loot)
     climbs+=1
+
+func walk_to(g,x):
+    for tick in 100:
+        var dx=x-g.pos.x
+        if absf(dx)<3 and not g.speed.x: return
+        g.step(Vector2(signf(dx) if absf(dx)>2 else 0,0),false,DT)
+    assert(false,str([g.pos,x]))
+
+func climb_vines(g,room):
+    var c=g.cave
+    var shafts=c.shafts[room]
+    var perch=c.ridges[room].perch
+    var label=[g.world_seed,g.depth,room]
+    assert(g.form==0 and room not in g.summit_loot)
+    for j in shafts.size():
+        var shaft=shafts[j]
+        var target=shafts[j+1].get_center().x if j+1<shafts.size() else perch.x
+        walk_to(g,shaft.get_center().x)
+        # A missed grip returns to this landing, including at the turn.
+        var start=g.pos
+        g.action(KEY_SPACE)
+        for tick in 65:
+            g.step(Vector2.ZERO,false,DT,true)
+            if g.ground: break
+        assert(g.ground and g.pos==start)
+        var kicks=g.wall_lessons
+        var dir=Vector2.LEFT if (room+j)%2 else Vector2.RIGHT
+        g.action(KEY_SPACE)
+        for tick in 360:
+            if g.pos.y<=shaft.position.y:
+                dir.x=signf(target-g.pos.x) if absf(target-g.pos.x)>3 else 0.0
+            elif g.wall and g.speed.y>=0:
+                dir.x=-g.wall
+                g.action(KEY_SPACE)
+            g.step(dir,false,DT,true)
+            if g.ground: break
+        assert(g.ground and g.pos.y==shaft.position.y and g.wall_lessons-kicks>=2,
+            str([label,shaft,g.pos]))
+    walk_to(g,perch.x)
+    assert(g.hp==g.max_hp and room in g.summit_loot)
+    if room==c.ascent:
+        assert(g.near_door()==c.summit_exit)
+    else:
+        assert(g.shrine_index()==2)
+        g.action(KEY_ENTER)
+        assert(g.top and g.in_gallery())
+        g.shift_cd=0
+        g.action(KEY_ENTER)
+        assert(not g.top and g.pos==perch)
+
+func wall_routes():
+    for number in [4826,1019]:
+        var g=Run.new([],number,false).with_regions(true,true,true)
+        for depth in range(1,Run.LAST_FLOOR+1):
+            g.depth=depth
+            g.load_floor()
+            var c=g.cave
+            assert(c.shafts[c.ascent].size()==1+int(depth>=3))
+            assert(c.shafts[c.passage].size()==1+int(depth>=4))
+            for room in [c.ascent,c.passage]: climb(g,room)
+    print("PASS summit doors, amber gallery round trips and missed grips across five floors")
 
 func hop(g,room):
     var c=g.cave
@@ -161,6 +223,7 @@ func entrances():
 
 func _initialize():
     entrances()
+    wall_routes()
     for top in [false,true]:
         trial_checks(top,false)
         trial_checks(top,true)

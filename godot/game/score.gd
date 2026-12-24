@@ -277,6 +277,7 @@ func update(game,dt):
 
 func detail(event,offset):
     detail_db=Field.place(ambience,offset,false)
+    if event in ["spring","gust"]: detail_db-=6
     ambience.stream=samples[event]
     ambience.volume_db=-28+detail_db
     ambience.pitch_scale=scene.variation(event)

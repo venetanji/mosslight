@@ -55,8 +55,7 @@ func reserve(c,room):
         occupied.append(Rect2(p-Vector2(20,48),Vector2(40,50)))
     if c.top and room==c.passage: occupied.append(Rect2(c.far_gate-Vector2(24,51),Vector2(48,54)))
     for pool in c.pools[room]: occupied.append(pool.rect.grow(5))
-    if room in c.shafts:
-        occupied.append(c.shafts[room].grow(10))
+    for shaft in c.shafts.get(room,[]): occupied.append(shaft.grow(10))
     if room in c.ridges:
         var route=c.ridges[room]
         for h in route.hazards: occupied.append(h.rect)
