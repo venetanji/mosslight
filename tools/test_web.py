@@ -138,12 +138,24 @@ with sync_playwright() as p:
     # At 3x every landscape, actor and effect pixel should fill the same grid.
     logical=full.resize((640,360),Image.Resampling.NEAREST)
     assert ImageChops.difference(full,logical.resize(full.size,Image.Resampling.NEAREST)).getbbox() is None
+    # The analyser can briefly read zero between buffers under software
+    # rendering. Observe the HUD's coral speaker cross on a rendered frame
+    # before accepting silence or sending the second toggle.
+    def muted(image):
+        def coral(x,y):
+            r,g,b=image.getpixel((x,y))
+            return r>244 and 126<=g<=145 and 95<=b<=111
+        return any(all(coral(x+i,12+i) and coral(x+i,16-i) for i in range(5))
+                   for x in range(70,156))
     page.evaluate("document.exitFullscreen()")
+    page.wait_for_function("document.fullscreenElement === null")
     canvas.click()
     page.wait_for_function("audioPeak() > 0.001", timeout=15000)
     page.keyboard.press("m")
+    wait_for("muted", muted)
     page.wait_for_function("audioPeak() < 0.00001", timeout=5000)
     page.keyboard.press("m")
+    wait_for("unmuted", lambda img: not muted(img))
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
     wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
