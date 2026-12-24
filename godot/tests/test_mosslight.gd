@@ -1221,9 +1221,12 @@ func animation_checks():
     assert(cuts.size()==368)
     for i in range(scene.cast.size()):
         var actions=scene.cast[i].actions
-        if i!=1: assert(actions.run.frames==24 and actions.idle.frames==24)
+        if i!=1:
+            assert(actions.run.frames==72 and actions.idle.frames==144)
+            assert(actions.strike.frames==6 and actions.strike.poses==72 and actions.strike.fps==16)
+            assert(actions.strike.events.hit_start==2 and actions.strike.events.hit_end==4)
         if i>0: assert(actions.windup.frames==6 and not actions.windup.loop)
-        if i in [1,2,3]: assert(actions.stagger.loop)
+        if i>0: assert(actions.stagger.loop)
         if i in [0,2]: assert(actions.guard.frames==6)
         if i==1: assert(actions.dive.frames==6)
     for top in [false,true]:

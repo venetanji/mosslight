@@ -187,7 +187,7 @@ func draw(v,light):
     if size>0:
         v.shadow(water+Vector2(x,0),size*(10-jump*.16))
         v.glow(feet-Vector2(0,18),61,"67ffc18a")
-        v.sprite(0,3,Vector2(direction,0),feet,"run" if moving else "idle",time*(10 if moving else 5),size,Color.WHITE)
+        v.sprite(0,3,Vector2(direction,0),feet,"run" if moving else "idle",time*(12 if moving else 6),size,Color.WHITE)
     if time>=BORN and not approach and not v.touch.browser:
         v.label_at(gate.x,gate.y-116,"{door} Enter",v.IVORY,1,true)
     if leaving>0:

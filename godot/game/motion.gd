@@ -73,9 +73,9 @@ static func death(t,first=DEATH):
 # Called once per completed simulation tick. Keep presentation data out of
 # hit detection and never advance animation while a contact frame is held.
 static func track(f,elapsed,dt,top):
-    if f.native<0 or f.hp<=0 or dt<=0: return
+    if f.hp<=0 or dt<=0: return
     var delta=f.pos-f.get("render_from",f.pos)
-    if not top and f.native not in Regions.FLYING: delta.y=0
+    if not top and not Travel.flies(f): delta.y=0
     if f.flash>f.get("last_flash",0.0):
         f.reaction=elapsed
     f.last_flash=f.flash

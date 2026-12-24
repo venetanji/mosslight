@@ -16,11 +16,12 @@ PALETTES = [
 ]
 SPECIES = ["slime", "bat", "beetle", "cap", "moth", "crab", "bud"]
 
-def sprite(kind, skin, face, move, i, phase=None, camp=False):
+def sprite(kind, skin, face, move, i, phase=None, camp=False, progress=None):
     # Camp poses share the combat drawings but have their own continuous
     # rig. Rasterize each pose at its display size with subpixel coverage.
-    samples = 16 if camp else 1
-    size = 64 * samples if camp else 48
+    smooth = progress is not None
+    samples = 16 if camp else 12 if smooth else 1
+    size = 64 * samples if camp else 48 * samples
     img = Image.new("RGBA", (size, size))
     pen = ImageDraw.Draw(img)
     a,b,c,d,e = ["#"+v for v in PALETTES[skin].split()]
@@ -44,15 +45,49 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
         step=round(2*math.sin(phase)) if walk else 0
         bob=round(1+2*math.sin(phase-.45)) if walk else round(.7-.7*math.cos(phase))
         sway=round((2 if walk else 1)*math.sin(phase-.87))
+    if smooth:
+        # A looping gait has no repeated endpoint. Combat poses follow
+        # the existing six-key attack clock.
+        phase = progress * math.tau
+        step = 2.3*math.sin(phase) if walk else 0
+        sway = (1.9 if walk else 1.25)*math.sin(phase-.87)
+        bob = 1-.9*math.cos(phase)
+        if walk:
+            bob = 1.25-1.25*math.cos(phase*2-.45)
+        if hit or charge:
+            # The last windup pose is the deepest crouch of a strike.
+            t = progress
+            pull = t if charge else min(1,t*4)*max(0,1-(t-.25)*4)
+            reach = 0 if charge else math.sin(math.pi*max(0,(t-.25)/.75))**1.4
+            load = 5*pull
+            thrust = -1.45*pull + 3.6*reach
+            bob = -1.85*pull + 1.7*reach
+            sway = -.8*pull + .9*reach
+        if brace:
+            lift = math.sin(math.pi*progress)
+            bob = -2.8*lift
+            sway = 1.5*math.sin(phase)
+        if dazed:
+            bob = -2+math.sin(phase)
+        if kind in ("moth","crab"):
+            thrust *= .4
     x, y = 23 + thrust, 39 - bob
-    if camp:
-        bob=1.05-.95*math.cos(phase)
-        sway=1.55*math.sin(phase-.87)
-        y=39-bob
-        scale=1.2 if kind in ("crab","bud") else 1.5
+    if camp or smooth:
+        scale=1
+        if camp:
+            bob=1.05-.95*math.cos(phase)
+            sway=1.55*math.sin(phase-.87)
+            y=39-bob
+            scale=1.2 if kind in ("crab","bud") else 1.5
+        ox,oy=(32,56) if camp else (23,40)
+        # Rock the upper silhouette around the contact point. A slight
+        # change of width follows the breath, out of phase with the lean.
+        lean = .054*math.sin(phase+.38) if smooth else 0
+        stretch = .031*math.cos(phase-.47) if smooth else 0
         def point(u,v):
-            return (round((32+(x-23+u)*scale)*samples),
-                    round((56+(y-40+v)*scale)*samples))
+            u+=lean*(40-y-v)+stretch*u
+            return (round((ox+(x-23+u)*scale)*samples),
+                    round((oy+(y-40+v)*scale)*samples))
         def bounds(l,t,r,h):
             x0,y0=point(l,t)
             x1,y1=point(r+1,h+1)
@@ -76,12 +111,12 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
             k = mid+s*gap
             if dazed:
                 poly(INK,(k-2*s,t+2),(k+2*s,t),(k+2*s,t+3))
-            elif camp and kind=="slime":
+            elif (camp or smooth and move=="idle") and kind=="slime":
                 # Lower both lids over the glints instead of flashing them off.
                 lid=max(0,1-abs(phase-5.1)/.39)
                 box(INK,k-1,t+2*lid,k+1,t+4-2*lid)
                 if lid<.72: box(WHITE,k,t+1+lid,k+1,t+2)
-            elif move=="idle" and i==5 and kind=="slime":
+            elif not smooth and move=="idle" and i==5 and kind=="slime":
                 box(INK,k-1,t+2,k+1,t+2)
             else:
                 box(INK,k-1,t,k+1,t+4)
@@ -90,13 +125,13 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
                     poly(INK,(k-2*s,t+2),(k+2*s,t-1),(k+2*s,t+1))
             if not angry:
                 box("#ff9392",k+s*2-1,t+4,k+s*2+1,t+4)
-        if hit and i in [2,3]: oval(INK,mid-1,t+3,mid+1,t+5)
+        if hit and (reach>.6 if smooth else i in [2,3]): oval(INK,mid-1,t+3,mid+1,t+5)
     if kind=="slime":
-        if camp: sway=2.0*math.sin(phase-.38)
-        w=12-(bob*.34 if camp else bob//2) + int(hit and i in (0,1))
+        if camp or smooth and move=="idle": sway=2.0*math.sin(phase-.38)
+        w=12-bob*.34 if camp or smooth else 12-bob//2 + int(hit and i in (0,1))
         h=17+bob
         # Rising bubbles, a jelly foot and two leaves on a flexing stem.
-        y=39 if camp else 39-max(0,bob-1)
+        y=39 if camp or smooth else 39-max(0,bob-1)
         x+=sway
         poly(INK,(-4,-h),(-9,-h-6),(-4,-h-6),(0,-h-3),(4,-h-8),(8,-h-8),(6,-h-3),(0,2-h))
         poly("#b9ee4a",(-7,-h-5),(-4,-h-5),(-1,-h-2))
@@ -165,24 +200,25 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
     if kind=="beetle":
         for j in range(-9,10,6):
             k = j + (step if j%4==1 else -step)
-            box(INK,k-2,-5,k+2,bob)
-            box("#ad7161",k-1,min(-3,bob-1),k+1,bob-1)
+            foot=bob-(max(0,math.cos(phase)*(1 if j%4==1 else -1))*1.3 if smooth and walk else 0)
+            box(INK,k-2,-5,k+2,foot)
+            box("#ad7161",k-1,min(-3,foot-1),k+1,foot-1)
         if load or brace:
             # Elytra lift independently above the head. Horn drops into line.
-            lift=load*2 if not brace else (2,5,9,10,7,3)[i]
+            lift=load*2 if not brace else 10*lift if smooth else (2,5,9,10,7,3)[i]
             for side in [-1,1]:
                 tip=side*13
                 poly(INK,(0,-8),(tip,-6),(tip,-16-lift),(side*4,-19-lift))
                 poly(d,(side*3,-11),(tip-side,-8),(tip-side,-15-lift),(side*5,-17-lift))
                 poly(b,(side*4,-12),(tip-side,-9),(side*5,-16-lift))
                 box(e,side*7,-16-lift,side*7+1,-15-lift)
-        if camp:
+        if camp or smooth:
             x+=sway*.45
         oval(INK,-13,-17,12,-2)
         oval(a,-12,-16,11,-3)
         oval(c,-12,-16,8,-7)
         oval(d,-10,-16,5,-10)
-        shine(-6,-15)
+        shine(-6+1.5*math.sin(phase+.74) if smooth else -6, -15+.8*math.cos(phase+.74) if smooth else -15)
         for j in (-10,-6,-2):
             poly(b,(j,-6),(j+3,-14),(j+1,-7))
         if face!="n":
@@ -192,25 +228,27 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
             for s in [-1,1]:
                 poly(GOLD,(4*s,-5),(9*s,-7),(8*s,-1))
             eyes(-10,3,True)
-            angle=.45*math.sin(phase+.6) if camp else load if face=="e" else 0
+            angle=load if face=="e" else 0
+            if camp or smooth: angle+=.45*math.sin(phase+.6)
             poly(INK,(-3,-11),(angle*2,-20+angle),(3+angle*2,-22+angle*2),(2,-9))
             poly(WHITE,(-1,-11),(angle*2+1,-19+angle),(2+angle*2,-20+angle*2),(1,-11))
     if kind=="cap":
         for s in [-1,1]:
             j=5*s+step*s
-            oval(INK,j-3,-6,j+3,bob)
-            oval(b,j-2,-5,j+2,bob-1)
+            foot=bob-(max(0,s*math.cos(phase))*1.7 if smooth and walk else 0)
+            oval(INK,j-3,-6,j+3,foot)
+            oval(b,j-2,-5,j+2,foot-1)
         oval(INK,-9,-17,9,-2)
         oval("#c77a65",-8,-16,8,-3)
         oval("#fff1b6",-7,-15,7,-5)
         eyes(-11,3)
         # A springy cap lags the stalk on the way up and settles on the
         # way down. The two feet stay anchored throughout the cycle.
-        y-=.8-.8*math.cos(phase-.72) if camp else bob
+        y-=.8-.8*math.cos(phase-.72) if camp or smooth else bob
         if load:
             # Gills open and uncurl beneath the lifted cap.
             for u in range(-12,13,4):
-                tip=u*(10+load)//10
+                tip=u*(10+load)/10 if smooth else u*(10+load)//10
                 poly(INK,(u-2,-15),(tip,-10+load),(u+3,-13))
                 poly(GOLD,(u,-14),(tip,-12+load),(u+1,-13))
             y-=load*2
@@ -232,20 +270,25 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
         box(e,-11,-18,-9,-17)
     if kind=="moth":
         # Split swallowtails with luminous eyespots and a lantern abdomen.
-        x=23+thrust//2
+        x=23+(thrust if smooth else thrust//2)
         y=25-bob
         lift=round(-5.5*math.cos(phase)) if phase is not None else (-6,-3,1,5,0,-4)[i]
         if camp:
             x+=2.5+1.45*math.sin(phase)
             y-=1.6*math.sin(phase-.5)
             lift=-6*math.cos(phase*2+.27)
-        if charge: lift=(4,2,0,-3,-6,-7)[i]
+        if smooth:
+            y-=1.5+1.25*math.sin(phase-.5)
+            lift=-5.7*math.cos(phase*(2 if move=="idle" else 1)+.27)
+            if hit or charge: lift=-6*pull+6*reach
+        elif charge: lift=(4,2,0,-3,-6,-7)[i]
         if dazed: lift=6
         for side in (-1,1):
             def wing(col,*points):
                 poly(col,*[(side*u,v) for u,v in points])
             tip=20 if face!="e" or side<0 else 13
-            if charge: tip-=load
+            if smooth: tip-=1.25+.85*math.cos(phase+.53)
+            if charge or smooth and hit: tip-=load
             if dazed: tip-=5
             wing(INK,(0,-2),(tip-4,-12+lift),(tip,-11+lift),(tip-1,-2+lift),(13,4),(16,13),(7,9))
             wing(c,(2,-1),(tip-4,-10+lift),(tip-1,-10+lift),(tip-3,-2+lift),(10,4),(13,10),(7,7))
@@ -264,11 +307,13 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
             for u in [mid-3,mid+2]: box("#acfff5",u,-4,u+1,-2)
     if kind=="crab":
         # Stone carapace, paired crystal claws and six scuttling legs.
-        x=23+thrust//2
+        x=23+(thrust if smooth else thrust//2)
         for side in (-1,1):
             for leg in range(3):
                 k=side*(7+leg*4)+step*(1 if leg%2 else -1)
-                poly(INK,(side*4,-9),(k+side*2,-6),(k,bob+.5 if camp else bob),(k-side*2,-4))
+                foot=bob+.5 if camp or smooth else bob
+                if smooth and walk: foot-=1.5*max(0,side*math.cos(phase+leg*2))
+                poly(INK,(side*4,-9),(k+side*2,-6),(k,foot),(k-side*2,-4))
                 box(d,k-1,-5,k,-4)
         oval(INK,-12,-16,12,-4)
         oval(b,-11,-15,11,-6)
@@ -284,10 +329,13 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
         for side in (-1,1):
             u=side*15
             v=-10+(step*side if not hit else (-2,-5,1,3,0,-1)[i])
-            if camp:
-                u-=side*(.7+.7*math.cos(phase+side*.8))
+            if smooth:
+                v=-10+step*side
+                if hit: v+=3*reach
+            if camp or smooth:
+                u-=side*(.7+.7*math.cos(phase+side*.8)+int(smooth)*.85)
                 v+=1.6*math.sin(phase+side*1.2)
-            if charge:
+            if charge or smooth and hit:
                 v-=load*3
                 u-=side*load
             if dazed: v=-5
@@ -298,19 +346,20 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
     if kind=="bud":
         # Walking flower with a toothed seed capsule.
         for side in (-1,1):
-            u=side*7+step
-            oval(INK,u-5,-6,u+5,bob)
-            oval("#518963",u-4,-5,u+4,bob-1)
+            u=side*7+step*(side if smooth else 1)
+            foot=bob-(max(0,side*math.cos(phase))*1.6 if smooth and walk else 0)
+            oval(INK,u-5,-6,u+5,foot)
+            oval("#518963",u-4,-5,u+4,foot-1)
             poly("#82d967",(0,-4),(side*16,-11),(side*12,-5))
         y-=17
         x+=sway
         for u,v in [(-9,4),(9,4),(-10,-5),(10,-5),(0,-10),(0,8)]:
-            if camp:
+            if camp or smooth:
                 bloom=.07*math.sin(phase+u*.08+v*.11)
                 u,v=u*(1+bloom),v*(1+bloom)
             if charge or hit:
-                u+=round(u*load/14)
-                v+=round(v*load/16)
+                u+=u*load/22 if smooth else round(u*load/14)
+                v+=v*load/16 if smooth else round(v*load/16)
             if dazed: v+=3
             oval(INK,u-6,v-6,u+6,v+6)
             oval(c,u-5,v-5,u+5,v+5)
@@ -332,10 +381,17 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False):
             k=(i+3*j)%6
             px=23+(-12,-6,6,12,6,-6)[k]
             py=(4,6,6,4,3,3)[k]
-            pen.line((px-2,py,px+2,py),GOLD)
-            pen.line((px,py-2,px,py+2),WHITE)
-    if camp:
-        return img.resize((64,64),Image.Resampling.BOX)
+            if smooth:
+                px=23+12*math.cos(phase+j*math.pi)
+                py=5+1.6*math.sin(phase+j*math.pi)
+            pen.line(tuple(round(n*samples) for n in (px-2,py,px+2,py)),GOLD,samples)
+            pen.line(tuple(round(n*samples) for n in (px,py-2,px,py+2)),WHITE,samples)
+    if camp or smooth:
+        cell=img.resize((size//samples,)*2,Image.Resampling.BOX)
+        if smooth and kind!="moth":
+            # Folded feet and the lower petals meet the floor during a crouch.
+            cell.paste((0,0,0,0),(0,40,48,48))
+        return cell
     return img
 
 def hearth():
@@ -883,37 +939,67 @@ def build():
     badge.paste(icon,((32-icon.width)//2,(32-icon.height)//2))
     badge.resize((128,128),Image.Resampling.NEAREST).save(OUT.parent/"icon.png")
     for kind in SPECIES:
-        path=OUT/kind
-        path.mkdir(exist_ok=True,parents=True)
-        pack=dict(version=1,character=kind,style="pixel",scale=1,actions={})
-        moves=[("idle",7),("run",12),("strike",16)]
-        if kind!="slime": moves.append(("windup",9))
-        if kind in ("bat","beetle","cap"): moves.append(("stagger",8))
-        if kind in ("slime","beetle"): moves.append(("guard",13))
-        if kind=="bat": moves.append(("dive",21))
-        for move,rate in moves:
-            # Preserve the six combat timing keys. Only locomotion gets in-betweens.
-            samples=24 if move in ("idle","run") and kind!="bat" else 6
-            sheet=Image.new("RGBA",(samples*48,12*48))
-            clips={}
-            for palette in range(4):
-                for j,face in enumerate("esn"):
-                    row=palette*3+j
-                    for i in range(samples):
-                        phase=i*math.tau/samples if samples>6 else None
-                        frame=sprite(kind,palette,face,move,i*6//samples,phase)
-                        left,top,right,bottom=frame.getbbox()
-                        if min(left,top)<1 or max(right,bottom)>47:
-                            raise ValueError(f"Clipped {kind} {move} {face} frame {i}")
-                        sheet.paste(frame,(48*i,48*row))
-                    clips[f"{face}{palette}"]=dict(row=row,flip=False,offset=0,source="pixel")
-                    if face=="e":
-                        clips[f"w{palette}"]=dict(row=row,flip=True,offset=0,mirror_of=f"e{palette}")
-            sheet.save(path/(move+".png"))
-            events={"hit_start":2,"hit_end":4} if move=="strike" else {}
-            pack["actions"][move]=dict(atlas=move+".png",frames=samples,cell=[48,48],pivot=[23,40],
-                                      fps=rate*samples//6,loop=move in ("idle","run","stagger"),events=events,clips=clips)
-        (path/"pack.json").write_text(json.dumps(pack,indent=2)+"\n")
+        build_pack(kind)
+
+
+# Poses are presentation samples. Combat still reads the original six
+# timing keys, including hit_start and hit_end, from each action.
+POSES={"idle":144,"run":72,"windup":120,"strike":72,"guard":90,"stagger":108}
+
+
+def build_pack(kind):
+    path=OUT/kind
+    path.mkdir(exist_ok=True,parents=True)
+    pack=dict(version=1,character=kind,style="pixel",scale=1,actions={})
+    moves=[("idle",7),("run",12),("strike",16)]
+    if kind!="slime": moves.extend([("windup",9),("stagger",8)])
+    if kind in ("slime","beetle"): moves.append(("guard",13))
+    if kind=="bat": moves.append(("dive",21))
+    for move,rate in moves:
+        dense=kind!="bat"
+        count=POSES[move] if dense else 6
+        columns=(36 if count%36==0 else 30) if dense else 6
+        rows=count//columns
+        clips={}
+        cells=[]
+        # Crop the whole action to the same extents, retaining the pivot
+        # and a transparent pixel on every edge for all twelve views.
+        l,t,r,b=48,48,0,0
+        for palette in range(4):
+            for j,face in enumerate("esn"):
+                row=(palette*3+j)*rows
+                for i in range(count):
+                    if dense:
+                        progress=i/(count-1 if move=="windup" else count)
+                        frame=sprite(kind,palette,face,move,0,progress=progress)
+                    else:
+                        frame=sprite(kind,palette,face,move,i)
+                    left,top,right,bottom=frame.getbbox()
+                    if min(left,top)<1 or max(right,bottom)>47:
+                        raise ValueError(f"Clipped {kind} {move} {face} frame {i}")
+                    l,t,r,b=min(l,left-1),min(t,top-1),max(r,right+1),max(b,bottom+1)
+                    cells.append(frame)
+                clips[f"{face}{palette}"]=dict(row=row,flip=False,offset=0,source="pixel")
+                if face=="e":
+                    clips[f"w{palette}"]=dict(row=row,flip=True,offset=0,mirror_of=f"e{palette}")
+        if not dense: l,t,r,b=0,0,48,48
+        w,h=r-l,b-t
+        sheet=Image.new("RGBA",(columns*w,12*rows*h))
+        for i,frame in enumerate(cells):
+            sheet.paste(frame.crop((l,t,r,b)),(i%columns*w,i//columns*h))
+        if dense:
+            # One palette across all poses avoids frame-to-frame color drift.
+            sheet=sheet.quantize(256,Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+        sheet.save(path/(move+".png"))
+        events={"hit_start":2,"hit_end":4} if move=="strike" else {}
+        loop=move in ("idle","run","stagger")
+        frames=count if loop and dense else 6
+        action=dict(atlas=move+".png",frames=frames,cell=[w,h],pivot=[23-l,40-t],
+                    fps=144 if frames>6 else rate,loop=loop,events=events,clips=clips)
+        if dense: action.update(poses=count,columns=columns)
+        pack["actions"][move]=action
+    (path/"pack.json").write_text(json.dumps(pack,indent=2)+"\n")
+
 
 if __name__=="__main__":
     build()

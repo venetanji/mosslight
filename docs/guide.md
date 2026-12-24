@@ -44,6 +44,8 @@ Every new solo campaign starts as Slime. Its seed determines one reward from eac
 
 Both members of each family open the same routes, use the same guardian counters and share the same movement skills. The Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle the forms earned this run.
 
+To try both lineups locally without changing Continue or the journal, launch a practice run with the forms already earned. Use `./play.sh --forms --seed=4828` for Duskwing, Ironhorn and Morel, or `./play.sh --forms --seed=4827` for Moonveil, Reefclaw and Thornbud. Add `--top` to start in the overhead view. Both runs start as Slime.
+
 ## Settings and backups
 
 Choose [Settings](../preview/settings.png) on the title screen or pause and press **O**, click the left stick or tap **Settings**. Select a row to change sound, controller icons, camera shake, the first-room Basics prompts or the minimap. During play, click the left stick (L3/LS) or press **H** to toggle the corner map. The exit beacon and pause map remain available. These choices stay on this device. Turn Basics on again to practice in the opening room. If the active controller disconnects during play, the game pauses. Reconnect it or use the keyboard, then resume when ready.
@@ -396,7 +398,7 @@ python -m tools.sound
 python -m tools.foley
 ```
 
-The slime and the five non-bat enemies have 24-frame idle and movement cycles. These original characters have four palettes, east, north and south rows and a mirrored west view. Strike actions use six timing keys with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
+Slime, Ironhorn, Morel, Moonveil, Reefclaw and Thornbud have 144 idle poses per second and 72 poses per half-second stride. The bestiary uses the same idle drawings. These original characters have four palettes, east, north and south rows and a mirrored west view. The six forms each draw from 72 strike poses. Six timing keys still control the strike, with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
 
 The 16 pieces in `fragments.png` came from a BFL Studio FLUX 3.1 Image pass using `grotto.png` as a reference. Each tile measures 64 × 64 pixels. The room generator combines rocks, plants and ruins into clusters, hangs lamps beneath platforms and reflects distant arches in the water. The game reserves room for doors, pickups, torches and landmarks before placing plants. Each cluster must fit on its support. If both edges are crowded, the generator tries a smaller cluster or leaves the ledge bare. Roots and swinging hooks sit behind the opaque part of the tile. Both Studio sheets ship as finished art and are independent of the sprite generators.
 

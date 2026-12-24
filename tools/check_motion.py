@@ -1,4 +1,5 @@
 """Inspect the camp and regional enemy textures before exporting."""
+import json
 from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
@@ -56,8 +57,39 @@ def check_hearth():
     print("PASS camp poses, grounded feet and smooth loop boundaries")
 
 
+def check_forms():
+    lengths = dict(idle=144, run=72, strike=72, windup=120, guard=90, stagger=108)
+    total = 0
+    for kind in ("slime", "beetle", "cap", "moth", "crab", "bud"):
+        folder = ROOT / kind
+        actions = json.loads((folder / "pack.json").read_text())["actions"]
+        for move, clip in actions.items():
+            count, columns = clip["poses"], clip["columns"]
+            assert count == lengths[move] and count % columns == 0
+            w, h = clip["cell"]
+            with Image.open(folder / clip["atlas"]) as source:
+                image = source.convert("RGBA")
+            assert image.size == (columns*w, 12*count//columns*h)
+            for name, cut in clip["clips"].items():
+                if cut["flip"]: continue
+                seen = set()
+                for i in range(count):
+                    x, y = i%columns*w, (cut["row"]+i//columns)*h
+                    pose = image.crop((x, y, x+w, y+h))
+                    box = pose.getbbox()
+                    tag = (kind, move, name, i)
+                    assert box and min(box[:2]) > 0 and box[2] < w and box[3] < h, tag
+                    if kind != "moth":
+                        assert box[3] == clip["pivot"][1], tag
+                    assert pose.tobytes() not in seen, tag
+                    seen.add(pose.tobytes())
+                total += len(seen)
+    print(f"PASS {total} distinct form poses across all clips, directions and palettes")
+
+
 def main():
     check_hearth()
+    check_forms()
     for library in ("motion", "pixel_c"):
         folder = ROOT / library
         files = [folder / f"{i}.png" for i in range(25)]

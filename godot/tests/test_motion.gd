@@ -105,7 +105,7 @@ func _initialize():
     check_stagger()
     check_knockdown()
     var m=Motion.new()
-    var actor={native=1,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
+    var actor={native=1,boss=false,slot=0,pos=Vector2.ZERO,render_from=Vector2.ZERO,
         aim=Vector2.RIGHT,clock=0.0,state="idle",hp=5,flash=0.0}
     var t=10.0
     # A monster caught against a wall idles even when it is far from its spawn.

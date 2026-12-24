@@ -11,6 +11,8 @@ var cover=preload("res://game/cover.gd").new()
 var scenery=preload("res://game/scenery.gd").new()
 var motion=preload("res://game/motion.gd").new()
 var cast=[]
+var form_textures={}
+var guard_span=0.0
 const REVEAL_TIME=.26
 const LOSS_TIME=1.2
 var opening=0.0
@@ -119,6 +121,9 @@ func _ready():
         if arg.begins_with("--seed="):
             number=int(arg.trim_prefix("--seed="))
             direct=true
+    if "--forms" in OS.get_cmdline_user_args():
+        direct=true
+        intro_file=""
     pad_check="--pad-check" in OS.get_cmdline_user_args()
     intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
     direct=direct or pad_check or "--top" in OS.get_cmdline_user_args()
@@ -207,7 +212,13 @@ func start(number,top):
         start_walls(number)
         return
     var next=Run.new(cast,number,top)
-    if "--groves" in OS.get_cmdline_user_args():
+    if "--forms" in OS.get_cmdline_user_args():
+        # A direct launch never attaches the campaign save callbacks.
+        next.with_regions(true,true,true)
+        next.roll_forms()
+        next.forms=[0,1,2,3]
+        next.tell("Practice / Cycle forms",2.0)
+    elif "--groves" in OS.get_cmdline_user_args():
         next.with_regions(true,true,"--shuffle-start" in OS.get_cmdline_user_args())
         next.roll_forms()
     elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
@@ -296,6 +307,7 @@ func bind_game(next):
     loss_time=0
     score.silence()
     game=next
+    guard_span=0.0
     atlas.refresh(game,true)
     if not direct:
         game.guardian_defeated.connect(save_guardian)
@@ -1440,14 +1452,13 @@ func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0,sink=0.0):
     var clip=m.clips[facing+str(skin)]
     var cell=Vector2(m.cell[0],m.cell[1])
     var pivot=Vector2(m.pivot[0],m.pivot[1])
-    if action in ["idle","run"]: frame*=m.frames/6.0
-    var src=Rect2(Vector2(int(frame)%int(m.frames),clip.row)*cell,cell)
+    var src=Rect2(Pack.cell(m,clip,frame),cell)
     if sink>0:
         pivot.y=ceilf(pivot.y*(1-sink))
         cell.y=pivot.y
         src.size.y=pivot.y
     draw_set_transform(p.round(),0,Vector2(-1 if clip.flip else 1,1)*ratio)
-    draw_texture_rect_region(m.tex,Rect2(-pivot,cell),src,tint)
+    draw_texture_rect_region(Pack.texture(m,form_textures),Rect2(-pivot,cell),src,tint)
     draw_set_transform(Vector2.ZERO)
 
 func shadow(p,r):
@@ -1604,21 +1615,25 @@ func monster(f):
         var floor_y=game.cave.ground_y(f.room,p.x+origin.x)-origin.y
         shadow(Vector2(p.x,floor_y),13*f.scale*clampf(1-(floor_y-p.y)/145,.4,1))
     var wind=f.state=="windup"
-    var move="run" if f.pos.distance_to(f.home)>3 else "idle"
-    var frame=f.phase
+    # A hunter can stop away from its spawn. Use actual travel and the
+    # interpolated clock so stationary creatures breathe between attacks.
+    var move="run" if f.get("walking",false) else "idle"
+    var clock=maxf(0,f.clock-game.elapsed+visual_time)
+    var frame=idle_frame(f.sprite)+f.slot*1.25
+    if move=="run": frame=maxf(0,visual_time-f.stride_start)*12
     match f.state:
         "jump":
-            move="windup" if f.clock<Run.Travel.CROUCH else "run"
-            if move=="windup": frame=5*f.clock/Run.Travel.CROUCH
+            move="windup" if clock<Run.Travel.CROUCH else "run"
+            frame=6*clock/Run.Travel.CROUCH if move=="windup" else (clock-Run.Travel.CROUCH)*12
         "windup":
             move="windup"
-            frame=mini(5,int(f.clock/f.wind*6))
+            frame=clock/maxf(f.wind,.001)*6
         "strike":
             move="strike"
-            frame=mini(5,2+int(f.clock*11))
+            frame=1.5+4.5*clock/.38
         "open":
             move="stagger"
-            frame=int(f.clock*8)
+            frame=clock*8
     if game.top and f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
@@ -1745,14 +1760,20 @@ func hero():
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
     var body=g.body()
-    var frame=g.strike if attacking else g.phase if g.moving else idle_frame(body)
+    var lag=maxf(0,g.elapsed-visual_time)
+    var swing=lerpf(previous_swing,g.strike,blend) if previous_swing>=0 and previous_swing<=g.strike else g.strike
+    var frame=swing if attacking else maxf(0,g.phase-lag*12) if g.moving else idle_frame(body)
     var move="strike" if attacking else "run" if g.moving else "idle"
+    # Remember longer Bloom counters even after the warning ends.
+    if g.guard<=0: guard_span=0.0
     if g.guard>0 and g.form in [0,2]:
         move="guard"
-        frame=clampi(int((1-g.guard/(.39 if g.form==0 else .46))*6),0,5)
+        var normal=.46 if g.form==2 else .18
+        guard_span=maxf(guard_span,Combat.BLOOM_GUARD if g.guard>normal else normal)
+        frame=clampf((1-(g.guard+lag)/guard_span)*6,0,5.999)
     elif g.dive>0:
         move="dive"
-        frame=clampi(int((1-g.dive/.29)*6),0,5)
+        frame=clampf((1-(g.dive+lag)/.29)*6,0,5.999)
         dir=g.dive_dir
     if g.stagger>0:
         if g.form==0:
@@ -1806,14 +1827,13 @@ func hero():
         box(p.x-9,p.y+4,18,2,INK)
         box(p.x-9,p.y+4,18*(1-g.recharge/.6),1,AQUA)
     if attacking:
-        var t=lerpf(previous_swing,g.strike,blend) if previous_swing>=0 and previous_swing<=g.strike else g.strike
         var down=g.pogoing()
         var flip=dir.x<0 or (dir.y!=0 and not g.top and g.face.x<0)
         var rising=g.weapon==1 and g.rising_cut and not down
         var pivot=p-Vector2(0,13 if g.form==1 else 10)
         draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
         var sheet=art.pairs if g.weapon>=Run.TWINS else art.swings
-        var cell=swing_cell(g.weapon,t,down,rising)
+        var cell=swing_cell(g.weapon,swing,down,rising)
         draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
         if g.weapon==Run.TWINS and (g.top or dir.y==0):
             draw_set_transform(pivot,dir.angle()+PI,Vector2(1,-1 if flip else 1))

@@ -34,7 +34,7 @@ func _draw():
             var scale_px=Vector2(1,.48) if other.mode=="down" else Vector2.ONE
             var action="run" if other.moving and other.ground else "idle"
             if other.strike>=0: action="strike"
-            var frame=other.strike if action=="strike" else other.elapsed*7
+            var frame=other.strike if action=="strike" else other.phase if action=="run" else idle_frame(other.body())
             sprite(other.body(),3,other.face,p-Vector2(0,other.hop*36),action,frame,scale_px,Color(tint,.88))
         else:
             var dir=(p-marker).normalized()

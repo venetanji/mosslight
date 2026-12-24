@@ -6,16 +6,16 @@
   "actions": {
     "idle": {
       "atlas": "idle.png",
-      "frames": 24,
+      "frames": 144,
       "cell": [
-        48,
-        48
+        29,
+        30
       ],
       "pivot": [
-        23,
-        40
+        14,
+        29
       ],
-      "fps": 28,
+      "fps": 144,
       "loop": true,
       "events": {},
       "clips": {
@@ -32,103 +32,105 @@
           "mirror_of": "e0"
         },
         "s0": {
-          "row": 1,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n0": {
-          "row": 2,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "e1": {
-          "row": 3,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w1": {
-          "row": 3,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e1"
-        },
-        "s1": {
           "row": 4,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "n1": {
-          "row": 5,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "e2": {
-          "row": 6,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w2": {
-          "row": 6,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e2"
-        },
-        "s2": {
-          "row": 7,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n2": {
+        "n0": {
           "row": 8,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
+        "e1": {
+          "row": 12,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w1": {
+          "row": 12,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e1"
+        },
+        "s1": {
+          "row": 16,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "n1": {
+          "row": 20,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "e2": {
+          "row": 24,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w2": {
+          "row": 24,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e2"
+        },
+        "s2": {
+          "row": 28,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "n2": {
+          "row": 32,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
         "e3": {
-          "row": 9,
+          "row": 36,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "w3": {
-          "row": 9,
+          "row": 36,
           "flip": true,
           "offset": 0,
           "mirror_of": "e3"
         },
         "s3": {
-          "row": 10,
+          "row": 40,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "n3": {
-          "row": 11,
+          "row": 44,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         }
-      }
+      },
+      "poses": 144,
+      "columns": 36
     },
     "run": {
       "atlas": "run.png",
-      "frames": 24,
+      "frames": 72,
       "cell": [
-        48,
-        48
+        29,
+        31
       ],
       "pivot": [
-        23,
-        40
+        14,
+        30
       ],
-      "fps": 48,
+      "fps": 144,
       "loop": true,
       "events": {},
       "clips": {
@@ -145,101 +147,103 @@
           "mirror_of": "e0"
         },
         "s0": {
-          "row": 1,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n0": {
           "row": 2,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "e1": {
-          "row": 3,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w1": {
-          "row": 3,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e1"
-        },
-        "s1": {
+        "n0": {
           "row": 4,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "n1": {
-          "row": 5,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "e2": {
+        "e1": {
           "row": 6,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "w2": {
+        "w1": {
           "row": 6,
           "flip": true,
           "offset": 0,
-          "mirror_of": "e2"
+          "mirror_of": "e1"
         },
-        "s2": {
-          "row": 7,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n2": {
+        "s1": {
           "row": 8,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "e3": {
-          "row": 9,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w3": {
-          "row": 9,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e3"
-        },
-        "s3": {
+        "n1": {
           "row": 10,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
+        "e2": {
+          "row": 12,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w2": {
+          "row": 12,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e2"
+        },
+        "s2": {
+          "row": 14,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "n2": {
+          "row": 16,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "e3": {
+          "row": 18,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w3": {
+          "row": 18,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e3"
+        },
+        "s3": {
+          "row": 20,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
         "n3": {
-          "row": 11,
+          "row": 22,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         }
-      }
+      },
+      "poses": 72,
+      "columns": 36
     },
     "strike": {
       "atlas": "strike.png",
       "frames": 6,
       "cell": [
-        48,
-        48
+        32,
+        30
       ],
       "pivot": [
-        23,
-        40
+        15,
+        29
       ],
       "fps": 16,
       "loop": false,
@@ -261,101 +265,103 @@
           "mirror_of": "e0"
         },
         "s0": {
-          "row": 1,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n0": {
           "row": 2,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "e1": {
-          "row": 3,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w1": {
-          "row": 3,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e1"
-        },
-        "s1": {
+        "n0": {
           "row": 4,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "n1": {
-          "row": 5,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "e2": {
+        "e1": {
           "row": 6,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "w2": {
+        "w1": {
           "row": 6,
           "flip": true,
           "offset": 0,
-          "mirror_of": "e2"
+          "mirror_of": "e1"
         },
-        "s2": {
-          "row": 7,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "n2": {
+        "s1": {
           "row": 8,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
-        "e3": {
-          "row": 9,
-          "flip": false,
-          "offset": 0,
-          "source": "pixel"
-        },
-        "w3": {
-          "row": 9,
-          "flip": true,
-          "offset": 0,
-          "mirror_of": "e3"
-        },
-        "s3": {
+        "n1": {
           "row": 10,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
+        "e2": {
+          "row": 12,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w2": {
+          "row": 12,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e2"
+        },
+        "s2": {
+          "row": 14,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "n2": {
+          "row": 16,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "e3": {
+          "row": 18,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
+        "w3": {
+          "row": 18,
+          "flip": true,
+          "offset": 0,
+          "mirror_of": "e3"
+        },
+        "s3": {
+          "row": 20,
+          "flip": false,
+          "offset": 0,
+          "source": "pixel"
+        },
         "n3": {
-          "row": 11,
+          "row": 22,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         }
-      }
+      },
+      "poses": 72,
+      "columns": 36
     },
     "guard": {
       "atlas": "guard.png",
       "frames": 6,
       "cell": [
-        48,
-        48
+        29,
+        28
       ],
       "pivot": [
-        23,
-        40
+        14,
+        27
       ],
       "fps": 13,
       "loop": false,
@@ -374,90 +380,92 @@
           "mirror_of": "e0"
         },
         "s0": {
-          "row": 1,
+          "row": 3,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "n0": {
-          "row": 2,
+          "row": 6,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "e1": {
-          "row": 3,
+          "row": 9,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "w1": {
-          "row": 3,
+          "row": 9,
           "flip": true,
           "offset": 0,
           "mirror_of": "e1"
         },
         "s1": {
-          "row": 4,
+          "row": 12,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "n1": {
-          "row": 5,
+          "row": 15,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "e2": {
-          "row": 6,
+          "row": 18,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "w2": {
-          "row": 6,
+          "row": 18,
           "flip": true,
           "offset": 0,
           "mirror_of": "e2"
         },
         "s2": {
-          "row": 7,
+          "row": 21,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "n2": {
-          "row": 8,
+          "row": 24,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "e3": {
-          "row": 9,
+          "row": 27,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "w3": {
-          "row": 9,
+          "row": 27,
           "flip": true,
           "offset": 0,
           "mirror_of": "e3"
         },
         "s3": {
-          "row": 10,
+          "row": 30,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         },
         "n3": {
-          "row": 11,
+          "row": 33,
           "flip": false,
           "offset": 0,
           "source": "pixel"
         }
-      }
+      },
+      "poses": 90,
+      "columns": 30
     }
   }
 }

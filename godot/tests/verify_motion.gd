@@ -52,6 +52,55 @@ func check_camp():
     await process_frame
     print("PASS all 96 Duskwing poses and 144 rendered frames for each other form at camp")
 
+# Exercise the real atlas lookup and draw path. Draw the entire cast in
+# one frame to catch texture eviction before the renderer consumes it.
+class FormView extends "res://game/mosslight.gd":
+    const FORMS=[0,2,3,4,5,6]
+    const MOVES=["idle","run","strike","windup","guard","stagger"]
+    var tick=0
+    func _draw():
+        draw_rect(Rect2(0,0,640,360),Color("171a33"))
+        visual_time=tick/144.0
+        for row in FORMS.size():
+            var id=FORMS[row]
+            for col in MOVES.size():
+                var move=MOVES[col]
+                if not move in cast[id].actions: continue
+                var clip=cast[id].actions[move]
+                var t=idle_frame(id) if move=="idle" else tick*6.0/clip.poses
+                sprite(id,3,Vector2.RIGHT,Vector2(30+60*col,50+60*row),move,t,1,Color.WHITE)
+            # The enlarged violet bestiary portrait shares the idle clock.
+            sprite(id,0,Vector2.RIGHT,Vector2(450+110*(row%2),100+row/2*112),"idle",idle_frame(id),2,Color.WHITE)
+
+func check_forms():
+    var view=FormView.new()
+    view.direct=true
+    view.intro_file=""
+    root.add_child(view)
+    view.set_physics_process(false)
+    view.score.muted=true
+    var samples=[]
+    for row in view.FORMS.size():
+        var id=view.FORMS[row]
+        for col in view.MOVES.size():
+            var move=view.MOVES[col]
+            if move in view.cast[id].actions:
+                samples.append([id,move,Rect2i(60*col,60*row,60,60),view.cast[id].actions[move].poses,{}])
+        samples.append([id,"portrait",Rect2i(400+110*(row%2),10+row/2*112,100,100),144,{}])
+    for i in 144:
+        view.tick=i
+        view.queue_redraw()
+        await RenderingServer.frame_post_draw
+        var screen=root.get_texture().get_image()
+        for sample in samples:
+            if i<sample[3]:
+                sample[4][hash(screen.get_region(sample[2]).get_data())]=true
+    for sample in samples:
+        assert(sample[4].size()==sample[3],str([sample[0],sample[1],sample[4].size(),sample[3]]))
+    view.queue_free()
+    await process_frame
+    print("PASS six playable form packs, every action and 144 distinct idle and bestiary poses")
+
 func check_guardian_hits(view,f):
     var g=view.game
     var m=view.motion
@@ -134,6 +183,7 @@ func check_defeats(view):
 func run():
     root.size=Vector2i(640,360)
     await check_camp()
+    await check_forms()
     var view=load("res://game/mosslight.tscn").instantiate()
     view.direct=true
     view.intro_file=""
