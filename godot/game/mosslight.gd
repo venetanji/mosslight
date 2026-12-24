@@ -90,7 +90,9 @@ func _ready():
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
+    scenery.kit.build_sheet()
     fx.attach(self)
+    if art_browser and art_browser.reducedFX: fx.reduced=true
     cover.attach(self)
     floor_cache.disable_3d=true
     floor_cache.transparent_bg=true
@@ -227,6 +229,7 @@ func bind_game(next):
     if intro: begin_intro()
     motion.enter(game.active)
     scenery.compose(game)
+    fx.lights.enter(game)
     refresh_floor()
     cam=target_camera()
     queue_redraw()
@@ -280,6 +283,7 @@ func arrive():
     sampled=false
     motion.enter(game.active)
     scenery.compose(game)
+    fx.lights.enter(game)
     refresh_floor()
     cam=target_camera()
     opening=REVEAL_TIME
@@ -330,6 +334,10 @@ func _input(event):
     command(k)
 
 func command(k):
+    if k==KEY_G:
+        fx.reduced=not fx.reduced
+        queue_redraw()
+        return
     if title.page:
         title.choose(self,k)
         queue_redraw()
@@ -1566,6 +1574,7 @@ func world():
             glow(visual_pos-origin-Vector2(0,9),48,"53ffb33c")
         landscape()
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
+    fx.weather.draw(self,g,origin,visual_time,fx.reduced)
     var sites=g.cave.shrines[g.checkpoint]
     for i in range(sites.size()):
         var shift_here=g.top and i==0 and (g.sealed(g.cave.beyond) or g.sealed(g.cave.summit_exit))
@@ -1606,40 +1615,9 @@ func world():
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
-    weather()
     if g.mode=="play":
         fx.contacts(self,g,origin)
         if g.hurt>0: box(0,0,VIEW.x,VIEW.y,Color(1,.18,.12,g.hurt*.6))
-
-func weather():
-    var style=Cavern.Regions.WEATHER[region_id()]
-    var color=hue()
-    var wind=[0,7,0,11,-40,-17,57][style]
-    var fall=[-7,-21,-16,22,182,18,-6][style]
-    var t=visual_time
-    var count=30 if game.top else 44
-    for j in count:
-        var speed=.74+(j%8)*.09
-        var drift=sin(t*speed+j*21)*5 if style!=Cavern.Regions.RAIN else 0
-        var x=fposmod(93*j+drift+t*wind*speed-origin.x*.78,VIEW.x)
-        var y=fposmod(j*133+t*fall*speed-origin.y*.8,VIEW.y)
-        var alpha=.12+.19*speed
-        match style:
-            Cavern.Regions.RAIN:
-                box(x,y,1,4,Color(color,.19))
-                box(x-1,y+4,1,3,Color(color,.14))
-            Cavern.Regions.BUBBLES:
-                box(x,y,1,1,Color(color,alpha))
-                if j%5==0:
-                    box(x+1,y-1,2,1,Color(color,.45))
-                    box(x+3,y,1,2,Color(color,.35))
-                    box(x+1,y+2,2,1,Color(color,.3))
-            Cavern.Regions.PETALS:
-                box(x,y,2,1,Color(color,alpha))
-                box(x+signf(drift),y+1,2,1,Color(color,.38))
-            _:
-                var d=2 if j%5==0 and style==Cavern.Regions.SNOW else 1
-                box(x,y,d,d,Color(color.lerp(Color.WHITE,.36),alpha))
 
 func boss_button(boss):
     var g=game
@@ -2011,6 +1989,7 @@ func menu():
         label_at(200,208,"{pause} Resume",AQUA,1,true)
         if pad.layout()=="keyboard" or pad.preference!="auto":
             label_at(40,208,"{F2} Icons",DIM)
+            label_at(40,190,"G FX "+("low" if fx.reduced else "on"),DIM)
         if can_teach() or (g.checkpoint==Cavern.BOSS and not g.cleared):
             label_at(275,208,"{mute} Sound "+("off" if score.muted else "on"),DIM)
     else:

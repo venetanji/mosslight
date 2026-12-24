@@ -124,18 +124,22 @@ func fiddlehead(top,alt,sway):
             if j%6==1:
                 block(u-6,j-2,5,2,6)
                 block(u-7,j-3,4,2,8)
-        for j in 71:
-            var a=-j*.145
-            var radius=r*(1-j/78.0)
-            var u=x+side*roundi(cos(a)*radius)
-            var v=y+roundi(sin(a)*radius)
-            block(u-2,v-2,5,5,5)
-            block(u-1,v-2,3,3,7 if j<48 else 8)
-            if j%7==0: block(u-1,v-2,2,1,9)
+        # Ink the whole coil before drawing the uninterrupted inner vein.
+        for vein in [false,true]:
+            for j in 76:
+                var a=-j*.115
+                var radius=r*(1-j/82.0)
+                var u=x+side*roundi(cos(a)*radius)
+                var v=y+roundi(sin(a)*radius)
+                if vein:
+                    block(u-1,v-1,2,2,7 if j<48 else 8)
+                    if j%7==0: block(u-1,v-2,2,1,9)
+                else: block(u-2,v-2,4,4,5)
         block(x-1,y-1,3,3,11)
         block(x,y-1,1,2,12)
 
 func build_sheet():
+    if sheet!=null: return
     for value in COLORS: palette.append(Color(value))
     var atlas=Image.create(CELL*3,CELL*12,false,Image.FORMAT_RGBA8)
     for row in 12:
@@ -162,11 +166,10 @@ func build_sheet():
     sprite=null
 
 func draw(v,base,size,t):
-    if sheet==null: build_sheet()
     var slot=posmod(hash(Vector3i(roundi(base.x),roundi(base.y),seed_id)),29)
-    var frame=1+roundi(sin(t*1.7+slot))
+    var frame=1 if v.fx.reduced else 1+roundi(sin(t*1.7+slot))
     var variant=slot%2
-    if overhead and outcrops.size()==2: variant=int(base.x>outcrops[0].x)
+    if overhead and size==80 and outcrops.size()==2: variant=int(base.x>outcrops[0].x)
     var row=int(overhead)*6+motif*2+variant
     var source=Rect2(frame*CELL,row*CELL,CELL,CELL)
     var p=(base-v.origin).round()

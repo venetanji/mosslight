@@ -8,7 +8,7 @@ const KEYS={
     "attack":KEY_J,"jump":KEY_SPACE,"dash":KEY_SHIFT,"parry":KEY_L,
     "door":KEY_ENTER,"skill":KEY_K,"cast":KEY_F,"swap":KEY_V,
     "weapon":KEY_Q,"form":KEY_E,"forge":KEY_X,"pause":KEY_P,
-    "sound":KEY_M,"checkpoint":KEY_R,"title":KEY_N,
+    "fx":KEY_G,"sound":KEY_M,"checkpoint":KEY_R,"title":KEY_N,
     "1":KEY_1,"2":KEY_2,"3":KEY_3,"4":KEY_4
 }
 const LABELS={"door":"Use","attack":"Strike","jump":"Jump","dash":"Dash",
@@ -71,7 +71,9 @@ func update(v):
             if state.hint=="door":
                 state.use=use_label(g)
             if m.has_stock(): state.spell="%s %d"%[m.NAMES[2+m.selected],m.charges[m.selected]]
-        if g.mode=="pause" and v.can_teach(): state.basics="Skip basics" if v.intro else "Replay basics"
+        if g.mode=="pause":
+            state.reduced=v.fx.reduced
+            if v.can_teach(): state.basics="Skip basics" if v.intro else "Replay basics"
         if g.mode=="lost":
             state.retry=v.loss_action if v.book.slot else ""
             state.wait=v.loss_time<v.LOSS_TIME
