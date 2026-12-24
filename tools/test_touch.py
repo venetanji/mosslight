@@ -88,6 +88,7 @@ with sync_playwright() as p:
     tap("sound")
     page.wait_for_selector('[data-key="sound"]:has-text("Unmute")')
     tap("sound")
+    fit(320, 568)
     tap("confirm")
     screen("atlas")
     for size in [(320, 568), (568, 320), (390, 844)]:

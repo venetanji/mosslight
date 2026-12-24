@@ -62,6 +62,11 @@ func update(v):
         var m=g.market
         state.region="%02d / %s"%[g.depth,g.region_name()]
         state.muted=v.score.muted
+        if g.mode=="atlas":
+            state.pin=v.atlas.cursor in v.atlas.pins
+            state.count=v.atlas.pins.size()
+            state.hint=v.atlas.guidance()
+            state.zoom=v.atlas.zoom+1
         if g.mode=="play":
             state.top=g.top
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared
@@ -71,11 +76,6 @@ func update(v):
             if state.hint=="door":
                 state.use=use_label(g)
             if m.has_stock(): state.spell="%s %d"%[m.NAMES[2+m.selected],m.charges[m.selected]]
-        if g.mode=="atlas":
-            state.pin=v.atlas.cursor in v.atlas.pins
-            state.count=v.atlas.pins.size()
-            state.hint=v.atlas.guidance()
-            state.zoom=v.atlas.zoom+1
         if g.mode=="pause" and v.can_teach(): state.basics="Skip basics" if v.intro else "Replay basics"
         if g.mode=="lost":
             state.retry=v.loss_action if v.book.slot else ""

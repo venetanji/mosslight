@@ -108,6 +108,9 @@
 
   function menu(s) {
     switch(s.page) {
+      case 'atlas': return '<div class="row">'+button('weapon','Zoom '+s.zoom)+
+        primary('confirm',s.pin?'Unpin':'Pin')+button('form',s.count?'To pin':'Center')+'</div>'+
+        '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
       case 'opening': return primary('confirm','Skip intro');
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
         : primary('row1','New run'))+button('row2','Run journal');
@@ -118,11 +121,7 @@
       case 'replace': return '<b>Replace your checkpoint?</b><small>'+s.save+'<br>Starting on '+s.difficulty+
         ' erases this save. Your journal stays.</small>'+primary('row0','Keep run')+button('row1','Replace and start','danger');
       case 'journal': return (s.scroll ? button('up','Previous')+button('down','Next') : '')+back;
-      case 'atlas': return '<div class="row">'+button('weapon','Zoom '+s.zoom)+
-        primary('confirm',s.pin?'Unpin':'Pin')+button('form',s.count?'To pin':'Center')+'</div>'+
-        '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
-      case 'pause': return '<div class="row">'+primary('pause','Resume')+button('confirm','Map')+'</div>'+
-        '<div class="row">'+button('checkpoint','Checkpoint')+
+      case 'pause': return primary('pause','Resume')+'<div class="row">'+button('checkpoint','Checkpoint')+
         button('title','Title')+'</div>'+(s.basics ? button('swap',s.basics) : '');
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');
@@ -151,7 +150,8 @@
     if (updateBar) bar.firstElementChild.after(artButton);
     if (s.page !== 'play') {
       stick = null;
-      panel.innerHTML = '<div class="menu">'+menu(s)+'</div>';
+      const mapButton = s.page === 'pause' ? button('confirm','Map') : '';
+      panel.innerHTML = '<div class="menu">'+menu(s)+mapButton+'</div>';
       panel.querySelectorAll('.locked').forEach(node => node.disabled=true);
       return;
     }
