@@ -447,6 +447,7 @@ func side_view():
             var q=p+Vector2(i*16,-5)
             if r.size.y<80:
                 tile(q,i%4,64,32)
+                if scenery.kit.motif>=0: scenery.kit.rim(self,q+Vector2(0,7),q.x+origin.x)
             else:
                 tile(q,i%4,0,64)
                 box(q.x,q.y+64,16,60,"0a1126")
@@ -497,6 +498,7 @@ func draw_bedrock():
             floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y,16,16),layer,Color(tint,light))
             if above:
                 floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y-5,16,21),Rect2(col,0,16,21))
+                if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,Vector2(x,y+2),x)
             if left or right:
                 var lip=x if left else x+14
                 stone_rect(lip,y,2,16,"364b69")
@@ -692,7 +694,9 @@ func draw_floor():
                 elif not (cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT)):
                     color=Color("51597280")
                 floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(column*16,row,16,16),color)
-                if row==128: floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
+                if row==128:
+                    floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
+                    if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,p+Vector2(0,5),p.x)
 
 func overhead():
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
@@ -1530,7 +1534,10 @@ func swing_cell(weapon,t,down,rising=false):
 
 func landscape():
     for item in game.cave.props[game.checkpoint]:
-        if item[0]>=4: prop(item[0],item[1]-origin+Vector2.DOWN*2)
+        if item[0]<4: continue
+        if item[1] in scenery.kit.outcrops:
+            scenery.kit.draw(self,item[1]+Vector2.DOWN*2,80 if game.top else 104,visual_time)
+        else: prop(item[0],item[1]-origin+Vector2.DOWN*2)
     scenery.draw(self,origin,visual_time)
 
 func world():
