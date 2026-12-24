@@ -2,6 +2,7 @@ extends RefCounted
 
 const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
+const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Actions=preload("res://actions.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
@@ -164,6 +165,7 @@ func load_floor():
     cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
     if composed: cave.compose_routes(world_seed)
     other_cave=null
+    if districts: Ecology.populate(cave)
     summit_loot.clear()
     wing_loot.clear()
     rng.seed=world_seed+depth*677
@@ -348,6 +350,8 @@ func enter_room(room):
         tell(region_name(),1.55)
     if cave.west:
         var label=cave.west.landmark(room)
+        if room==cave.west.challenge and not room_clear() and districts:
+            label="Warden / "+label
         if label: tell(label,2.0)
     room_entered.emit()
 
@@ -1265,13 +1269,18 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     if cave.west and room_clear(): cave.west.reward(self)
 
 func start_tell(f):
-    if f.combo.is_empty():
-        f.combo=Combat.sequence(f,depth if f.boss or f.elite else mini(3,depth),rng)
-        f.turn+=1
-    f.pattern=f.combo.pop_front()
-    f.mark=f.pos if f.pattern=="Crown" else pos
+    var habitat=Ecology.applies(self)
+    if habitat:
+        Ecology.plan(self,f)
+    else:
+        if f.combo.is_empty():
+            f.combo=Combat.sequence(f,depth if f.boss or f.elite else mini(3,depth),rng)
+            f.turn+=1
+        f.pattern=f.combo.pop_front()
+        f.mark=f.pos if f.pattern=="Crown" else pos
     f.hits=0
     f.wind=Combat.windup(f,mini(3,depth) if not f.boss else depth)
+    if habitat: f.wind=maxf(f.wind,Ecology.TELL)
     creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
     f.state="windup"
     f.clock=0
@@ -1379,16 +1388,17 @@ func monster(f,dt):
         if not top: target.y=0
         if flying: target.x=cave.footing(checkpoint,pos.x).x-f.pos.x
         if target.length()>1: f.aim=target.normalized()
+        var ready=not Ecology.applies(self) or Ecology.available(self)
         var lip=INF
         if not top and not f.boss and checkpoint in cave.floors and absf(target.x)>1:
             # A flyer needs its trailing wing clear of the lip to descend.
             var rear=f.pos.x-signf(target.x)*10 if flying else f.pos.x
             lip=cave.next_lip(checkpoint,rear,pos.x)
-            if not flying and Travel.pursue(self,f,lip): return
+            if not flying and (ready or not Travel.digs(f)) and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
         if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
-        if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
+        if ready and f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
             velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
@@ -1430,6 +1440,8 @@ func body_contact(f):
         return
     # Guardians deal damage through their signalled attacks alone.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
+    # During a telegraph the waiting pack must leave room to dodge.
+    if Ecology.applies(self) and f.state in ["idle","jump"] and not Ecology.available(self): return
     # A parried charge can still overlap after the guard ends.
     if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)

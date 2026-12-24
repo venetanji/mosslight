@@ -9,7 +9,7 @@ run_test() {
     shift 2
     local log="work/$name.log"
     local limit=90
-    if [[ "$name" == districts_* ]]; then limit=180; fi
+    if [[ "$name" == districts_* || "$name" == ecology ]]; then limit=180; fi
     timeout "$limit" "$@" |& tee "$log"
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
@@ -17,6 +17,7 @@ run_test() {
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
+run_test ecology "PASS district ecology" godot --fixed-fps 60 --headless --path godot --script res://tests/test_ecology.gd -- --seed=4826 --districts
 run_test route_lab "PASS route lab" godot --fixed-fps 60 --headless --path godot --script res://tests/test_route_lab.gd
 for view in side top; do
     run_test "route_scene_$view" "PASS route lab scene" godot --fixed-fps 60 --headless --path godot \
