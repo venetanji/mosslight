@@ -28,6 +28,7 @@ const TWINS=4
 const MAUL=5
 const FAN=6
 signal sound(cue)
+signal mechanism_changed
 signal room_entered
 signal guardian_defeated
 signal dissolved
@@ -150,6 +151,8 @@ var legacy=false
 var composed=false
 var regional=false
 var districts=false
+var interactive=false
+var groves
 var crossing_ready=false
 
 func _init(packs,number,overhead,classic=false):
@@ -163,6 +166,7 @@ func load_floor():
     finale=false
     cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
     if composed: cave.compose_routes(world_seed)
+    if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
     other_cave=null
     summit_loot.clear()
     wing_loot.clear()
@@ -176,7 +180,8 @@ func load_floor():
     ability_cd=0
     enter_room(checkpoint)
 
-func with_regions(expanded=false):
+func with_regions(expanded=false,puzzles=false):
+    interactive=puzzles
     districts=expanded
     composed=true
     regional=true
@@ -421,6 +426,7 @@ func lesson():
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
+    if groves and groves.use(self): return
     if market.near(self):
         market.upgrading=false
         mode="shop"
@@ -779,6 +785,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
+        if groves and groves.inside and groves.step_at(checkpoint)>=3 and pos.x>groves.origin.x+320:
+            speed.x+=24
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
@@ -1063,6 +1071,7 @@ func swing(dt):
         strike=-1
         return
     if not Actions.in_window(anim,int(strike),"hit"): return
+    if groves: groves.strike(self)
     var power=weapon_power()
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
