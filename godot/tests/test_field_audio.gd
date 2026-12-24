@@ -54,6 +54,15 @@ func roster():
         assert(sample.get_length()>.1 and sample.data.size()>4000)
         hashes[hash(sample.data)]=true
     assert(hashes.size()==77)
+    # A nominally punctual event can still miss the tell if its clip has
+    # dead air. Require a strong sample in the first 30 ms before pitch.
+    for id in 32:
+        var call=score.samples["call%d"%id]
+        var pcm=call.data
+        var peak=0
+        for i in int(call.mix_rate*.03):
+            peak=maxi(peak,absi(pcm.decode_s16(i*2)))
+        assert(peak>2600,"late onset for call %d"%id)
     for form in 4:
         h.game.form=form
         score.cue("bounce")
@@ -237,5 +246,6 @@ func run():
         view.score.update(view.game,1)
         assert(view.score.muted and view.score.active.is_empty() and view.score.field.ids==[-1,-1])
     duo.free()
+    await create_timer(.16).timeout # let the last mixer buffers drain
     print("PASS field audio teardown and muted party views")
     quit()
