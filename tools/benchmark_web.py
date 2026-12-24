@@ -42,12 +42,16 @@ def benchmark(url: str, out: Path) -> dict:
         }""")
         if size != [1280, 720]:
             raise RuntimeError(f"Unexpected drawing buffer {size}")
-        intervals = page.evaluate("""() => new Promise(resolve => {
+        intervals = page.evaluate("""() => new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(Error('Frame sample timed out')), 120000);
             const times = [];
             function frame(now) {
                 times.push(now);
                 if (times.length <= 180) requestAnimationFrame(frame);
-                else resolve(times.slice(1).map((t, i) => t - times[i]));
+                else {
+                    clearTimeout(timeout);
+                    resolve(times.slice(1).map((t, i) => t - times[i]));
+                }
             }
             requestAnimationFrame(frame);
         })""")

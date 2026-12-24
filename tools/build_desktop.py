@@ -58,6 +58,9 @@ def desktop(out, revision, run):
                 # Load the actual archived resources in Linux Godot. This does
                 # not test the target OS loader, GPU driver or signing policy.
                 payload = archive.extract(pack, stage / target.stem)
-                run(target.stem, "godot", "--headless", "--main-pack", payload,
-                    "--quit-after", "5", "--", "--seed=4826")
-    return [windows, mac]
+                # Start at the normal title. Forcing a seeded run to quit mid-song
+                # can leave active Ogg playback resources during engine shutdown.
+                log = run(target.stem, "godot", "--verbose", "--headless", "--main-pack",
+                          payload, "--quit-after", "5")
+                if "Completed load for: 'res://game/mosslight.tscn'" not in log:
+                    raise RuntimeError(f"Missing game entry scene in {target}")
