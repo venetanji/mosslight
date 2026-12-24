@@ -158,6 +158,7 @@ with sync_playwright() as p:
     # shrine must commit a new run record without rewriting the journal.
     def saves():
         return page.evaluate("['run','journal'].map(key => localStorage.getItem('mosslight-'+key))")
+    assert page.evaluate("localStorage.getItem('mosslight-camp')")
     first, journal = saves()
     assert first and journal, "Missing new run or journal"
     page.keyboard.press("Enter")

@@ -145,6 +145,8 @@ func handle(event,mode):
         match b:
             JOY_BUTTON_DPAD_UP: return KEY_UP
             JOY_BUTTON_DPAD_DOWN: return KEY_DOWN
+            JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_LEFT_SHOULDER: return KEY_Q
+            JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_RIGHT_SHOULDER: return KEY_E
             JOY_BUTTON_A,JOY_BUTTON_START: return KEY_ENTER
             JOY_BUTTON_B: return KEY_X
         return 0

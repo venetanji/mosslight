@@ -180,6 +180,7 @@ func _ready():
         fx.light.hide()
         fx.backdrop.hide()
         book.load_files()
+        title.camp.load_data(book)
     if pad_check:
         print("Pad check: ",Input.get_joy_name(pad.device) if pad.device>=0 else "waiting for controller")
 
@@ -221,7 +222,8 @@ func bind_game(next):
     if not direct:
         game.guardian_defeated.connect(save_guardian)
         game.dissolved.connect(on_loss)
-        game.completed.connect(book.retire)
+        game.completed.connect(on_victory)
+        if not (art_browser and art_browser.pixelDemo): title.camp.begin(book,game)
         intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file) and can_teach()
     game.sound.connect(play_cue)
     game.room_entered.connect(arrive)
@@ -276,6 +278,11 @@ func save_guardian():
 
 func on_loss():
     loss_action=book.lose(game)
+    title.camp.record(book,game,"death")
+
+func on_victory():
+    book.retire()
+    title.camp.record(book,game,"win")
 
 func arrive():
     if not direct: book.boundary(game,game.shrine_index() if game.shift_cd>0 else -1)
@@ -286,9 +293,12 @@ func arrive():
     cam=target_camera()
     opening=REVEAL_TIME
     loss_time=0
+    if not direct: title.camp.record(book,game)
     score.cue("door")
 
 func play_cue(cue):
+    if not direct and cue in ["absorb","feather"]:
+        title.camp.record(book,game,"discovery")
     if cue=="loss":
         loss_time=0
         opening=0
@@ -352,6 +362,7 @@ func command(k):
             var difficulty=book.journal[0].mode
             game.action(k)
             book.begin(game,difficulty)
+            title.camp.begin(book,game)
             input_lock=.25
             return
     if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
@@ -366,6 +377,7 @@ func command(k):
     else:
         game.action(k)
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
+        if game.mode=="pause" and not direct and k in [KEY_P,KEY_ESCAPE]: title.camp.record(book,game)
     queue_redraw()
 
 func axis(a,b):

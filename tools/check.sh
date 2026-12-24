@@ -12,6 +12,11 @@ run_test() {
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
 }
+camp_home="$(mktemp -d "$PWD/work/camp-test.XXXXXXXX")"
+for phase in loss restart legacy; do
+    run_test "camp-$phase" "PASS camp $phase" env XDG_DATA_HOME="$camp_home" \
+        godot --fixed-fps 60 --headless --path godot --script res://tests/test_camp.gd -- "$phase"
+done
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
