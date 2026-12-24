@@ -83,7 +83,7 @@ func climb(room,count=99):
             if g.pos.y!=shelf.position.y or absf(g.pos.x-shelf.get_center().x)>shelf.size.x*.5:
                 return await fail("shelf "+str(shelf))
         return
-    var shaft=g.cave.shafts[room]
+    var shaft=g.cave.shafts[room].front()
     var first=g.cave.ladders[room][0]
     var target=first.end.x-19 if first.end.x<shaft.position.x else first.position.x+19
     await walk(Vector2(target,128))
@@ -137,7 +137,7 @@ func climb(room,count=99):
 
 func descend():
     if g.checkpoint in g.cave.shafts:
-        var shaft=g.cave.shafts[g.checkpoint]
+        var shaft=g.cave.shafts[g.checkpoint].front()
         if g.pos.y<0 and g.pos.x<shaft.end.x+102:
             await walk(Vector2(shaft.get_center().x,g.pos.y))
     if g.checkpoint in g.cave.shafts and g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
@@ -231,7 +231,7 @@ func travel_to(room):
     elif door.y!=g.cave.ground_y(g.checkpoint,door.x):
         if g.pos.distance_to(door)>26:
             await descend()
-            await climb(g.checkpoint,3 if g.checkpoint in g.cave.shafts and door.y==g.cave.shafts[g.checkpoint].position.y else 99)
+            await climb(g.checkpoint,3 if g.checkpoint in g.cave.shafts and door.y==g.cave.shafts[g.checkpoint].front().position.y else 99)
     else: await descend()
     await walk(door)
     for i in range(14): await step()

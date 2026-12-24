@@ -959,9 +959,12 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         jump_time=-1
 
 func climb_wall(side,dir):
-    var shaft=cave.shafts[checkpoint]
-    if not shaft.has_point(pos) or dir.x!=side or hurt>0 or dive>0: return
-    wall=side
+    if dir.x!=side or hurt>0 or dive>0: return
+    for shaft in cave.shafts[checkpoint]:
+        if shaft.has_point(pos):
+            wall=side
+            break
+    if wall==0: return
     last_wall=side
     wall_grace=.1
     speed.y=minf(speed.y,32)

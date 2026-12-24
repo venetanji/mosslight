@@ -198,7 +198,7 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
             else: make_ledge(i,depth,terrain_seed)
             traversal(i)
         elif top: make_wings(i,depth,terrain_seed)
-        else: make_chamber(i,depth,terrain_seed)
+        else: make_chamber(i,depth,terrain_seed,shuffled and i in [ascent,passage])
         if top and i>0:
             var biome=region(i)
             for j in range(0,pools[i].size(),2):
@@ -262,13 +262,13 @@ func traversal(i):
         shrines[i]=[Vector2(64,128),far]
         return
     if i==0 and entrance>=0: return # The bank and shelf define the two landings.
-    shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(shafts[i].position.x+8,BASE)]
+    shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(shafts[i].front().position.x+8,BASE)]
 
 func link_gallery(i,depth,number):
     if not top:
         # Keep a separate landing for an ordinary north door, if present.
         for to in doors[i]:
-            if doors[i][to]==ridges[i].perch: doors[i][to]=Vector2(shafts[i].end.x+47,shafts[i].position.y)
+            if doors[i][to]==ridges[i].perch: doors[i][to]=Vector2(shafts[i].front().end.x+47,shafts[i].front().position.y)
         shrines[i].append(ridges[i].perch)
         return
     # Leave four intact rows of rock between the two sets of walkable cells.
@@ -623,7 +623,7 @@ func make_ledge(i,depth,number):
                 if bounds.intersects(ledge):
                     props[i].erase(prop)
                     break
-    shafts[i]=Rect2(offset+48,y,80,24-y)
+    shafts[i]=[Rect2(offset+48,y,80,24-y)]
     dig(i,offset+48,y,offset+128,24)
     var ledges=[]
     var spans=[]
@@ -648,7 +648,7 @@ func make_ledge(i,depth,number):
     # Carve a continuous upper tunnel following the changing floor. Widen
     # the last bay vertically for a second jump into the high side pocket.
     for x in range(16,width-16,CELL):
-        var floor_y=shafts[i].position.y
+        var floor_y=shafts[i].front().position.y
         for span in spans:
             if x>=span.launch.x: floor_y=span.landing.y
         var clearance=16*(8+posmod(x/64+style,3))
@@ -801,7 +801,43 @@ func tunnel(i,a,b,pick):
     for col in range(mini(a.x,b.x)-5,maxi(a.x,b.x)+5):
         dig(i,col*CELL,FLOOR_Y-high*CELL,(col+1)*CELL,FLOOR_Y-maxi(low,floors[i][col])*CELL)
 
-func make_chamber(i,depth,number):
+# Replace the upper shelf run with vine walls and a solid exit lip. A
+# switchback starts over the landing, so missing it costs only that climb.
+func vine_climb(i,launch,width,pick):
+    shafts[i]=[]
+    var count=2 if stage>=(3 if i==ascent else 4) else 1
+    var direction=1 if launch.x<width/2 else -1
+    var start=launch
+    for leg in count:
+        var span=pick.randi_range(4,5)*CELL
+        var rise=(11+mini(stage,4)+pick.randi_range(0,2))*CELL
+        var x=int(start.x)-32
+        var y=int(start.y)-rise
+        var lip=x+span if direction>0 else x
+        var mouth=int(start.y)-48
+        shafts[i].append(Rect2(x,y,span,mouth-y))
+        # The lower platform tunnels have generous headroom. Close their
+        # surplus air beside the shaft to give both faces continuous grip.
+        for edge in [x-32,x+span]:
+            for col in [edge,edge+CELL]:
+                for row in range(y,mouth,CELL):
+                    cells[i].erase(cell_at(Vector2(col,row)))
+        dig(i,x,y,x+span,mouth)
+        var last=leg==count-1
+        var reach=192
+        var left=x if direction>0 else lip-reach
+        var right=lip+reach if direction>0 else x+span
+        dig(i,left,y-(256 if last else 112),right,y)
+        if last:
+            var perch=Vector2(lip+direction*48,y)
+            var roost=Rect2(lip+direction*124-48,y-112,96,25)
+            return {perch=perch,roost=roost}
+        # Mark the turn and leave enough headroom to clear the first lip.
+        props[i].append([2,Vector2(lip+direction*48,y)])
+        start=Vector2(lip+direction*128,y)
+        direction=-direction
+
+func make_chamber(i,depth,number,vines=false):
     var pick=RandomNumberGenerator.new()
     pick.seed=number*317+depth*79+i
     # Legacy saves replay the original, profile-independent random stream.
@@ -822,6 +858,13 @@ func make_chamber(i,depth,number):
             bed.fill(0)
             for j in range(7): steps.append(Vector2i(5+j*6,3+j*3))
         else: steps=high_route(bed,RAVINE,pick)
+    if vines:
+        # Keep the first shrine and a short approach. End at a local high
+        # point so the shaft can't cut across an earlier landing.
+        var last=2
+        for j in range(3,mini(steps.size(),pick.randi_range(4,7))):
+            if steps[j].y>steps[last].y: last=j
+        steps.resize(last+1)
     floors[i]=bed
     var vault=9
     for col in range(width):
@@ -856,13 +899,20 @@ func make_chamber(i,depth,number):
         last=p
     var summit=steps.back()
     var perch=Vector2(summit.x*CELL,FLOOR_Y-summit.y*CELL)
-    var side=1 if summit.x<width/2 else -1
-    var wing=summit+Vector2i(side*pick.randi_range(5,10),pick.randi_range(6,8))
-    tunnel(i,summit,wing,pick)
-    var roost=Rect2(wing.x*CELL-48,FLOOR_Y-wing.y*CELL,96,25)
+    var roost
+    if vines:
+        var summit_route=vine_climb(i,perch,width*CELL,pick)
+        perch=summit_route.perch
+        roost=summit_route.roost
+    else:
+        var side=1 if summit.x<width/2 else -1
+        var wing=summit+Vector2i(side*pick.randi_range(5,10),pick.randi_range(6,8))
+        tunnel(i,summit,wing,pick)
+        roost=Rect2(wing.x*CELL-48,FLOOR_Y-wing.y*CELL,96,25)
     terraces[i].append(roost)
+    var drop=shafts[i].front().end.y if vines else perch.y
     for col in range(summit.x-2,summit.x+2):
-        dig(i,col*CELL,perch.y,(col+1)*CELL,ground_y(i,col*CELL))
+        dig(i,col*CELL,drop,(col+1)*CELL,ground_y(i,col*CELL))
     var ceiling=roost.position.y-160
     rooms.append(Rect2(0,ceiling,width*CELL,FLOOR_Y-bed.min()*CELL-ceiling))
     # Hang a patch from an outside wall, clear of the launch and drop lanes.
