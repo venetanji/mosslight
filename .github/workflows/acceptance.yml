@@ -39,6 +39,21 @@ jobs:
           work/web-test/bin/pip install -r requirements-web.txt
       - name: Sample both projections and test movement
         run: python3 tools/accept.py routes
+      - name: Replay composed campaign routes and capture paired scenery
+        shell: bash
+        run: |
+          out="work/acceptance/$(git rev-parse HEAD)/campaign"
+          mkdir -p "$out"
+          timeout 540 godot --fixed-fps 60 --headless --path godot \
+            --script res://tests/test_campaign_geometry.gd -- 0 16 |& tee "$out/geometry.log"
+          grep -Fq 'PASS campaign geometry' "$out/geometry.log"
+          timeout 120 xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
+            godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot \
+            --script res://tests/verify_environment.gd -- --routes --gallery |& tee "$out/scenery.log"
+          grep -Fq 'PASS composed scenery' "$out/scenery.log"
+          grep -Fq 'PASS wall clipping' "$out/scenery.log"
+          if grep -E 'ERROR:|FAIL ' "$out/"*.log; then exit 1; fi
+          cp work/environment/*.png "$out/"
       - name: Cross-export and check unsigned desktop packages
         run: python3 tools/accept.py desktop
       - name: Check Linux launcher and game through the archive

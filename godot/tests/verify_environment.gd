@@ -61,6 +61,37 @@ func rooms():
             assert(view.fx.weather.emitted>0 and view.fx.weather.emitted<=view.fx.weather.LIMIT)
     print("PASS paired Dewfall sites, 20 regional weather settings, budget and RNG isolation")
 
+# Exercise the integration of composed routes and actual scenery placement.
+func campaign_sites():
+    var visited=0
+    var landmarks=0
+    for number in [4826,5100,3556]:
+        for top in [false,true]:
+            view.start(number,top)
+            var g=view.game
+            var c=g.cave
+            assert(g.composed and not c.routes.is_empty())
+            for room in c.routes:
+                g.enter_room(room)
+                visited+=1
+                var entries=c.shrines[room]+c.doors[room].values()
+                for p in entries:
+                    assert(c.walkable(room,p) if top else c.clear_body(room,p),str(number,room,top,p))
+                for mark in view.scenery.landmarks:
+                    var area=Rect2(mark.at-Vector2(mark.size/2,mark.size),Vector2.ONE*mark.size)
+                    assert(view.scenery.supported(c,room,area))
+                    assert(entries.all(func(p): return p.distance_to(mark.at)>=104))
+                    assert(c.pools[room].all(func(pool): return not area.intersects(pool.rect)))
+                    landmarks+=1
+                if room==c.routes.keys()[0] and "--gallery" in OS.get_cmdline_user_args():
+                    view.opening=0
+                    view.cam=view.target_camera()
+                    await frame()
+                    await frame()
+                    capture("route-%d-%d-%s"%[number,room,"top" if top else "side"])
+    assert(landmarks>0)
+    print("PASS composed scenery ",visited," views, ",landmarks," supported landmarks")
+
 func effects():
     view.start(4826,false)
     var g=view.game
@@ -154,6 +185,7 @@ func run():
     view.fx.reduced=false
     view.set_physics_process(false)
     await rooms()
+    if "--routes" in OS.get_cmdline_user_args(): await campaign_sites()
     await effects()
     if "--benchmark" in OS.get_cmdline_user_args(): await benchmark()
     view.score.silence()

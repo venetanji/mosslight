@@ -12,11 +12,17 @@ This is an isolated test build. Keep the extracted folder separate from any norm
 
 From the extracted folder, run `python3 play_web.py`. Open the printed local URL in a browser with WebGL 2. Keep the terminal open while playing. Press Ctrl+C there to stop the server. Use the same browser profile and URL to resume. This build uses its own loopback port, separate from Pages and the usual local test port. Use a fresh browser profile if you already use port 48261 for other projects. Do not copy the files over a deployed site.
 
+## New campaign routes
+
+Choose **New Run** on the title screen. This build uses the routes-1 generator for new campaigns. The starting room, market, required ascent, amber gallery and guardian arenas keep their familiar layouts. Follow a branch into an ordinary room and look for loops, pockets, different jump heights and two matching shrines. Try a short jump to a lower shelf. Go back through a door, shift, then save at a shrine and reopen the same run.
+
+An earlier playtest save continues with its original generator. Choose New Run to see the new routes. Use a fresh browser profile if you want to keep a previous test run. The older build cannot read routes-1 saves.
+
 ## What to try
 
 * Start a fresh run. Compare the plants, stonework and footing in the first three Dewfall rooms. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
 * Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
-* In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. Practice saves are separate.
-* The multiplayer and route experiments are source tests only. The playable campaign remains solo with the shipped generator.
+* In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. These practice links keep the old geometry and separate saves. Choose New Run to test campaign routes.
+* The campaign remains solo. The shared-actor fixture is a source test only.
 
 Please record the build SHA from `commit.txt`, device, controls, seed, floor, room, difficulty, deaths and any missed cues or blocked paths. A screenshot helps reproduce visual issues.
