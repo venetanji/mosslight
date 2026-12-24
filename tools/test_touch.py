@@ -178,6 +178,11 @@ with sync_playwright() as p:
         screen("settings")
         if action == "row0":
             assert save() == shifted
+    # Confirm wrote a checkpoint that the game can read, even after reload.
+    page.reload(timeout=90000)
+    screen("home")
+    tap("row3")
+    screen("settings")
     print("PASS mobile settings, download, cancelled and confirmed save import")
     shifted = save()
     tap("back")

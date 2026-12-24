@@ -354,10 +354,6 @@ func command(k):
         title.choose(self,k)
         queue_redraw()
         return
-    if game.mode=="pause" and k==KEY_O:
-        title.settings.open(self,true)
-        queue_redraw()
-        return
     if not direct and input_lock>0 and k in [KEY_ENTER,KEY_SPACE,KEY_X,KEY_ESCAPE]: return
     if not direct and game.mode in ["lost","won","pause"]:
         if k==KEY_N or (k==KEY_ENTER and game.mode=="lost" and not book.slot):
@@ -377,9 +373,16 @@ func command(k):
             title.camp.begin(book,game)
             input_lock=.25
             return
+    if game.mode=="pause" and k==KEY_O:
+        title.settings.open(self,true)
+        queue_redraw()
+        return
     if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
         if intro: finish_intro()
-        else: begin_intro()
+        else:
+            title.settings.basics=true
+            begin_intro()
+        title.settings.reconnect=""
         game.mode="play"
     elif k==KEY_M:
         score.muted=not score.muted

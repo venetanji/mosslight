@@ -62,6 +62,15 @@ func restore_backup():
     var previous=b.slot.id
     var original=Backup.export_text(b,t.camp)
     assert(original)
+    # A fresh profile must be able to restore the game without having
+    # touched any of its local files, including tutorial preferences.
+    var target=Backup.Book.new()
+    target.prefix="user://new-device-"
+    var notes=Backup.Camp.new()
+    assert(s.backup.preview(original,target,notes) and s.backup.apply(target,notes))
+    assert(target.slot.id==previous and target.slot.generator==b.slot.generator)
+    assert(target.journal==b.journal and notes.creatures==t.camp.creatures)
+    assert(target.restore(h.cast).world_seed==b.slot.seed and not target.read_file("settings",{}))
     var rows=b.journal
     b.journal=[]
     assert(s.backup.preview(Backup.export_text(b,t.camp),b,t.camp))
