@@ -1,12 +1,12 @@
 # Mosslight • Combined solo and co-op playtest
 
-This is an isolated test build. Keep the extracted folder separate from any normal installation. Never copy player saves into it. Version 2 saves are incompatible with earlier builds.
+Keep playtest saves isolated from any normal installation. A separate extraction folder alone does not isolate native saves. Use a disposable data directory as described below. Version 2 saves are incompatible with earlier builds.
 
 ## Play on Linux
 
 1. Open `work/linux` and run `sha256sum -c SHA256SUMS`. Extract `Mosslight-linux-x86_64.zip` into a fresh folder.
-2. Run `./Mosslight/launch.sh` (or add that file as a non-Steam game). Select the bundled v0.0.0 and press Enter or A. The picker stays offline.
-3. Linux progress goes under `$XDG_DATA_HOME/Mosslight-Combined-Test`, usually `~/.local/share/Mosslight-Combined-Test`.
+2. From the extracted folder, run `export XDG_DATA_HOME="$PWD/.playtest-data"` in the terminal, then `./Mosslight/launch.sh`. Select the bundled v0.0.0 and press Enter or A. The picker stays offline.
+3. With that variable set, progress goes under `.playtest-data/godot/app_userdata/Mosslight/`. Normal launches without the override use the standard `~/.local/share/godot/app_userdata/Mosslight/` path. Earlier isolated builds stored their data under `~/.local/share/Mosslight-Combined-Test`; these files are not moved automatically.
 
 ## Play in a desktop browser
 
@@ -32,7 +32,7 @@ Pause and press Enter, Triangle or Y, or tap **Map**. Follow discovered connecti
 
 ## Two players on Linux
 
-Open a terminal in the folder containing `Mosslight` after extracting the inner Linux zip. Use a fresh directory and a free loopback port 8443.
+Open a terminal in the folder containing `Mosslight` after extracting the inner Linux zip. Run `export XDG_DATA_HOME="$PWD/.playtest-data"` as above, and use a free loopback port 8443.
 
 * For split screen, run `./Mosslight/launch.sh --duo --seed=4826`. Left uses WASD, Space, J, L and Enter. Right uses arrows, keypad 0, 1, 2 and keypad Enter. Enable Num Lock. The first attached controller plays on the right.
 * For two private windows, run `./Mosslight/launch.sh --party --seed=4826`. This needs Bash, OpenSSL and coreutils. It starts a headless host restricted to 127.0.0.1, makes a one-day certificate and connects two clients automatically. Move the windows apart. Use WASD, Space, J, L and Enter in each. The host and both windows stop together when one closes. The terminal prints a shared checkpoint slot. To restart use `./Mosslight/launch.sh --party --resume-party=SLOT` with that ID. Seats follow connection order. To check the package without windows run `./Mosslight/launch.sh --party --check`.
