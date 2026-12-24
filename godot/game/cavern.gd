@@ -59,6 +59,7 @@ var shrine_paths={}
 var banks={}
 var repairs=0
 var routes={}
+var west
 const Graph=preload("res://game/route_graph.gd")
 var rooms=[]
 var cells=[]
@@ -72,9 +73,26 @@ var top:bool
 var rng=RandomNumberGenerator.new()
 
 func region(room):
+    if west and room>=west.first: return west.biome(room)
     var j=path.find(room)
     if j<0: return biomes[3]
     return biomes[mini(2,floori(3.0*j/path.size()))]
+
+# Read-only location data for map clients. Keep discovery and lock
+# state in Run, which can differ between visits to the same seeded floor.
+func site_info(room):
+    var marker={label="",role="room",biome=region(room),form=locks.get(room,-1)}
+    if room==path[2]: marker.role="market"
+    if room==BOSS: marker.role="guardian"
+    if west and room>=west.first:
+        marker.label=west.landmark(room)
+        if room==west.fork: marker.role="fork"
+        elif room==west.spring: marker.role="heal"
+        elif room==west.outpost: marker.role="market"
+        elif room==west.challenge: marker.role="trial"
+        elif room in west.shortcut: marker.role="shortcut"
+        elif room in west.prizes: marker.role="nova" if west.prizes[room]==0 else "flurry"
+    return marker
 
 func roll(lo,hi):
     return rng.randi_range(lo,hi)
@@ -82,7 +100,7 @@ func roll(lo,hi):
 static func room_count(depth,classic=false):
     return 9 if classic else 10+2*depth
 
-func _init(world_seed,depth,overhead,classic=false):
+func _init(world_seed,depth,overhead,classic=false,regional=false,districts=false):
     legacy=classic
     stage=depth
     biomes=Regions.deal(world_seed,stage)
@@ -100,6 +118,12 @@ func _init(world_seed,depth,overhead,classic=false):
         # Space the remaining crowns along the route after the market.
         for i in range(1,stage):
             champions.append(path[2+roundi(float(i)*(path.size()-4)/(stage-1))])
+    if regional and stage<=3 and boss_kind==1:
+        west=preload("res://game/western_spring.gd").new()
+        west.attach(self,world_seed)
+    elif districts:
+        west=preload("res://game/district.gd").new()
+        west.attach(self,world_seed)
     # Guarantee every recipe along the shortest route, even without detours.
     var families=[1,2,3]
     for i in range(2):
@@ -110,7 +134,11 @@ func _init(world_seed,depth,overhead,classic=false):
     # Draw encounters before carving. Switching perspective must keep foe IDs,
     # drops and variants even though each projection consumes different rolls.
     var style=roll(0,3)
+    var original_state=rng.state
     for room in range(grid.size()):
+        if west and room==west.first:
+            original_state=rng.state
+            rng.seed=world_seed*6721+stage
         if room==BOSS:
             layouts.append(0)
             continue
@@ -123,12 +151,14 @@ func _init(world_seed,depth,overhead,classic=false):
         if room==0: kind=resident
         var count=2+depth
         if room==0: count=depth
+        if west and room>=west.first: count=2 if room!=west.spring else 3
         if count==3 and room in champions: kind=resident%3+1
         for slot in range(count):
             var family=(kind-1+slot)%3+1
             var elite=room in champions and slot==count-1
             if elite: family=resident
             add_foe(room,family,depth,slot,count,elite)
+    if west: rng.state=original_state
     add_foe(BOSS,boss_kind,depth,0,1)
     # Deal all four scenery densities independently of terrain.
     profile.resize(grid.size())
@@ -205,9 +235,14 @@ func compose_routes(number):
             var plan=Graph.new()
             plan.floor_y=FLOOR_Y
             if not plan.generate(number,stage,r,links[r].size(),count,attempt): continue
+            # Reject a branch that would trigger a shift instead of a door.
+            if plan.shrines.any(func(id): return id in plan.portals): continue
             plan.carve(self,r,true)
             routes[r]=plan
             break
+    if west and west.seal==1 and not top and west.fork in routes:
+        # The west shortcut starts on the actual Duskwing air-jump cache.
+        doors[west.fork][west.shortcut.front()]=ridges[west.fork].roost.position+Vector2(48,0)
 
 # Matching shrine indices connect authored landmarks, never raw screen pixels.
 func traversal(i):

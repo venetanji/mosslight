@@ -36,15 +36,17 @@ The two arguments are the starting sample index and count. The first 980 unique 
 | --- | --- |
 | Distinct direction signatures | 583 original, 948 experimental |
 | Rooms covered by the six most frequent signatures | 254 original, 16 experimental |
-| Candidate retries | 943 first try, 36 one retry, 1 two retries, 0 fallbacks |
-| Graphs with branches / cycles | 962 / 941 |
+| Candidate retries | 942 first try, 37 one retry, 1 two retries, 0 fallbacks |
+| Graphs with branches / cycles | 963 / 942 |
 | Independent cycles per room | 0–14 |
 | Landings / edges / jumps between doors | 13–26 / 13–38 / 7–25 |
 | Routes with both ascent and descent | 731 |
-| First jump | 354 right down, 257 right up, 194 left up, 175 left down |
+| First jump | 353 right down, 257 right up, 194 left up, 176 left down |
 | Side width / height in pixels | 576–2256 / 416–1216 |
 | Overhead width / height in pixels | 528–2688 / 576–3104 |
-| Directed edge replays on accepted graphs | 93,132 |
+| Directed edge replays on accepted graphs | 93,188 |
+
+When all sites lie on the principal route, a branch exit can compete with a crystal. Reject any such candidate before carving. Seed 2591 exercises this case.
 
 The default test runs twelve seeds, checks deterministic regeneration and forced fallback, shifts living foes at both crystals and checks a door return. The scene smoke test uses real game commands to reach the first crystal and shift in each direction. The campaign suite still covers seals and both full runs on the shipped generator.
 

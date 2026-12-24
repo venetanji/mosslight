@@ -38,6 +38,9 @@ func install(limit=Graph.ATTEMPTS):
     for attempt in range(limit):
         var graph=Graph.new()
         if not graph.generate(world_seed,depth,room,cave.links[room].size(),count,attempt): continue
+        # With no side pockets, extra doors can draw from the main route.
+        # Enter would always shift here, making the exit unusable.
+        if graph.shrines.any(func(id): return id in graph.portals): continue
         graph.carve(side,room)
         graph.carve(pair,room)
         if not validate(probe,side,graph.side,graph): continue

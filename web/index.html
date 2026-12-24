@@ -84,6 +84,9 @@
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   const trial = new URLSearchParams(location.search).get("demo");
   window.pixelDemo = ["room","boss","jump","market","climb","coast","crown","final"].includes(trial) ? trial : "";
+  const practice = new URLSearchParams(location.search);
+  window.pixelBuild = practice.get("build") || "";
+  window.pixelTop = practice.get("top") === "1";
   const art = document.getElementById("art");
   function switchArt() {
     window.pixelStyleC = !window.pixelStyleC;

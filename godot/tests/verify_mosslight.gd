@@ -62,6 +62,7 @@ func run():
     await dive_inputs(h)
     await controller(h)
     await retry_audio(h)
+    await atlas_inputs(h)
     h.set_physics_process(false)
     await crystal_depth(h)
     await check_backdrops(h)
@@ -552,6 +553,44 @@ func retry_audio(h):
         await tap(h,JOY_BUTTON_X)
         assert(not h.score.muted)
     print("PASS late attacks preserve loss and retry music, pause mute works on both controller layouts")
+
+func atlas_inputs(h):
+    h.pad.select(7)
+    for family in ["ps","xbox"]:
+        h.pad.family=family
+        h.start(4826,false)
+        var g=h.game
+        var m=h.atlas
+        var start=g.checkpoint
+        var to=g.cave.links[start].front()
+        g.enter_room(to)
+        await tap(h,JOY_BUTTON_START)
+        await tap(h,JOY_BUTTON_Y)
+        assert(g.mode=="atlas" and m.cursor==m.here)
+        var tick=g.elapsed
+        var muted=h.score.muted
+        await tap(h,JOY_BUTTON_A)
+        await tap(h,JOY_BUTTON_LEFT_SHOULDER)
+        var direction=g.cave.grid[start]-g.cave.grid[to]
+        var buttons={Vector2i.UP:JOY_BUTTON_DPAD_UP,Vector2i.DOWN:JOY_BUTTON_DPAD_DOWN,
+            Vector2i.LEFT:JOY_BUTTON_DPAD_LEFT,Vector2i.RIGHT:JOY_BUTTON_DPAD_RIGHT}
+        await tap(h,buttons[direction])
+        assert(m.cursor==m.ids.rooms[start] and m.zoom==1)
+        await tap(h,JOY_BUTTON_A)
+        await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+        await tap(h,JOY_BUTTON_RIGHT_SHOULDER)
+        assert(m.pins.size()==2 and m.target==m.ids.rooms[start])
+        await tap(h,JOY_BUTTON_X)
+        assert(not m.target and h.score.muted==muted)
+        await tap(h,JOY_BUTTON_B)
+        assert(g.mode=="pause" and h.game==g and g.elapsed==tick and g.checkpoint==to)
+    for k in [KEY_ENTER,KEY_J,KEY_Q,KEY_N,KEY_R,KEY_ESCAPE]:
+        key(k)
+        await physics_frame
+        key(k,false)
+        await physics_frame
+    assert(h.game.mode=="pause" and h.atlas.zoom==2 and h.atlas.guidance()=="Boss")
+    print("PASS keyboard and both pad layouts navigate and pin without resume, mute or restart")
 
 func crystal_depth(h):
     if DisplayServer.get_name()=="headless": return

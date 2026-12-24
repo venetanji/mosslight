@@ -14,9 +14,15 @@ From the extracted folder, run `python3 play_web.py`. Open the printed local URL
 
 ## New campaign routes
 
-Choose **New Run** on the title screen. This build uses the routes-1 generator for new campaigns. The starting room, market, required ascent, amber gallery and guardian arenas keep their familiar layouts. Follow a branch into an ordinary room and look for loops, pockets, different jump heights and two matching shrines. Try a short jump to a lower shelf. Go back through a door, shift, then save at a shrine and reopen the same run.
+Choose **New Run** on the title screen. This build uses the regions-2 generator for new campaigns. The starting room, market, required ascent, amber gallery and guardian arenas keep their familiar layouts. Follow a branch into an ordinary room and look for loops, pockets, different jump heights and two matching shrines. Try a short jump to a lower shelf. Go back through a door, shift, then save at a shrine and reopen the same run.
 
-An earlier playtest save continues with its original generator. Choose New Run to see the new routes. Use a fresh browser profile if you want to keep a previous test run. The older build cannot read routes-1 saves.
+An earlier playtest save continues with its original generator. Choose New Run to see the new routes. Use a fresh browser profile if you want to keep a previous test run. Earlier candidates cannot read regions-2 saves. Keep separate profiles to switch back.
+
+## Districts and map
+
+Clear the entrance, then take the west door on any floor. Follow either trail to the rest stop. Pin it, shift at both crystals, then return on the opposite trail. Visit the outpost when you find one. The district is optional. The original path still reaches the guardian. Before leaving a floor, return with the matching form to try its crossing. The source guide is in `docs/districts.md`.
+
+Pause and press Enter, Triangle or Y, or tap **Map**. Follow discovered connections with the arrows. Q zooms, Enter toggles a pin, E cycles pin directions, J changes guidance and X returns to pause. Pins last for the current floor in this session. The mixer and reduced effects remain on the pause screen.
 
 ## What to try
 
@@ -24,6 +30,7 @@ An earlier playtest save continues with its original generator. Choose New Run t
 * Pause with P and adjust Music, Ambience, Effects and Warnings with the arrows or D-pad. On touch, tap Mix. Compare Reduced audio with the visual effects toggle. M mutes the full mix. Recheck warning cues at a guardian. Mixer settings reset on reload.
 * Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
 * In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. These practice links keep the old geometry and separate saves. Choose New Run to test campaign routes.
+* For a separate guardian drill in your browser, append `?build=duelist`, `?build=ranger` or `?build=warden`. Add `&top=1` for overhead. Press K just before Bloom, then J and F while the shield is down. Pause and press R to reset. These drills bypass saves.
 * The campaign remains solo. The shared-actor fixture is a source test only.
 
 Please record the build SHA from `commit.txt`, device, controls, seed, floor, room, difficulty, deaths and any missed cues or blocked paths. A screenshot helps reproduce visual issues.

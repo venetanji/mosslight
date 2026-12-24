@@ -124,6 +124,25 @@ with sync_playwright() as p:
     tap("sound")
     page.wait_for_selector('[data-key="sound"]:has-text("Unmute")')
     tap("sound")
+    fit(320, 568)
+    tap("confirm")
+    screen("atlas")
+    for size in [(320, 568), (568, 320), (390, 844)]:
+        fit(*size)
+    tap("weapon")
+    page.wait_for_selector('[data-key="weapon"]:has-text("Zoom 2")')
+    tap("confirm")
+    page.wait_for_selector('[data-key="confirm"]:has-text("Unpin")')
+    tap("attack")
+    page.wait_for_selector('[data-key="attack"]:has-text("Boss")')
+    tap("form")
+    page.wait_for_selector('[data-key="attack"]:has-text("Pin 1")')
+    page.screenshot(path=out/"atlas-pin.png")
+    tap("back")
+    screen("pause")
+    assert save()==first
+    assert page.locator('[data-key="sound"]').text_content()=="Mute"
+    print("PASS phone atlas zoom, hints, pin and return without a checkpoint change")
     tap("pause")
     screen("play")
 

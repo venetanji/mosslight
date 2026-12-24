@@ -163,6 +163,19 @@ with sync_playwright() as p:
         assert backing_size()==[height*16//9,height], backing_size()
         wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200,timeout=45)
         assert canvas.bounding_box()==pause_rect, "Resolution changed the on-screen layout"
+    page.keyboard.press("Enter")
+    wait_for("atlas",lambda img: mint(img,(18,15,120,35))>110)
+    page.keyboard.press("q")
+    page.keyboard.press("Enter")
+    def pin_visible(img):
+        return sum(n for n,(r,g,b) in img.crop((228,131,260,152)).getcolors(1024)
+                   if r>225 and 120<g<180 and 145<b<205)>20
+    wait_for("atlas-pin",pin_visible)
+    page.keyboard.press("j")
+    page.keyboard.press("e")
+    page.keyboard.press("Escape")
+    wait_for("atlas-back",lambda img: mint(img,(260,79,380,96))>200)
+    print("PASS keyboard atlas pin and return to pause")
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
     # The title and first room should already be safe to close. The next

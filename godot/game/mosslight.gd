@@ -16,11 +16,13 @@ const LOSS_TIME=1.2
 var opening=0.0
 var loss_time=0.0
 var score=preload("res://game/score.gd").new()
+var atlas=preload("res://game/atlas.gd").new()
 var game
 var title=preload("res://game/title.gd").new()
 var book=preload("res://game/checkpoints.gd").new()
 # Seeded launches, pad diagnostics and simulation fixtures bypass local saves.
 var direct=false
+var rehearsal=""
 var loss_action=""
 var input_lock=0.0
 var cam=Vector2.ZERO
@@ -105,7 +107,12 @@ func _ready():
     var ids=Input.get_connected_joypads()
     if ids: pad.select(ids[0])
     var number=randi_range(1000,9999)
+    var overhead="--top" in OS.get_cmdline_user_args()
+    if art_browser and art_browser.pixelBuild:
+        rehearsal=art_browser.pixelBuild
+        overhead=art_browser.pixelTop
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--build="): rehearsal=arg.trim_prefix("--build=")
         if arg.begins_with("--glyphs=") and arg.trim_prefix("--glyphs=") in pad.FAMILIES:
             pad.preference=arg.trim_prefix("--glyphs=")
         if arg.begins_with("--seed="):
@@ -115,7 +122,9 @@ func _ready():
     intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
     direct=direct or pad_check or "--top" in OS.get_cmdline_user_args()
     # Practice links use their own file and localStorage slots.
-    if art_browser and art_browser.pixelDemo:
+    if rehearsal in Run.Abilities.BUILDS:
+        start_rehearsal(rehearsal,overhead)
+    elif art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
         var demo_seed=5100 if art_browser.pixelDemo=="coast" else 4826
@@ -192,8 +201,22 @@ func confirm_input(action):
 
 func start(number,top):
     var next=Run.new(cast,number,top)
-    if "--routes" in OS.get_cmdline_user_args(): next.with_routes()
+    if "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
+    elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
+    elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
     bind_game(next)
+
+func start_rehearsal(style,overhead):
+    direct=true
+    intro_file=""
+    intro=false
+    rehearsal=style
+    var duel=Run.new(cast,4832,overhead)
+    Run.Abilities.equip(duel,style)
+    bind_game(duel)
+    duel.enter_room(Cavern.BOSS)
+    opening=0
+    duel.tell(Run.WEAPONS[duel.weapon].name+" + "+duel.market.NAMES[2+duel.market.selected],2.0)
 
 func fresh_seed():
     var seen={}
@@ -205,7 +228,7 @@ func fresh_seed():
     return number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_routes()
+    var next=Run.new(cast,fresh_seed(),false).with_regions(true)
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -220,6 +243,7 @@ func bind_game(next):
     loss_time=0
     score.silence()
     game=next
+    atlas.refresh(game,true)
     if not direct:
         game.guardian_defeated.connect(save_guardian)
         game.dissolved.connect(on_loss)
@@ -281,6 +305,7 @@ func on_loss():
     loss_action=book.lose(game)
 
 func arrive():
+    atlas.refresh(game)
     if not direct: book.boundary(game,game.shrine_index() if game.shift_cd>0 else -1)
     sampled=false
     motion.enter(game.active)
@@ -310,6 +335,10 @@ func controller_changed(id,connected):
     queue_redraw()
 
 func _input(event):
+    if not title.page and game.mode=="atlas" and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
+        atlas.pointer(event)
+        queue_redraw()
+        return
     var k=0
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
         var previous=pad.layout()
@@ -330,7 +359,7 @@ func _input(event):
         k=event.keycode
     else: return
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
-    if not title.page and k==KEY_J:
+    if not title.page and game.mode!="atlas" and k==KEY_J:
         var vertical=axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W)
         game.cut_buffer=vertical if vertical else pad.movement().y
     command(k)
@@ -342,6 +371,14 @@ func command(k):
         return
     if title.page:
         title.choose(self,k)
+        queue_redraw()
+        return
+    if game.mode=="atlas" and k!=KEY_M:
+        atlas.command(game,k)
+        queue_redraw()
+        return
+    if game.mode=="pause" and k==KEY_ENTER:
+        atlas.open(game,touch.browser)
         queue_redraw()
         return
     if not direct and input_lock>0 and k in [KEY_ENTER,KEY_SPACE,KEY_X,KEY_ESCAPE]: return
@@ -369,8 +406,12 @@ func command(k):
     elif k==KEY_M:
         score.muted=not score.muted
         if score.muted: score.silence()
-    elif direct and k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
-    elif direct and k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
+    elif direct and k==KEY_R and game.mode in ["lost","won","pause"]:
+        if rehearsal in Run.Abilities.BUILDS: start_rehearsal(rehearsal,game.top)
+        else: start(game.world_seed,game.top)
+    elif direct and k==KEY_N and game.mode in ["lost","won","pause"]:
+        rehearsal=""
+        start(randi_range(1000,9999),game.top)
     else:
         game.action(k)
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
@@ -952,6 +993,14 @@ func doors():
                 box(q.x+1,q.y+y,w,1,"c2643d")
             box(q.x,q.y-5,1,9,IVORY)
             continue
+        if c.west and state!="fight" and absf(p.x-visual_pos.x+origin.x)<90:
+            var hint=""
+            if to==c.west.fork and g.checkpoint==0: hint="West fork"
+            elif g.checkpoint==c.west.fork:
+                if to in c.west.north: hint=c.west.prize(c.west.north)
+                if to in c.west.south: hint=c.west.prize(c.west.south)
+                if to in c.west.shortcut: hint=g.FORMS[c.west.seal]
+            if hint: label_at(crest.x,crest.y-17,hint,GOLD,1,true)
         if to==Cavern.BOSS: icon(5,crest+Vector2(7,0))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
         elif g.required_form(to)>0:
@@ -971,10 +1020,11 @@ func current_room_mark(p):
 func minimap(paused=false):
     var c=game.cave
     var span=Vector2(c.dimensions-Vector2i.ONE)
-    var gap=Vector2(minf(34,22*4/span.x),54/span.y).floor() if paused else Vector2(20,18)
+    var fit=span.max(Vector2.ONE)
+    var gap=Vector2(minf(34,88/fit.x),54/fit.y).floor() if paused else (Vector2(160,90)/fit).min(Vector2(20,18)).floor()
     var size=span*gap+Vector2(17,17)
     var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)
-    var next=game.next_exit()
+    var next=atlas.next_exit(game)
     if not paused:
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
@@ -1004,7 +1054,7 @@ func minimap(paused=false):
         box(p.x-3,p.y-2,7,5,AQUA if i==game.checkpoint else "6989a8")
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
         elif i==game.checkpoint: box(p.x-1,p.y-1,3,3,IVORY)
-    var trader=c.path[2]
+    var trader=game.market.room_for(c)
     if trader in game.visited:
         var place=start+Vector2(c.grid[trader])*gap
         box(place.x-4,place.y-4,9,8,INK)
@@ -1015,6 +1065,13 @@ func minimap(paused=false):
             box(VIEW.x-4-width,6+size.y,width,12,"060b1cc9")
             label_at(VIEW.x-4-width*.5,8+size.y,text,GOLD,1,true)
             size.y+=12
+    if c.west:
+        for i in game.visited:
+            var site=start+Vector2(c.grid[i])*gap
+            if i==c.west.spring: icon(0,site-Vector2(4,4))
+            elif i==c.west.challenge: icon(5,site-Vector2(4,4))
+            elif i==c.west.outpost: game.market.glyph(self,1,site.x-3,site.y-4)
+            elif i in c.west.prizes: game.market.glyph(self,2+c.west.prizes[i],site.x-3,site.y-4)
     current_room_mark(here)
     if paused or next<0: return
     # One small beacon on the way out of a cleared room, even if the arch
@@ -1421,6 +1478,11 @@ func monster(f):
         var x=clampf(q.x,23,VIEW.x-23)
         box(x-13,y,26,2,INK)
         box(x-13,y,26*f.clock/f.wind,2,"ff7959")
+    if f.has("snare"):
+        for x in [-7,0,7]:
+            box(p.x+x-1,p.y-3,3,5,INK)
+            box(p.x+x,p.y-2,1,3,AQUA)
+        box(p.x-8,p.y,17,1,AQUA)
     if f.feedback_time>0 and not f.feedback.is_empty():
         damage_mark(f,q)
 
@@ -1955,6 +2017,9 @@ func equipped_line():
 func menu():
     var g=game
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
+    if g.mode=="atlas":
+        atlas.draw(self)
+        return
     if touch.browser and g.mode=="pause":
         touch_pause()
         return
@@ -2011,7 +2076,9 @@ func menu():
         label_at(200,182,"{restart} Replay     {new} New cave" if direct else "{new} Title",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
-    if g.mode=="pause" and (g.visited.size()>1 or g.room_clear()): pause_map()
+    if g.mode=="pause":
+        pause_map()
+        label_at(566,303,"{door} Open map",GOLD,1,true)
 
 func touch_pause():
     var g=game

@@ -108,6 +108,9 @@
 
   function menu(s) {
     switch(s.page) {
+      case 'atlas': return '<div class="row">'+button('weapon','Zoom '+s.zoom)+
+        primary('confirm',s.pin?'Unpin':'Pin')+button('form',s.count?'To pin':'Center')+'</div>'+
+        '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
       case 'opening': return primary('confirm','Skip intro');
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
         : primary('row1','New run'))+button('row2','Run journal');
@@ -148,7 +151,8 @@
     if (updateBar) bar.firstElementChild.after(artButton);
     if (s.page !== 'play') {
       stick = null;
-      panel.innerHTML = '<div class="menu">'+menu(s)+'</div>';
+      const mapButton = s.page === 'pause' ? button('confirm','Map') : '';
+      panel.innerHTML = '<div class="menu">'+menu(s)+mapButton+'</div>';
       panel.querySelectorAll('.locked').forEach(node => node.disabled=true);
       return;
     }

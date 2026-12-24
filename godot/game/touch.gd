@@ -41,7 +41,7 @@ func read(v):
             v.title.lock=0
             v.command(KEY_ENTER)
         elif event in KEYS:
-            if event=="attack" and not v.title.page: v.game.cut_buffer=move.y
+            if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
             if event in ["attack","dash","jump"]: held[event]=true
             v.command(KEYS[event])
         if page(v)!=previous.get("page",""):
@@ -62,6 +62,11 @@ func update(v):
         var m=g.market
         state.region="%02d / %s"%[g.depth,g.region_name()]
         state.muted=v.score.muted
+        if g.mode=="atlas":
+            state.pin=v.atlas.cursor in v.atlas.pins
+            state.count=v.atlas.pins.size()
+            state.hint=v.atlas.guidance()
+            state.zoom=v.atlas.zoom+1
         if g.mode=="play":
             state.top=g.top
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared

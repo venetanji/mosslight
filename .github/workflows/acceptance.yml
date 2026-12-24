@@ -47,6 +47,9 @@ jobs:
           timeout 540 godot --fixed-fps 60 --headless --path godot \
             --script res://tests/test_campaign_geometry.gd -- 0 16 |& tee "$out/geometry.log"
           grep -Fq 'PASS campaign geometry' "$out/geometry.log"
+          timeout 540 godot --fixed-fps 60 --headless --path godot \
+            --script res://tests/test_regional_geometry.gd -- 8 --districts 0 |& tee "$out/districts.log"
+          grep -Fq 'PASS regional geometry' "$out/districts.log"
           timeout 120 xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
             godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot \
             --script res://tests/verify_environment.gd -- --routes --gallery |& tee "$out/scenery.log"

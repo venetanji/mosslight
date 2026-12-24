@@ -141,6 +141,12 @@ func handle(event,mode):
     held[b]=event.pressed
     if not event.pressed: return 0
     showing=true
+    if mode=="atlas":
+        return {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
+            JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
+            JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E,
+            JOY_BUTTON_X:KEY_J,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_START:KEY_X,JOY_BUTTON_B:KEY_X}.get(b,0)
+    if mode=="pause" and b==JOY_BUTTON_Y: return KEY_ENTER
     if mode=="title":
         match b:
             JOY_BUTTON_DPAD_UP: return KEY_UP

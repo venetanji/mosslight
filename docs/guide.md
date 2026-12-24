@@ -37,6 +37,24 @@ Title-menu New Run uses [composed rooms](composed-campaign.md). Add `--routes` t
 
 Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
+## Guardian practice builds
+
+Use `./play.sh --build=duelist`, `./play.sh --build=ranger` or `./play.sh --build=warden`. Add `--top` for overhead. In a local web export, add `?build=duelist`, `?build=ranger` or `?build=warden` to the URL. Append `&top=1` for overhead. These drills bypass the journal and checkpoint. Pause and press R to reset your equipment and the fight.
+
+Each drill starts at Queen Morella on seed 4832 with nine hearts at level four, the whip, one two-part weapon, one upgrade rank and two casts. Wait for Bloom and press K just before it bursts. Attack with J and cast with F while the shield is down. Q still cycles weapons. V swaps spells when both are stocked.
+
+| Build | Gear | What to try |
+| --- | --- | --- |
+| Duelist | Gale twins, Haste and Flurry | Close the gap. Cut on both sides and let Flurry follow the nearest target. Wing attacks exploit Morella’s weakness. |
+| Ranger | Star wand, Flight and Nova | Stay outside blade range. Aim down the lane and leave time for the dart to travel before the shield closes. |
+| Warden | Sun maul, Bloom and Nova | Time the slower swing and cast from the edge of the enlarged circle. Morella resists Horn and cannot be rooted. |
+
+Try the Warden combination in a regular room too. With the Sun maul equipped and at least one rank of Bloom, Nova snares ordinary survivors for 0.55 seconds. Three turquoise marks show the effect. It stops pursuit on the ground and lateral pursuit in flight. Recoil, attacks, leaps and vertical flight continue. Elites and guardians are immune.
+
+Weapon recovery begins on press. A swing deals damage in the strike animation’s contact window. A target can take one hit from the entire swing, including all its darts. Attacks use no energy. Both spells spend one charge only with a target in range and share a 0.62 second recovery. Flurry makes its first cut immediately, then one every 0.105 seconds. The last cut at maximum Echo lands before recovery ends. Casts retain their starting affinity when you switch weapons.
+
+Run `godot --fixed-fps 60 --headless --path godot --script res://tests/test_abilities.gd` after importing the project. It checks the [recipes](../godot/game/abilities.gd), old inventory IDs, effect limits and six fights using the game scene. The fight budget is 3,600 simulation ticks per attempt. It covers this encounter only. Other guardians have different resistances.
+
 ## Touch controls
 
 On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.
@@ -183,7 +201,24 @@ Regular rooms hold three enemies on the first floor, four on the second and five
 | Mint open lock | You have the required form. Change shape to open the door. |
 | Amber crystal | Climb to the high shrine to enter the overhead passage. |
 
-When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
+### Floor map
+
+![Floor map with two pins and a direction to the boss](../preview/atlas.png)
+
+Pause and press **Enter**, **Triangle** on PlayStation or **Y** on Xbox. On a phone, tap **Map**. Mint corners show your location. Gold corners show the room you selected. The region name and a local clue appear below the map. Lines connect visited rooms. A short branch ends at the symbol for a door you haven't taken.
+
+| Map action | Keyboard | PlayStation / Xbox | Phone |
+| --- | --- | --- | --- |
+| Select a connected room and pan | Arrows | D-pad | Drag to pan, tap a room |
+| Cycle three zoom levels | Q | L1 / LB | Zoom |
+| Add or remove a numbered pin | Enter | Cross / A | Pin or Unpin |
+| Guide me to the next pin | E | R1 / RB | To pin |
+| Change hints or stop tracking a pin | J | Square / X | Hints |
+| Return to pause | X or Esc | Circle / B | Back |
+
+**Explore** suggests the nearest available branch. Choose **Boss** for a direction to the guardian after the fight, or **Off** to hide directional hints. A locked door still needs its form. Pin a cache or the market before leaving, then use **To pin** to follow a route through rooms you've seen. Press again to switch destinations. Pins survive shrine shifts. Moving to a new floor or loading a run clears them.
+
+In Explore mode, when you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
 The entrance teaches wall jumps. The seed carves 10–18 chambers between it and the guardian arena. [See the four shapes in a single seeded floor](../preview/chambers.png). Viaducts have long sprint jumps, ravines double back on tight ledges, cascades mix drops with climbs and thickets hide loops around islands. Later cascades chain up to three overhead hazard beds in each arm. The two views share exits and encounters. Each has its own terrain.
 
