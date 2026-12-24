@@ -116,7 +116,9 @@ Bats and moths take an extra point of base damage overhead. A downward rebound s
 
 ## Dash and parry
 
-Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst protects you from attacks. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+
+Touching a regular enemy costs one heart. Running into a crowned enemy or hitting either at dash or sprint speed costs two before armor. A hit interrupts your attack, knocks you back and staggers you for about 83 milliseconds. Release dash to sprint again. Jump over enemies, parry, or use Duskwing’s dive to cut through them. Guardians only hurt you with their attacks.
 
 Every form can parry. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn holds its guard for 0.46 seconds and needs 1.2 seconds between guards.
 
@@ -187,7 +189,9 @@ The entrance teaches wall jumps. The seed carves 10–18 chambers between it and
 
 **[Overhead routes](../preview/overhead-growth.jpg)** bend around rock islands and widen into clearings. Follow the stepping stones through the middle or take a side passage to a shrine or door. Some paths loop back together. Use the [plants, crystals and ruins](../preview/scenery-placement.jpg) as landmarks when you return to a room or load a checkpoint.
 
-Vesper, Cairn and Queen Morella appear in a shuffled order. Each guardian has a distinct arena design. Absorbing one of these three grants a smaller playable form. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. After winning, take the left arch to return to the maze or use the glowing gate to leave the floor. Clear the vault for a full heal and an extra maximum heart for the run. Descending leaves unclaimed vaults behind.
+Vesper, Cairn and Queen Morella appear in a shuffled order. Absorbing one of these three grants a smaller playable form. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. Clear the vault for a full heal and an extra maximum heart for the run.
+
+After the first four guardians, take the left arch to return to the maze or use the glowing gate to leave the floor. Descending leaves unclaimed vaults behind. Visit the fifth vault before fighting Kilnhorn. His defeat ends the run.
 
 In side view, look for exits at ground level and at the summit. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
 
@@ -203,19 +207,29 @@ In side view, hold Up as you attack to strike above your head. You can do this w
 
 ## Crowned enemies
 
-Starting on floor three, a crowned enemy guards the spring vault. Look for one more near the fourth guardian and two on the last main route. A crown marks a longer fight. Defeat one for two XP and three matching parts.
+Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and thorn buds drop Wing, Horn and Spore parts. The fox lives only in Cinderwood. The crowned miniboss is always the region's own species. Defeat one for two XP and three matching parts.
 
-**Brand** marks where you stood when the windup began. Move clear of the filled circle. On the last floor, **Crown** also threatens a ring around the attacker. Stay close inside the hollow center or move beyond the outer rim. After either blast you have 1.35 seconds to counterattack.
+| Floor | Main route crowns | Vault crowns | Guardian HP | Phases |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0 | 1 | 24 | 2 |
+| 2 | 1 | 1 | 36 | 2 |
+| 3 | 2 | 1 | 54 | 3 |
+| 4 | 3 | 1 | 72 | 3 |
+| 5 | 4 | 1 | 104 | 4 |
+
+**Brand** marks where you stood when the windup began. Move clear of the filled circle. From floor three, **Crown** also threatens a ring around the attacker. Stay close inside the hollow center or move beyond the outer rim. After either blast a miniboss needs 1.35 seconds to recover. On the last two floors, wounded minibosses fire a five-shot **Volley** before the blast.
 
 ## Read the fight
 
-Touching a hostile body costs one heart and knocks you away. Smaller enemies also recoil. Guarding, timing a dodge, diving and countering a guardian give you safe ways through. During the first lesson enemies wait until you strike.
+Touching a regular monster or miniboss costs one heart and knocks you away. Guardians only deal damage through attacks. When a guardian hits you, look under its health bar for the attack name and hearts lost. The defeat screen also shows the final hit.
+
+The **Crowned Cinder Fox** takes half damage while its orange armor is up. Dodge its rush and punish the opening after a blast. At half health it turns for a second rush, then fires a volley before its next blast. Watch for the safe band during Flare.
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.
 
 Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
-At level 3, one enemy in each new room gets a gold lightning bolt. More join every three levels. At level 9, one of the faster enemies gets two coral bolts. Another gets promoted every six levels. A room keeps its ranks through a level-up, a return visit or a shrine shift. Guardians keep their original timing.
+At level 3, one enemy in each new room gets a gold lightning bolt. More join every three levels. At level 9, one of the faster enemies gets two coral bolts. Another gets promoted every six levels. A room keeps its ranks through a level-up, a return visit or a shrine shift. Guardian timing follows the floor and phase.
 
 ![Ordinary, one-bolt and two-bolt enemies](../preview/tempo.png)
 
@@ -252,12 +266,13 @@ Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox,
 | Sun maul | Two horns | 4 | 1030 ms | Horn |
 | Thorn fan | Two spores | 2 | 1180 ms | Spore |
 
-Ordinary monsters have 7 to 10 HP. Most take four or five swings with a fresh whip, or three with a heavy weapon. You reach full weapon power at level 10.
+Ordinary monsters have 7 to 10 HP on the first three floors, 12 to 14 on the fourth and 15 to 17 on the fifth. You reach full weapon power at level 10. Charges and projectiles get faster with each descent.
 
 | Weapon hits to defeat a fresh monster | Neutral or weak | Resisted |
 | --- | --- | --- |
 | Before level 10 | 3–5 | 3–5 |
-| Level 10 and up | 2 | 3 |
+| Level 10 and up, floors 1–3 | 2 | 3 |
+| Level 10 and up, floors 4–5 | 3–4 | 3–4 |
 
 The game applies the matchup first, then limits damage per weapon hit to keep fights in these ranges. A swing and its projectile can hit separate enemies. Each monster takes damage only once per swing. Spells and friendly fire can deal smaller amounts. Guardians use their own health and phase rules.
 
@@ -267,17 +282,19 @@ Every regular defeat grants one XP. Three XP raise the level, restore up to two 
 
 Look beside the guardian's health bar for **Shielded** or **Open**. The violet shield flashes gold when it blocks a hit. Translucent warnings show the attack path or danger zone. They brighten as the attack approaches, then the attack lands in solid color. The strip at the bottom names the attack, shows what to do and fills as you run out of time. For Pulse and Bloom, the flash marks when to act.
 
-Counter the guardian's special move to split the shield. When the guardian falls and gold stars circle its head, move in. The mint bar under **Open** shows how much time you have left. Hits keep the guardian on the ground without extending the opening. The shield returns when the bar empties or the guardian reaches half health. Dodge the longer attack chain and repeat the counter. Pause during the duel to review the counter.
+Counter the guardian's special move to split the shield. When the guardian falls and gold stars circle its head, move in. The mint bar under **Open** shows how much time you have left. The shield returns when that bar empties or you reach the next mark on the health bar.
+
+Each phase shortens the opening and changes the attack sequence. Starting in phase two, watch for Brand, Crown and Volley mixed in at random. Only the guardian's signature counter breaks the shield. Pause to review it. In Kilnhorn's fourth phase, **Flare** traps you in a marked circle with a second blast outside it. Step into the clear band between the two or dash beyond both.
 
 ![All five guardians knocked down, in platform and overhead views](../preview/knockdown.png)
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
 | Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
-| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. | Ironhorn halves damage after resistances and extends the parry window. |
-| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, switch to Slime and parry with the 0.39-second brace available during this duel. | Morel adds a Spore shot to melee attacks. |
+| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. Retreat outside the circle to avoid the blast if you miss. | Ironhorn halves damage after resistances and extends the parry window. |
+| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, parry as Slime. Both forms get a 0.58-second guard during Bloom. | Morel adds a Spore shot to melee attacks. |
 | Rimeheart | Escape the ring of ice before it bursts. Dash toward open space. | Two Flurry charges. |
-| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. | Two Flurry charges and passage to a new run. |
+| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Victory and the choice to start again with your forms and gear. |
 
 Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. The last two grant Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 
@@ -311,7 +328,7 @@ This is a short keyboard and controller prototype. There are no party battles or
 
 `godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd` checks 534 uphill and downhill crossings. All 26 enemy types chase the slime across single steps and over ridges or pits with level banks. The test counts swings in 288 weapon duels across both views. It also checks the burrow warning, each power tier, upward attacks with every weapon and how airborne enemies recover from a hit. The display tests use keyboard input and simulated controller events.
 
-`tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover both phases of every boss, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
+`tools/check.sh` includes headless route tests, live keyboard input and simulated controller events. `tools/render.sh` renders two full runs under Xvfb. The rendered tests use PlayStation prompts in side view and Xbox prompts overhead. Pass `--glyphs=auto` to render the keyboard prompts with the scripted keyboard route. Add `movie` to record selected fights and traversal at 15 fps. The tests cover every phase of all five bosses, shield failures, boss retries, friendly fire, typed damage, cooldown preservation, fusion, form unlocks and replay. Geometry checks cover the room graph, shelf spacing, floors, doors and spawn points on 64 seeds across five floors. The default scripted combat route uses seed 4826. Run `tools/render.sh --seed=5` to try another. Seeds 1, 2, 4, 5, 6 and 12 exercise the six orders of the first three bosses.
 
 Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEAD was `1c20993ef387` and [demo HEAD](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer) was `64e8cd6dd149`. The installed engine and original samples remain unchanged. See [third-party notices](../THIRD_PARTY_NOTICES.md).
 

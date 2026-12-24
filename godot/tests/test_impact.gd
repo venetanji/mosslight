@@ -109,6 +109,68 @@ func check_overlap(top):
     tick(1)
     assert(g.hp==hp and g.recoil==Vector2.ZERO)
 
+func check_dash_contact(top):
+    view.start(4826,top)
+    var g=view.game
+    var f=g.active[0]
+    g.pos=f.pos-Vector2.RIGHT*28
+    f.cool=10
+    g.action(KEY_SHIFT)
+    g.step(Vector2.RIGHT,false,DT,false,true)
+    assert(g.dash>0 and g.dodge_time>0)
+    g.damage(3,0,Vector2.LEFT,"Bolt")
+    assert(g.hp==g.max_hp and g.stagger==0)
+    for i in 5:
+        g.step(Vector2.RIGHT,false,DT,false,true)
+        if g.stagger>0: break
+    assert(g.hp==g.max_hp-2 and g.last_hit.begins_with("Dash impact"))
+    assert(g.dash==0 and g.dodge_time==0 and g.dash_window==0 and g.pos.x<f.pos.x)
+    var at=g.pos
+    g.action(KEY_J)
+    for i in 5:
+        assert(g.stagger>0)
+        g.action(KEY_L)
+        g.action(KEY_X)
+        g.step(Vector2.RIGHT,true,DT,false,true)
+        assert(g.guard==0 and g.mode=="play" and g.strike<0 and not g.sprinting)
+        if i<3: assert(g.pos==at)
+        else: assert(g.pos.x<at.x and not g.moving)
+    assert(g.stagger==0)
+    g.step(Vector2.RIGHT,false,DT,false,true)
+    assert(g.moving and g.strike>=0 and not g.sprinting)
+    f.pos=g.pos
+    g.body_contact(f)
+    assert(g.hp==g.max_hp-2)
+    for sprint in [false,true]:
+        g.enter_room(0)
+        g.hp=g.max_hp
+        g.awake=true
+        g.pos=f.pos
+        f.elite=not sprint
+        g.sprinting=sprint
+        if top:
+            g.hop=g.HOP_TIME*.5
+            g.body_contact(f)
+            assert(g.hp==g.max_hp)
+            g.hop=0
+        g.body_contact(f)
+        assert(g.hp==g.max_hp-2 and g.stagger>0 and not g.sprinting)
+    # Guard the front of a charge, then let the body pass after guard expires.
+    g.enter_room(0)
+    g.hp=g.max_hp
+    g.awake=true
+    g.pos=f.pos-Vector2.RIGHT*18
+    f.combo=["Rush"]
+    g.start_tell(f)
+    g.release(f)
+    g.guard=.02
+    g.step(Vector2.ZERO,false,DT)
+    assert(g.blocked_hit)
+    g.guard=0
+    for i in 5: g.step(Vector2.ZERO,false,DT)
+    assert(g.hp==g.max_hp and g.stagger==0)
+    print("PASS dash collisions, parried rush and five-tick stagger, overhead ",top)
+
 func check_deaths(top):
     view.start(4826,top)
     var g=view.game
@@ -140,10 +202,10 @@ func check_deaths(top):
         g.enter_room(g.Cavern.BOSS)
         assert(score.theme_for(g)==g.BOSSES[g.cave.boss_kind].to_lower().trim_prefix("queen "))
         var boss=g.active[0]
-        for phase in range(2):
+        for phase in range(boss.stages):
             g.expose(boss)
             g.hit(boss,500,1,Vector2.RIGHT)
-            assert(g.deaths.size()==phase)
+            assert(g.deaths.size()==int(phase==boss.stages-1))
         assert(g.cleared and g.deaths[0].boss and g.form==boss.kind)
         assert(score.theme_for(g)==floor_theme)
         g.enter_room(0)
@@ -174,7 +236,7 @@ func check_boss_prompts():
         var g=view.game
         g.enter_room(g.Cavern.BOSS)
         var boss=g.active[0]
-        for pattern in ["Rush","Bolt","Fan","Slam","Fault","Bloom","Kiln","Rime","Pulse"]:
+        for pattern in ["Rush","Bolt","Fan","Volley","Brand","Crown","Flare","Slam","Fault","Bloom","Kiln","Rime","Pulse"]:
             boss.combo=[pattern]
             g.start_tell(boss)
             if pattern in ["Pulse","Bloom"]:
@@ -215,7 +277,7 @@ func check_trajectories():
         for depth in [1,5]:
             g.depth=depth
             boss.pos=boss.home
-            boss.combo=["Fan","Rush"]
+            boss.combo=["Fan" if depth==1 else "Volley","Rush"]
             g.start_tell(boss)
             var ends=[]
             for angle in g.Combat.bolt_angles(boss.pattern):
@@ -224,7 +286,7 @@ func check_trajectories():
             # Step each ray to the last live sample, away from the player.
             g.pos=Vector2(-1000,0)
             var shots=g.bolts.duplicate()
-            assert(shots.size()==3)
+            assert(shots.size()==(3 if depth==1 else 5))
             for i in range(shots.size()):
                 var b=shots[i]
                 g.bolts=[b]
@@ -247,6 +309,110 @@ func check_trajectories():
             g.pos=g.cave.spawn(g.checkpoint)
     print("PASS guardian warning endpoints match strikes in both views")
 
+func check_boss_damage():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        g.enter_room(g.Cavern.BOSS)
+        var f=g.active[0]
+        g.awake=true
+        g.pos=f.pos
+        for state in ["idle","windup","strike","open"]:
+            f.state=state
+            g.body_contact(f)
+            assert(g.hp==g.max_hp and g.last_hit.is_empty())
+        for pattern in ["Fault","Kiln"]:
+            for offset in [1,0]:
+                g.pos=f.pos-Vector2.RIGHT*(g.Combat.BURST_RADIUS[pattern]+offset)
+                f.combo=[pattern]
+                g.start_tell(f)
+                g.release(f)
+                assert(f.stun==0)
+                if offset: assert(g.hp==g.max_hp and g.last_hit.is_empty())
+                else: assert(g.hp==g.max_hp-3 and g.last_hit.begins_with(pattern))
+                g.enter_room(g.Cavern.BOSS)
+                g.hp=g.max_hp
+            g.pos=f.pos
+            g.invincible=.1
+            g.release(f)
+            assert(g.hp==g.max_hp and g.invincible>0 and f.stun==0)
+        for pattern in ["Bolt","Fan","Volley","Rush","Slam"]:
+            f.pattern=pattern
+            for health in [f.max_hp,1]:
+                f.hp=health
+                assert(g.Combat.windup(f,5)>=.65)
+        for pattern in ["Bloom","Pulse"]:
+            if pattern=="Pulse" and not top: continue
+            g.enter_room(g.Cavern.BOSS)
+            f.combo=[pattern]
+            g.start_tell(f)
+            f.clock=f.wind-.5
+            g.action(KEY_L if pattern=="Bloom" else KEY_SHIFT)
+            for tick in 32: g.step(Vector2.ZERO,false,DT)
+            assert(f.state=="open" and g.hp==g.max_hp)
+            f.stun=0
+            g.ability_cd=0
+        # A late projectile still names the attack that launched it.
+        g.enter_room(g.Cavern.BOSS)
+        f.hp=f.max_hp
+        f.combo=["Volley"]
+        g.start_tell(f)
+        g.release(f)
+        f.pattern="Rush"
+        g.hp=1
+        g.pos=f.pos-Vector2(6,0)
+        g.effects(DT)
+        assert(g.mode=="lost" and g.last_hit.begins_with("Volley"))
+    print("PASS safe guardian contact, bounded shield attacks, dodge protection and hit attribution")
+
+func check_phases():
+    for top in [false,true]:
+        view.start(4826,top)
+        var g=view.game
+        for depth in range(1,6):
+            g.depth=depth
+            g.load_floor()
+            g.enter_room(g.Cavern.BOSS)
+            var boss=g.active[0]
+            assert(boss.stages==[2,2,3,3,4][depth-1])
+            var counter=g.Combat.TRIAL[boss.guardian]
+            assert(g.Combat.sequence(boss,depth,g.rng)==[counter])
+            boss.turn=1
+            for phase in range(1,boss.stages+1):
+                assert(g.Combat.phase(boss)==phase and not g.cleared)
+                var seen={}
+                for i in 24:
+                    var moves=g.Combat.sequence(boss,depth,g.rng)
+                    assert(moves.pop_back()==counter)
+                    var heavy=0
+                    for j in moves.size():
+                        if j: assert(moves[j]!=moves[j-1])
+                        if moves[j] in g.Combat.BLASTS or moves[j]=="Volley": heavy+=1
+                    assert((heavy>0)==(phase>1) and ("Flare" in moves)==(phase==4))
+                    seen[str(moves)]=true
+                assert(seen.size()>1)
+                g.expose(boss)
+                g.hit(boss,999,0)
+                assert(boss.hp==boss.max_hp*(boss.stages-phase)/boss.stages)
+                if boss.hp>0:
+                    assert(boss.stun==0 and boss.combo.is_empty())
+                    g.hit(boss,999,0)
+                    assert(g.Combat.phase(boss)==phase+1)
+        g.form=0 # Measure the blast without affinity or Ironhorn armor.
+        for distance in [0,36,37,87,88,136,137]:
+            var boss=g.cave.foes.back()
+            boss.hp=1
+            boss.stun=0
+            boss.combo=["Flare"]
+            g.hp=10
+            g.invincible=0
+            g.pos=Vector2(80,128 if top else g.Cavern.FLOOR_Y)
+            g.start_tell(boss)
+            g.pos.x+=distance
+            g.release(boss)
+            assert(boss.stun==0 and g.hp==(6 if distance in [0,36,88,136] else 10))
+    print("PASS phase gates, randomized heavy attacks and final Flare safe zones")
+
 func check_dive():
     for top in [false,true]:
         for form in range(4):
@@ -254,7 +420,7 @@ func check_dive():
             var g=view.game
             g.form=form
             var f=g.active[0]
-            f.pos=g.pos+Vector2(12,0)
+            f.pos=g.pos+Vector2(12 if form==1 else 32,0)
             f.hp=12
             f.cool=10
             if form==1: g.kick=.15
@@ -266,7 +432,7 @@ func check_dive():
                 continue
             assert(g.dive>0 and g.dash==0 and g.strike<0 and g.attack_buffer==0 and g.dash_buffer==0)
             assert(g.speed.x==405)
-            var hp=12-g.Combat.damage(2,1,f.kind)
+            var hp=12-g.Combat.damage(2+int(top and f.kind==1),1,f.kind)
             assert(f.hp==hp)
             for i in range(5):
                 f.pos=g.pos+Vector2(8,0)
@@ -355,6 +521,8 @@ func run():
     await process_frame
     check_audio()
     check_trajectories()
+    check_boss_damage()
+    check_phases()
     check_dive()
     check_parry()
     check_shield_feedback()
@@ -363,6 +531,8 @@ func run():
     check_deaths(true)
     check_overlap(false)
     check_overlap(true)
+    check_dash_contact(false)
+    check_dash_contact(true)
     await check_contact(false)
     await check_contact(true)
     view.start(4826,false)

@@ -152,7 +152,9 @@ func rush_end(g,f):
             end=g.cave.slide(g.checkpoint,end,step)
             end=end.clamp(room.position+Vector2(16,16),room.end-Vector2(16,16))
         else:
-            end.x=clampf(end.x+step.x,22,room.end.x-22)
+            var x=clampf(end.x+step.x,22,room.end.x-22)
+            if g.cave.ground_y(g.checkpoint,x+signf(step.x)*10)!=g.cave.ground_y(g.checkpoint,end.x): break
+            end.x=x
     return end
 
 func bolt_end(g,f,dir):
@@ -183,7 +185,7 @@ func warning(v,g,f,p,cam):
     var beat=f.clock*14
     var alpha=Combat.warning_alpha(t)
     var warm=Color(1.4,.88,.68,alpha)
-    if f.boss:
+    if f.boss or Combat.crowned_fox(f):
         var edge=edge_color(t)
         var ink=Color(v.INK,alpha)
         var fill=Color(1,.22,.1,.24*alpha)
@@ -201,10 +203,10 @@ func warning(v,g,f,p,cam):
                 outline.append(outline[0])
                 v.draw_polyline(outline,ink,4)
                 v.draw_polyline(outline,edge,2)
-            "Rime","Slam":
+            "Rime","Slam","Fault","Kiln":
                 var ice=f.pattern=="Rime"
                 var center=f.mark-cam if ice else p
-                var radius=Combat.RIME_RADIUS if ice else Combat.SLAM_RADIUS
+                var radius=Combat.RIME_RADIUS if ice else Combat.BURST_RADIUS.get(f.pattern,Combat.SLAM_RADIUS)
                 v.draw_circle(center,radius,Color(.16,.65,1,.28*alpha) if ice else fill)
                 v.draw_arc(center,radius,0,TAU,65,ink,4)
                 v.draw_arc(center,radius,0,TAU,65,edge_color(t,"65dbff") if ice else edge,2)
@@ -231,7 +233,7 @@ func warning(v,g,f,p,cam):
             for i in range(12):
                 var dir=Vector2.from_angle(i*TAU/12)
                 v.effect(4,p+dir*Combat.SLAM_RADIUS,1,.84,dir.angle()+PI/2,warm)
-        "Rush","Bolt","Fan":
+        "Rush","Bolt","Fan","Volley":
             var rush=f.pattern=="Rush"
             for a in Combat.bolt_angles(f.pattern):
                 var dir=f.aim.rotated(a)
@@ -248,7 +250,7 @@ func guardian_cue(v,g,f,p,cam):
     var tint=Color(1,1,1,alpha)
     var target=g.pos-cam-Vector2(0,12)
     match f.pattern:
-        "Bolt","Fan":
+        "Bolt","Fan","Volley":
             var start=p-Vector2(0,10)
             for a in Combat.bolt_angles(f.pattern):
                 var dir=f.aim.rotated(a)
@@ -318,10 +320,13 @@ func release(v,g,cam):
             for j in range(16):
                 var q=Vector2(13+j*25,g.Cavern.FLOOR_Y-12)-cam
                 v.effect(1,q+Vector2(0,sin(j+t*7)*4),frame+j,1.6,0,tint)
-        elif burst.pattern=="Fault":
-            for j in range(10):
-                var q=p.lerp(burst.target-cam,j/9.0)
-                v.effect(4,q-Vector2(0,14),frame,1,0,tint)
+        elif burst.pattern in Combat.BURST_RADIUS:
+            var radius=Combat.BURST_RADIUS[burst.pattern]
+            v.draw_circle(p,radius,Color(1,.34,.08,tint.a*.32))
+            v.draw_arc(p,radius,0,TAU,65,Color("ffb550",tint.a),3)
+            for j in 24:
+                var dir=Vector2.from_angle(j*TAU/24)
+                v.effect(4,p+dir*radius,frame+j,1.35,dir.angle()+PI/2,tint)
         else:
             var row={"Slam":4,"Bloom":8,"Pulse":1,"Rime":1,"Kiln":4}[burst.pattern]
             var radius=32+13*t if row==4 else 20+75*t

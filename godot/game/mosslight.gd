@@ -118,9 +118,29 @@ func _ready():
         book.prefix="user://pixel-demo-"
         var demo_seed=5100 if art_browser.pixelDemo=="coast" else 4826
         var demo=Run.new(cast,demo_seed,art_browser.pixelDemo in ["jump","market"])
+        if art_browser.pixelDemo in ["final","crown"]:
+            demo.depth=5
+            demo.level=40
+            demo.max_hp=11
+            demo.forms=[0,1,2,3]
+            demo.form=2
+            demo.gear=range(Run.WEAPONS.size())
+            demo.weapon=3
+            demo.market.charges=[2,2]
+            demo.market.selected=1
+            demo.load_floor()
         book.begin(demo,"Easy")
         bind_game(demo)
-        if art_browser.pixelDemo=="boss":
+        if art_browser.pixelDemo=="crown":
+            var room=game.cave.champions[1]
+            for foe in game.cave.foes:
+                if foe.room==room and not foe.elite: foe.hp=0
+            game.enter_room(room)
+            game.pos=game.cave.footing(room,game.active.back().pos.x-120)
+            game.safe_ground=game.pos
+            cam=target_camera()
+            opening=0
+        elif art_browser.pixelDemo in ["boss","final"]:
             game.enter_room(Cavern.BOSS)
             opening=0
         elif art_browser.pixelDemo in ["climb","coast"]:
@@ -278,7 +298,7 @@ func controller_changed(id,connected):
     elif not connected and pad.device==id:
         var active=pad.showing
         pad.select(-1)
-        if active and not title.page and game.mode=="play": game.mode="pause"
+        if active and not title.page and game.mode=="play" and not game.finale: game.mode="pause"
         for other in Input.get_connected_joypads():
             if other!=id: pad.select(other)
     queue_redraw()
@@ -1218,11 +1238,9 @@ func burrow_warning(f):
     var progress=(t-Run.Travel.RUMBLE)/(Run.Travel.RISE-Run.Travel.RUMBLE)
     fx.rupture(self,(f.destination-origin).round(),t,progress)
 
-func elite_blast(f):
+func blast_zone(f,inner,outer):
     var center=(f.mark-origin).round()
-    var ring=f.pattern=="Crown"
-    var outer=Combat.CROWN_OUTER if ring else Combat.BRAND_RADIUS
-    var inner=Combat.CROWN_INNER if ring else 0
+    var ring=inner>0
     var charging=f.state=="windup"
     var progress=f.clock/f.wind if charging else f.clock/.38
     var alpha=Combat.warning_alpha(progress) if charging else 1-smoothstep(.4,1,progress)
@@ -1288,8 +1306,10 @@ func dazed_stars(f,p):
 
 func monster(f):
     var p=(display_position(f)-origin).round()
-    if f.pattern in ["Brand","Crown"] and f.state in ["windup","strike"]:
-        elite_blast(f)
+    if f.pattern in Combat.BLASTS and f.state in ["windup","strike"]:
+        if f.pattern!="Crown": blast_zone(f,0,Combat.BRAND_RADIUS)
+        if f.pattern=="Crown": blast_zone(f,Combat.CROWN_INNER,Combat.CROWN_OUTER)
+        if f.pattern=="Flare": blast_zone(f,Combat.FLARE_INNER,Combat.FLARE_OUTER)
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
     var tint=cover.tint(false,p.y,f.flash>.05,motion.LIGHT.get(f.native,1.0))
     if f.state=="burrow":
@@ -1317,6 +1337,13 @@ func monster(f):
     if game.top and f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
     if f.boss:
         var center=p-Vector2(0,24)
+        if f.guardian==5 and f.stun<=0:
+            var heat=Combat.phase(f)
+            glow(center,62+heat*10,"ff5b2088")
+            for i in range(heat*5):
+                var t=fposmod(visual_time*1.25+i*.41,1)
+                var x=center.x+sin(i*14.1+t)*35
+                box(x,p.y-70*t,2,4-3*t,Color(1,.32+.5*t,.12,1-t))
         glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
         if f.stun<=0:
             effect(7,center,game.elapsed*10,2.2,0,Color("d69cffcf"))
@@ -1358,7 +1385,18 @@ func monster(f):
     if f.boss:
         if wind: fx.guardian_cue(self,game,f,p,origin)
         if f.state=="open": dazed_stars(f,p)
-    elif f.elite: elite_mark(f,q)
+    elif f.elite:
+        elite_mark(f,q)
+        if Combat.crowned_fox(f):
+            if wind: fx.guardian_cue(self,game,f,p,origin)
+            var open=f.stun>0
+            if not open:
+                var center=p-Vector2(0,16)
+                draw_arc(center,26,0,TAU,33,Color("ff9338a0"),1)
+                for j in 5:
+                    var spark=center+Vector2.from_angle(visual_time*2+j*TAU/5)*26
+                    box(spark.x-1,spark.y-1,3,3,GOLD)
+            label_at(q.x,q.y-15,"Open" if open else "Armor",AQUA if open else GOLD,1,true)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
@@ -1413,7 +1451,7 @@ func hero():
         glow(p,26,Color(.29,1,.76,lift*.6))
     if g.hop>0: p.y-=roundf(3+20*sin(PI*g.hop/Run.HOP_TIME))
     hero_trails(p)
-    var blink=g.invincible>0 and int(g.elapsed*12)%3==0
+    var blink=(g.invincible>0 or g.dodge_time>0) and int(g.elapsed*12)%3==0
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
     var frame=g.strike if attacking else g.phase if g.moving else visual_time*7
@@ -1425,7 +1463,12 @@ func hero():
         move="dive"
         frame=clampi(int((1-g.dive/.29)*6),0,5)
         dir=g.dive_dir
-    if g.wall and g.form==0 and not attacking:
+    if g.stagger>0:
+        if g.form==0:
+            sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73),cover.tint(true,feet,true))
+        else:
+            sprite(g.form,3,dir,p,"stagger",2 if g.hit_pause>0 else 3,1,cover.tint(true,feet,true))
+    elif g.wall and g.form==0 and not attacking:
         var x=p.x+g.wall*7
         box(x-1,p.y-19,3,20,"58e7a5")
         for j in range(3):
@@ -1550,6 +1593,9 @@ func world():
         var p=display_position(b)-origin-Vector2(0,10)
         glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
         effect(0 if b.owner==null else b.kind,p,visual_time*16,1,b.vel.angle())
+        if b.owner!=null and b.owner.boss:
+            draw_arc(p,8,0,TAU,17,Color("ffaf57"),2)
+            box(p.x-2,p.y-2,4,4,IVORY)
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
@@ -1615,7 +1661,10 @@ func boss_hint(f,button):
     match f.pattern:
         "Rush": return "Dodge the charge"
         "Bolt": return "Dodge the shot"
-        "Fan": return "Weave between shots"
+        "Fan","Volley": return "Weave between shots"
+        "Brand": return "Leave the mark"
+        "Crown": return "Avoid the ring"
+        "Flare": return "Move between rings"
         "Slam": return "Leave the circle"
         "Rime": return key+"Escape the ice" if button else "Stay outside"
         "Kiln": return key+("Hit twice" if f.hits==0 else "One more hit")
@@ -1643,7 +1692,13 @@ func boss_hud(f):
     box(x,5,184,20,"070e20ed")
     label_at(x+49,8,Run.BOSSES[f.guardian],IVORY,1,true)
     box(x+5,18,88,4,"461f42")
-    box(x+5,18,88.0*f.hp/f.max_hp,4,"ff6275")
+    var phase=Combat.phase(f)
+    box(x+5,18,88.0*f.hp/f.max_hp,4,["ff6275","ff9456","ffd05e","fff1ac"][phase-1])
+    for i in range(1,f.stages):
+        box(x+5+roundf(88.0*i/f.stages),17,2,6,INK)
+    if game.hit_caption_time>0 and game.last_hit:
+        box(x+38,26,108,13,"270e19ee")
+        label_at(x+92,29,game.last_hit,"ffab8d",1,true)
     shield_mark(f,Vector2(x+110,15))
     label_at(x+154,11,"Open" if broken else "Shielded",tint,1,true)
     if broken:
@@ -1666,6 +1721,7 @@ func boss_hud(f):
 # Boss counters live in the fixed attack strip. Other controls follow their target.
 func interaction():
     var g=game
+    if g.finale: return []
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
     if g.wall!=0 and g.wall_lessons<2:
         return ["jump",g.pos-Vector2(g.wall*19,32)]
@@ -1750,8 +1806,12 @@ func hud():
     if g.timeout>0:
         if g.notice_part:
             part_icon(g.notice_part,11,26)
-            label_at(23,26,"+1",GOLD)
+            label_at(23,26,g.notice,GOLD)
         else: label_at(11,26,g.notice,GOLD)
+    if g.checkpoint!=Cavern.BOSS and g.hit_caption_time>0 and g.last_hit:
+        var line=36 if g.timeout>0 else 24
+        box(7,line,label_width(label_parts(g.last_hit))+8,13,"270e19ee")
+        label_at(11,line+3,g.last_hit,"ffab8d")
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         boss_hud(g.cave.foes.back())
     elif g.visited.size()>1 or g.room_clear(): minimap()
@@ -1952,6 +2012,8 @@ func menu():
         label_at(200,53,"Dawn breaks" if won else "Dissolved",GOLD,2,true)
         label_at(200,85,"Five guardians defeated" if won else "Lost in "+g.region_name(),IVORY,1,true)
         label_at(200,107,"Level %d   /   %d weapons fused"%[g.level,g.gear.size()-1],AQUA,1,true)
+        if not won and g.last_hit:
+            label_at(200,124,"Last hit   "+g.last_hit,"ffab8d",1,true)
         label_at(200,141,"Seed "+str(g.world_seed),DIM,1,true)
         if not direct and not won:
             label_at(200,159,"{confirm} "+(loss_action if book.slot else "Run ended / Title"),AQUA,1,true)

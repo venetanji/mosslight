@@ -55,6 +55,7 @@ var wing_loot={}
 var bank=Vector2.ZERO
 var wall_lessons=0
 var mode="play"
+var finale=false
 var hp=6
 var max_hp=6
 var xp=0
@@ -105,7 +106,11 @@ var rising_cut=true
 var struck=[]
 var elapsed=0.0
 var invincible=0.0
+var dodge_time=0.0
+var stagger=0.0
 var hurt=0.0
+var last_hit=""
+var hit_caption_time=0.0
 var checkpoint=0
 var notice=""
 var notice_part=0
@@ -151,6 +156,7 @@ func _init(packs,number,overhead,classic=false):
     load_floor()
 
 func load_floor():
+    finale=false
     cave=Cavern.new(world_seed,depth,top,legacy)
     other_cave=null
     summit_loot.clear()
@@ -243,6 +249,8 @@ func shift_at(index):
     sound.emit("shift")
 
 func enter_room(room):
+    last_hit=""
+    hit_caption_time=0
     market.reset_room()
     var previous=checkpoint
     checkpoint=room
@@ -301,6 +309,8 @@ func enter_room(room):
     recharge=0
     awake=false
     invincible=0
+    dodge_time=0
+    stagger=0
     hurt=0
     ground=true
     strike=-1
@@ -309,7 +319,9 @@ func enter_room(room):
     bolts.clear()
     drops.clear()
     timeout=0
-    if room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
+    if room in cave.champions and active.back().hp>0:
+        tell("Crowned "+Cavern.Regions.SPECIES[cave.region(room)],1.75)
+    elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
     room_entered.emit()
 
@@ -421,6 +433,7 @@ func tell(msg,duration=1.15,part=0):
     timeout=duration
 
 func action(key):
+    if finale: return
     if key in [KEY_P,KEY_ESCAPE]:
         if mode in ["play","pause","forge","shop"]:
             mode="pause" if mode=="play" else "play"
@@ -455,6 +468,8 @@ func action(key):
         tell("New cave")
         return
     if mode!="play" or recovery_time>0: return
+    # Queue fresh presses during recoil, but don't fire instant actions.
+    if stagger>0 and key not in [KEY_SPACE,KEY_SHIFT,KEY_J]: return
     match key:
         KEY_SPACE:
             buffer=.14
@@ -493,8 +508,8 @@ func action(key):
 
 func parry():
     if ability_cd>0 or dash>0: return
-    if form==0 and checkpoint==Cavern.BOSS and cave.boss_kind==3 and 2 not in forms:
-        guard=.39
+    if checkpoint==Cavern.BOSS and active[0].pattern=="Bloom" and active[0].state=="windup" and (form==2 or (form==0 and 2 not in forms)):
+        guard=Combat.BLOOM_GUARD
         ability_cd=1.2
         sound.emit("guard")
     else:
@@ -562,6 +577,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     # Keep button buffers intact while the contact frame is held.
     if hit_pause>0:
         hit_pause=maxf(0,hit_pause-dt)
+        if is_zero_approx(hit_pause): hit_pause=0
         return
     elapsed+=dt
     for i in range(deaths.size()-1,-1,-1):
@@ -572,11 +588,20 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     for spark in sparks.duplicate():
         spark.age+=dt
         if spark.age>=.18: sparks.erase(spark)
+    if finale:
+        effects(dt)
+        if deaths.is_empty():
+            finale=false
+            mode="won"
+            sound.emit("clear")
+        return
     shift_cd=maxf(0,shift_cd-dt)
     door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
+    dodge_time=maxf(0,dodge_time-dt)
     hurt=maxf(0,hurt-dt)
+    hit_caption_time=maxf(0,hit_caption_time-dt)
     shake=maxf(0,shake-dt)
     recharge=maxf(0,recharge-dt)
     dash=maxf(0,dash-dt)
@@ -590,8 +615,9 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         recovery_time=maxf(0,recovery_time-dt)
         effects(dt)
         return
-    if held_direction!=Vector2.ZERO: dir=Vector2.ZERO
-    if release_dash: dash_held=false
+    var staggered=stagger>0
+    if held_direction!=Vector2.ZERO or staggered: dir=Vector2.ZERO
+    if release_dash or staggered: dash_held=false
     if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
@@ -603,9 +629,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     # both through the cooldown must not launch another dive.
     var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
     var down_cut_queued=not top and down_pressed and (not ground or buffer>0)
-    var diving=form==1 and combo and not pogoing() and not down_cut_queued
+    var diving=not staggered and form==1 and combo and not pogoing() and not down_cut_queued
     var footing=pos if top and ground else null
     move(dir,dt,jump_held,dash_held,diving)
+    stagger=maxf(0,stagger-dt)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
     dash_buffer=maxf(0,dash_buffer-dt)
@@ -614,7 +641,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     var downward=not top and not ground and down_pressed
     var ready=(attacking or attack_buffer>0) and cooldown<=0
     if downward: ready=attack_buffer>0 and pogo_lock<=0
-    if ready and strike<0 and dive<=0 and guard<=0:
+    if ready and not staggered and strike<0 and dive<=0 and guard<=0:
         practicing=false
         if downward:
             pogo_lock=.30
@@ -661,17 +688,17 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
 func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
-    # Give the impulse a few frames to separate bodies even with the stick held.
-    if hurt>.14 and recoil.length_squared()>1: dir=Vector2.ZERO
+    var jumping=buffer>0 and stagger<=0
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
-        if dir.y>0 and buffer>0 and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
+        if dir.y>0 and jumping and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
             pos.y+=3
             speed.y=50
             coyote=0
             jump_time=-1
             buffer=0
+            jumping=false
             ground=false
         dir.y=0
         dir.x=signf(dir.x)
@@ -680,24 +707,24 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         face=dir.normalized()
         phase+=dt*12
     if diving: ability()
-    if dash_buffer>0 and recharge<=0 and dive<=0 and guard<=0:
+    if dash_buffer>0 and stagger<=0 and recharge<=0 and dive<=0 and guard<=0:
         dash=.19 if form==1 else .13
-        dash_window=.40
+        dash_window=Combat.PULSE_DASH if checkpoint==Cavern.BOSS and active[0].pattern=="Pulse" else .40
         dash_dir=face
         recharge=.6
-        invincible=maxf(invincible,dash+.07)
+        dodge_time=dash+.07
         dash_buffer=0
         sound.emit("dash")
     # Only the initial press grants dodge frames and the Pulse counter.
     # Holding carries speed in the last facing direction even at neutral.
-    sprinting=dash_held and dash<=0 and dive<=0 and guard<=0 and hurt<=.14
+    sprinting=dash_held and dash<=0 and dive<=0 and guard<=0
     if sprinting:
         dash_dir=face
         if not moving: phase+=dt*12
         moving=true
     if top:
         # Resolve the landing before consuming another buffered jump.
-        if buffer>0 and ground:
+        if jumping and ground:
             hop=HOP_TIME
             buffer=0
             sound.emit("leap")
@@ -708,7 +735,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
     coyote=.095 if ground else maxf(0,coyote-dt)
-    if buffer>0 and wall_grace>0 and not ground and hurt<=0 and dive<=0:
+    if jumping and wall_grace>0 and not ground and hurt<=0 and dive<=0:
         kick=.19
         wall_lessons+=1
         wall_grace=0
@@ -719,7 +746,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         dash=0
         sprinting=false
         burst(pos,"8bffc4",8)
-    if buffer>0 and (coyote>0 or (form==1 and jumped<2)):
+    if jumping and (coyote>0 or (form==1 and jumped<2)):
         jumped=1 if coyote>0 else 2
         jump_time=0
         released=false
@@ -797,9 +824,10 @@ func check_ridge():
     for hazard in route.hazards:
         if not body.intersects(hazard.rect): continue
         # A dodge or dive cannot pass through barbs. Respect post-hit recovery.
-        if hurt<=0 and (invincible<=0 or dash>0 or dive>0):
+        if hurt<=0 and (invincible<=0 or dive>0):
             guard=0
             invincible=0
+            dodge_time=0
             damage(1,0)
             speed.y=155 if hazard.down else -160
             jump_time=-1
@@ -832,6 +860,7 @@ func check_ridge():
 func recover_at(footing):
     guard=0
     invincible=0
+    dodge_time=0
     damage(1,0)
     if mode=="lost": return
     pos=footing
@@ -839,20 +868,12 @@ func recover_at(footing):
     recoil=Vector2.ZERO
     moving=false
     ground=true
-    sprinting=false
+    stagger=0
     jump_time=-1
     jumped=0
     wall=0
     wall_grace=0
-    kick=0
     hop=0
-    dash=0
-    dash_window=0
-    dive=0
-    strike=-1
-    buffer=0
-    dash_buffer=0
-    attack_buffer=0
     impact_time=0
     poison=0
     recovery_time=RECOVERY
@@ -1037,8 +1058,8 @@ func trial_met():
         Cavern.RUSH: return trial_seconds()>0
     return false
 
-func damage(n,kind,incoming=Vector2.ZERO):
-    if invincible>0 or mode!="play": return
+func damage(n,kind,incoming=Vector2.ZERO,source=""):
+    if invincible>0 or dodge_time>0 or mode!="play": return
     var push=push_direction(incoming)
     var point=pos-Vector2(0,10)-push*7
     if guard>0:
@@ -1048,7 +1069,10 @@ func damage(n,kind,incoming=Vector2.ZERO):
         return
     if trial==Cavern.CLEAN: trial=-1
     var taken=Combat.damage(n,kind,form)
-    hp=maxi(0,hp-(ceili(taken*.5) if form==2 else taken))
+    var loss=mini(hp,ceili(taken*.5) if form==2 else taken)
+    last_hit="%s  -%d HP"%[source,loss] if source else ""
+    hit_caption_time=1.15 if source else 0.0
+    hp-=loss
     invincible=.76
     hurt=.22
     shake=.12
@@ -1061,9 +1085,21 @@ func damage(n,kind,incoming=Vector2.ZERO):
         sound.emit("loss")
         return
     sound.emit("hurt")
+    # Three frozen ticks plus two ticks of recoil give 83 ms at 60 Hz.
+    stagger=2.0/60
+    release_dash=dash>0 or sprinting
+    sprinting=false
+    kick=0
+    dash=0
+    dash_window=0
+    dive=0
+    strike=-1
+    buffer=0
+    dash_buffer=0
+    attack_buffer=0
+    cut_buffer=0
     if incoming!=Vector2.ZERO:
-        recoil=push*(108 if form==2 else 222)
-        dive=0
+        recoil=push*(108 if form==2 else 255)
         if not top:
             speed.x=0
             if ground:
@@ -1096,17 +1132,24 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var typed=Combat.damage(power,kind,f.kind)
-    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite)
+    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite,depth)
+    if Combat.crowned_fox(f) and f.stun<=0:
+        dealt=ceili(dealt*.5)
+        f.recoil=Vector2.ZERO
     var before=f.hp
-    # Even an optimized weakness combo must survive the second pattern.
-    var midpoint=f.max_hp/2.0
-    if f.boss and f.hp>midpoint and f.hp-dealt<=midpoint:
-        f.hp=int(midpoint)
+    # A heavy swing can only finish the current segment.
+    var limit=f.max_hp*(f.stages-Combat.phase(f))/f.stages if f.boss else 0
+    if limit>0 and f.hp-dealt<=limit:
+        f.hp=limit
         f.stun=0
         f.state="idle"
-        f.cool=.7
+        f.clock=0
+        f.cool=.85
+        f.recoil=Vector2.ZERO
         f.combo.clear()
-        tell("Phase 2")
+        bolts.clear()
+        burst(f.pos-Vector2(0,20),"ff8655",24)
+        sound.emit("bell")
     else:
         f.hp=maxi(0,f.hp-dealt)
     f.feedback=str(before-f.hp)
@@ -1145,13 +1188,17 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
             tell(FORMS[form]+" absorbed",1.6)
-        else:
+        elif depth<LAST_FLOOR:
             market.charges[1]+=2
             market.selected=1
             tell("Flurry +2",1.6)
         bolts.clear()
         hp=max_hp
         guardian_defeated.emit()
+        if depth==LAST_FLOOR:
+            finale=true
+            completed.emit()
+            tell("Kilnhorn defeated")
     else:
         var parts=3 if f.elite else 1
         bag[f.kind]+=parts
@@ -1180,14 +1227,14 @@ func start_tell(f):
     f.clock=0
     f.contacts.clear()
     var target=pos-f.pos
-    if not top and f.pattern not in ["Bolt","Fan"] and not (f.pattern=="Rush" and Travel.flies(f)):
+    if not top and f.pattern not in ["Bolt","Fan","Volley"] and not (f.pattern=="Rush" and Travel.flies(f)):
         target.y=0
     if target.length()>1: f.aim=target.normalized()
 
 func expose(f):
     f.state="open"
     f.clock=0
-    f.stun=3.05 if f.hp*2>f.max_hp else 2.55
+    f.stun=3.05-.3*(Combat.phase(f)-1)
     f.combo.clear()
     f.feedback=""
     f.feedback_time=0
@@ -1198,11 +1245,11 @@ func expose(f):
 func release(f):
     f.state="strike"
     f.clock=0
-    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse"}.get(f.pattern,f.pattern.to_lower()))
-    if f.pattern in ["Brand","Crown"]:
-        f.stun=Combat.PUNISH
+    sound.emit({"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}.get(f.pattern,f.pattern.to_lower()))
+    if f.pattern in Combat.BLASTS:
+        if not f.boss: f.stun=Combat.PUNISH
         if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
-            damage(2,f.kind,pos-f.pos)
+            damage(Combat.strike_power(f),f.kind,pos-f.pos,f.pattern)
         return
     # A successful counter can replace the strike state on this very tick.
     if f.pattern=="Slam" or f.pattern in Combat.TRIAL:
@@ -1216,16 +1263,14 @@ func release(f):
             expose(f)
         elif f.pattern=="Bloom" and guard>0 and (form==2 or (form==0 and 2 not in forms)):
             expose(f)
-        else:
-            # These tests cannot be bypassed by ordinary invincibility.
-            invincible=0
-            guard=0
-            damage(3,f.kind,pos-f.pos)
-    elif f.pattern in ["Bolt","Fan"]:
+        elif f.pattern not in Combat.BURST_RADIUS or pos.distance_to(f.pos)<=Combat.BURST_RADIUS[f.pattern]:
+            # Avoiding the impact preserves health. Only a counter opens the shield.
+            damage(1+Combat.strike_power(f),f.kind,pos-f.pos,f.pattern)
+    elif f.pattern in ["Bolt","Fan","Volley"]:
         var aim=f.aim
         for angle in Combat.bolt_angles(f.pattern):
             bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth),
-                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=2})
+                ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=Combat.strike_power(f),pattern=f.pattern})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
@@ -1268,7 +1313,8 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
-                damage(2,f.kind,f.aim if f.pattern=="Rush" else delta)
+                if guard>0 and f.pattern=="Rush": f.contacts.append("parried")
+                damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta,f.pattern)
             for i in range(active.size()):
                 var other=active[i]
                 if other!=f and targetable(other) and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
@@ -1290,11 +1336,12 @@ func monster(f,dt):
             lip=cave.next_lip(checkpoint,rear,pos.x)
             if not flying and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
+        if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
         if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
-            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+mini(depth,3)*4)
+            velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
     if f.sprite==4 and top and f.state=="idle":
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":
@@ -1331,18 +1378,23 @@ func body_contact(f):
             struck.append(f)
             hit(f,2+level_bonus(),1,dive_dir)
         return
-    if f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
+    # Guardians deal damage through their signalled attacks alone.
+    if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
+    # A parried charge can still overlap after the guard ends.
+    if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)
     if guard>0:
         blocked_hit=true
-        if not f.boss:
-            f.recoil=-away*144/f.scale
-            f.flash=.12
-            impact(pos-Vector2(0,10),-away,"8affe3")
-            sound.emit("block")
+        f.recoil=-away*144/f.scale
+        f.flash=.12
+        impact(pos-Vector2(0,10),-away,"8affe3")
+        sound.emit("block")
         return
-    damage(1,0,away)
-    if not f.boss: f.recoil=-away*94/f.scale
+    # Dodge frames evade attacks, but bodies stop a dash.
+    var rushing=dash>0 or sprinting
+    dodge_time=0
+    damage(2 if rushing or f.elite else 1,0,away,"Dash impact" if rushing else "Contact")
+    f.recoil=-away*94/f.scale
 
 func burst(p,color,n):
     for i in range(n):
@@ -1365,7 +1417,7 @@ func effects(dt):
                 impact(b.pos,-b.vel.normalized(),"8affe3")
                 sound.emit("block")
                 continue
-            damage(b.power,b.kind,b.vel)
+            damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
             bolts.erase(b)
             if mode=="lost": return
             continue

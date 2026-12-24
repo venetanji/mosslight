@@ -182,8 +182,8 @@ func check_duels():
         for f in g.cave.foes:
             if f.boss: continue
             if f.elite:
-                assert(stage>=3 and f.native==g.cave.region(f.room))
-                assert(f.room not in elite_rooms and f.max_hp==[32,48,60][stage-3])
+                assert(f.native==g.cave.region(f.room))
+                assert(f.room not in elite_rooms and f.max_hp==[16,24,32,48,60][stage-1])
                 assert(f.room==g.cave.vault or f.room in g.cave.path)
                 elite_rooms.append(f.room)
                 continue
@@ -196,16 +196,16 @@ func check_duels():
                         g.form=form
                         var attack=g.attack_type(weapon)
                         var typed=g.Combat.damage(g.weapon_power(weapon),attack,f.kind)
-                        var harm=g.Combat.pack_damage(typed,f.max_hp,g.level_bonus()==3,true)
+                        var harm=g.Combat.pack_damage(typed,f.max_hp,g.level_bonus()==3,true,false,stage)
                         var blows=ceili(float(f.max_hp)/harm)
                         if level<10: assert(blows>=3 and blows<=5)
+                        elif stage>=4: assert(blows in [3,4])
                         elif attack==g.Combat.RESISTS[f.kind]: assert(blows==3)
                         else: assert(blows==2)
                 f.hp=f.max_hp
                 g.hit(f,99,g.Combat.WEAK[f.kind])
                 assert(f.hp>0)
-        assert(elite_rooms.size()==maxi(0,stage-2))
-        if stage>=3: assert(g.cave.vault in elite_rooms)
+        assert(elite_rooms.size()==stage and g.cave.vault in elite_rooms)
     assert(sizes.size()==3)
 
 func check_blasts():
@@ -256,7 +256,7 @@ func check_elites():
             g.level=40
             g.max_hp=10
             g.load_floor()
-            g.enter_room(g.cave.path[2])
+            g.enter_room(g.cave.champions[1])
             var f=g.active.back()
             assert(f.elite and f.hp==60)
             g.active=[f]
@@ -269,15 +269,23 @@ func check_elites():
                 var move=delta.normalized() if delta.length()>32 or delta.dot(g.face)<0 else Vector2.ZERO
                 if f.state=="windup":
                     seen[f.pattern]=true
+                    if f.pattern in ["Volley","Fan"] and f.wind-f.clock<.07 and g.recharge<=0:
+                        move=-delta.normalized()
+                        g.action(KEY_SHIFT)
                     if f.pattern in ["Brand","Crown","Slam","Rush"] and f.wind-f.clock<.09 and g.ability_cd<=0:
                         g.action(KEY_L)
                 var before=f.hp
+                var armored=g.Combat.crowned_fox(f) and f.stun<=0
                 g.step(move,true,DT)
                 if f.hp!=before:
-                    assert(before-f.hp==g.weapon_power()+int(top and f.kind==1))
+                    var power=g.weapon_power()+int(top and f.kind==1)
+                    assert(before-f.hp==mini(before,ceili(power*.5) if armored else power))
                     hits+=1
                 if f.hp==0 or g.hp==0: break
-            assert(g.hp>0 and f.hp==0 and hits>=10 and hits<=15)
+            assert(g.hp>0 and f.hp==0)
+            if g.Combat.crowned_fox(f):
+                assert(hits>15 and "Flare" in seen and "Volley" in seen and "Rush" in seen)
+            else: assert(hits>=10 and hits<=15)
             assert("Brand" in seen and "Crown" in seen and g.xp==2 and g.bag[f.kind]==3)
             counts.append(hits)
     print("PASS floor 5 live Gel whip hits in side and overhead view ",counts)

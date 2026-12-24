@@ -21,6 +21,7 @@ var summit_exit:int
 var order=[]
 var boss_kind:int
 var vault:int
+var champions=[]
 var locks={} # Destination room -> form needed on first entry.
 var traps={}
 enum { CLEAN, RUSH, PARRY }
@@ -93,6 +94,10 @@ func _init(world_seed,depth,overhead,classic=false):
     if not legacy:
         connect_branches(world_seed)
         deal_trials(world_seed)
+        champions.append(vault)
+        # Space the remaining crowns along the route after the market.
+        for i in range(1,stage):
+            champions.append(path[2+roundi(float(i)*(path.size()-4)/(stage-1))])
     # Guarantee every recipe along the shortest route, even without detours.
     var families=[1,2,3]
     for i in range(2):
@@ -111,13 +116,18 @@ func _init(world_seed,depth,overhead,classic=false):
         var layout=(room+style)%4
         layouts.append(layout)
         var kind=families[step] if step in [0,1,2] else roll(1,3)
+        var roster=Regions.ROSTERS[region(room)]
+        var resident=roster.find(0)+1
+        if room==0: kind=resident
         var count=2+depth
         if room==0: count=depth
+        if count==3 and room in champions: kind=resident%3+1
         for slot in range(count):
             var family=(kind-1+slot)%3+1
-            var variant=slot in [1,3] or (slot==0 and room!=0 and layout==3) or (slot==4 and layout%2==0)
-            add_foe(room,family,depth,slot,count,variant)
-    add_foe(BOSS,boss_kind,depth,0,1,false)
+            var elite=room in champions and slot==count-1
+            if elite: family=resident
+            add_foe(room,family,depth,slot,count,elite)
+    add_foe(BOSS,boss_kind,depth,0,1)
     # Deal all four scenery densities independently of terrain.
     profile.resize(grid.size())
     profile.fill(CASCADE)
@@ -361,35 +371,30 @@ func connect_branches(number):
         links[pair[0]].append(pair[1])
         links[pair[1]].append(pair[0])
 
-func add_foe(room,kind,depth,slot,count,variant):
+func add_foe(room,kind,depth,slot,count,elite=false):
     var boss=room==BOSS
     var size_index=roll(0,2)
-    var elite=false
-    if slot>=3 and not legacy:
-        # Keep the first three family drops. Reinforcements specialize in
-        # flight, armored rushes, ambushes or the local species.
-        var resident=1+region(room)%3
-        if layouts[room]==3: kind=resident
-        elif slot==3: kind=layouts[room]+1
-        if slot==count-1:
-            var step=path.find(room)
-            var final_guard=stage>=4 and step==path.size()-2-posmod(rng.seed,2)
-            var vanguard=stage>=5 and step==2
-            elite=(stage>=3 and room==vault) or final_guard or vanguard
-            if elite: kind=resident
-    var hp=([0,22,32,42][depth] if boss else 6+mini(depth,2)+size_index)
-    if elite: hp=[32,48,60][stage-3]
+    var hp=[7,8,8,12,15][stage-1]+size_index
+    if elite: hp=[16,24,32,48,60][stage-1]
     var home=Vector2(268,128 if top else FLOOR_Y)
     var guardian=stage if boss and stage>3 else kind
     var native=-1
+    var variant=false
+    var skin=depth-1
     if boss:
         native=Regions.GUARDIANS[guardian]
-        if stage>3: hp=48 if stage==4 else 56
-    elif count<3 or kind==1+region(room)%3:
-        native=region(room)
+        hp=[24,36,54,72,104][stage-1]
+    else:
+        # Preserve the terrain RNG stream and saved foe indices.
+        roll(0,2)
+        var biome=region(room)
+        var member=Regions.ROSTERS[biome][kind-1]
+        if member==0: native=biome
+        variant=member>3
+        skin=biome%3
     foes.append({native=native,guardian=guardian,elite=elite,
         mark=home,hits=0,kind=kind,slot=slot,count=count,variant=variant,rank=0,
-        sprite=kind+3 if variant else kind,skin=(depth-1 if boss else roll(0,2)),
+        sprite=kind+3 if variant else kind,skin=skin,stages=[2,2,3,3,4][stage-1] if boss else 1,
         room=room,scale=1.8 if boss else 1.4 if elite else [.8,1.0,1.2][size_index],
         boss=boss,hp=hp,max_hp=hp,home=home,pos=home,flash=0.0,recoil=Vector2.ZERO,
         clock=0.0,cool=slot*.26,state="idle",aim=Vector2.LEFT,travel_cd=0.0,

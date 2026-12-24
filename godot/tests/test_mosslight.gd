@@ -79,7 +79,7 @@ func climb(room,count=99):
                 var dx=shelf.get_center().x-g.pos.x
                 var run=absf(dx)>3
                 await step(Vector2(signf(dx) if run else 0,0),false,run)
-                if g.ground: break
+                if g.ground and g.buffer<=0 and g.stagger<=0: break
             if g.pos.y!=shelf.position.y or absf(g.pos.x-shelf.get_center().x)>shelf.size.x*.5:
                 return await fail("shelf "+str(shelf))
         return
@@ -253,7 +253,7 @@ func travel_to(room):
 # Longer duels need a defense between cuts. React to approaching shots,
 # shoulder charges and the last flash of a burrow, using the normal inputs.
 func defend():
-    if g.invincible>.06 or g.guard>0 or g.dash>0: return
+    if g.invincible>.06 or g.dodge_time>.06 or g.guard>0 or g.dash>0: return
     var danger=false
     for b in g.bolts:
         if b.owner!=null and g.pos.distance_to(b.pos+b.vel*.08)<19: danger=true
@@ -291,6 +291,7 @@ func fight():
                 continue
         var dir=f.pos-g.pos
         var reach=g.WEAPONS[g.weapon].reach
+        if f.elite and g.fires_shot() and absf(dir.y)<12: reach=88
         var gap=dir.length() if g.top else absf(dir.x)
         var near=gap<reach+3 and (g.top or absf(dir.y)<26)
         var move=dir.normalized() if gap>reach-6 or dir.dot(g.face)<0 else Vector2.ZERO
@@ -304,7 +305,7 @@ func fight():
             continue
         if g.top:
             if left<.10 and g.recharge==0:
-                move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
+                move=-dir.normalized() if f.pattern=="Slam" else dir.normalized().orthogonal()
                 press(KEY_SHIFT)
             elif g.checkpoint in g.cave.banks and gap>85:
                 var x=g.pos.x+clampf(dir.x,-42,42)
@@ -332,6 +333,8 @@ func fight():
             if g.ground and on_bed() and absf(dir.y)>=26 and gap<reach and not near: move.x=signf(dir.x)
             if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
         defend()
+        if g.dash_buffer>0 and move.dot(dir)>=0:
+            move=dir.normalized().orthogonal() if g.top else Vector2(-signf(dir.x),0)
         if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
         # A cut aimed before crossing the foe will face away on the far side.
         await step(move,near and (g.top or (g.dash<=0 and g.dash_buffer<=0)))
@@ -357,16 +360,17 @@ func boss_fight(prefix):
     if f.kind==3: shift_to(2 if 2 in g.forms else 0)
     var pictured=false
     var lesson=false
-    var saw_phase_two=false
+    var phases={}
     var hits=0
-    for i in range(1900):
+    for i in range(1800*f.stages):
         if f.hp<=0: break
         var delta=f.pos-g.pos
         var near=delta.length()<g.WEAPONS[g.weapon].reach-4
+        if f.guardian==5: near=delta.length()<110
         var dir=delta.normalized() if not near or delta.dot(g.face)<0 else Vector2.ZERO
         if not g.top: dir.y=0
         if f.state=="windup":
-            if f.hp*2<=f.max_hp and f.pattern not in g.Combat.TRIAL: saw_phase_two=true
+            if f.pattern in g.Combat.TRIAL: phases[g.Combat.phase(f)]=true
             var left=f.wind-f.clock
             if f.pattern in g.Combat.TRIAL:
                 lesson=true
@@ -383,8 +387,18 @@ func boss_fight(prefix):
                     press(KEY_SHIFT)
                     press(KEY_J)
                 if f.pattern=="Bloom" and left<.24 and g.ability_cd==0: press(KEY_K)
+            elif f.pattern in ["Brand","Flare"]:
+                if g.pos.distance_to(f.mark)<48:
+                    dir=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
+                else: dir=Vector2.ZERO
+            elif f.pattern=="Crown":
+                dir=delta.normalized() if delta.length()>38 and delta.length()<106 else Vector2.ZERO
+            elif f.guardian==5:
+                # Keep the wand at range and guard as the projectile arrives.
+                if f.pattern=="Slam" and delta.length()<78: dir=-delta.normalized()
+                if f.pattern=="Rush" and left<.1 and delta.length()<125 and g.ability_cd<=0: press(KEY_K)
             elif not g.top and g.form!=2:
-                if f.pattern in ["Bolt","Fan"]:
+                if f.pattern in ["Bolt","Fan","Volley"]:
                     # Run behind the locked shot and jump over its spawn.
                     dir=Vector2(-signf(f.aim.x),0)
                     if left<.22 and g.ground: press(KEY_SPACE)
@@ -401,9 +415,10 @@ func boss_fight(prefix):
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
         var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and not dive
+        if f.guardian==5 and not fault and f.stun<=0: defend()
         await step(dir,near and (f.stun>.15 or fault))
         if g.mode=="lost": break
-    if f.hp>0 or not lesson or not saw_phase_two or hits==0 or g.hp<=0: await fail("boss")
+    if f.hp>0 or not lesson or phases.size()!=f.stages or hits==0 or g.hp<=0: await fail("boss")
     for i in range(20): await step()
 
 func full_run(top):
@@ -468,6 +483,9 @@ func full_run(top):
         filming=false
         if depth==1:
             await vault_trip()
+        if depth==g.LAST_FLOOR:
+            for i in 60: await step()
+            break
         await walk(g.cave.gate)
         for i in range(36): await step()
         if movie: print("GATE ",prefix," ",depth," ",frames)
@@ -749,11 +767,22 @@ func geometry():
             assert(side.ascent!=side.passage and side.ascent==top.ascent)
             assert(side.doors[side.ascent][side.summit_exit]==side.ridges[side.ascent].perch)
             var residents={}
+            assert(side.champions==top.champions and side.champions.size()==depth)
+            var crowned=[]
             for f in side.foes:
-                if not f.boss and f.native>=0:
-                    assert(side.region(f.room)==f.native)
-                    residents[f.native]=true
+                if f.boss: continue
+                var biome=side.region(f.room)
+                var member=Cavern.Regions.ROSTERS[biome][f.kind-1]
+                if member==0:
+                    assert(f.native==biome)
+                    residents[biome]=true
+                else: assert(f.native==-1 and f.sprite==member and f.skin==biome%3)
+                if f.elite:
+                    assert(f.room in side.champions and f.room not in crowned and f.native==biome)
+                    crowned.append(f.room)
+            assert(crowned.size()==depth and side.vault in crowned)
             for id in side.biomes:
+                assert(Cavern.Regions.ROSTERS[id].count(0)==1)
                 assert(id not in biomes and id in residents)
                 biomes[id]=true
             assert(side.grid==top.grid and side.links==top.links)
@@ -809,6 +838,7 @@ func geometry():
             for i in range(top.foes.size()):
                 var f=top.foes[i]
                 assert(f.kind==side.foes[i].kind and f.hp==side.foes[i].hp)
+                assert(f.elite==side.foes[i].elite and f.native==side.foes[i].native)
                 assert(f.sprite==side.foes[i].sprite and f.skin==side.foes[i].skin)
                 assert(f.sprite==f.kind+(3 if f.variant else 0))
                 var home=side.foes[i].home
@@ -1096,7 +1126,7 @@ func combat_rules():
     var patterns={}
     for j in range(16):
         var chain=g.Combat.sequence(g.active[0],3,g.rng)
-        assert(chain.back()==g.Combat.TRIAL[g.cave.boss_kind] and chain.size()==(1 if j==0 else 5))
+        assert(chain.back()==g.Combat.TRIAL[g.cave.boss_kind] and chain.size()==(1 if j==0 else 6))
         patterns[str(chain)]=true
         g.active[0].turn+=1
         g.active[0].hp=1
@@ -1249,7 +1279,7 @@ func run():
     if failed:
         quit(1)
         return
-    print("PASS Mosslight routes, both boss phases, retries, resistances, cooldowns, fusion and 320 paired layouts. Frames ",frames)
+    print("PASS Mosslight routes, all guardian phases, retries, resistances, cooldowns, fusion and 320 paired layouts. Frames ",frames)
     scene.score.silence()
     scene.queue_free()
     await process_frame
