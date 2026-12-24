@@ -123,10 +123,14 @@ func rim(layer,p,world_x):
                 layer.draw_rect(Rect2(x+j*5,y,1,h),a[2])
                 layer.draw_rect(Rect2(x+j*5+bend-1,y+h-1,2,2),a[1 if bend else 3])
 
-# Each view generates its six cells on first draw. The cache has at most
-# 38 small textures and never grows with seed, floor, or visit count.
+func plant_row():
+    if biome==AMBER: return int(overhead)*2
+    return super.plant_row()
+
+# The remaining 18 regions cache six cells per view, independent of seed.
 func frames():
-    if biome==DEWFALL: return sheet
+    if biome==DEWFALL: return super.frames()
+    if biome==AMBER: return PLANTS
     var key=biome*2+int(overhead)
     if key in cache: return cache[key]
     var atlas=Image.create(CELL*3,CELL*2,false,Image.FORMAT_RGBA8)
@@ -229,25 +233,20 @@ func paint(alt,sway):
                     block(u,v+6,2,2,3)
                 block(x-r+1,v+9,2,4,2)
                 block(x+r-4,v+9,2,3,3)
-        AMBER,JADE:
-            # Ribbon reeds or segmented bamboo with lanceolate shoots.
+        JADE:
+            # Segmented bamboo with lanceolate shoots.
             for i in 5:
                 var u=9+i*7
                 var v=y+posmod(i*7+alt*5,15)
                 var tip=u+sway+i-2
-                pole(17+i*3,45,tip,v,4 if biome==JADE else 3)
-                if biome==AMBER:
-                    oval(tip,v,2,6,1)
-                    block(tip-1,v-5,2,8,3)
-                    block(tip,v-6,1,3,4)
-                else:
-                    if i%2==0:
-                        stroke(tip,v+2,tip+6,v-4,3,2)
-                        stroke(tip+3,v-1,tip+8,v-5,1,3)
-                    for j in range(v,39,8):
-                        var stem=roundi(lerpf(tip,17+i*3,float(j-v)/(45-v)))
-                        block(stem-2,j,5,2,1)
-                        block(stem-2,j,4,1,3)
+                pole(17+i*3,45,tip,v,4)
+                if i%2==0:
+                    stroke(tip,v+2,tip+6,v-4,3,2)
+                    stroke(tip+3,v-1,tip+8,v-5,1,3)
+                for j in range(v,39,8):
+                    var stem=roundi(lerpf(tip,17+i*3,float(j-v)/(45-v)))
+                    block(stem-2,j,5,2,1)
+                    block(stem-2,j,4,1,3)
                 for s in [-1,1]:
                     stroke(u,v+8,u+s*5,v+3,2,2)
                     block(u+s*5,v+1,2,3,3)

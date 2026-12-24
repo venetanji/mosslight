@@ -69,7 +69,40 @@ func visit(id,top):
     g.elapsed=1.25
     return mark
 
+func check_plants():
+    var kit=view.scenery.kit
+    var atlas=kit.PLANTS.get_image()
+    var cells={}
+    for id in [kit.DEWFALL,kit.AMBER]:
+        kit.biome=id
+        kit.motif=kit.LILY if id==kit.DEWFALL else id+3
+        for top in [false,true]:
+            kit.overhead=top
+            assert(kit.frames()==kit.PLANTS)
+            for size in range(16,105):
+                var span=int(kit.source_rect(size,1,0).size.x)
+                assert(span<=size and span in kit.SIZES)
+                if size not in kit.SIZES: continue
+                assert(span==size)
+                for variant in 2:
+                    var root_pixels
+                    for frame_index in 3:
+                        var rect=Rect2i(kit.source_rect(size,frame_index,variant))
+                        assert(not cells.has(rect) and Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect))
+                        cells[rect]=true
+                        var plant=atlas.get_region(rect)
+                        var bounds=plant.get_used_rect()
+                        assert(bounds.size.y>=size/2 and bounds.end.y==size)
+                        # Imported transparent pixels can carry bleed colours.
+                        var base=PackedByteArray()
+                        for y in range(size-2,size):
+                            for x in size: base.append(int(plant.get_pixel(x,y).a>.5))
+                        if frame_index==0: root_pixels=base
+                        else: assert(root_pixels==base)
+    print("PASS ",cells.size()," native plant cells, both views and anchored sway")
+
 func gallery():
+    check_plants()
     var sheet=Image.create(4*(TILE.x*2+8),5*(TILE.y+6),false,Image.FORMAT_RGB8)
     sheet.fill(Color("0a1121"))
     var masks={}
@@ -89,11 +122,11 @@ func gallery():
             for y in base.get_height():
                 for x in base.get_width(): assert(base.get_pixel(x,y).a==tile.get_pixel(x,y).a)
             var atlas=kit.frames().get_image()
-            var alpha=atlas.get_region(Rect2i(48,kit.row_for(0)*48,48,48))
+            var alpha=atlas.get_region(Rect2i(kit.source_rect(mark.size,1,0)))
             alpha.convert(Image.FORMAT_RGBA8)
             var bits=PackedByteArray()
-            for y in 48:
-                for x in 48: bits.append(int(alpha.get_pixel(x,y).a>.5))
+            for y in alpha.get_height():
+                for x in alpha.get_width(): bits.append(int(alpha.get_pixel(x,y).a>.5))
             if not top:
                 assert(hash(bits) not in masks)
                 masks[hash(bits)]=id
@@ -104,7 +137,7 @@ func gallery():
             sheet.blit_rect(raw,Rect2i(center-TILE/2,TILE),corner)
             assert(view.fx.weather.emitted<=view.fx.weather.LIMIT)
             capture("region-%02d-%s"%[id,"top" if top else "side"])
-    assert(view.scenery.kit.cache.size()==38 and masks.size()==20)
+    assert(view.scenery.kit.cache.size()==36 and masks.size()==20)
     assert(sheet.save_png(OUT+"landscapes.png")==OK)
     sheet.convert(Image.FORMAT_L8)
     assert(sheet.save_png(OUT+"landscapes-grey.png")==OK)

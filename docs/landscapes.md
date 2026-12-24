@@ -18,6 +18,12 @@ Each pair shows a side view on the left and an overhead view on the right. The t
 
 [Dewfall](dewfall.md) keeps its three route motifs. The other 19 regions each have one main silhouette with two variants per projection, three animation cells, seeded mirroring and a related stone face. Art fills existing supported landmarks and alternate clusters. Small ledges keep their low ground cover. Stone colour follows the moss pixels in the existing tile, including the original alpha at every hook and landing. The outlines feed the same mask that reveals actors behind foliage.
 
+## Native plant sizes
+
+On seed 4826, compare the lilies in Dewfall on floor one with the cattails in Amber Fen on floor two. Try walking behind them in overhead view. The roots stay still as the tips move, and the gaps between leaves show the actor's normal colours.
+
+The [plant sheet](../godot/game/fen_lilies.png) uses four sizes of each plant and view drawn in BFL Studio. The game uses 11 prepared widths from 16 to 104 pixels. Each placement takes the largest width that fits and draws one sprite pixel per game pixel. The four pairs of rows show side and overhead cattails followed by side and overhead lilies. Each pair contains two variants. Within each row, groups of three frames show left, rest and right sway. All cells align to the bottom of their 104-pixel row.
+
 ## Optional routes
 
 The base draft needs only the Dewfall renderer. With districts, the same biome lookup selects a different set of silhouettes along each shore. A site's role helps choose the variant. The art adds no doors, rewards, collision or persistent state.
@@ -50,6 +56,6 @@ The top row shows full FX, the bottom row reduced FX. From left to right, compar
 
 ![Same three crowds with full and reduced effects](regional-fx.png)
 
-Each test reuses the same frozen scene with five foes, five impacts and four added lamps. The light budget stays at four local sources, with up to 48 weather particles. Visual time advances in steps of 1/60 s. The order is full, reduced, reduced, full. Each block discards 12 warmup frames and measures 60 wall-clock intervals ending at the renderer's frame-post-draw signal. This measures frame delivery on the test display. It excludes first-use texture creation, simulation cost and level loading. The 38 additional prop sheets are cached by biome and view. Both views share the 19 additional terrain textures.
+Each test reuses the same frozen scene with five foes, five impacts and four added lamps. The light budget stays at four local sources, with up to 48 weather particles. Visual time advances in steps of 1/60 s. The order is full, reduced, reduced, full. Each block discards 12 warmup frames and measures 60 wall-clock intervals ending at the renderer's frame-post-draw signal. This measures frame delivery on the test display. It excludes first-use texture creation, simulation cost and level loading. The 36 procedural prop sheets are cached by biome and view. Both plants share a single imported atlas. Both views share the 19 additional terrain textures.
 
 Compare the six pairs of median and p95 times in the console with the software display results recorded in the draft PR. Repeat on a named GPU and phone before setting a frame budget. Check first visits separately for texture upload stalls. Try reading doors, short shelves and enemy warnings while moving at full speed in both views.
