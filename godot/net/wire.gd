@@ -2,7 +2,7 @@ extends RefCounted
 
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
-const BUILD="ml-duo-1"
+const BUILD="ml-duo-2"
 const BUTTONS=[KEY_SPACE,KEY_SHIFT,KEY_J,KEY_L,KEY_ENTER,KEY_X,KEY_Q,KEY_E,
     KEY_K,KEY_F,KEY_V,KEY_P,KEY_1,KEY_2,KEY_3,KEY_4]
 const HELD=["attack","jump","dash","use"]

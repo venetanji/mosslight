@@ -4,6 +4,13 @@ const Party=preload("res://game/party.gd")
 const Wire=preload("res://net/wire.gd")
 const INVITE_MS=300000
 const SILENCE=3000
+const GRACE=60000
+var boundary=preload("res://net/boundary.gd").new()
+var until=0
+var suspended=false
+var epoch=0
+var retries=0
+var sync_pending=false
 var socket=WebSocketMultiplayerPeer.new()
 var party
 var invite
@@ -29,6 +36,8 @@ func _init(cast,number,top,code):
     layout=Wire.layout(party.actors[0])
 
 func listen(port,address,key,cert):
+    checkpoint()
+    if failed: return ERR_CANT_CREATE
     if invite.length()<10 or not key or not cert: return ERR_INVALID_PARAMETER
     socket.peer_connected.connect(connected)
     socket.peer_disconnected.connect(disconnected)
@@ -47,9 +56,52 @@ func disconnected(id):
     var seat=ids.find(id)
     if seat<0: return
     ids[seat]=0
-    ready[seat]=false
+    if not until and not suspended: until=Time.get_ticks_msec()+GRACE
+    freeze()
+
+func freeze():
+    epoch+=1
+    ready=[false,false]
     queued=[[],[]]
-    failed=true
+    party.ready=[-1,-1]
+    party.rescue=[0,0]
+    party.votes=[false,false]
+    party.paused=false
+    for actor in party.actors:
+        actor.buffer=0
+        actor.attack_buffer=0
+        actor.dash_buffer=0
+        actor.cut_buffer=0
+        actor.sprinting=false
+    # Both sockets may be closing inside the same poll. Wait until Godot
+    # finishes processing disconnections before notifying surviving seats.
+    sync_pending=true
+
+func checkpoint():
+    if not boundary.capture(party):
+        failed=true
+        push_error("Party checkpoint write failed")
+
+func rewind(wipe):
+    var restored=boundary.restore(party.actors[0].cast)
+    if not restored:
+        failed=true
+        push_error("Party checkpoint incompatible")
+        return
+    restored.tick=party.tick
+    party=restored
+    layout=Wire.layout(party.actors[0])
+    if wipe:
+        retries+=1
+        for g in party.actors: g.hp=g.max_hp
+    else:
+        suspended=true
+        until=0
+    freeze()
+
+func expire(now):
+    if until and now>=until:
+        rewind(false)
 
 func reject(id):
     disconnected(id)
@@ -57,6 +109,8 @@ func reject(id):
 
 func send(id,message):
     if not id: return
+    var peer=socket.get_peer(id)
+    if not peer or peer.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
     socket.set_target_peer(id)
     var bytes=var_to_bytes(message)
     if socket.put_packet(bytes)!=OK:
@@ -66,7 +120,7 @@ func send(id,message):
     sent+=1
 
 func snapshot(i):
-    send(ids[i],["state",layout,ack[i],ready.all(func(b):return b),Wire.snapshot(party)])
+    send(ids[i],["state",layout,ack[i],ready.all(func(b):return b),Wire.snapshot(party),epoch])
 
 func join(id,fields,now):
     var addr=socket.get_peer_address(id)
@@ -74,15 +128,22 @@ func join(id,fields,now):
     if now-limit[0]>=60000: limit=[now,0]
     limit[1]+=1
     limits[addr]=limit
-    if limit[1]>8 or fields.size()!=3 or fields[0]!="join" or fields[1]!=Wire.BUILD:
+    if limit[1]>8 or fields.size()!=3 or fields[0] not in ["join","resume"] or fields[1]!=Wire.BUILD:
         reject(id)
         return
-    var seat=ids.find(0)
-    if failed or now>=expires or seat<0 or fields[2]!=invite:
+    var seat=-1
+    if fields[0]=="resume" and fields[2].length()==48:
+        seat=tokens.find(fields[2])
+    elif fields[0]=="join" and now<expires and fields[2]==invite:
+        seat=tokens.find("")
+    if failed or seat<0 or ids[seat]:
         reject(id)
         return
     ids[seat]=id
     tokens[seat]=Crypto.new().generate_random_bytes(24).hex_encode()
+    if 0 not in ids:
+        until=0
+        suspended=false
     last_seen[seat]=now
     pending.erase(id)
     var g=party.actors[0]
@@ -91,13 +152,13 @@ func join(id,fields,now):
 
 func receive(i,fields):
     if not ready[i]:
-        if fields.size()==2 and fields[0]=="ok" and fields[1]==layout:
+        if fields.size()==3 and fields[0]=="ok" and fields[1]==layout and fields[2]==str(epoch):
             ready[i]=true
             return true
         return false
     if not ready[1-i]: return false
     var q=queued[i]
-    var frame=Wire.decode(fields,party.transitions,ack[i] if q.is_empty() else q.back().seq)
+    var frame=Wire.decode(fields,epoch,ack[i] if q.is_empty() else q.back().seq)
     if not frame or q.size()>=12:
         dropped+=1
         return false
@@ -113,14 +174,20 @@ func advance():
         inputs.append(f)
     var before=party.transitions
     party.step(inputs)
+    if party.ended and party.actors[0].hp<=0:
+        rewind(true)
+        return
     if before!=party.transitions:
+        epoch+=1
         queued=[[],[]]
         ready=[false,false]
         layout=Wire.layout(party.actors[0])
+        checkpoint()
 
 func poll():
-    socket.poll()
     var now=Time.get_ticks_msec()
+    expire(now)
+    socket.poll()
     for id in pending.keys():
         if pending[id]<now: reject(id)
     for addr in limits.keys():
@@ -153,6 +220,11 @@ func tick():
     var before=party.transitions
     var tick_before=party.tick
     advance()
+    if sync_pending:
+        sync_pending=false
+        for i in 2:
+            if ids[i]: snapshot(i)
+        return
     if tick_before==party.tick: return
     if party.tick%3==0 or party.ended or before!=party.transitions:
         for i in 2: snapshot(i)

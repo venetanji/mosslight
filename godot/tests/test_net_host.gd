@@ -5,6 +5,8 @@ var starts=0
 var saved=0
 var exposure=0
 var previous=false
+var stopped=[]
+var frozen_frames=0
 
 func _initialize():
     super._initialize()
@@ -38,6 +40,16 @@ func _physics_process(dt):
     if not starts: starts=Time.get_ticks_msec()
     var a=p.actors[0]
     var b=p.actors[1]
+    if host.until:
+        var f=a.active[0]
+        var observed=[p.tick,f.hp,f.clock,f.stun,a.hp,b.hp,a.xp,b.xp]
+        if not stopped:
+            stopped=observed
+            assert(f.stun>0 and f.state=="open")
+            print("Frozen party tick ",p.tick," guardian hp ",f.hp," recovery ",f.stun)
+        assert(stopped==observed and not host.queued[0] and not host.queued[1])
+        frozen_frames+=1
+        return false
     if a.depth==1:
         var open=a.active[0].stun>0
         if open and not previous: exposure+=1
@@ -46,7 +58,8 @@ func _physics_process(dt):
     else:
         assert(a.depth==2 and b.depth==2 and a.top and b.top and p.transitions==2)
         assert(a.level==2 and b.level==2 and a.xp==0 and b.xp==0 and a.forms==b.forms)
-        assert(exposure>=2)
+        assert(exposure>=2 and frozen_frames>=10)
+        print("PASS live reconnect during guardian stagger / frames ",frozen_frames)
         finish=Time.get_ticks_msec()
         saved=host.payload_bytes
     assert(not p.ended)

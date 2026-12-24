@@ -6,6 +6,8 @@ var socket=WebSocketMultiplayerPeer.new()
 var cast
 var seat=-1
 var party
+var epoch=-1
+var resuming=false
 var code
 var token=""
 var hello=false
@@ -24,7 +26,8 @@ var last_state=-1
 func _init(packs):
     cast=packs
 
-func dial(url,invite,ca=null):
+func dial(url,invite,ca=null,returning=false):
+    resuming=returning
     if not url.begins_with("wss://") or invite.is_empty(): return ERR_INVALID_PARAMETER
     code=invite
     return socket.create_client(url,TLSOptions.client(ca) if ca else null)
@@ -41,7 +44,10 @@ func stop(reason):
 
 func apply_state(message):
     if not party: return
-    var changed=message[1]!=layout
+    if message[5]<epoch: return
+    var changed=message[1]!=layout or message[5]!=epoch
+    if changed: last_state=-1
+    epoch=message[5]
     var tick=message[4][0][0]
     if tick<=last_state: return
     last_state=tick
@@ -61,7 +67,7 @@ func apply_state(message):
         waiting.clear()
         remaining=0
         updated=true
-        send("ok "+layout)
+        send("ok "+layout+" "+str(epoch))
     else:
         remote_pos=other.pos
         other.pos=remote
@@ -79,7 +85,7 @@ func poll():
         return
     if connection!=MultiplayerPeer.CONNECTION_CONNECTED: return
     if not hello:
-        send("join "+Wire.BUILD+" "+code)
+        send(("resume " if resuming else "join ")+Wire.BUILD+" "+code)
         hello=true
         code=""
     var now=Time.get_ticks_msec()
@@ -96,7 +102,7 @@ func poll():
             seat=msg[2]
             token=msg[3]
             party=Party.new(cast,msg[4],msg[5])
-        elif msg[0]=="state" and msg.size()==5:
+        elif msg[0]=="state" and msg.size()==6:
             apply_state(msg)
 
 func predict(frame):
@@ -116,9 +122,9 @@ func submit(data):
         remote.pos=remote.pos.lerp(remote_pos,1.0/remaining)
         remaining-=1
     if waiting.size()>=90: return
-    var packet=Wire.encode(party.transitions,seq+1,data)
+    var packet=Wire.encode(epoch,seq+1,data)
     if not send(packet): return
-    var frame=Wire.decode(packet.split(" "),party.transitions,seq)
+    var frame=Wire.decode(packet.split(" "),epoch,seq)
     seq+=1
     waiting.append(frame)
     predict(frame)

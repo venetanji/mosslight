@@ -30,6 +30,7 @@ func delayed_inputs(cast):
     var mirror=preload("res://net/client.gd").new(cast)
     mirror.party=Host.Party.new(cast,4826,false)
     mirror.seat=0
+    mirror.epoch=0
     mirror.layout=server.layout
     server.ready=[true,true]
     var tx=[]
@@ -56,7 +57,7 @@ func delayed_inputs(cast):
         server.advance()
         if player.guard>before: parries+=1
         if t%3==0:
-            var msg=["state",server.layout,server.ack[0],true,Wire.snapshot(server.party)]
+            var msg=["state",server.layout,server.ack[0],true,Wire.snapshot(server.party),server.epoch]
             rx.append([t+2+(t/3)%3,bytes_to_var(var_to_bytes(msg))])
         while rx and rx[0][0]<=t: mirror.apply_state(rx.pop_front()[1])
     assert(server.party.tick==360 and server.dropped>300 and server.ack[0]>350)
@@ -65,6 +66,86 @@ func delayed_inputs(cast):
         " guard activations ",parries,"/",sent," correction px p95 ",mirror.corrections[int(mirror.corrections.size()*.95)])
     for i in 20: server.receive(0,Wire.encode(0,370+i,{}).split(" "))
     assert(server.queued[0].size()==12)
+
+func refusal(url,ca,value,resume):
+    var bad=preload("res://net/client.gd").new([])
+    assert(bad.dial(url,value,ca,resume)==OK)
+    for i in 240:
+        host.poll()
+        bad.poll()
+        if bad.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED: break
+        await process_frame
+    assert(bad.hello and not bad.token)
+    assert(bad.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED)
+
+func pending_return(ca):
+    var view=clients[0]
+    var old=view.client.token
+    view.client.stop("Interrupt")
+    for i in 120:
+        host.poll()
+        if host.until: break
+        await process_frame
+    assert(host.until and host.ids[0]==0)
+    view._physics_process(team.DT)
+    assert(view.retry.visible and not view.edges)
+    var stamp=team.tick
+    var time_left=g.active[0].clock
+    await refusal(view.endpoint.text,ca,host.invite,false)
+    await refusal(view.endpoint.text,ca,"0".repeat(48),true)
+    await refusal(view.endpoint.text,ca,host.tokens[1],true)
+    assert(host.ids[0]==0 and host.tokens[0]==old)
+    host.expire(host.until-1)
+    assert(not host.suspended and host.party.tick==stamp and g.active[0].clock==time_left)
+    assert(host.queued==[[],[]] and team.ready==[-1,-1])
+    host.expire(host.until)
+    assert(host.suspended and not host.until)
+    assert(host.party.actors[0].hp==6 and host.party.actors[0].top)
+    view.retry.pressed.emit()
+    for i in 360:
+        await network_tick()
+        if view.client and view.client.running: break
+    assert(view.client and view.client.running and view.seat==0)
+    assert(view.client.token!=old and view.client.token==host.tokens[0])
+    assert(not host.suspended and view.game.hp==6)
+    print("PASS seat protection, timeout and authenticated return to shared checkpoint")
+
+func disk(cast):
+    var trial=Host.new(cast,4826,false,"test-only-code")
+    var slot=Crypto.new().generate_random_bytes(8).hex_encode()
+    assert(trial.boundary.use_slot(slot))
+    var a=trial.party.actors[0]
+    var b=trial.party.actors[1]
+    a.bag[2]=11
+    b.market.upgrades[1]=2
+    b.market.keys=1
+    trial.checkpoint()
+    var fresh=preload("res://net/boundary.gd").new()
+    assert(fresh.use_slot(slot) and fresh.read_slot())
+    var p=fresh.restore(cast)
+    assert(p.actors[0].bag[2]==11 and p.actors[1].bag[2]==0)
+    assert(p.actors[1].market.upgrades[1]==2 and p.actors[0].market.keys==1)
+    assert(p.actors[0].active[0] in p.actors[0].cave.foes)
+    var data=bytes_to_var(fresh.memory)
+    data[0]="unsupported"
+    fresh.memory=var_to_bytes(data)
+    assert(fresh.restore(cast)==null)
+    assert(not fresh.use_slot("../solo"))
+    assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(trial.boundary.file))==OK)
+    trial.ready=[true,true]
+    a.market.keys=0
+    a.bag[2]+=20
+    a.damage(100,0)
+    b.damage(100,0)
+    trial.advance()
+    var revived=trial.party.actors[0]
+    assert(trial.retries==1 and revived.hp==revived.max_hp and revived.market.keys==1)
+    assert(revived.bag[2]==11 and trial.party.actors[1].hp==6 and not trial.party.ended)
+    assert(not trial.receive(0,["ok","mismatch",str(trial.epoch)]))
+    assert(not trial.receive(0,["ok",trial.layout,"0"]))
+    trial.advance()
+    assert(trial.retries==1)
+    print("PASS isolated disk slot, incompatible build, wipe rollback and stale actions")
 
 func socket_test():
     var key=CryptoKey.new()
@@ -76,6 +157,7 @@ func socket_test():
         root.add_child(device)
         device.set_physics_process(false)
         clients.append(device)
+    disk(clients[0].cast)
     delayed_inputs(clients[0].cast)
     var invite=Crypto.new().generate_random_bytes(5).hex_encode()
     host=Host.new(clients[0].cast,4826,false,invite)
@@ -128,6 +210,7 @@ func socket_test():
     assert(g.pos.x>ally.pos.x)
     print("PASS WSS two join scenes, shift, rescue / ticks ",team.tick," ms ",Time.get_ticks_msec()-start,
         " bytes ",host.payload_bytes-initial," static bytes (host + clients) ",OS.get_static_memory_usage())
+    await pending_return(cert)
     for view in clients:
         view.client.socket.close()
         view.queue_free()

@@ -16,6 +16,7 @@ run_test motion "PASS motion for 25 creatures" godot --headless --path godot --s
 run_test world "PASS solo replays" godot --fixed-fps 60 --headless --path godot --script res://tests/test_world.gd
 run_test party "PASS local party" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party.gd -- --seed=4826
 tools/test-party-net.sh
+run_test expedition 'PASS party expedition' godot --fixed-fps 60 --headless --path godot --script res://tests/test_expedition.gd -- --seed=4826
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd

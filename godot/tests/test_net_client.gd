@@ -2,6 +2,8 @@ extends SceneTree
 
 var view
 var joined=false
+var reconnect_at=0
+var interrupted=false
 
 func _initialize(): call_deferred("begin")
 
@@ -13,6 +15,10 @@ func begin():
     view.connect_party()
 
 func _physics_process(_dt):
+    if reconnect_at>0 and Time.get_ticks_msec()>=reconnect_at:
+        reconnect_at=0
+        assert(view.retry.visible)
+        view.retry.pressed.emit()
     if not view or not view.party: return false
     var g=view.game
     if g.depth==2:
@@ -27,6 +33,11 @@ func _physics_process(_dt):
             joined=true
         return false
     var f=g.active[0]
+    if not interrupted and view.seat==0 and f.state=="open" and f.stun>1.5:
+        interrupted=true
+        view._notification(NOTIFICATION_APPLICATION_PAUSED)
+        reconnect_at=Time.get_ticks_msec()+600
+        return false
     var delta=(f.pos if f.hp>0 else g.cave.gate)-g.pos
     view.pad.stick=Vector2.ZERO
     view.pad.held.clear()

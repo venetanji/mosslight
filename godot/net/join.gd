@@ -3,6 +3,10 @@ extends "res://game/party_view.gd"
 const Client=preload("res://net/client.gd")
 var client
 var edges=[]
+var return_to=""
+var credential=""
+var retry=Button.new()
+var wait_release=false
 var lobby=VBoxContainer.new()
 var endpoint=LineEdit.new()
 var code=LineEdit.new()
@@ -19,14 +23,30 @@ func _ready():
     var join=Button.new()
     join.text="Join party"
     join.pressed.connect(connect_party)
-    for item in [message,endpoint,code,join]: lobby.add_child(item)
+    retry.text="Reconnect"
+    retry.visible=false
+    retry.pressed.connect(func(): connect_party(true))
+    for item in [message,endpoint,code,join,retry]: lobby.add_child(item)
     add_child(lobby)
     var ids=Input.get_connected_joypads()
     if ids: pad.select(ids[0])
     Input.joy_connection_changed.connect(controller_changed)
     set_physics_process(true)
 
-func connect_party():
+func release_controls():
+    edges.clear()
+    pad.select(pad.device)
+    touch.held.clear()
+    touch.move=Vector2.ZERO
+    wait_release=true
+
+func _notification(what):
+    if what==NOTIFICATION_APPLICATION_PAUSED or (what==NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web")):
+        if client:
+            release_controls()
+            client.stop("Connection paused")
+
+func connect_party(returning=false):
     var ca=null
     if OS.has_environment("MOSS_CA"):
         ca=X509Certificate.new()
@@ -34,7 +54,10 @@ func connect_party():
             message.text="Cannot read trusted certificate"
             return
     client=Client.new(cast)
-    var result=client.dial(endpoint.text.strip_edges(),code.text.strip_edges(),ca)
+    # A saved credential may only be sent to the original verified URL.
+    var url=return_to if returning else endpoint.text.strip_edges()
+    var result=client.dial(url,credential if returning else code.text.strip_edges(),ca,returning)
+    endpoint.text=url
     code.clear()
     if result!=OK:
         message.text="Enter a secure URL and invite"
@@ -54,6 +77,8 @@ func _physics_process(dt):
     client.poll()
     if client.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
         message.text=client.status
+        retry.visible=not credential.is_empty()
+        release_controls()
         lobby.show()
         set_process_input(false)
         party=null
@@ -64,6 +89,9 @@ func _physics_process(dt):
     if client.updated:
         client.updated=false
         seat=client.seat
+        credential=client.token
+        return_to=endpoint.text
+        release_controls()
         if party!=client.party:
             party=client.party
             bind_game(party.actors[seat])
@@ -78,6 +106,13 @@ func _physics_process(dt):
     var move=Vector2(axis(KEY_RIGHT,KEY_D)-axis(KEY_LEFT,KEY_A),axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W))
     if move==Vector2.ZERO: move=touch.move
     if move==Vector2.ZERO: move=pad.movement()
+    if wait_release:
+        edges.clear()
+        if move==Vector2.ZERO and not Input.is_key_pressed(KEY_J) and not Input.is_key_pressed(KEY_ENTER) and not Input.is_key_pressed(KEY_SHIFT) and not Input.is_key_pressed(KEY_SPACE):
+            wait_release=false
+        client.submit({})
+        refresh(dt)
+        return
     client.submit({move=move,attack=Input.is_key_pressed(KEY_J) or pad.attacking() or touch.held.has("attack"),
         jump=Input.is_key_pressed(KEY_SPACE) or pad.jumping() or touch.held.has("jump"),
         dash=Input.is_key_pressed(KEY_SHIFT) or pad.dash_held or touch.held.has("dash"),
