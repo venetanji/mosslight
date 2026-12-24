@@ -57,3 +57,26 @@ jobs:
             work/linux/Mosslight-linux-x86_64.zip
             work/linux/SHA256SUMS
             build/
+      - name: Check the isolated playtest entry point
+        run: |
+          git rev-parse HEAD > commit.txt
+          python3 play_web.py &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 4 --retry-connrefused -fsS http://127.0.0.1:48261/index.pck -o work/served.pck
+          cmp work/served.pck build/index.pck
+          test -d work/linux
+      - name: Keep a separate playable Linux and web bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mosslight-dewfall-playtest-${{ github.event.pull_request.head.sha }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            PLAYTEST.md
+            play_web.py
+            commit.txt
+            work/linux/Mosslight-linux-x86_64.zip
+            work/linux/SHA256SUMS
+            build/

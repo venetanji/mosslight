@@ -2,6 +2,8 @@
 # This small, stable entry point keeps Steam attached across version changes.
 set -eu
 cd -- "$(dirname -- "$0")"
+# Integration package only. Never fetch a regular release into this picker.
+export MOSSLIGHT_OFFLINE=1
 export MOSSLIGHT_LIBRARY="$PWD"
 export LC_NUMERIC=C
 root=./Mosslight.x86_64

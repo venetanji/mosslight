@@ -1,0 +1,22 @@
+# Mosslight • Dewfall playtest
+
+This is an isolated test build. Keep the extracted folder separate from any normal installation. Never copy player saves into it. Version 2 saves are incompatible with earlier builds.
+
+## Play on Linux
+
+1. Open `work/linux` and run `sha256sum -c SHA256SUMS`. Extract `Mosslight-linux-x86_64.zip` into a fresh folder.
+2. Run `./Mosslight/launch.sh` (or add that file as a non-Steam game). Select the bundled v0.0.0 and press Enter or A. The picker stays offline.
+3. Linux progress goes under `$XDG_DATA_HOME/Mosslight-Dewfall-Test`, usually `~/.local/share/Mosslight-Dewfall-Test`.
+
+## Play in a desktop browser
+
+From the extracted folder, run `python3 play_web.py`. Open the printed local URL in a browser with WebGL 2. Keep the terminal open while playing. Press Ctrl+C there to stop the server. Use the same browser profile and URL to resume. This build uses its own loopback port, separate from Pages and the usual local test port. Use a fresh browser profile if you already use port 48261 for other projects. Do not copy the files over a deployed site.
+
+## What to try
+
+* Start a fresh run. Compare the plants, stonework and footing in the first three Dewfall rooms. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
+* Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
+* In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. Practice saves are separate.
+* The multiplayer and route experiments are source tests only. The playable campaign remains solo with the shipped generator.
+
+Please record the build SHA from `commit.txt`, device, controls, seed, floor, room, difficulty, deaths and any missed cues or blocked paths. A screenshot helps reproduce visual issues.
