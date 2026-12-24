@@ -1,13 +1,13 @@
 # ML-04 · Composed campaigns
 
-Choose **New Run** in the title menu to play the new campaign. For a reproducible practice run from the project root, use Godot 4.8 and either command.
+Choose **New Run** to play the composed campaign with [Western Spring](western-spring.md). For a reproducible practice run from the project root, use Godot 4.8 and either command.
 
 ```sh
 ./play.sh --seed=4826 --routes
 ./play.sh --seed=4826 --routes --top
 ```
 
-The `--routes` flag opts seeded practice into the campaign recipe. Omitting it keeps the original seed previews. Normal title launches use the new recipe automatically. Existing checkpoints keep the generator they started with, including classic floors that migrate to the original expanded recipe at the next gate. The journal and Continue now recognize `routes-1`. Older builds cannot load this new recipe.
+The `--routes` flag opts seeded practice into the campaign recipe. Omitting it keeps the original seed previews. Normal title launches now add the optional region on Vesper’s floor. Existing checkpoints keep the generator they started with, including classic floors that migrate to the original expanded recipe at the next gate. The journal and Continue now recognize `routes-1`. Older builds cannot load this new recipe.
 
 ## What changes
 

@@ -190,7 +190,8 @@ func confirm_input(action):
 
 func start(number,top):
     var next=Run.new(cast,number,top)
-    if "--routes" in OS.get_cmdline_user_args(): next.with_routes()
+    if "--regions" in OS.get_cmdline_user_args(): next.with_regions()
+    elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
     bind_game(next)
 
 func fresh_seed():
@@ -203,7 +204,7 @@ func fresh_seed():
     return number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_routes()
+    var next=Run.new(cast,fresh_seed(),false).with_regions()
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -939,6 +940,14 @@ func doors():
                 box(q.x+1,q.y+y,w,1,"c2643d")
             box(q.x,q.y-5,1,9,IVORY)
             continue
+        if c.west and state!="fight" and absf(p.x-visual_pos.x+origin.x)<90:
+            var hint=""
+            if to==c.west.fork and g.checkpoint==0: hint="West fork"
+            elif g.checkpoint==c.west.fork:
+                if to in c.west.north: hint="Nova"
+                if to in c.west.south: hint="Flurry"
+                if to in c.west.shortcut: hint="Duskwing"
+            if hint: label_at(crest.x,crest.y-17,hint,GOLD,1,true)
         if to==Cavern.BOSS: icon(5,crest+Vector2(7,0))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
         elif g.required_form(to)>0:
@@ -1002,6 +1011,11 @@ func minimap(paused=false):
             box(VIEW.x-4-width,6+size.y,width,12,"060b1cc9")
             label_at(VIEW.x-4-width*.5,8+size.y,text,GOLD,1,true)
             size.y+=12
+    if c.west:
+        for i in game.visited:
+            var site=start+Vector2(c.grid[i])*gap
+            if i==c.west.spring: icon(0,site-Vector2(4,4))
+            elif i in c.west.prizes: game.market.glyph(self,2+c.west.prizes[i],site.x-3,site.y-4)
     current_room_mark(here)
     if paused or next<0: return
     # One small beacon on the way out of a cleared room, even if the arch

@@ -5,13 +5,15 @@ extends RefCounted
 const CLASSIC="classic-1"
 const EXPANDED="expedition-1"
 const COMPOSED="routes-1"
-const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED]
+const REGIONAL="regions-1"
+const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL]
 const PROPS=["summit","wing","eaten"]
 var rooms=[]
 var doors=[]
 var foes=[]
 
-static func version(legacy,composed=false):
+static func version(legacy,composed=false,regional=false):
+    if regional: return REGIONAL
     if composed: return COMPOSED
     return CLASSIC if legacy else EXPANDED
 

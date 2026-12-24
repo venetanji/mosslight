@@ -148,6 +148,7 @@ var rng=RandomNumberGenerator.new()
 
 var legacy=false
 var composed=false
+var regional=false
 
 func _init(packs,number,overhead,classic=false):
     legacy=classic
@@ -158,7 +159,7 @@ func _init(packs,number,overhead,classic=false):
 
 func load_floor():
     finale=false
-    cave=Cavern.new(world_seed,depth,top,legacy)
+    cave=Cavern.new(world_seed,depth,top,legacy,regional)
     if composed: cave.compose_routes(world_seed)
     other_cave=null
     summit_loot.clear()
@@ -172,6 +173,12 @@ func load_floor():
     cooldown=0
     ability_cd=0
     enter_room(checkpoint)
+
+func with_regions():
+    composed=true
+    regional=true
+    load_floor()
+    return self
 
 func with_routes():
     composed=true
@@ -196,7 +203,7 @@ func shift_ready(index=-1):
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
     if other_cave==null:
-        other_cave=Cavern.new(world_seed,depth,not top,legacy)
+        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional)
         if composed: other_cave.compose_routes(world_seed)
     var from=cave
     cave=other_cave
@@ -334,6 +341,9 @@ func enter_room(room):
         tell("Crowned "+Cavern.Regions.SPECIES[cave.region(room)],1.75)
     elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
+    if cave.west:
+        var label=cave.west.landmark(room)
+        if label: tell(label,2.0)
     room_entered.emit()
 
 func targetable(f):
@@ -416,6 +426,9 @@ func use_door():
         return
     var to=near_door()
     if to>=0:
+        if cave.west and to in cave.west.shortcut and blocked(to) and room_clear():
+            tell("Change to Duskwing" if 1 in forms else "Return after Vesper",2.0)
+            return
         if sealed(to) and room_clear():
             if checkpoint==cave.ascent:
                 tell("Shift at the shrine and climb")
@@ -467,7 +480,7 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top,legacy)
+        var fresh=Cavern.new(world_seed,depth,top,legacy,regional)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
@@ -1224,6 +1237,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
             sound.emit("bell")
             tell("Bonus  +1 of each part",2.0)
         trial=-1
+    if cave.west and room_clear(): cave.west.reward(self)
 
 func start_tell(f):
     if f.combo.is_empty():
