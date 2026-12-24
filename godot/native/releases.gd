@@ -137,7 +137,7 @@ func snapshot_saves(folder):
     # version before a different build can write a different save format.
     if not valid_tag(last): return true
     var location=folder.path_join("backups").path_join(last)
-    for name in ["mosslight-run","mosslight-journal","mosslight-camp"]:
+    for name in ["mosslight-run","mosslight-journal","mosslight-camp","mosslight-settings"]:
         var path=folder.path_join(name)
         if not FileAccess.file_exists(path): continue
         if DirAccess.make_dir_recursive_absolute(location)!=OK: return false

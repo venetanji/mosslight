@@ -2,6 +2,7 @@ extends RefCounted
 
 const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
+const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
@@ -182,6 +183,7 @@ var districts=false
 var interactive=false
 var groves
 var crossing_ready=false
+var skills=preload("res://game/form_skills.gd").new()
 
 func _init(packs,number,overhead,classic=false,host=null):
     world=host.world if host else World.new()
@@ -210,6 +212,7 @@ func load_floor():
     if composed: cave.compose_routes(world_seed)
     if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
     other_cave=null
+    if districts: Ecology.populate(cave)
     summit_loot.clear()
     wing_loot.clear()
     rng.seed=world_seed+depth*677
@@ -260,6 +263,7 @@ func shift_at(index):
     cave=other_cave
     other_cave=from
     top=cave.top
+    skills.reset()
     market.reset_room()
     # Transfer each actor, including its live combo, stun, cooldown and phase.
     # Only the home coordinates belong to the projection. In overhead rooms
@@ -324,6 +328,7 @@ func enter_room(room):
     crossing_ready=false
     last_hit=""
     hit_caption_time=0
+    skills.reset()
     market.reset_room()
     var previous=checkpoint
     checkpoint=room
@@ -399,6 +404,8 @@ func enter_room(room):
         tell(region_name(),1.55)
     if cave.west:
         var label=cave.west.landmark(room)
+        if room==cave.west.challenge and not room_clear() and districts:
+            label="Warden / "+label
         if label: tell(label,2.0)
     room_entered.emit()
 
@@ -506,7 +513,9 @@ func use_door():
         if door_cooldown<=0 and room_clear() and not blocked(to):
             if to==cave.vault and to not in visited and cave.locks[to] not in forms:
                 market.keys-=1
+            var part=skills.crossing_reward(self,to)
             enter_room(to)
+            if part: tell("First crossing / +1 "+PARTS[part],1.8,part)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
         if not cleared: return
         elif depth==LAST_FLOOR:
@@ -615,6 +624,7 @@ func parry():
     else:
         guard=.46 if form==2 else .18
         ability_cd=1.2 if form==2 else .75
+        skills.guard(self)
         sound.emit("guard")
 
 func ability():
@@ -638,6 +648,7 @@ func ability():
     sound.emit("dive")
 
 func change_form(next):
+    skills.reset()
     dive=0
     guard=0
     form=next
@@ -717,6 +728,7 @@ func advance_actor(dir,attacking,dt,jump_held,dash_held):
     guard=maxf(0,guard-dt)
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
+    if districts: skills.tick(self,dt)
     hop=maxf(0,hop-dt)
     if recovery_time>0:
         recovery_time=maxf(0,recovery_time-dt)
@@ -796,6 +808,9 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
     var jumping=buffer>0 and stagger<=0
+    if districts and skills.anchored(self):
+        dir=Vector2.ZERO
+        recoil=Vector2.ZERO
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
@@ -832,9 +847,11 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     if top:
         # Resolve the landing before consuming another buffered jump.
         if jumping and ground:
+            if districts: skills.launch(self)
             hop=HOP_TIME
             buffer=0
             sound.emit("leap")
+        elif jumping and districts: skills.flap(self)
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
@@ -855,7 +872,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         dash=0
         sprinting=false
         burst(pos,"8bffc4",8)
-    if jumping and (coyote>0 or (form==1 and jumped<2)):
+    if jumping and (coyote>0 or (skills.kind(self)==1 and jumped<2)):
+        if districts and coyote>0: skills.launch(self)
         jumped=1 if coyote>0 else 2
         jump_time=0
         released=false
@@ -870,9 +888,11 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
             speed.y*=.42
             jump_time=-1
     if jump_time>=0 and jump_time+0.00001<MAX_LIFT:
-        speed.y=-LIFT
+        speed.y=-LIFT*(1.22 if skills.boosting else 1.0)
     else:
         speed.y=minf(425,speed.y+dt*(GRAVITY if speed.y<0 else FALL_GRAVITY))
+    if districts and jumped==2 and skills.kind(self)==1 and jump_held and not ground:
+        speed.y=minf(speed.y,88)
     if jump_time>=0:
         jump_time+=dt
         if speed.y>=0: jump_time=-1
@@ -1320,13 +1340,18 @@ func grant_credit(f):
     if cave.west and room_clear(): cave.west.reward(self)
 
 func start_tell(f):
-    if f.combo.is_empty():
-        f.combo=Combat.sequence(f,depth if f.boss or f.elite else mini(3,depth),rng)
-        f.turn+=1
-    f.pattern=f.combo.pop_front()
-    f.mark=f.pos if f.pattern=="Crown" else pos
+    var habitat=Ecology.applies(self)
+    if habitat:
+        Ecology.plan(self,f)
+    else:
+        if f.combo.is_empty():
+            f.combo=Combat.sequence(f,depth if f.boss or f.elite else mini(3,depth),rng)
+            f.turn+=1
+        f.pattern=f.combo.pop_front()
+        f.mark=f.pos if f.pattern=="Crown" else pos
     f.hits=0
     f.wind=Combat.windup(f,mini(3,depth) if not f.boss else depth)
+    if habitat: f.wind=maxf(f.wind,Ecology.TELL)
     creature.emit(KINDS[f.kind],f.scale*([1.0,.82,1.26,.78][f.kind] if f.variant else 1.0))
     f.state="windup"
     f.clock=0
@@ -1435,16 +1460,17 @@ func monster(f,dt):
         if not top: target.y=0
         if flying: target.x=cave.footing(checkpoint,pos.x).x-f.pos.x
         if target.length()>1: f.aim=target.normalized()
+        var ready=not Ecology.applies(self) or Ecology.available(self)
         var lip=INF
         if not top and not f.boss and checkpoint in cave.floors and absf(target.x)>1:
             # A flyer needs its trailing wing clear of the lip to descend.
             var rear=f.pos.x-signf(target.x)*10 if flying else f.pos.x
             lip=cave.next_lip(checkpoint,rear,pos.x)
-            if not rooted and not flying and Travel.pursue(self,f,lip): return
+            if not rooted and not flying and (ready or not Travel.digs(f)) and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
         if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
-        if f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
+        if ready and f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
             velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
@@ -1487,6 +1513,8 @@ func body_contact(f):
         return
     # Guardians deal damage through their signalled attacks alone.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
+    # During a telegraph the waiting pack must leave room to dodge.
+    if Ecology.applies(self) and f.state in ["idle","jump"] and not Ecology.available(self): return
     # A parried charge can still overlap after the guard ends.
     if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)

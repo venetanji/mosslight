@@ -4,7 +4,7 @@
 
 ## First steps
 
-The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
+The first room gives you three short prompts. Move, jump (or dash overhead), then strike. The [Basics counter](../preview/basics.png) shows what to try next. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
 
 Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
 
@@ -31,6 +31,18 @@ Open **Camp Journal** from the title. Switch pages with Q/E, Left/Right or the c
 - **Recipes** keeps the parts and base stats of weapons you have equipped. [See a recipe](../preview/camp-recipe.png).
 
 Even a Hard defeat leaves these notes in camp. New runs still start with the usual gear. Notes do not grant combat bonuses. The journal, checkpoint and separate field notes stay on this device. Clearing browser site data removes them. Seeded practice sessions leave them alone.
+
+## Settings and backups
+
+Choose [Settings](../preview/settings.png) on the title screen or pause and press **O**, click the left stick or tap **Settings**. Select a row to change sound, controller icons, camera shake or the first-room Basics prompts. These choices stay on this device. Turn Basics on again to practice in the opening room. If the active controller disconnects during play, the game pauses. Reconnect it or use the keyboard, then resume when ready.
+
+Use the title screen for file transfers. Save a copy of your current game before replacing Continue.
+
+1. Choose **Export save**. Save the `.moss` file in the file dialog or in your browser downloads. It contains the latest checkpoint if present, the journal and camp discoveries. It excludes settings.
+2. On the other device, choose **Import save** and open your own trusted backup. Check the difficulty, floor and seed in the [preview](../preview/restore.png). Cancel is selected first.
+3. Confirm **Import** to merge history and discoveries. An incoming checkpoint replaces Continue. A history-only backup keeps your local Continue. The latest 128 tracked runs retain the extra camp details. Use **Back** to return to the title.
+
+A Hard checkpoint already recorded in this device’s journal cannot be imported here again, even after defeat. Manual backups cannot enforce this across devices. Clearing site data removes local saves and settings.
 
 ## Try the same cave twice
 
@@ -80,7 +92,7 @@ On a phone, hold the screen upright. The browser places the controls below the c
 
 The HUD, boss instructions and menus use pixel-art buttons. Prompts follow the last keyboard or controller you use. If the active controller disconnects during play, the game pauses. Generic controllers default to Xbox symbols. Use Square or X while paused to toggle audio, or press M on the keyboard. A crossed-out speaker beside the hearts means sound is off. A late strike on the defeat screen leaves audio alone.
 
-Press **F2** to cycle through Auto, PlayStation and Xbox icons for this session. This changes the artwork and leaves your bindings intact. To pick a layout at launch, use `./play.sh --glyphs=xbox` or `./play.sh --glyphs=ps`.
+Press **F2** to cycle through Auto, PlayStation and Xbox icons on this device. This changes the artwork and leaves your bindings intact. To pick a layout at launch, use `./play.sh --glyphs=xbox` or `./play.sh --glyphs=ps`.
 
 ![PlayStation prompts on the left and Xbox prompts on the right](../preview/controller-prompts.png)
 
@@ -379,7 +391,7 @@ Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEA
 
 ## Audio and transitions
 
-Pause with **P** and use the **Mix** panel on the left. Select a row with Up or Down and change the level in 10% steps with Left or Right. The D-pad works the same way. On a phone, pause and tap **Mix** on the game canvas. Tap the minus or plus side of a row, then **Back**. Settings last until you close or reload the game.
+Pause with **P** and use the **Mix** panel on the left. Select a row with Up or Down and change the level in 10% steps with Left or Right. The D-pad works the same way. On a phone, pause and tap **Mix** on the game canvas. Tap the minus or plus side of a row, then **Back**.
 
 | Channel | What it changes |
 | --- | --- |
@@ -388,7 +400,7 @@ Pause with **P** and use the **Mix** panel on the left. Select a row with Up or 
 | Effects | Movement, interaction, weapons and pickups |
 | Warnings | Creature calls, attack releases, damage, shield breaks and victory or defeat cues |
 
-**Reduced** turns off ambience and lowers the volume and number of simultaneous ordinary effects. It preserves the warning level you chose. You can also start with `./play.sh --reduced-audio`. **M** still mutes everything without changing the four levels.
+**Reduced** turns off ambience and lowers the volume and number of simultaneous ordinary effects. It preserves the warning level you chose. You can also start with `./play.sh --reduced-audio`. **M** still mutes everything without changing the four levels. The four levels, master mute and Reduced audio persist on this device. They stay separate from exported runs.
 
 A shrine shift keeps the current loop playing and replaces the door sound with the shift cue. Entering or clearing a guardian room crossfades the two tracks over 0.55 seconds. The music softens in overhead exploration and during danger. Environmental events wait while enemies wind up. The current [biome profiles](../godot/game/soundscape.gd) reuse the existing short `slash` and `cast` clips at low volume for gusts and spring proximity. Some regions deliberately stay quiet.
 

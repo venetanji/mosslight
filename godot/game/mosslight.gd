@@ -192,6 +192,7 @@ func _ready():
         fx.backdrop.hide()
         book.load_files()
         title.camp.load_data(book)
+        title.settings.read(self)
     if pad_check:
         print("Pad check: ",Input.get_joy_name(pad.device) if pad.device>=0 else "waiting for controller")
 
@@ -207,6 +208,17 @@ func start(number,top):
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
     elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
     bind_game(next)
+    if direct and next.districts and "--lesson" in OS.get_cmdline_user_args():
+        intro=false
+        var room=next.cave.west.spring
+        next.enter_room(room)
+        for f in next.active: f.hp=0
+        next.pos=next.cave.shrines[room][0]
+        next.safe_ground=next.pos
+        next.bank=next.pos
+        next.timeout=0
+        cam=target_camera()
+        opening=0
 
 func start_rehearsal(style,overhead):
     direct=true
@@ -238,6 +250,7 @@ func resume_run():
     if book.slot: bind_game(book.restore(cast))
 
 func bind_game(next):
+    title.settings.reconnect=""
     title.page=""
     if not direct: input_lock=.25
     sampled=false
@@ -251,7 +264,7 @@ func bind_game(next):
         game.dissolved.connect(on_loss)
         game.completed.connect(on_victory)
         if not (art_browser and art_browser.pixelDemo): title.camp.begin(book,game)
-        intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file) and can_teach()
+        intro=not intro_file.is_empty() and title.settings.basics and can_teach()
     game.sound.connect(play_cue)
     game.room_entered.connect(arrive)
     game.mechanism_changed.connect(grove_progress)
@@ -275,6 +288,8 @@ func finish_intro():
     intro=false
     game.practicing=false
     if not intro_file.is_empty():
+        title.settings.basics=false
+        title.settings.save(self)
         var flag=FileAccess.open(intro_file,FileAccess.WRITE)
         if flag:
             flag.store_string("done")
@@ -342,10 +357,13 @@ func play_cue(cue):
 func controller_changed(id,connected):
     if connected and pad.device<0:
         pad.select(id)
+        if title.settings.reconnect: title.settings.reconnect="Controller ready / Resume when ready"
     elif not connected and pad.device==id:
         var active=pad.showing
         pad.select(-1)
-        if active and not title.page and game.mode=="play" and not game.finale: game.mode="pause"
+        if active and not title.page and game.mode=="play" and not game.finale:
+            game.mode="pause"
+            title.settings.reconnect="Controller disconnected / Reconnect or use keys"
         for other in Input.get_connected_joypads():
             if other!=id: pad.select(other)
     queue_redraw()
@@ -369,6 +387,7 @@ func _input(event):
             return
         if event.keycode==KEY_F2:
             pad.preference=pad.FAMILIES[(pad.FAMILIES.find(pad.preference)+1)%pad.FAMILIES.size()]
+            title.settings.save(self)
             queue_redraw()
             return
         pad.showing=false
@@ -416,12 +435,20 @@ func command(k):
             title.camp.begin(book,game)
             input_lock=.25
             return
+    if game.mode=="pause" and k==KEY_O:
+        title.settings.open(self,true)
+        queue_redraw()
+        return
     if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
         if intro: finish_intro()
-        else: begin_intro()
+        else:
+            title.settings.basics=true
+            begin_intro()
+        title.settings.reconnect=""
         game.mode="play"
     elif k==KEY_M:
         score.muted=not score.muted
+        title.settings.save(self)
         if score.muted: score.silence()
     elif direct and k==KEY_R and game.mode in ["lost","won","pause"]:
         if rehearsal in Run.Abilities.BUILDS: start_rehearsal(rehearsal,game.top)
@@ -431,6 +458,7 @@ func command(k):
         start(randi_range(1000,9999),game.top)
     else:
         game.action(k)
+        if game.mode=="play": title.settings.reconnect=""
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
         if game.mode=="pause" and not direct and k in [KEY_P,KEY_ESCAPE]: title.camp.record(book,game)
     queue_redraw()
@@ -443,6 +471,7 @@ func _physics_process(dt):
         touch.read(self)
         touch.update(self)
     if title.page:
+        if title.page=="settings": title.settings.poll(self)
         title.tick(dt,book)
         return
     input_lock=maxf(0,input_lock-dt)
@@ -1637,7 +1666,7 @@ func landscape():
 func world():
     var g=game
     sample_frame(Engine.get_physics_interpolation_fraction() if is_physics_processing() else 1.0)
-    if g.mode=="play" and g.shake>0:
+    if g.mode=="play" and g.shake>0 and title.settings.allow_shake:
         origin+=(Vector2(sin(g.shake*141),cos(g.shake*92))*minf(2,g.shake*22)).round()
     fx.update(g,origin,visual_pos,visual_time)
     cover.begin(self)
@@ -1879,6 +1908,7 @@ func hud():
         for i in range(5):
             box(x+6+i,12+i,1,1,"ff8767")
             box(x+6+i,16-i,1,1,"ff8767")
+    g.skills.draw(self,g)
     if g.timeout>0:
         if g.notice_part:
             part_icon(g.notice_part,11,26)
@@ -1915,6 +1945,10 @@ func hud():
             if foe and (foe.pos-origin).x>32 and (foe.pos-origin).x<VIEW.x-32:
                 target=display_position(foe)-Vector2(0,50)
         show_control(action,target,caption[action])
+        var step=1+int(practiced.has("move"))+int(practiced.has("dash" if game.top else "jump"))+int(practiced.has("attack"))
+        var text="Basics %d/3  %s"%[mini(step,3),caption[action]]
+        box(VIEW.x/2-68,8,136,16,"071427e0")
+        label_at(VIEW.x/2,12,text,AQUA,1,true)
 
 func nearest_foe():
     var foe=null
@@ -2057,6 +2091,9 @@ func menu():
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
+        var options_hint="O Settings" if pad.layout()=="keyboard" else "L3 Settings"
+        label_at(200,244,options_hint,GOLD,1,true)
+        if title.settings.reconnect: label_at(200,260,title.settings.reconnect,AQUA,1,true)
         var title="%02d / %s    LV %d    Seed %d"%[g.depth,g.region_name(),g.level,g.world_seed]
         label_at(200,42,title,GOLD,1,true)
         box(38,56,324,1,"334964")
@@ -2133,7 +2170,7 @@ func _draw():
         draw_set_transform(Vector2((VIEW.x-Cavern.VIEW.x)*.5,0))
         title.draw(self)
         draw_set_transform(Vector2.ZERO)
-        if touch.browser and title.page!="journal":
+        if touch.browser and title.page not in ["journal","settings","restore"]:
             var p=Vector2(VIEW.x/2,260)
             glow(p-Vector2(0,44),105,"61ffc565")
             for i in 6:

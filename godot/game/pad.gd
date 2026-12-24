@@ -156,6 +156,7 @@ func handle(event,mode):
             JOY_BUTTON_A,JOY_BUTTON_START: return KEY_ENTER
             JOY_BUTTON_B: return KEY_X
         return 0
+    if mode=="pause" and b==JOY_BUTTON_LEFT_STICK: return KEY_O
     if mode=="play" and b in [JOY_BUTTON_BACK,JOY_BUTTON_TOUCHPAD]:
         choice=1
         return KEY_X

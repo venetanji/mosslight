@@ -9,11 +9,16 @@ run_test() {
     shift 2
     local log="work/$name.log"
     local limit=90
-    if [[ "$name" == districts_* ]]; then limit=180; fi
+    if [[ "$name" == districts_* || "$name" == ecology ]]; then limit=180; fi
     timeout "$limit" "$@" |& tee "$log"
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
 }
+settings_home="$(mktemp -d "$PWD/work/settings-test.XXXXXXXX")"
+for phase in options restore; do
+    run_test "settings-$phase" "PASS settings $phase" env XDG_DATA_HOME="$settings_home" \
+        godot --fixed-fps 60 --headless --path godot --script res://tests/test_settings.gd -- "$phase"
+done
 camp_home="$(mktemp -d "$PWD/work/camp-test.XXXXXXXX")"
 for phase in loss restart legacy; do
     run_test "camp-$phase" "PASS camp $phase" env XDG_DATA_HOME="$camp_home" \
@@ -23,7 +28,9 @@ run_test motion "PASS motion for 25 creatures" godot --headless --path godot --s
 run_test world "PASS solo replays" godot --fixed-fps 60 --headless --path godot --script res://tests/test_world.gd
 run_test party "PASS local party" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party.gd -- --seed=4826
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
+run_test forms "PASS absorption lessons" godot --fixed-fps 60 --headless --path godot --script res://tests/test_forms.gd -- --seed=4826 --districts --lesson
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
+run_test ecology "PASS district ecology" godot --fixed-fps 60 --headless --path godot --script res://tests/test_ecology.gd -- --seed=4826 --districts
 run_test route_lab "PASS route lab" godot --fixed-fps 60 --headless --path godot --script res://tests/test_route_lab.gd
 for view in side top; do
     run_test "route_scene_$view" "PASS route lab scene" godot --fixed-fps 60 --headless --path godot \

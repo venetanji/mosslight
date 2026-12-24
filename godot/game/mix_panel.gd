@@ -30,6 +30,8 @@ func adjust(direction):
     else:
         var bus=score.CHANNELS[selected]
         score.set_level(bus,score.levels[bus]+direction*10)
+    var host=get_parent()
+    host.title.settings.save(host)
     queue_redraw()
 
 func pointer(p):

@@ -48,11 +48,15 @@ func read_file(name,fallback):
         if data[0]==VERSION and not ids.decode(saved): return fallback
     return data[1] if typeof(data[1])==typeof(fallback) else fallback
 
-func write_file(name,data):
-    var path=prefix+name
+static func pack_record(data):
     var bytes=var_to_bytes([VERSION,data])
     var record=bytes.hex_encode().sha256_text().to_ascii_buffer()
     record.append_array(bytes)
+    return record
+
+func write_file(name,data):
+    var path=prefix+name
+    var record=pack_record(data)
     # Save retirements too, so a previous Hard run cannot reappear on reload.
     var mirrored=browser and browser.writeSlot(name,record.hex_encode())
     var file=FileAccess.open(path+".tmp",FileAccess.WRITE)

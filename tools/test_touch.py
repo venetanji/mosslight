@@ -96,6 +96,13 @@ with sync_playwright() as p:
     screen("journal")
     tap("back")
     screen("home")
+    tap("row3")
+    screen("settings")
+    fit(320, 568)
+    tap("row2")
+    page.wait_for_selector('[data-key="row2"]:has-text("Shake / Off")')
+    tap("back")
+    screen("home")
     tap("row1")
     screen("difficulty")
     fit(320, 568)
@@ -149,10 +156,13 @@ with sync_playwright() as p:
     # Each tutorial prompt advances only after the simulation performs that
     # action. Keep the first finger down while jumping and attacking.
     page.wait_for_selector("#stick.hint")
-    dispatch("touchStart", point("#stick", 1, .8))
-    page.wait_for_selector('[data-key="jump"].hint', timeout=5000)
+    # Walk toward the near wall, away from the first encounter. Center
+    # as soon as movement registers, before the next hint fades in.
+    dispatch("touchStart", point("#stick", 1, .2))
+    page.wait_for_selector("#stick.hint", state="detached", timeout=5000)
     center = point("#stick", 1)
     dispatch("touchMove", center)
+    page.wait_for_selector('[data-key="jump"].hint', timeout=5000)
     jump = point('[data-key="jump"]', 2)
     dispatch("touchStart", center, jump)
     page.wait_for_selector('[data-key="attack"].hint', timeout=5000)
@@ -165,6 +175,12 @@ with sync_playwright() as p:
     tap("pause")
     screen("pause")
     assert page.locator('[data-key="swap"]').text_content() == "Replay basics"
+    tap("settings")
+    screen("settings")
+    assert page.locator('[data-key="row3"]').text_content()=="Basics / Off"
+    assert page.locator('[data-key="row4"]').count()==0
+    tap("back")
+    screen("pause")
     check_mixer()
     tap("checkpoint")
     screen("play")
@@ -209,6 +225,33 @@ with sync_playwright() as p:
     tap("row0")
     screen("home")
     assert shifted == save()
+    tap("row3")
+    screen("settings")
+    page.wait_for_selector('[data-key="row2"]:has-text("Shake / Off")')
+    with page.expect_download(timeout=15000) as exported:
+        tap("row4")
+    backup = out / "Mosslight.moss"
+    exported.value.save_as(backup)
+    assert backup.stat().st_size > 130
+    for action in ("row0", "row1"):
+        with page.expect_file_chooser(timeout=15000) as picker:
+            tap("row5")
+        picker.value.set_files(backup)
+        screen("restore")
+        assert save() == shifted
+        tap(action)
+        screen("settings")
+        if action == "row0":
+            assert save() == shifted
+    # Confirm wrote a checkpoint that the game can read, even after reload.
+    page.reload(timeout=90000)
+    screen("home")
+    tap("row3")
+    screen("settings")
+    print("PASS mobile settings, download, cancelled and confirmed save import")
+    shifted = save()
+    tap("back")
+    screen("home")
     tap("row0")
     screen("play")
     page.wait_for_selector('[data-key="door"].hint')

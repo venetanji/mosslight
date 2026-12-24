@@ -4,7 +4,7 @@ extends RefCounted
 # start and finish in one tick. Held actions never depend on keyboard focus.
 const SIZE=Vector2(400,360)
 const KEYS={
-    "up":KEY_UP,"down":KEY_DOWN,"confirm":KEY_ENTER,"back":KEY_X,
+    "settings":KEY_O,"up":KEY_UP,"down":KEY_DOWN,"confirm":KEY_ENTER,"back":KEY_X,
     "attack":KEY_J,"jump":KEY_SPACE,"dash":KEY_SHIFT,"parry":KEY_L,
     "door":KEY_ENTER,"skill":KEY_K,"cast":KEY_F,"swap":KEY_V,
     "weapon":KEY_Q,"form":KEY_E,"forge":KEY_X,"pause":KEY_P,
@@ -55,6 +55,9 @@ func update(v):
         if v.book.slot:
             var slot=v.book.slot
             state.save="%s / Floor %d / Seed %d"%[slot.mode,slot.depth,slot.seed]
+        if v.title.page=="settings":
+            state.values=v.title.settings.labels(v)
+            state.paused=v.title.settings.paused
         if v.title.page=="replace": state.difficulty=v.title.difficulty
         if v.title.page=="journal":
             state.scroll=v.title.count(v.book)>1

@@ -30,10 +30,14 @@ Pause and press Enter, Triangle or Y, or tap **Map**. Follow discovered connecti
 * Reopen **Camp Journal** on the title screen. Browse with Q/E or the controller shoulders. Check discoveries and recipes after a defeat and make sure Continue still loads the expected run.
 * Linux and web bundles start the solo game. For two players, use the source checkout of this commit with Godot 4.8 and run `./play.sh --duo --seed=4826`. The separate desktop scene uses the earlier seeded layout, has muted audio and bypasses solo saves. See `docs/local-party.md` in that checkout.
 
+## Forms and hidden trials
+
+At a cleared rest stop, parry beside a crystal to practice the district form. Return after the guardian to unlock the real crossing. Glide with Duskwing, brace with Ironhorn or grow a temporary Morel spring. Look for a side door in the non-wing crossings. Dodge the warden’s orange ring and strike while its crown is mint. Nearby intact fruit can also draw a blast.
+
 ## What to try
 
 * Start a fresh run. Compare the plants, stonework and footing in the first three Dewfall rooms. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
-* Pause with P and adjust Music, Ambience, Effects and Warnings with the arrows or D-pad. On touch, tap Mix. Compare Reduced audio with the visual effects toggle. M mutes the full mix. Recheck warning cues at a guardian. Mixer settings reset on reload.
+* Pause with P and adjust Music, Ambience, Effects and Warnings with the arrows or D-pad. On touch, tap Mix. Compare Reduced audio with the visual effects toggle. M mutes the full mix. Recheck warning cues at a guardian. Master mute, the four channel levels and Reduced audio persist locally. Reopen the game to check them. In the pause menu use O, L3 or Settings to change icons, shake and Basics. Open Settings from the title to export or import a trusted .moss save. Use a spare profile for imports. A confirmed import can replace Continue. It leaves device settings alone.
 * Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
 * In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. These practice links keep the old geometry and separate saves. Choose New Run to test campaign routes.
 * For a separate guardian drill in your browser, append `?build=duelist`, `?build=ranger` or `?build=warden`. Add `&top=1` for overhead. Press K just before Bloom, then J and F while the shield is down. Pause and press R to reset. These drills bypass saves.

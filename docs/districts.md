@@ -1,4 +1,5 @@
 # ML-05 · District routes
+Try the [form lessons](form-skills.md) at a cleared rest stop before returning with the guardian form.
 
 On **New Run**, each guardian has a district west of the entrance. The original route to the guardian stays open. No district reward is required for a seal or recipe. Clear the entrance and head west to explore. Take either trail to the rest stop and come back on the other for the second spell cache. Look for a merchant on the longer bank.
 
