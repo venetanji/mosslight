@@ -15,6 +15,11 @@ run_test() {
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
+run_test route_lab "PASS route lab" godot --fixed-fps 60 --headless --path godot --script res://tests/test_route_lab.gd
+for view in side top; do
+    run_test "route_scene_$view" "PASS route lab scene" godot --fixed-fps 60 --headless --path godot \
+        --script res://tests/route_lab.gd -- --seed=4826 --verify-lab "--$view"
+done
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test market "PASS market placement" godot --fixed-fps 60 --headless --path godot --script res://tests/test_market.gd
