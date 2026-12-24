@@ -62,6 +62,16 @@
   // Action buttons fire on contact. Menu choices fire on release so a
   // cancelled gesture cannot spend parts or replace a checkpoint.
   main.addEventListener('pointerdown', e => {
+    if (state.page === 'pause' && e.target === canvas && e.button === 0) {
+      // Queue the tap with the menu inputs, even if it ends before the
+      // next game tick. Use the live canvas bounds after a phone rotation.
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      inputs.push('mix,' + x + ',' + y);
+      e.preventDefault();
+      return;
+    }
     const target = e.target.closest('#stick,button[data-key]');
     if (!target || target.disabled || e.button !== 0) return;
     canvas.focus({preventScroll:true});

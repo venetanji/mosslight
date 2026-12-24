@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal mixer_pressed(point)
+
 # The browser owns pointer capture. Drain press edges even for taps that
 # start and finish in one tick. Held actions never depend on keyboard focus.
 const SIZE=Vector2(400,360)
@@ -36,6 +38,9 @@ func read(v):
             move=Vector2(int(event[1])-1,int(event[2])-1).normalized()
         elif event.begins_with("-"):
             held.erase(event.substr(1))
+        elif event.begins_with("mix,") and page(v)=="pause":
+            var coords=event.split(",")
+            mixer_pressed.emit(Vector2(float(coords[1]),float(coords[2]))*SIZE)
         elif event.begins_with("row"):
             v.title.cursor=int(event.substr(3))
             v.title.lock=0
