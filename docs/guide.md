@@ -193,7 +193,7 @@ In platform view, tap jump for a low hop. Keep holding to clear a shelf. Releasi
 
 ## Explore and backtrack
 
-The five floors contain [20 regions](../preview/biomes.png). The run starts in Dewfall. Every floor deals three regions along the main path and a fourth on its branches. Entering a new region changes the landscape, local species, palette, weather and some overhead hazards. Pause to see the region name.
+The five floors contain [20 regions](../preview/biomes.png). A new solo run can start in any of them. The portal leads to one of six starting layouts. Continue brings back the same layout and biome. Earlier saves and co-op keep the original Dewfall entrance. Every floor deals three regions along the main path and a fourth on its branches. Entering a new region changes the landscape, local species, palette, weather and some overhead hazards. Pause to see the region name.
 
 Look through the rock openings for the lighthouse and waves in [Saltwind](https://venetanji.github.io/mosslight/?demo=coast) or the flowering hills in [Honeystep](https://venetanji.github.io/mosslight/?demo=climb). Both practice links start at a shift shrine so you can explore both views without changing your campaign save.
 

@@ -14,6 +14,7 @@ const DIRECTIONS=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 const Regions=preload("res://game/regions.gd")
 var biomes=[]
 var stage:int
+var entrance=-1
 var legacy:bool
 var dimensions:Vector2i
 var ascent:int
@@ -100,10 +101,15 @@ func roll(lo,hi):
 static func room_count(depth,classic=false):
     return 9 if classic else 10+2*depth
 
-func _init(world_seed,depth,overhead,classic=false,regional=false,districts=false):
+static func entrance_for(number):
+    return posmod(hash(Vector2i(number,7919)),6)
+
+func _init(world_seed,depth,overhead,classic=false,regional=false,districts=false,shuffled=false):
     legacy=classic
     stage=depth
-    biomes=Regions.deal(world_seed,stage)
+    biomes=Regions.deal(world_seed,stage,shuffled)
+    if shuffled and stage==1:
+        entrance=entrance_for(world_seed)
     # Retain the three established family tiers for drops and form seals.
     depth=mini(3,stage)
     top=overhead
@@ -212,6 +218,8 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
         var left=spawn(f.room).x+150
         var right=room.end.x-102
         if f.room==0: right=room.end.x-62 if top else SPIKE_X-109
+        if f.room==0 and entrance>=0:
+            left=276+16*(entrance%3) if top else [336,304,320,310,324,302][entrance]
         var fraction=float(f.slot)/maxi(1,f.count-1)
         var x=lerpf(left,right,fraction)
         # A close pair guards the arch. Other rooms spread fights across the floor.
@@ -490,6 +498,10 @@ func make_ledge(i,depth,number):
     pick.seed=number*193+depth*37+i
     var shape=profile[i]
     var width=400 if i==BOSS else 1088 if i==0 else CELL*pick.randi_range(72,103)
+    # Move the whole climb together so the upper jumps retain their lengths.
+    var opening=i==0 and entrance>=0
+    var shift=[0,32,64,96,144,176][entrance] if opening else 0
+    width+=shift
     rooms.append(Rect2(0,-616,width,FLOOR_Y+616))
     var height=192+32*(depth-1)+(0 if i==0 else pick.randi_range(0,4)*16)
     var y=BASE-height
@@ -498,13 +510,13 @@ func make_ledge(i,depth,number):
     var gap=144 if i==0 else 144+16*pick.randi_range(0,2)
     var runway=112
     var far=width-224
-    var trench=far-240-(gap+runway)
+    var trench=far-shift-240-(gap+runway)
     if trench-(gap+runway)>=352 and shape!=RAVINE:
         plan.insert(pick.randi_range(0,2),"run")
         trench-=gap+runway
     # Spend surplus trench width on an offset climb. Preserve both the
     # minimum rebound distance and a full runway on either bank.
-    var offset=0
+    var offset=shift
     if i>0 and i!=BOSS:
         var budget=mini(320,trench-352)
         offset=mini(budget,[0,320,64,176][shape]+16*pick.randi_range(0,3))
@@ -519,6 +531,8 @@ func make_ledge(i,depth,number):
             var wave=sin(x*TAU/width*2+style)
             ceiling=clampi(roof+16*roundi(wave*2)+[-32,16,0,16][shape],-40,56)
         if x<offset+256: ceiling=24
+        if opening and (x<offset+48 or x>=offset+128) and x<480:
+            ceiling=8-16*posmod(x/96+entrance,3)
         if i==BOSS: ceiling-=64
         dig(i,x,ceiling,mini(x+32,width),FLOOR_Y)
     if i==BOSS:
@@ -534,6 +548,16 @@ func make_ledge(i,depth,number):
     var reverse=offset>=112 and shape==RAVINE
     ladders[i]=[Rect2(offset+(-80 if reverse else 144),128,112,25),Rect2(offset+16,BASE,128,25)]
     food.append(Vector2(offset+105,BASE-11))
+    if opening:
+        # A short first hop, then back across to the fruit and paired shrine.
+        var step=offset-80 if entrance>=4 else offset+144
+        ladders[i][0]=Rect2(step,[128,120,136][entrance%3],80+16*(entrance%3),25)
+        if entrance in [1,3,4]: ladders[i].append(Rect2(384,120,80,25))
+        var landmark_x=[164,392,156,390,176,388][entrance]
+        var lamp=Vector2(412 if entrance%2==0 else 142,FLOOR_Y)
+        if entrance==4: lamp=Vector2(424,120)
+        if entrance==5: lamp=Vector2(158,136)
+        props[i]=[[4+style,Vector2(landmark_x,FLOOR_Y)],[2,lamp]]
     if i!=0:
         if shape==OPEN:
             props[i]=[[2,Vector2(278,FLOOR_Y)],[4+style,Vector2(135,FLOOR_Y)]]
@@ -1064,11 +1088,17 @@ func make_map(i):
     if i==BOSS:
         food.append(null)
         return
-    # Fixed outcrops in the entrance tutorial.
+    # Preserve the centre lane and door approaches in both recipes.
     for sx in [-1,1]:
         for sy in [-1,1]:
             var at=Vector2i(12,8)+Vector2i(sx,sy)*Vector2i(6+int(sx==sy)*3,4+int(style==3))
             if sx<0: at.x-=1
+            if entrance>=0:
+                var spread=4+posmod(entrance+int(sx==sy)*3,6)
+                # Keep the upper canopies clear of both braziers. Leave a
+                # full lane between the lower islands and the two shrines.
+                if sy<0: spread=8+spread%3
+                at=Vector2i(11+sx*spread,8+sy*(4+posmod(entrance+sx,2)))
             cells[i].erase(at)
             cells[i].erase(at+Vector2i.RIGHT)
             props[i].append([4+style if sy<0 else style%2,Vector2(at*16)+Vector2(16,0)])

@@ -82,6 +82,13 @@ func easy():
     assert(not h.intro and h.game.mode=="play")
     var g=h.game
     var seed_number=g.world_seed
+    var opening=g.cave.entrance
+    var biomes=g.cave.biomes
+    assert(opening>=0 and h.book.slot.generator=="groves-2")
+    for i in 12:
+        var candidate=h.fresh_seed()
+        assert(g.Cavern.entrance_for(candidate)!=opening)
+        assert(g.Cavern.Regions.deal(candidate,1,true)[0]!=biomes[0])
     g.recover_at(g.safe_ground)
     assert(g.hp==5 and g.mode=="play")
     g.active[0].hp=1
@@ -90,6 +97,7 @@ func easy():
     die(g)
     g=reload_slot()
     assert(g.world_seed==seed_number and g.checkpoint==0 and g.hp==6)
+    assert(g.cave.entrance==opening and g.cave.biomes==biomes)
     assert(g.active[0].hp==0 and g.bag==bag and g.xp==1)
     g.hit(g.active[0],100,0)
     assert(g.bag==bag and g.xp==1)
@@ -376,7 +384,7 @@ func composed():
     h.new_run("Normal")
     unlock()
     var g=h.game
-    assert(g.interactive and h.book.slot.generator=="groves-1")
+    assert(g.interactive and h.book.slot.generator=="groves-2")
     for depth in [1,3,5]:
         if depth!=1:
             g.depth=depth
@@ -404,7 +412,7 @@ func composed():
     die(g)
     g=reload_slot()
     assert(g.composed and g.depth==5 and g.checkpoint==0)
-    assert(h.book.journal.front().generator=="groves-1")
+    assert(h.book.journal.front().generator=="groves-2")
 
 func western():
     # A previous composed run on the same seed must keep its old graph.
@@ -495,6 +503,7 @@ func groves():
     for mode in ["Easy","Normal"]:
         var g=h.Run.new(h.cast,1002,false).with_regions(true,true)
         h.book.begin(g,mode)
+        assert(h.book.slot.generator=="groves-1" and g.cave.entrance==-1)
         h.bind_game(g)
         var r=g.cave.west.fork
         g.enter_room(r)

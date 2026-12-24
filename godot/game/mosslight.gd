@@ -95,11 +95,10 @@ func _ready():
     apply_art(motion.style_c)
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
-    for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","grotto","fragments","fall","worlds","willow"]:
+    for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","grotto","fragments","relics","fall","worlds","willow"]:
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
-    scenery.kit.build_sheet()
     fx.attach(self)
     if art_browser and art_browser.reducedFX: fx.reduced=true
     cover.attach(self)
@@ -211,7 +210,7 @@ func confirm_input(action):
 func start(number,top):
     var next=Run.new(cast,number,top)
     if "--groves" in OS.get_cmdline_user_args():
-        next.with_regions(true,true)
+        next.with_regions(true,true,"--shuffle-start" in OS.get_cmdline_user_args())
         next.roll_forms()
     elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
@@ -244,14 +243,26 @@ func start_rehearsal(style,overhead):
 func fresh_seed():
     var seen={}
     for record in book.journal: seen[record.seed]=true
+    # Avoid another portal into the same biome when unused seeds allow it.
+    var previous=-1
+    var layout=-1
+    if book.journal:
+        var last=book.journal.front()
+        var shuffled=last.get("generator")==book.FloorIds.SHUFFLED
+        previous=Cavern.Regions.deal(last.seed,1,shuffled)[0]
+        if shuffled: layout=Cavern.entrance_for(last.seed)
     var number=randi_range(1000,9999)
+    var fallback=-1
     for i in range(9000):
-        if number not in seen: return number
+        if number not in seen:
+            if Cavern.entrance_for(number)!=layout and Cavern.Regions.deal(number,1,true)[0]!=previous:
+                return number
+            if fallback<0: fallback=number
         number=1000+(number-999)%9000
-    return number
+    return fallback if fallback>=0 else number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true)
+    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true,true)
     next.roll_forms()
     book.begin(next,difficulty)
     bind_game(next)
@@ -625,8 +636,8 @@ func draw_bedrock():
                 stone_rect(x,y+13,16,3,"2b3c59")
                 stone_rect(x+1,y+15,13,1,"52647e")
                 if hash_id%3==1:
-                    var src=Rect2(64,192,64,57)
-                    floor_layer.draw_texture_rect_region(art.fragments,Rect2(x,y+11,16,10+hash_id%11),src,tint)
+                    var src=scenery.cell(13,mini(16,10+hash_id%11))
+                    floor_layer.draw_texture_rect_region(art.fragments,Rect2(Vector2(x+8-src.size.x*.5,y+13),src.size),src,tint)
                 if hash_id%4==0:
                     for k in range(4):
                         stone_rect(x+3*k,y+13,2,5+posmod(hash_id*3+k*9,15),"295958")
@@ -834,7 +845,7 @@ func overhead():
             for low in [false,true]:
                 var at=corner+Vector2(0,125 if low else -8)
                 var id=posmod(game.world_seed+game.depth+int(low)+int(corner.x),4)
-                var src=Rect2(id*64,0,64,64)
+                var src=scenery.cell(id,32)
                 paint_prop(art.fragments,Rect2(at,Vector2(32,32)),src,at.y+32,Color("aacbd4"))
         for i in range(0,int(r.size.x),112):
             var point=edge+Vector2(i+38,4)
@@ -1036,7 +1047,7 @@ func doors():
         var state=g.exit_state(g.checkpoint,to)
         var tint=EXIT_TINT[state]
         # Reuse the carved arch and inset a compass arrow on every exit.
-        draw_texture_rect_region(art.props,Rect2(p-Vector2(24,48),Vector2(48,51)),Rect2(192,0,64,64))
+        draw_texture_rect_region(art.fragments,Rect2(p.round()-Vector2(24,47),Vector2(48,48)),scenery.cell(16,48))
         var q=p-Vector2(0,16)
         glow(q,31,tint+"66")
         var n=Vector2(-d.y,d.x)
@@ -1214,7 +1225,11 @@ func landmark(p,style,variant,span=0):
     var t=visual_time+(p.x+origin.x)*.07
     var key=variant*4+style
     if key>=4: col=["ff9758","e789ff","5fefff","ffb946","ff923b","87ecff","ffad40","ff77d8"][key-4]
-    if key==3 or (game.checkpoint==0 and style==3 and region_id() in [0,4,9,13,18]):
+    if span<112:
+        var cell=scenery.cell(maxi(0,variant-1)*4+style,span,scenery.LARGE)
+        var at=p.round()-Vector2(cell.size.x*.5,cell.size.y)
+        paint_prop(art.relics,Rect2(at,cell.size),cell,p.y-2,Color("c1c6dd"))
+    elif key==3 or (game.checkpoint==0 and style==3 and region_id() in [0,4,9,13,18]):
         var frame=59-absi(59-posmod(floori(t*15),118))
         paint_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"))
     else:
@@ -1248,7 +1263,11 @@ func prop(id,p):
         landmark(p,id-4,variant)
         return
     if p.x< -36 or p.x>VIEW.x+36 or p.y< -4 or p.y>VIEW.y+65: return
-    paint_prop(art.props,Rect2(p.round()-Vector2(31,60),Vector2(64,64)),Rect2(id*64,0,64,64),p.y)
+    if id==2:
+        paint_prop(art.props,Rect2(p.round()-Vector2(31,60),Vector2(64,64)),Rect2(id*64,0,64,64),p.y)
+    else:
+        var row=16 if id==3 else 17+id
+        paint_prop(art.fragments,Rect2(p.round()-Vector2(32,63),Vector2(64,64)),scenery.cell(row,64),p.y)
     if id==2:
         var t=game.elapsed*10+p.x+origin.x
         var q=p-Vector2(0,44)
@@ -1692,7 +1711,11 @@ func landscape():
             var span=80 if game.top else 104
             if scenery.kit.landing.intersects(Rect2(item[1]-Vector2(span/2,span),Vector2.ONE*span)): continue
         if item[1] in scenery.kit.outcrops:
-            scenery.kit.draw(self,item[1]+Vector2.DOWN*2,80 if game.top else 104,visual_time)
+            var size=80 if game.top else 104
+            if game.top and game.checkpoint==0 and game.cave.entrance>=0:
+                var smaller=game.cave.entrance%2
+                if item[1]==scenery.kit.outcrops[smaller]: size=60
+            scenery.kit.draw(self,item[1]+Vector2.DOWN*2,size,visual_time)
         else: prop(item[0],item[1]-origin+Vector2.DOWN*2)
     scenery.draw(self,origin,visual_time)
 

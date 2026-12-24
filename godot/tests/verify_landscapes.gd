@@ -101,11 +101,50 @@ func check_plants():
                         else: assert(root_pixels==base)
     print("PASS ",cells.size()," native plant cells, both views and anchored sway")
 
+func check_native_scenery():
+    var kit=view.scenery.kit
+    var atlas=kit.REGIONAL.get_image()
+    var cells={}
+    for id in range(20):
+        if id==kit.AMBER: continue
+        kit.biome=id
+        for motif in ([kit.SPILLWAY,kit.FIDDLEHEAD] if id==kit.DEWFALL else [id+3]):
+            kit.motif=motif
+            assert(kit.frames()==kit.REGIONAL)
+            for top in [false,true]:
+                kit.overhead=top
+                for size in kit.SIZES:
+                    if top and size!=72: continue
+                    for frame_index in 3:
+                        var rect=Rect2i(kit.source_rect(size,frame_index,0))
+                        assert(rect.size==Vector2i.ONE*size and not cells.has(rect))
+                        assert(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect))
+                        cells[rect]=true
+                        var bounds=atlas.get_region(rect).get_used_rect()
+                        assert(bounds.size.y>=size/3 and bounds.end.y==size,str([id,rect,bounds]))
+    var scenery=view.scenery
+    for large in [false,true]:
+        var image=(view.art.relics if large else view.art.fragments).get_image()
+        var widths=scenery.LARGE if large else scenery.SMALL
+        for id in (8 if large else 20):
+            for size in range(widths.front(),widths.back()+1):
+                var rect=Rect2i(scenery.cell(id,size,widths))
+                assert(rect.size.x<=size and rect.size.x==rect.size.y)
+                if size not in widths: continue
+                assert(rect.size.x==size and Rect2i(Vector2i.ZERO,image.get_size()).encloses(rect))
+                var bounds=image.get_region(rect).get_used_rect()
+                assert(bounds.has_area(),str([id,rect]))
+                if not large and id in [12,13,14]: assert(bounds.position.y==0)
+                else: assert(bounds.end.y==size)
+    print("PASS ",cells.size()," regional cells and native sizes for background props")
+
 func gallery():
     check_plants()
+    check_native_scenery()
     var sheet=Image.create(4*(TILE.x*2+8),5*(TILE.y+6),false,Image.FORMAT_RGB8)
     sheet.fill(Color("0a1121"))
     var masks={}
+    var atlases={}
     for id in REGIONS.NAMES.size():
         print("Site ",REGIONS.NAMES[id]," ",choices[id])
         for top in [false,true]:
@@ -121,7 +160,9 @@ func gallery():
                     assert(tile.get_region(rect).get_data()!=base.get_region(rect).get_data())
             for y in base.get_height():
                 for x in base.get_width(): assert(base.get_pixel(x,y).a==tile.get_pixel(x,y).a)
-            var atlas=kit.frames().get_image()
+            var texture=kit.frames()
+            if texture not in atlases: atlases[texture]=texture.get_image()
+            var atlas=atlases[texture]
             var alpha=atlas.get_region(Rect2i(kit.source_rect(mark.size,1,0)))
             alpha.convert(Image.FORMAT_RGBA8)
             var bits=PackedByteArray()
@@ -137,11 +178,11 @@ func gallery():
             sheet.blit_rect(raw,Rect2i(center-TILE/2,TILE),corner)
             assert(view.fx.weather.emitted<=view.fx.weather.LIMIT)
             capture("region-%02d-%s"%[id,"top" if top else "side"])
-    assert(view.scenery.kit.cache.size()==36 and masks.size()==20)
+    assert(masks.size()==20)
     assert(sheet.save_png(OUT+"landscapes.png")==OK)
     sheet.convert(Image.FORMAT_L8)
     assert(sheet.save_png(OUT+"landscapes-grey.png")==OK)
-    print("PASS 20 distinct regional masks, paired rendered rooms and bounded cache")
+    print("PASS 20 distinct regional masks, paired rendered rooms and native scenery")
 
 func crowd(id,top,measure):
     visit(id,top)

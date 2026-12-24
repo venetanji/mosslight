@@ -616,7 +616,8 @@ func crystal_depth(h):
         var samples=[]
         # A damage flash changes exposed eyes and cheeks, never the hidden shape.
         for i in range(4):
-            g.cave.props[0]=[[5,at+Vector2.DOWN*(-2 if i in [0,3] else 42)]]
+            # Place the gap beside the native 80 px crystal over the cheek.
+            g.cave.props[0]=[[5,at+Vector2(4,-2 if i in [0,3] else 42)]]
             g.invincible=.1 if i==2 else 0
             f.flash=g.invincible
             h.queue_redraw()

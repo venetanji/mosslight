@@ -22,10 +22,23 @@ var cells={}
 func pick(options):
     return options[rng.randi_range(0,options.size()-1)]
 
+# Each row contains the entire size progression. Fit the reserved footprint
+# while keeping one source texel per world pixel, including mirrored props.
+const SMALL=[8,12,16,20,24,28,32,40,48,56,64]
+const LARGE=[60,72,80,88,104,112]
+static func cell(id,size,widths=SMALL):
+    var x=0
+    var span=widths[0]
+    for i in range(1,widths.size()):
+        if widths[i]>size: break
+        x+=span
+        span=widths[i]
+    return Rect2(x,(id+1)*widths.back()-span,span,span)
+
 func piece(id,at,size):
     var hanging=id in [12,13,14]
     var corner=(at-Vector2(size*.5,0 if hanging else size)).round()
-    var src=Rect2(id%4*64,floori(id/4.0)*64,64,64)
+    var src=cell(id,size)
     var tint=Color("aebcdb") if size>=32 else Color("ced8ef")
     pieces.append({id=id,corner=corner,size=size,src=src,tint=tint,
         flip=pick([-1,1]) if id!=11 else 1,phase=rng.randf_range(0,TAU)})
@@ -230,7 +243,7 @@ func compose(g):
     # Prefer living forms in wet regions and stone in dry ones. Mix in
     # other families locally so adjacent ledges need not share one motif.
     var family=family_for(c,room)
-    if room in c.banks or room in c.floors:
+    if room in c.banks or room in c.floors or (room==0 and c.entrance>=0):
         occupied.append(Rect2(c.spawn(room)-Vector2(17,30),Vector2(34,34)))
         for f in c.foes:
             if f.room==room: occupied.append(Rect2(f.home-Vector2(18,30),Vector2(36,34)))
@@ -322,9 +335,10 @@ func draw(v,origin,t):
         else: draw_piece(v,item,origin,t)
 
 func draw_piece(v,item,origin,t):
-    var q=item.corner-origin
-    var size=item.size
     var id=item.id
+    var size=item.src.size.x
+    var spare=item.size-size
+    var q=item.corner-origin+Vector2(floorf(spare*.5),0 if id in [12,13,14] else spare)
     var phase=t*1.8+item.phase
     if overhead and size>=18:
         v.draw_texture_rect(v.art.light,Rect2(q.x-size*.18,q.y+size*.81,size*1.36,size*.4),false,Color("06091cb3"))

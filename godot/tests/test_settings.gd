@@ -81,7 +81,7 @@ func restore_backup():
     assert(not s.minimap)
     assert(b.slot and h.score.muted and not s.basics and not s.allow_shake and h.pad.preference=="ps")
     assert(h.score.reduced and h.score.levels=={"Music":90,"Ambience":80,"Effects":70,"Warnings":60})
-    assert(b.slot.generator=="groves-1")
+    assert(b.slot.generator=="groves-2")
     var previous=b.slot.id
     var original=Backup.export_text(b,t.camp)
     assert(original)

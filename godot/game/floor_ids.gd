@@ -8,15 +8,18 @@ const COMPOSED="routes-1"
 const REGIONAL="regions-1"
 const DISTRICTS="regions-2"
 const GROVES="groves-1"
-const REGIONS=[REGIONAL,DISTRICTS,GROVES]
-const DISTRICT_RECIPES=[DISTRICTS,GROVES]
-const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL,DISTRICTS,GROVES]
+const SHUFFLED="groves-2"
+const PUZZLES=[GROVES,SHUFFLED]
+const REGIONS=[REGIONAL,DISTRICTS,GROVES,SHUFFLED]
+const DISTRICT_RECIPES=[DISTRICTS,GROVES,SHUFFLED]
+const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL,DISTRICTS,GROVES,SHUFFLED]
 const PROPS=["summit","wing","eaten"]
 var rooms=[]
 var doors=[]
 var foes=[]
 
-static func version(legacy,composed=false,regional=false,districts=false,interactive=false):
+static func version(legacy,composed=false,regional=false,districts=false,interactive=false,shuffled=false):
+    if shuffled: return SHUFFLED
     if interactive: return GROVES
     if districts: return DISTRICTS
     if regional: return REGIONAL

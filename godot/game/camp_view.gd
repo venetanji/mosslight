@@ -14,7 +14,7 @@ static func bank(v,right):
         var col=(i*3+int(right))%4
         v.draw_texture_rect_region(v.art.tiles,Rect2(x,y-5,16,64),Rect2(col*16,0,16,64))
     var x=630 if right else 9
-    v.draw_texture_rect_region(v.art.props,Rect2(x-16,GROUND-30,32,32),Rect2(64,0,64,64))
+    v.draw_texture_rect_region(v.art.fragments,Rect2(x-16,GROUND-31,32,32),v.scenery.cell(18,32))
 
 static func hearth(v,t,companions):
     bank(v,false)

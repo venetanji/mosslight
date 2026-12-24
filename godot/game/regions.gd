@@ -43,12 +43,12 @@ const WEATHER=[
     DUST,BUBBLES,MOTES,RAIN,PETALS,CINDERS,SNOW,DUST,RAIN,CINDERS]
 
 # Three stretches of the main path and one biome for the branches.
-# A single shuffled deck covers the five floors, starting underground.
-static func deal(number,stage):
+# A single shuffled deck covers the five floors, with a fixed opener on old saves.
+static func deal(number,stage,shuffled=false):
     var rng=RandomNumberGenerator.new()
     rng.seed=number*617+41
     var cards=range(NAMES.size())
-    for i in range(1,cards.size()):
+    for i in range(0 if shuffled else 1,cards.size()):
         var j=rng.randi_range(i,cards.size()-1)
         var first=cards[i]
         cards[i]=cards[j]

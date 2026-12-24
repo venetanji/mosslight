@@ -1163,7 +1163,7 @@ func flight_checks():
     print("PASS 144 Hz wingbeat, actor interpolation, hit stop and camera reset")
 
 func scenery_checks():
-    assert(scene.art.fragments.get_size()==Vector2(256,256))
+    assert(scene.art.fragments.get_size()==Vector2(348,1280))
     # The tile starts five pixels above the collision plane. Check the art
     # itself so a new atlas or anchor cannot silently reintroduce hanging gaps.
     var tiles=scene.art.tiles.get_image()

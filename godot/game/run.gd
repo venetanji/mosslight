@@ -189,6 +189,7 @@ var composed=false
 var regional=false
 var districts=false
 var interactive=false
+var shuffled=false
 var groves
 var crossing_ready=false
 var skills=preload("res://game/form_skills.gd").new()
@@ -230,7 +231,7 @@ func room_partner():
 
 func load_floor():
     finale=false
-    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
+    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
     if composed: cave.compose_routes(world_seed)
     if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
     other_cave=null
@@ -247,7 +248,8 @@ func load_floor():
     ability_cd=0
     enter_room(checkpoint)
 
-func with_regions(expanded=false,puzzles=false):
+func with_regions(expanded=false,puzzles=false,shuffle_start=false):
+    shuffled=shuffle_start
     interactive=puzzles
     districts=expanded
     composed=true
@@ -278,7 +280,7 @@ func shift_ready(index=-1):
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
     if other_cave==null:
-        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts)
+        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts,shuffled)
         if composed: other_cave.compose_routes(world_seed)
     crossing_ready=false
     var from=cave
@@ -579,7 +581,7 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts)
+        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return

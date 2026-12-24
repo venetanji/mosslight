@@ -77,7 +77,50 @@ func trial_checks(top,success):
         g.enter_room(room)
         assert(g.room_clear() and g.bag==expected)
 
+func entrances():
+    var openers={}
+    var layouts={}
+    for number in range(1000,1256):
+        var deck=[]
+        for depth in range(1,6):
+            deck.append_array(Cavern.Regions.deal(number,depth,true))
+        var ordered=deck.duplicate()
+        ordered.sort()
+        assert(ordered==range(20))
+        openers[deck[0]]=true
+        if layouts.size()==6: continue
+        var g=Run.new([],number,false).with_regions(true,true,true)
+        var c=g.cave
+        if c.entrance in layouts: continue
+        layouts[c.entrance]=true
+        assert(c.region(0)==deck[0] and g.active[0].native==deck[0])
+        assert(g.pos.distance_to(g.active[0].pos)>200 and g.shrine_index()==0)
+        g.shift_at(0)
+        assert(g.top and g.cave.entrance==c.entrance and g.cave.biomes==c.biomes)
+        for p in g.cave.shrines[0]+g.cave.doors[0].values()+[g.cave.food[0],g.active[0].home]:
+            assert(g.cave.walkable(0,p),str([number,p]))
+        g.shift_cd=0
+        g.shift_at(0)
+        assert(not g.top and g.cave==c)
+        g.active.clear()
+        # Jump to the first shelf then cross to the upper shrine as Slime.
+        var left=c.ladders[0][0].position.x<c.ladders[0][1].position.x
+        var edge=c.ladders[0][0].end.x-8 if left else c.ladders[0][0].position.x+8
+        g.pos.x=edge
+        for i in 2:
+            var shelf=c.ladders[0][i]
+            g.action(KEY_SPACE)
+            for tick in 70:
+                var dx=shelf.get_center().x-g.pos.x
+                var dir=signf(dx) if i==1 and absf(dx)>3 else 0.0
+                g.step(Vector2(dir,0),false,DT,true)
+                if g.ground: break
+            assert(g.ground and g.pos.y==shelf.position.y,str([number,c.entrance,i,g.pos,shelf]))
+    assert(layouts.size()==6 and openers.size()==20)
+    print("PASS six starter climbs, paired shrines and 20 shuffled opening biomes")
+
 func _initialize():
+    entrances()
     for top in [false,true]:
         trial_checks(top,false)
         trial_checks(top,true)

@@ -12,7 +12,7 @@ In platform view, jump onto the new shelf. Overhead, follow the open current. Us
 
 ## Persistence and collision
 
-The recipe is `groves-1`. Earlier recipes, including `regions-2`, omit the sites. Every grove has one state machine keyed by a stable room coordinate and logical role, such as `r3.1/grove/stone`, scoped by generator, world seed and floor. Progress is 0–2, open is 3 and harvested is 4. Continue validates the full set of IDs and legal ranges before applying a snapshot. The floor seed rebuilds the paired geometry and bulb order. Presentation, animation and prop array indices do not enter the save.
+The original `groves-1` and shuffled `groves-2` recipes both include puzzle groves. Earlier recipes, including `regions-2`, omit the sites. Every grove has one state machine keyed by a stable room coordinate and logical role, such as `r3.1/grove/stone`, scoped by generator, world seed and floor. Progress is 0–2, open is 3 and harvested is 4. Continue validates the full set of IDs and legal ranges before applying a snapshot. The floor seed rebuilds the paired geometry and bulb order. Presentation, animation and prop array indices do not enter the save.
 
 Use and harvest write through the existing checkpoint boundary. Continue restores the cleared parent room, so a player never resumes inside moving geometry. Easy retains progress at the last shrine. A Normal floor restart rolls back the state and its reward together. Hard retires the run as usual. Direct practice has no slot.
 
