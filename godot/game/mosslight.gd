@@ -1451,7 +1451,7 @@ func hero():
         glow(p,26,Color(.29,1,.76,lift*.6))
     if g.hop>0: p.y-=roundf(3+20*sin(PI*g.hop/Run.HOP_TIME))
     hero_trails(p)
-    var blink=g.invincible>0 and int(g.elapsed*12)%3==0
+    var blink=(g.invincible>0 or g.dodge_time>0) and int(g.elapsed*12)%3==0
     var attacking=g.strike>=0
     var dir=g.aim if attacking else g.face
     var frame=g.strike if attacking else g.phase if g.moving else visual_time*7
@@ -1463,7 +1463,12 @@ func hero():
         move="dive"
         frame=clampi(int((1-g.dive/.29)*6),0,5)
         dir=g.dive_dir
-    if g.wall and g.form==0 and not attacking:
+    if g.stagger>0:
+        if g.form==0:
+            sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73),cover.tint(true,feet,true))
+        else:
+            sprite(g.form,3,dir,p,"stagger",2 if g.hit_pause>0 else 3,1,cover.tint(true,feet,true))
+    elif g.wall and g.form==0 and not attacking:
         var x=p.x+g.wall*7
         box(x-1,p.y-19,3,20,"58e7a5")
         for j in range(3):
@@ -1803,6 +1808,10 @@ func hud():
             part_icon(g.notice_part,11,26)
             label_at(23,26,g.notice,GOLD)
         else: label_at(11,26,g.notice,GOLD)
+    if g.checkpoint!=Cavern.BOSS and g.hit_caption_time>0 and g.last_hit:
+        var line=36 if g.timeout>0 else 24
+        box(7,line,label_width(label_parts(g.last_hit))+8,13,"270e19ee")
+        label_at(11,line+3,g.last_hit,"ffab8d")
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         boss_hud(g.cave.foes.back())
     elif g.visited.size()>1 or g.room_clear(): minimap()

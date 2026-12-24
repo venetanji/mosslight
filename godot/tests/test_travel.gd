@@ -270,6 +270,7 @@ func check_elites():
                 if f.state=="windup":
                     seen[f.pattern]=true
                     if f.pattern in ["Volley","Fan"] and f.wind-f.clock<.07 and g.recharge<=0:
+                        move=-delta.normalized()
                         g.action(KEY_SHIFT)
                     if f.pattern in ["Brand","Crown","Slam","Rush"] and f.wind-f.clock<.09 and g.ability_cd<=0:
                         g.action(KEY_L)

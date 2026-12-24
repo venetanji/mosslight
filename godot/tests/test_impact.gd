@@ -109,6 +109,68 @@ func check_overlap(top):
     tick(1)
     assert(g.hp==hp and g.recoil==Vector2.ZERO)
 
+func check_dash_contact(top):
+    view.start(4826,top)
+    var g=view.game
+    var f=g.active[0]
+    g.pos=f.pos-Vector2.RIGHT*28
+    f.cool=10
+    g.action(KEY_SHIFT)
+    g.step(Vector2.RIGHT,false,DT,false,true)
+    assert(g.dash>0 and g.dodge_time>0)
+    g.damage(3,0,Vector2.LEFT,"Bolt")
+    assert(g.hp==g.max_hp and g.stagger==0)
+    for i in 5:
+        g.step(Vector2.RIGHT,false,DT,false,true)
+        if g.stagger>0: break
+    assert(g.hp==g.max_hp-2 and g.last_hit.begins_with("Dash impact"))
+    assert(g.dash==0 and g.dodge_time==0 and g.dash_window==0 and g.pos.x<f.pos.x)
+    var at=g.pos
+    g.action(KEY_J)
+    for i in 5:
+        assert(g.stagger>0)
+        g.action(KEY_L)
+        g.action(KEY_X)
+        g.step(Vector2.RIGHT,true,DT,false,true)
+        assert(g.guard==0 and g.mode=="play" and g.strike<0 and not g.sprinting)
+        if i<3: assert(g.pos==at)
+        else: assert(g.pos.x<at.x and not g.moving)
+    assert(g.stagger==0)
+    g.step(Vector2.RIGHT,false,DT,false,true)
+    assert(g.moving and g.strike>=0 and not g.sprinting)
+    f.pos=g.pos
+    g.body_contact(f)
+    assert(g.hp==g.max_hp-2)
+    for sprint in [false,true]:
+        g.enter_room(0)
+        g.hp=g.max_hp
+        g.awake=true
+        g.pos=f.pos
+        f.elite=not sprint
+        g.sprinting=sprint
+        if top:
+            g.hop=g.HOP_TIME*.5
+            g.body_contact(f)
+            assert(g.hp==g.max_hp)
+            g.hop=0
+        g.body_contact(f)
+        assert(g.hp==g.max_hp-2 and g.stagger>0 and not g.sprinting)
+    # Guard the front of a charge, then let the body pass after guard expires.
+    g.enter_room(0)
+    g.hp=g.max_hp
+    g.awake=true
+    g.pos=f.pos-Vector2.RIGHT*18
+    f.combo=["Rush"]
+    g.start_tell(f)
+    g.release(f)
+    g.guard=.02
+    g.step(Vector2.ZERO,false,DT)
+    assert(g.blocked_hit)
+    g.guard=0
+    for i in 5: g.step(Vector2.ZERO,false,DT)
+    assert(g.hp==g.max_hp and g.stagger==0)
+    print("PASS dash collisions, parried rush and five-tick stagger, overhead ",top)
+
 func check_deaths(top):
     view.start(4826,top)
     var g=view.game
@@ -358,7 +420,7 @@ func check_dive():
             var g=view.game
             g.form=form
             var f=g.active[0]
-            f.pos=g.pos+Vector2(12,0)
+            f.pos=g.pos+Vector2(12 if form==1 else 32,0)
             f.hp=12
             f.cool=10
             if form==1: g.kick=.15
@@ -469,6 +531,8 @@ func run():
     check_deaths(true)
     check_overlap(false)
     check_overlap(true)
+    check_dash_contact(false)
+    check_dash_contact(true)
     await check_contact(false)
     await check_contact(true)
     view.start(4826,false)

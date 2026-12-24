@@ -116,7 +116,9 @@ Bats and moths take an extra point of base damage overhead. A downward rebound s
 
 ## Dash and parry
 
-Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst protects you from attacks. Release and press again once the dodge has recharged to counter another attack. Side-view dashes preserve vertical momentum. A top-down jump is a short hop over thorns and enemy bodies. Dash through Vesper’s pulse in that view.
+
+Touching a regular enemy costs one heart. Running into a crowned enemy or hitting either at dash or sprint speed costs two before armor. A hit interrupts your attack, knocks you back and staggers you for about 83 milliseconds. Release dash to sprint again. Jump over enemies, parry, or use Duskwing’s dive to cut through them. Guardians only hurt you with their attacks.
 
 Every form can parry. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn holds its guard for 0.46 seconds and needs 1.2 seconds between guards.
 

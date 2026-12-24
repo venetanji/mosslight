@@ -106,6 +106,8 @@ var rising_cut=true
 var struck=[]
 var elapsed=0.0
 var invincible=0.0
+var dodge_time=0.0
+var stagger=0.0
 var hurt=0.0
 var last_hit=""
 var hit_caption_time=0.0
@@ -307,6 +309,8 @@ func enter_room(room):
     recharge=0
     awake=false
     invincible=0
+    dodge_time=0
+    stagger=0
     hurt=0
     ground=true
     strike=-1
@@ -464,6 +468,8 @@ func action(key):
         tell("New cave")
         return
     if mode!="play" or recovery_time>0: return
+    # Queue fresh presses during recoil, but don't fire instant actions.
+    if stagger>0 and key not in [KEY_SPACE,KEY_SHIFT,KEY_J]: return
     match key:
         KEY_SPACE:
             buffer=.14
@@ -571,6 +577,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     # Keep button buffers intact while the contact frame is held.
     if hit_pause>0:
         hit_pause=maxf(0,hit_pause-dt)
+        if is_zero_approx(hit_pause): hit_pause=0
         return
     elapsed+=dt
     for i in range(deaths.size()-1,-1,-1):
@@ -592,6 +599,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
     invincible=maxf(0,invincible-dt)
+    dodge_time=maxf(0,dodge_time-dt)
     hurt=maxf(0,hurt-dt)
     hit_caption_time=maxf(0,hit_caption_time-dt)
     shake=maxf(0,shake-dt)
@@ -607,8 +615,9 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         recovery_time=maxf(0,recovery_time-dt)
         effects(dt)
         return
-    if held_direction!=Vector2.ZERO: dir=Vector2.ZERO
-    if release_dash: dash_held=false
+    var staggered=stagger>0
+    if held_direction!=Vector2.ZERO or staggered: dir=Vector2.ZERO
+    if release_dash or staggered: dash_held=false
     if dash_buffer>0 or dash_held or dir.length_squared()>0 or attacking or attack_buffer>0 or buffer>0 or dive>0 or guard>0: awake=true
     pogo_lock=maxf(0,pogo_lock-dt)
     impact_time=maxf(0,impact_time-dt)
@@ -620,9 +629,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     # both through the cooldown must not launch another dive.
     var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
     var down_cut_queued=not top and down_pressed and (not ground or buffer>0)
-    var diving=form==1 and combo and not pogoing() and not down_cut_queued
+    var diving=not staggered and form==1 and combo and not pogoing() and not down_cut_queued
     var footing=pos if top and ground else null
     move(dir,dt,jump_held,dash_held,diving)
+    stagger=maxf(0,stagger-dt)
     if mode=="lost": return
     buffer=maxf(0,buffer-dt)
     dash_buffer=maxf(0,dash_buffer-dt)
@@ -631,7 +641,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     var downward=not top and not ground and down_pressed
     var ready=(attacking or attack_buffer>0) and cooldown<=0
     if downward: ready=attack_buffer>0 and pogo_lock<=0
-    if ready and strike<0 and dive<=0 and guard<=0:
+    if ready and not staggered and strike<0 and dive<=0 and guard<=0:
         practicing=false
         if downward:
             pogo_lock=.30
@@ -678,17 +688,17 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
 func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
-    # Give the impulse a few frames to separate bodies even with the stick held.
-    if hurt>.14 and recoil.length_squared()>1: dir=Vector2.ZERO
+    var jumping=buffer>0 and stagger<=0
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
-        if dir.y>0 and buffer>0 and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
+        if dir.y>0 and jumping and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
             pos.y+=3
             speed.y=50
             coyote=0
             jump_time=-1
             buffer=0
+            jumping=false
             ground=false
         dir.y=0
         dir.x=signf(dir.x)
@@ -697,24 +707,24 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         face=dir.normalized()
         phase+=dt*12
     if diving: ability()
-    if dash_buffer>0 and recharge<=0 and dive<=0 and guard<=0:
+    if dash_buffer>0 and stagger<=0 and recharge<=0 and dive<=0 and guard<=0:
         dash=.19 if form==1 else .13
         dash_window=Combat.PULSE_DASH if checkpoint==Cavern.BOSS and active[0].pattern=="Pulse" else .40
         dash_dir=face
         recharge=.6
-        invincible=maxf(invincible,dash+.07)
+        dodge_time=dash+.07
         dash_buffer=0
         sound.emit("dash")
     # Only the initial press grants dodge frames and the Pulse counter.
     # Holding carries speed in the last facing direction even at neutral.
-    sprinting=dash_held and dash<=0 and dive<=0 and guard<=0 and hurt<=.14
+    sprinting=dash_held and dash<=0 and dive<=0 and guard<=0
     if sprinting:
         dash_dir=face
         if not moving: phase+=dt*12
         moving=true
     if top:
         # Resolve the landing before consuming another buffered jump.
-        if buffer>0 and ground:
+        if jumping and ground:
             hop=HOP_TIME
             buffer=0
             sound.emit("leap")
@@ -725,7 +735,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
     coyote=.095 if ground else maxf(0,coyote-dt)
-    if buffer>0 and wall_grace>0 and not ground and hurt<=0 and dive<=0:
+    if jumping and wall_grace>0 and not ground and hurt<=0 and dive<=0:
         kick=.19
         wall_lessons+=1
         wall_grace=0
@@ -736,7 +746,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         dash=0
         sprinting=false
         burst(pos,"8bffc4",8)
-    if buffer>0 and (coyote>0 or (form==1 and jumped<2)):
+    if jumping and (coyote>0 or (form==1 and jumped<2)):
         jumped=1 if coyote>0 else 2
         jump_time=0
         released=false
@@ -814,9 +824,10 @@ func check_ridge():
     for hazard in route.hazards:
         if not body.intersects(hazard.rect): continue
         # A dodge or dive cannot pass through barbs. Respect post-hit recovery.
-        if hurt<=0 and (invincible<=0 or dash>0 or dive>0):
+        if hurt<=0 and (invincible<=0 or dive>0):
             guard=0
             invincible=0
+            dodge_time=0
             damage(1,0)
             speed.y=155 if hazard.down else -160
             jump_time=-1
@@ -849,6 +860,7 @@ func check_ridge():
 func recover_at(footing):
     guard=0
     invincible=0
+    dodge_time=0
     damage(1,0)
     if mode=="lost": return
     pos=footing
@@ -856,20 +868,12 @@ func recover_at(footing):
     recoil=Vector2.ZERO
     moving=false
     ground=true
-    sprinting=false
+    stagger=0
     jump_time=-1
     jumped=0
     wall=0
     wall_grace=0
-    kick=0
     hop=0
-    dash=0
-    dash_window=0
-    dive=0
-    strike=-1
-    buffer=0
-    dash_buffer=0
-    attack_buffer=0
     impact_time=0
     poison=0
     recovery_time=RECOVERY
@@ -1055,7 +1059,7 @@ func trial_met():
     return false
 
 func damage(n,kind,incoming=Vector2.ZERO,source=""):
-    if invincible>0 or mode!="play": return
+    if invincible>0 or dodge_time>0 or mode!="play": return
     var push=push_direction(incoming)
     var point=pos-Vector2(0,10)-push*7
     if guard>0:
@@ -1081,9 +1085,21 @@ func damage(n,kind,incoming=Vector2.ZERO,source=""):
         sound.emit("loss")
         return
     sound.emit("hurt")
+    # Three frozen ticks plus two ticks of recoil give 83 ms at 60 Hz.
+    stagger=2.0/60
+    release_dash=dash>0 or sprinting
+    sprinting=false
+    kick=0
+    dash=0
+    dash_window=0
+    dive=0
+    strike=-1
+    buffer=0
+    dash_buffer=0
+    attack_buffer=0
+    cut_buffer=0
     if incoming!=Vector2.ZERO:
-        recoil=push*(108 if form==2 else 222)
-        dive=0
+        recoil=push*(108 if form==2 else 255)
         if not top:
             speed.x=0
             if ground:
@@ -1297,6 +1313,7 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
+                if guard>0 and f.pattern=="Rush": f.contacts.append("parried")
                 damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta,f.pattern)
             for i in range(active.size()):
                 var other=active[i]
@@ -1362,18 +1379,22 @@ func body_contact(f):
             hit(f,2+level_bonus(),1,dive_dir)
         return
     # Guardians deal damage through their signalled attacks alone.
-    if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or dash>0 or above_enemy(): return
+    if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
+    # A parried charge can still overlap after the guard ends.
+    if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)
     if guard>0:
         blocked_hit=true
-        if not f.boss:
-            f.recoil=-away*144/f.scale
-            f.flash=.12
-            impact(pos-Vector2(0,10),-away,"8affe3")
-            sound.emit("block")
+        f.recoil=-away*144/f.scale
+        f.flash=.12
+        impact(pos-Vector2(0,10),-away,"8affe3")
+        sound.emit("block")
         return
-    damage(1,0,away)
-    if not f.boss: f.recoil=-away*94/f.scale
+    # Dodge frames evade attacks, but bodies stop a dash.
+    var rushing=dash>0 or sprinting
+    dodge_time=0
+    damage(2 if rushing or f.elite else 1,0,away,"Dash impact" if rushing else "Contact")
+    f.recoil=-away*94/f.scale
 
 func burst(p,color,n):
     for i in range(n):

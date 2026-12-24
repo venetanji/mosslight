@@ -79,7 +79,7 @@ func climb(room,count=99):
                 var dx=shelf.get_center().x-g.pos.x
                 var run=absf(dx)>3
                 await step(Vector2(signf(dx) if run else 0,0),false,run)
-                if g.ground: break
+                if g.ground and g.buffer<=0 and g.stagger<=0: break
             if g.pos.y!=shelf.position.y or absf(g.pos.x-shelf.get_center().x)>shelf.size.x*.5:
                 return await fail("shelf "+str(shelf))
         return
@@ -253,7 +253,7 @@ func travel_to(room):
 # Longer duels need a defense between cuts. React to approaching shots,
 # shoulder charges and the last flash of a burrow, using the normal inputs.
 func defend():
-    if g.invincible>.06 or g.guard>0 or g.dash>0: return
+    if g.invincible>.06 or g.dodge_time>.06 or g.guard>0 or g.dash>0: return
     var danger=false
     for b in g.bolts:
         if b.owner!=null and g.pos.distance_to(b.pos+b.vel*.08)<19: danger=true
@@ -291,6 +291,7 @@ func fight():
                 continue
         var dir=f.pos-g.pos
         var reach=g.WEAPONS[g.weapon].reach
+        if f.elite and g.fires_shot() and absf(dir.y)<12: reach=88
         var gap=dir.length() if g.top else absf(dir.x)
         var near=gap<reach+3 and (g.top or absf(dir.y)<26)
         var move=dir.normalized() if gap>reach-6 or dir.dot(g.face)<0 else Vector2.ZERO
@@ -304,7 +305,7 @@ func fight():
             continue
         if g.top:
             if left<.10 and g.recharge==0:
-                move=dir.normalized() if f.pattern!="Slam" else -dir.normalized()
+                move=-dir.normalized() if f.pattern=="Slam" else dir.normalized().orthogonal()
                 press(KEY_SHIFT)
             elif g.checkpoint in g.cave.banks and gap>85:
                 var x=g.pos.x+clampf(dir.x,-42,42)
@@ -332,6 +333,8 @@ func fight():
             if g.ground and on_bed() and absf(dir.y)>=26 and gap<reach and not near: move.x=signf(dir.x)
             if f.state=="strike" and f.pattern=="Rush" and not g.ground: move.x=signf(dir.x)
         defend()
+        if g.dash_buffer>0 and move.dot(dir)>=0:
+            move=dir.normalized().orthogonal() if g.top else Vector2(-signf(dir.x),0)
         if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
         # A cut aimed before crossing the foe will face away on the far side.
         await step(move,near and (g.top or (g.dash<=0 and g.dash_buffer<=0)))
@@ -359,7 +362,7 @@ func boss_fight(prefix):
     var lesson=false
     var phases={}
     var hits=0
-    for i in range(1500*f.stages):
+    for i in range(1800*f.stages):
         if f.hp<=0: break
         var delta=f.pos-g.pos
         var near=delta.length()<g.WEAPONS[g.weapon].reach-4
