@@ -141,9 +141,13 @@ with sync_playwright() as p:
     wait_for("difficulty",lambda img: mint(img,(277,174,363,192))>100 and mint(img,(265,174,275,192))<10)
     page.wait_for_timeout(450)
     page.keyboard.press("Enter")
-    # Wait for both the newborn slime and the gold seed inside the open gate.
+    # The seed fades in before the portal accepts input. Until the Enter
+    # label appears, confirm only skips the rest of the birth animation.
     def pool_ready(img):
-        return (not playing(img) and slime(img,(295,191,345,246)) and
+        prompt = img.crop((454,129,485,139))
+        letters = sum(n for n,(r,g,b) in prompt.getcolors(400)
+                      if r>225 and g>215 and b>157)
+        return (letters>30 and not playing(img) and slime(img,(295,191,345,246)) and
                 sum(n for n,(r,g,b) in img.crop((450,191,467,221)).getcolors(600)
                     if r>230 and g>180 and b<195)>45)
     wait_for("pool",pool_ready)
