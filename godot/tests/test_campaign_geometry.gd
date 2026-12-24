@@ -90,7 +90,25 @@ func signatures(c):
         result[r]=key
     return result
 
+func four_way():
+    # Seed 4097, floor four used to lose a branch exit to a crystal.
+    for top in [false,true]:
+        var g=Run.new([],4097,top)
+        g.depth=4
+        g.composed=true
+        g.load_floor()
+        assert(1 in g.cave.routes and g.cave.links[1].size()==4)
+        for to in g.cave.links[1]:
+            g.enter_room(1)
+            for foe in g.active: foe.hp=0
+            g.pos=g.door_position(to)
+            g.door_cooldown=0
+            g.form=maxi(0,g.required_form(to))
+            g.action(KEY_ENTER)
+            assert(g.checkpoint==to and g.top==top)
+
 func _initialize():
+    four_way()
     var args=OS.get_cmdline_user_args()
     var start=int(args[0]) if args.size() else 0
     var count=int(args[1]) if args.size()>1 else 1
@@ -126,6 +144,7 @@ func _initialize():
                     assert(b.shrines[r][i]==plan.overhead[plan.shrines[i]])
                 for dest in a.links[r]:
                     var id=plan.side.find(a.doors[r][dest])
+                    assert(id not in plan.shrines)
                     assert(id>=0 and id==paired.overhead.find(b.doors[r][dest]))
                 if not movement(side,r) or not movement(top,r): return
                 var key=plan.signature()

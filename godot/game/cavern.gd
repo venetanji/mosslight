@@ -205,6 +205,8 @@ func compose_routes(number):
             var plan=Graph.new()
             plan.floor_y=FLOOR_Y
             if not plan.generate(number,stage,r,links[r].size(),count,attempt): continue
+            # Reject a branch that would trigger a shift instead of a door.
+            if plan.shrines.any(func(id): return id in plan.portals): continue
             plan.carve(self,r,true)
             routes[r]=plan
             break

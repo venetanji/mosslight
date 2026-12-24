@@ -5,6 +5,7 @@ const Lab=preload("res://tests/route_run.gd")
 func check_pair(g):
     var r=g.room
     var graph=g.plan
+    assert(graph.shrines.all(func(id): return id not in graph.portals))
     var c=g.cave
     var other=g.other_cave
     assert(c.links==other.links and c.locks==other.locks)
@@ -78,6 +79,10 @@ func _initialize():
         quit()
         return
     if start==0:
+        # A four-way room with no pockets used to put a crystal on a door.
+        var crossing=Lab.new([],2591,false)
+        assert(crossing.install() and crossing.room==5)
+        check_pair(crossing)
         var original=Lab.new([],4826,false)
         var c=original.cave
         assert(not original.install(0) and is_same(c,original.cave) and original.checkpoint==0)
