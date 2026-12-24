@@ -11,6 +11,7 @@ var lobby=VBoxContainer.new()
 var endpoint=LineEdit.new()
 var code=LineEdit.new()
 var message=Label.new()
+var browser_pause
 
 func _ready():
     super._ready()
@@ -32,19 +33,39 @@ func _ready():
     if ids: pad.select(ids[0])
     Input.joy_connection_changed.connect(controller_changed)
     set_physics_process(true)
+    if OS.has_feature("web"):
+        # The web shell may only report a blur as a touch pause vote.
+        # Suspend the socket even when Godot receives no app notification.
+        browser_pause=JavaScriptBridge.create_callback(browser_interrupted)
+        art_browser.addEventListener("blur",browser_pause)
+        art_browser.document.addEventListener("visibilitychange",browser_pause)
+        art_browser.document.addEventListener("freeze",browser_pause)
+
+func _exit_tree():
+    if browser_pause:
+        art_browser.removeEventListener("blur",browser_pause)
+        art_browser.document.removeEventListener("visibilitychange",browser_pause)
+        art_browser.document.removeEventListener("freeze",browser_pause)
+
+func browser_interrupted(args):
+    if args[0].type=="visibilitychange" and not art_browser.document.hidden: return
+    if client and party: suspend_connection()
 
 func release_controls():
     edges.clear()
     pad.select(pad.device)
     touch.held.clear()
     touch.move=Vector2.ZERO
+    if touch.browser: touch.browser.drain()
     wait_release=true
 
 func _notification(what):
     if what==NOTIFICATION_APPLICATION_PAUSED or (what==NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web")):
-        if client:
-            release_controls()
-            client.stop("Connection paused")
+        if client: suspend_connection()
+
+func suspend_connection():
+    release_controls()
+    client.stop("Connection paused")
 
 func connect_party(returning=false):
     var ca=null
@@ -74,7 +95,7 @@ func command(k):
 func _physics_process(dt):
     if not client: return
     if party: remember_tick()
-    client.poll()
+    if client.status!="Connection paused": client.poll()
     if client.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
         message.text=client.status
         retry.visible=not credential.is_empty()
