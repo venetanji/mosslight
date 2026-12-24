@@ -1,0 +1,59 @@
+name: Release acceptance artifacts
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/acceptance.yml'
+      - 'godot/**'
+      - 'linux/**'
+      - 'web/**'
+      - 'tools/**'
+      - 'requirements-web.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install pinned Godot 4.8 and test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth xdotool zip libgl1-mesa-dri
+          mkdir -p work/bin
+          curl -fsSL --retry 3 -o work/editor.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  work/editor.zip" | sha256sum -c -
+          unzip -q work/editor.zip -d work/bin
+          mv work/bin/Godot_v4.8-stable_linux.x86_64 work/bin/godot
+          echo "$PWD/work/bin" >> "$GITHUB_PATH"
+          python3 -m venv work/web-test
+          work/web-test/bin/pip install -r requirements-web.txt
+      - name: Sample both projections and test movement
+        run: python3 tools/accept.py routes
+      - name: Cross-export and check unsigned desktop packages
+        run: python3 tools/accept.py desktop
+      - name: Check Linux launcher and game through the archive
+        run: python3 tools/accept.py linux
+      - name: Test WebGL, capture screens and measure browser timing
+        run: CHROMIUM="$(command -v google-chrome)" work/web-test/bin/python tools/accept.py web
+      - name: Save internal test builds and evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mosslight-acceptance-${{ github.event.pull_request.head.sha }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            work/acceptance/
+            work/linux/Mosslight-linux-x86_64.zip
+            work/linux/SHA256SUMS
+            build/
