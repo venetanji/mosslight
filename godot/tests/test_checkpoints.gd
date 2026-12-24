@@ -23,7 +23,9 @@ func press(button):
     h._input(event)
 
 func unlock():
-    h._physics_process(.3)
+    # Never simulate a 300 ms fall. It crosses multiple shelves in a
+    # single step on seed 1017, unlike the actual 60 Hz scene.
+    for tick in 18: h._physics_process(1.0/60)
 
 func reload_slot():
     h.book.load_files()
@@ -337,6 +339,14 @@ func expedition():
     assert(h.fresh_seed()==9999)
 
 func composed():
+    var probe=h.Run.new(h.cast,1017,false).with_regions(true)
+    h.book.begin(probe,"Normal")
+    h.bind_game(probe)
+    probe.enter_room(1)
+    var ledge=probe.cave.shrines[1][1]
+    h.book.boundary(probe,1)
+    probe=reload_slot()
+    assert(probe.pos==ledge and probe.ground)
     h.new_run("Normal")
     unlock()
     var g=h.game
