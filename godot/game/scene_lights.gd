@@ -71,7 +71,7 @@ func update(mat,g,view,player,t,reduced):
     var m=g.market
     if m._remaining>0:
         if m._spell==m.NOVA:
-            var age=1-m._remaining/m.CAST_TIME
+            var age=1-m._remaining/m.SPELLS[m._spell].recovery
             add(g,view,m._center,62+age*90,NOVA,1.0-age)
         elif not m._slashes.is_empty():
             var cut=m._slashes.back()
