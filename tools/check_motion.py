@@ -1,6 +1,6 @@
-"""Inspect every frame of the regional enemy textures before exporting."""
+"""Inspect the camp and regional enemy textures before exporting."""
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1] / "godot" / "game"
 COLUMNS = 24
@@ -31,7 +31,33 @@ def check(path, side, colors):
         assert start == COLUMNS*20
 
 
+def check_hearth():
+    forms = ["slime", "beetle", "cap", "moth", "crab", "bud"]
+    with Image.open(ROOT / "hearth.png") as image:
+        assert image.size == (64*COLUMNS, 64*6*len(forms))
+        for row, form in enumerate(forms):
+            poses, masks = set(), []
+            for i in range(144):
+                x, y = i % COLUMNS * 64, (row*6 + i//COLUMNS)*64
+                tile = image.crop((x, y, x+64, y+64))
+                mask = tile.getchannel("A")
+                box = mask.getbbox()
+                assert box and min(box[:2]) > 0 and max(box[2:]) < 64, (form, i)
+                assert form == "moth" or box[3] == 56, (form, i, box)
+                masks.append(mask)
+                poses.add(tile.tobytes())
+            assert len(poses) == 144, (form, len(poses))
+            # Bound changes in silhouette, including the last-to-first seam.
+            # Wing strokes cover more pixels than a breathing motion.
+            for i, mask in enumerate(masks):
+                delta = ImageChops.difference(mask, masks[i-1])
+                change = ImageStat.Stat(delta).sum[0] / 255
+                assert change <= (64 if form == "moth" else 16), (form, i, change)
+    print("PASS camp poses, grounded feet and smooth loop boundaries")
+
+
 def main():
+    check_hearth()
     for library in ("motion", "pixel_c"):
         folder = ROOT / library
         files = [folder / f"{i}.png" for i in range(25)]

@@ -16,8 +16,12 @@ PALETTES = [
 ]
 SPECIES = ["slime", "bat", "beetle", "cap", "moth", "crab", "bud"]
 
-def sprite(kind, skin, face, move, i, phase=None):
-    img = Image.new("RGBA", (48, 48))
+def sprite(kind, skin, face, move, i, phase=None, camp=False):
+    # Camp poses share the combat drawings but have their own continuous
+    # rig. Rasterize each pose at its display size with subpixel coverage.
+    samples = 16 if camp else 1
+    size = 64 * samples if camp else 48
+    img = Image.new("RGBA", (size, size))
     pen = ImageDraw.Draw(img)
     a,b,c,d,e = ["#"+v for v in PALETTES[skin].split()]
     walk = move == "run"
@@ -41,12 +45,27 @@ def sprite(kind, skin, face, move, i, phase=None):
         bob=round(1+2*math.sin(phase-.45)) if walk else round(.7-.7*math.cos(phase))
         sway=round((2 if walk else 1)*math.sin(phase-.87))
     x, y = 23 + thrust, 39 - bob
+    if camp:
+        bob=1.05-.95*math.cos(phase)
+        sway=1.55*math.sin(phase-.87)
+        y=39-bob
+        scale=1.2 if kind in ("crab","bud") else 1.5
+        def point(u,v):
+            return (round((32+(x-23+u)*scale)*samples),
+                    round((56+(y-40+v)*scale)*samples))
+        def bounds(l,t,r,h):
+            x0,y0=point(l,t)
+            x1,y1=point(r+1,h+1)
+            return x0,y0,x1-1,y1-1
+    else:
+        def point(u,v): return x+u,y+v
+        def bounds(l,t,r,h): return x+l,y+t,x+r,y+h
     def poly(color, *coords):
-        pen.polygon([(x+j,y+k) for j,k in coords], color)
+        pen.polygon([point(j,k) for j,k in coords], color)
     def box(color,l,t,r,h):
-        pen.rectangle((x+l,y+t,x+r,y+h),color)
+        pen.rectangle(bounds(l,t,r,h),color)
     def oval(color,l,t,r,h):
-        pen.ellipse((x+l,y+t,x+r,y+h), color)
+        pen.ellipse(bounds(l,t,r,h),color)
     def shine(l,t):
         box(WHITE,l,t,l+2,t+1)
         box(WHITE,l-1,t+1,l,t+2)
@@ -57,6 +76,11 @@ def sprite(kind, skin, face, move, i, phase=None):
             k = mid+s*gap
             if dazed:
                 poly(INK,(k-2*s,t+2),(k+2*s,t),(k+2*s,t+3))
+            elif camp and kind=="slime":
+                # Lower both lids over the glints instead of flashing them off.
+                lid=max(0,1-abs(phase-5.1)/.39)
+                box(INK,k-1,t+2*lid,k+1,t+4-2*lid)
+                if lid<.72: box(WHITE,k,t+1+lid,k+1,t+2)
             elif move=="idle" and i==5 and kind=="slime":
                 box(INK,k-1,t+2,k+1,t+2)
             else:
@@ -68,10 +92,11 @@ def sprite(kind, skin, face, move, i, phase=None):
                 box("#ff9392",k+s*2-1,t+4,k+s*2+1,t+4)
         if hit and i in [2,3]: oval(INK,mid-1,t+3,mid+1,t+5)
     if kind=="slime":
-        w=12-bob//2 + int(hit and i in (0,1))
+        if camp: sway=2.0*math.sin(phase-.38)
+        w=12-(bob*.34 if camp else bob//2) + int(hit and i in (0,1))
         h=17+bob
         # Rising bubbles, a jelly foot and two leaves on a flexing stem.
-        y=39-max(0,bob-1)
+        y=39 if camp else 39-max(0,bob-1)
         x+=sway
         poly(INK,(-4,-h),(-9,-h-6),(-4,-h-6),(0,-h-3),(4,-h-8),(8,-h-8),(6,-h-3),(0,2-h))
         poly("#b9ee4a",(-7,-h-5),(-4,-h-5),(-1,-h-2))
@@ -151,6 +176,8 @@ def sprite(kind, skin, face, move, i, phase=None):
                 poly(d,(side*3,-11),(tip-side,-8),(tip-side,-15-lift),(side*5,-17-lift))
                 poly(b,(side*4,-12),(tip-side,-9),(side*5,-16-lift))
                 box(e,side*7,-16-lift,side*7+1,-15-lift)
+        if camp:
+            x+=sway*.45
         oval(INK,-13,-17,12,-2)
         oval(a,-12,-16,11,-3)
         oval(c,-12,-16,8,-7)
@@ -165,7 +192,7 @@ def sprite(kind, skin, face, move, i, phase=None):
             for s in [-1,1]:
                 poly(GOLD,(4*s,-5),(9*s,-7),(8*s,-1))
             eyes(-10,3,True)
-            angle=load if face=="e" else 0
+            angle=.45*math.sin(phase+.6) if camp else load if face=="e" else 0
             poly(INK,(-3,-11),(angle*2,-20+angle),(3+angle*2,-22+angle*2),(2,-9))
             poly(WHITE,(-1,-11),(angle*2+1,-19+angle),(2+angle*2,-20+angle*2),(1,-11))
     if kind=="cap":
@@ -177,7 +204,9 @@ def sprite(kind, skin, face, move, i, phase=None):
         oval("#c77a65",-8,-16,8,-3)
         oval("#fff1b6",-7,-15,7,-5)
         eyes(-11,3)
-        y-=bob
+        # A springy cap lags the stalk on the way up and settles on the
+        # way down. The two feet stay anchored throughout the cycle.
+        y-=.8-.8*math.cos(phase-.72) if camp else bob
         if load:
             # Gills open and uncurl beneath the lifted cap.
             for u in range(-12,13,4):
@@ -206,6 +235,10 @@ def sprite(kind, skin, face, move, i, phase=None):
         x=23+thrust//2
         y=25-bob
         lift=round(-5.5*math.cos(phase)) if phase is not None else (-6,-3,1,5,0,-4)[i]
+        if camp:
+            x+=2.5+1.45*math.sin(phase)
+            y-=1.6*math.sin(phase-.5)
+            lift=-6*math.cos(phase*2+.27)
         if charge: lift=(4,2,0,-3,-6,-7)[i]
         if dazed: lift=6
         for side in (-1,1):
@@ -235,7 +268,7 @@ def sprite(kind, skin, face, move, i, phase=None):
         for side in (-1,1):
             for leg in range(3):
                 k=side*(7+leg*4)+step*(1 if leg%2 else -1)
-                poly(INK,(side*4,-9),(k+side*2,-6),(k,bob),(k-side*2,-4))
+                poly(INK,(side*4,-9),(k+side*2,-6),(k,bob+.5 if camp else bob),(k-side*2,-4))
                 box(d,k-1,-5,k,-4)
         oval(INK,-12,-16,12,-4)
         oval(b,-11,-15,11,-6)
@@ -251,6 +284,9 @@ def sprite(kind, skin, face, move, i, phase=None):
         for side in (-1,1):
             u=side*15
             v=-10+(step*side if not hit else (-2,-5,1,3,0,-1)[i])
+            if camp:
+                u-=side*(.7+.7*math.cos(phase+side*.8))
+                v+=1.6*math.sin(phase+side*1.2)
             if charge:
                 v-=load*3
                 u-=side*load
@@ -269,6 +305,9 @@ def sprite(kind, skin, face, move, i, phase=None):
         y-=17
         x+=sway
         for u,v in [(-9,4),(9,4),(-10,-5),(10,-5),(0,-10),(0,8)]:
+            if camp:
+                bloom=.07*math.sin(phase+u*.08+v*.11)
+                u,v=u*(1+bloom),v*(1+bloom)
             if charge or hit:
                 u+=round(u*load/14)
                 v+=round(v*load/16)
@@ -295,7 +334,26 @@ def sprite(kind, skin, face, move, i, phase=None):
             py=(4,6,6,4,3,3)[k]
             pen.line((px-2,py,px+2,py),GOLD)
             pen.line((px,py-2,px,py+2),WHITE)
+    if camp:
+        return img.resize((64,64),Image.Resampling.BOX)
     return img
+
+def hearth():
+    # Duskwing already has a separate 144 Hz wing rig. Each other form
+    # takes six rows with 24 poses per row and a common foot at (32,56).
+    forms=["slime","beetle","cap","moth","crab","bud"]
+    sheet=Image.new("RGBA",(24*64,len(forms)*6*64))
+    for row,kind in enumerate(forms):
+        seen=set()
+        for i in range(144):
+            cell=sprite(kind,3,"e","idle",0,i*math.tau/144,camp=True)
+            left,top,right,bottom=cell.getbbox()
+            assert min(left,top)>0 and max(right,bottom)<64, (kind,i,cell.getbbox())
+            if kind!="moth": assert bottom==56,(kind,i,bottom)
+            seen.add(cell.tobytes())
+            sheet.paste(cell,(i%24*64,(row*6+i//24)*64))
+        assert len(seen)==144,(kind,len(seen))
+    sheet.save(OUT/"hearth.png")
 
 def effects():
     """Each 32px row has six phases. Projectiles face east."""
@@ -817,6 +875,7 @@ def build():
     swings()
     falls()
     flight()
+    hearth()
     effects()
     icon=sprite("slime",3,"e","idle",0)
     icon=icon.crop(icon.getbbox())

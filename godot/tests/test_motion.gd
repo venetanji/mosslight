@@ -24,6 +24,20 @@ func check_ground_and_defeat():
             assert(f.pos.y==f.home.y)
         ground+=1
     assert(ground>0)
+    # The Bell imp has a walking gait. On level ground it must never
+    # enter the airborne pursuit used by the other winged residents.
+    var imp=g.active[0].duplicate(true)
+    imp.native=Regions.SPECIES.find("Bell imp")
+    imp.kind=1
+    imp.sprite=1
+    imp.home=g.cave.footing(g.checkpoint,40)
+    imp.pos=imp.home
+    imp.cool=3.0
+    g.pos=imp.home+Vector2(140,0)
+    for frame in 30:
+        g.monster(imp,DT)
+        assert(imp.pos.y==imp.home.y and imp.state=="idle")
+    assert(imp.pos.x>imp.home.x)
     # Keeping the same lateral facing through a vertical approach prevents
     # a one-frame flip between the final attack and the defeat clip.
     for direction in [Vector2.LEFT,Vector2.RIGHT]:

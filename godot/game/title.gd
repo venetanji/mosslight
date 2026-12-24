@@ -29,7 +29,8 @@ func home(book):
     tab=0
     page="home"
     cursor=int(book.slot.is_empty())
-    age=DURATION
+    # Returning from the journal keeps the visible companions in phase.
+    age=maxf(age,DURATION)
     offset=0
     lock=.22
 

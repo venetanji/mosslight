@@ -13,7 +13,7 @@ const SPECIES=[
     "Moon snail","Briar boar","Wax knight","Chain mole",
     "Void squid","Skull hound","Reed mantis","Magma ram"]
 # Travel follows the creature's anatomy, independently of its combat family.
-const FLYING=[2,5,7,8,10,14,16]
+const FLYING=[2,7,8,10,14,16]
 const BURROWING=[4,6,12,15]
 # One member per drop family (Wing, Horn, Spore). Zero is the local
 # species. The other two are fixed sprites from Run.KINDS.

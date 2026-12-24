@@ -5,6 +5,26 @@ const TABS=["Runs","Bestiary","Recipes"]
 const TIPS=["","Step away from the rush.","Jump past the charge.","Watch the spread of shots."]
 
 const GROUND=302
+const HEARTH=preload("res://game/hearth.png")
+const FORMS=[0,2,3,4,5,6]
+const POSES=144
+const COLUMNS=24
+
+# Ordinary idles have only a few distinct silhouettes. Use the dedicated
+# camp drawings at native size, mirrored about their planted foot.
+static func camp_cell(kind,t):
+    var pose=posmod(floori(t*POSES+.00001)+kind*37,POSES)
+    var row=FORMS.find(kind)*(POSES/COLUMNS)+pose/COLUMNS
+    return Rect2(pose%COLUMNS*64,row*64,64,64)
+
+static func companion(v,kind,side,p,t,zoom=1):
+    if kind==1:
+        v.flight(3,Vector2(side,0),p,"idle",0,1.5,Color.WHITE,0)
+        return
+    v.draw_set_transform(p.round(),0,Vector2(side,1)*zoom)
+    v.draw_texture_rect_region(HEARTH,Rect2(-32,-56,64,64),camp_cell(kind,t))
+    v.draw_set_transform(Vector2.ZERO)
+
 
 # The first five pixels of each cave column are grass above the collision line.
 static func bank(v,right):
@@ -38,7 +58,7 @@ static func hearth(v,t,companions):
         v.box(90+sin(t+i)*8,283-drift,1,2,v.GOLD)
     var slime=Vector2(49,GROUND)
     v.shadow(slime,18)
-    v.sprite(0,3,Vector2.RIGHT,slime,"idle",v.idle_frame(0),1.5,Color.WHITE)
+    companion(v,0,1,slime,t)
     var ground=companions.filter(func(id): return id not in [1,4])
     # The second pair settles on a shelf above the fire.
     if ground.size()>2:
@@ -50,14 +70,13 @@ static func hearth(v,t,companions):
         var x=(57 if left else 573)+(i%2-(pair.size()-1)*.5)*50
         var p=Vector2(x,219 if left else GROUND)
         v.shadow(p,16)
-        var scale_px=1.2 if ground[i] in [5,6] else 1.5
-        v.sprite(ground[i],3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",v.idle_frame(ground[i])+i*2,scale_px,Color.WHITE)
+        companion(v,ground[i],1 if left else -1,p,t)
     for id in [1,4]:
         if id not in companions: continue
         var left=id==4
         var p=Vector2(76 if left else 570, (155 if ground.size()>2 else 246) if left else 237)
-        p+=Vector2(sin(t+id)*7,sin(t*2+id)*5)
-        v.sprite(id,3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",v.idle_frame(id),1.5,Color.WHITE)
+        if id==1: p+=Vector2(sin(t+id)*7,sin(t*2+id)*5)
+        companion(v,id,1 if left else -1,p,t)
 
 static func touch_hearth(v,t,companions):
     var p=Vector2(v.VIEW.x/2,260)
@@ -68,16 +87,16 @@ static func touch_hearth(v,t,companions):
     for id in companions:
         if id in [1,4]:
             var side=1 if id==1 else -1
-            var at=p+Vector2(100*side,-68+sin(t*2+id)*5)
-            v.sprite(id,3,Vector2(-side,0),at,"idle",v.idle_frame(id),1.5 if id==1 else 1.7,Color.WHITE)
+            var at=p+Vector2(100*side,-68+(sin(t*2+id)*5 if id==1 else 0))
+            companion(v,id,-side,at,t)
         else:
             var side=1 if count%2 else -1
             var at=p+Vector2((77 if count<2 else 121)*side,0)
             v.shadow(at,17)
-            v.sprite(id,3,Vector2(-side,0),at,"idle",v.idle_frame(id)+id,1.2,Color.WHITE)
+            companion(v,id,-side,at,t)
             count+=1
     v.shadow(p,50)
-    v.sprite(0,3,Vector2.RIGHT,p,"idle",v.idle_frame(0),4 if count else 5,Color.WHITE)
+    companion(v,0,1,p,t,3)
 
 static func runs(v,camp,n):
     var rows=v.book.journal

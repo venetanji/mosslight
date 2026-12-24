@@ -28,15 +28,29 @@ func check_camp():
     camp.score.muted=true
     camp.title.home(camp.book)
     camp.title.companions=[1,2,3,4,5,6]
-    for i in 100:
+    # Measure what the menu draws. A clock that advances over identical
+    # frames used to pass even when the mushroom had only five poses.
+    var forms=camp.title.CampView.FORMS
+    var feet=[Vector2i(49,302),Vector2i(548,302),Vector2i(598,302),
+        Vector2i(76,155),Vector2i(32,219),Vector2i(82,219)]
+    var seen={}
+    for id in forms: seen[id]={}
+    for i in 150:
         await process_frame
         await RenderingServer.frame_post_draw
+        var screen=root.get_texture().get_image()
+        for j in forms.size():
+            var crop=screen.get_region(Rect2i(feet[j]-Vector2i(20,42),Vector2i(40,42)))
+            seen[forms[j]][hash(crop.get_data())]=true
     assert(camp.game==null and camp.wing_poses.size()==96)
-    for id in [0,2,3,4,5,6]:
-        assert(is_equal_approx(camp.idle_frame(id)*4,camp.visual_time*28))
+    for id in forms:
+        assert(seen[id].size()>=144,str([id,seen[id].size()]))
+    var age=camp.title.age
+    camp.title.home(camp.book)
+    assert(camp.title.age==age)
     camp.queue_free()
     await process_frame
-    print("PASS all 96 Duskwing poses and form idle timing at the title before a run")
+    print("PASS all 96 Duskwing poses and 144 rendered frames for each other form at camp")
 
 func check_guardian_hits(view,f):
     var g=view.game

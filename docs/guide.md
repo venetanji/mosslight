@@ -279,7 +279,7 @@ In side view, look for exits at ground level and at the summit. There are solid 
 
 In side view, hold Up as you attack to strike above your head. You can do this while jumping. The wand and Morel shots follow the swing. Release Up after starting the attack to keep moving without turning the cut. Overhead, the stick still aims in eight directions.
 
-- The Rime Hare and other ground hunters crouch, commit to a landing spot and jump across a step. You can move under them.
+- The Rime Hare, Bell imp and other ground hunters crouch, commit to a landing spot and jump across a step. You can move under them.
 - Chain moles, snappers, asps and snails can dig below the floor. Watch the sparks and eyes in the dirt. Their exit stays fixed for 720 ms. Step clear, then strike as they break the surface.
 - Owls, bats and both predatory fish cross banks in the air and dip toward the slime. A creature’s shape determines how it moves. Its family determines its attacks, resistances and drops.
 
@@ -471,6 +471,6 @@ The [frame scan](../tools/check_motion.py) checks every cell. The [timing test](
 
 ## Flight animation
 
-Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Cave bats and the Duskwing form use 96 separately drawn wing poses per two-thirds of a second. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Each wing outline grows from the filled membrane at that pose, keeping the edge connected through turns.
+Mosslight draws the player, enemies, projectiles, particles and camera between 60 Hz physics updates. Cave bats and the Duskwing form use 96 separately drawn wing poses per two-thirds of a second. The other six forms at the title camp each have a one-second loop of 144 poses. The renderer picks the current pose by elapsed time, allowing a 144 Hz display to show the whole cycle. A slower display skips poses without changing attack timing. Each wing outline grows from the filled membrane at that pose, keeping the edge connected through turns.
 
 A FLUX 3.1 Video take in BFL Studio supplied the motion reference, using the game's original violet bat. The 24 fps take extended the wingtips past its edges. The joint positions in `tools/actors.py` reconstruct a complete beat from frames 48 through 63 with the cropped tips extended. The generator interpolates elbow, fingertip and wingtip positions, then redraws the membranes, outlines and highlights on the pixel grid. Faces animate separately so a screech can begin during any wing pose.
