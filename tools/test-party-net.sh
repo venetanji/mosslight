@@ -15,7 +15,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
 run() {
     timeout 45 godot --headless --path godot --script "res://tests/$1.gd" -- --seed=4826 >"work/$2.log" 2>&1
 }
-solo="$XDG_DATA_HOME/Mosslight-Combined-Test"
+solo="$XDG_DATA_HOME/godot/app_userdata/Mosslight"
 mkdir -p "$solo"
 for name in run journal; do printf 'solo fixture %s' "$name" >"$solo/mosslight-$name"; done
 run test_net net

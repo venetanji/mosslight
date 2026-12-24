@@ -2,8 +2,6 @@ config_version=5
 
 [application]
 config/name="Mosslight"
-config/use_custom_user_dir=true
-config/custom_user_dir_name="Mosslight-Combined-Test"
 run/main_scene="res://game/mosslight.tscn"
 run/main_scene.native_release="res://native/boot.tscn"
 config/icon="res://icon.png"

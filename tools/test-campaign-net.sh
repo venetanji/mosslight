@@ -19,7 +19,7 @@ run() {
     timeout 1200 godot --headless --fixed-fps 60 --path godot --script "res://tests/$1.gd" \
         -- --seed=4826 "${options[@]}" >"work/$2.log" 2>&1
 }
-solo="$XDG_DATA_HOME/Mosslight-Combined-Test"
+solo="$XDG_DATA_HOME/godot/app_userdata/Mosslight"
 mkdir -p "$solo"
 for name in run journal; do printf 'solo fixture %s' "$name" >"$solo/mosslight-$name"; done
 if [[ -n "${MOSS_REPLAY_DIR:-}" ]]; then
