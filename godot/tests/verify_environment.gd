@@ -48,7 +48,7 @@ func rooms():
                 assert(view.fx.lights.count<=view.fx.lights.LIMIT)
                 capture("%d-%d-%s"%[number,index,"top" if top else "side"])
             g.enter_room(g.cave.path.back())
-            assert(kit.motif==-1 and kit.outcrops.is_empty())
+            assert(kit.biome==g.cave.region(g.checkpoint))
     for top in [false,true]:
         view.start(4826,top)
         var g=view.game

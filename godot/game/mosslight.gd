@@ -429,7 +429,7 @@ func advance(move,attack,dt,jump_held=false,dash_held=false):
     queue_redraw()
 
 func tile(p,column,y,h,tint=Color.WHITE):
-    draw_texture_rect_region(art.tiles,Rect2(p,Vector2(16,h)),Rect2(column*16,y,16,h),tint)
+    draw_texture_rect_region(scenery.kit.stone(art.tiles),Rect2(p,Vector2(16,h)),Rect2(column*16,y,16,h),tint)
 
 func icon(i,p,scale_factor=1):
     draw_texture_rect_region(art.icons,Rect2(p.round(),Vector2(8,8)*scale_factor),Rect2(8*i,0,8,8))
@@ -505,7 +505,7 @@ func draw_bedrock():
             var light=1.0 if rim else .58
             floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y,16,16),layer,Color(tint,light))
             if above:
-                floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y-5,16,21),Rect2(col,0,16,21))
+                floor_layer.draw_texture_rect_region(scenery.kit.stone(art.tiles),Rect2(x,y-5,16,21),Rect2(col,0,16,21))
                 if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,Vector2(x,y+2),x)
             if left or right:
                 var lip=x if left else x+14
@@ -701,7 +701,8 @@ func draw_floor():
                 elif cells.has(at+Vector2i.DOWN*2): row=112
                 elif not (cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT)):
                     color=Color("51597280")
-                floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(column*16,row,16,16),color)
+                var texture=scenery.kit.stone(art.tiles) if row in [112,128] else art.tiles
+                floor_layer.draw_texture_rect_region(texture,dst,Rect2(column*16,row,16,16),color)
                 if row==128:
                     floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
                     if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,p+Vector2(0,5),p.x)
@@ -1541,8 +1542,12 @@ func swing_cell(weapon,t,down,rising=false):
     return Rect2(index%20*102,floori(index/20.0)*100,102,100)
 
 func landscape():
+    if scenery.kit.inside: return
     for item in game.cave.props[game.checkpoint]:
         if item[0]<4: continue
+        if scenery.kit.landing.has_area():
+            var span=80 if game.top else 104
+            if scenery.kit.landing.intersects(Rect2(item[1]-Vector2(span/2,span),Vector2.ONE*span)): continue
         if item[1] in scenery.kit.outcrops:
             scenery.kit.draw(self,item[1]+Vector2.DOWN*2,80 if game.top else 104,visual_time)
         else: prop(item[0],item[1]-origin+Vector2.DOWN*2)
