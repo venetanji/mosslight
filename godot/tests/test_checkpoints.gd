@@ -237,15 +237,68 @@ func terrain():
         assert(g.cave.cells[2]==tiles and g.active.map(func(f): return f.home)==homes)
         assert(h.scenery.pieces==pieces and h.scenery.landmarks==landmarks)
 
+func fixture(name):
+    var data=FileAccess.get_file_as_string("res://tests/v1-"+name+".hex").strip_edges().hex_decode()
+    var file=FileAccess.open(h.book.prefix+"run",FileAccess.WRITE)
+    file.store_buffer(data)
+    file.close()
+    return reload_slot()
+
+func migration():
+    var book=h.book
+    for name in ["classic","expanded"]:
+        var g=fixture(name)
+        var classic=name=="classic"
+        assert(g.legacy==classic and g.top!=classic and g.checkpoint==1)
+        assert(g.pos==g.cave.shrines[1][1] and g.bag[1]==4)
+        assert(g.active.front().rank==2 and g.active.back().hp==0 and g.cave.food[1]==null)
+        for top in [true,false]:
+            var c=g.Cavern.new(4826,1,top,classic)
+            var ids=book.FloorIds.new(c)
+            assert(ids.rooms==book.ids.rooms and ids.doors==book.ids.doors and ids.foes==book.ids.foes)
+            var shapes=[c.grid,c.links,c.cells,c.ladders,c.doors,c.shrines,c.pools,c.foes.map(func(f):return f.home)]
+            assert(var_to_bytes(shapes).hex_encode().sha256_text()==[
+                "89645402eb03e497c662be6f450bde9763b48ec2af737f1bec2cad3b72727be4",
+                "942e4915a252f69a169153fdafa410ee14b34ce2d0024d611c736b3fbfd30218",
+                "50c73f724464de5734d43f605ae04ca005a0c5dac7344cc171b60264537c448e",
+                "2c1887d8aa3e9913deda7b513df1e473a915fc133cd8dbbf20fcd205f2b6aae7"][2*int(classic)+int(top)])
+        g.summit_loot[1]=true
+        g.wing_loot[1]=true
+        book.boundary(g,1)
+        assert(book.journal[0].generator==book.FloorIds.version(classic))
+        # Interrupt between writing the temp file and replacing the slot.
+        var tmp=FileAccess.open(book.prefix+"run.tmp",FileAccess.WRITE)
+        tmp.store_string("incomplete")
+        tmp.close()
+        g=reload_slot()
+        assert(g.legacy==classic and g.pos==g.cave.shrines[1][1])
+        assert(g.active.back().hp==0 and g.active.front().rank==2 and g.cave.food[1]==null)
+        assert(1 in g.summit_loot and 1 in g.wing_loot)
+        var raw=book.ids.encode(book.slot)
+        var shuffled={}
+        var keys=raw.current.foes.keys()
+        keys.reverse()
+        for key in keys: shuffled[key]=raw.current.foes[key]
+        raw.current.foes=shuffled
+        book.write_file("run",raw)
+        g=reload_slot()
+        assert(g.active.back().hp==0 and g.active.front().rank==2)
+        for field in ["generator","doors","foes","collected"]:
+            var bad=raw.duplicate(true)
+            match field:
+                "generator": bad.generator="future"
+                "doors": bad.doors.pop_back()
+                "foes": bad.current.foes.erase(keys[0])
+                "collected": bad.current.collected.append("unknown")
+            book.write_file("run",bad)
+            book.load_files()
+            assert(not book.slot and book.journal)
+    book.prefix="user://missing-directory/fixture-"
+    book.begin(h.Run.new(h.cast,4826,false),"Normal")
+    assert(book.write_failed and book.slot and book.restore(h.cast).world_seed==4826)
+
 func expedition():
-    var g=h.Run.new(h.cast,4826,false,true)
-    h.book.begin(g,"Normal")
-    # Checkpoints from the nine-room build have no expansion fields.
-    h.book.slot.erase("expanded")
-    for s in [h.book.slot.current,h.book.slot.floor]:
-        for key in ["upgrades","trial","trial_time","blocked_hit"]: s.erase(key)
-    h.book.write_file("run",h.book.slot)
-    g=reload_slot()
+    var g=fixture("classic")
     assert(g.legacy and g.cave.grid.size()==9 and g.market.upgrades==[0,0,0,0])
     win_guardian(g)
     g.pos=g.cave.gate
@@ -321,6 +374,7 @@ func run():
         "terrain": terrain()
         "storage": storage()
         "expedition": expedition()
+        "migration": migration()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)

@@ -1,12 +1,14 @@
 extends RefCounted
 
 # A checkpoint is a recipe for a fresh simulation. Rebuild both projections
-# from the seed and keep only stable room/foe indices and earned progress.
+# from the seed. FloorIds translates persistent identities at the file boundary.
+const FloorIds=preload("res://game/floor_ids.gd")
 const Run=preload("res://game/run.gd")
 const MODES=["Easy","Normal","Hard"]
 const PLAYER=["hp","max_hp","xp","level","bag","gear","weapon","forms","form",
     "vaults","visited","spike_reward","cleared","wall_lessons"]
-const VERSION=1
+const VERSION=2
+var ids
 const MAX_BYTES=1048576
 var browser=JavaScriptBridge.get_interface("mosslightSaves") if OS.has_feature("web") else null
 var prefix="user://mosslight-"
@@ -32,7 +34,18 @@ func read_file(name,fallback):
     if bytes.hex_encode().sha256_text()!=digest: return fallback
     # bytes_to_var does not allow object instantiation.
     var data=bytes_to_var(bytes)
-    if not data is Array or data.size()!=2 or data[0]!=VERSION: return fallback
+    if not data is Array or data.size()!=2 or not data[0] is int or data[0] not in [1,VERSION]: return fallback
+    if name=="run" and data[1] is Dictionary and data[1]:
+        var saved=data[1]
+        if not valid_record(saved): return fallback
+        if data[0]==1:
+            if not saved.get("expanded",false) is bool: return fallback
+            saved.generator=FloorIds.version(not saved.get("expanded",false))
+            saved.erase("expanded")
+        elif saved.get("generator") not in FloorIds.SUPPORTED: return fallback
+        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC)
+        ids=FloorIds.new(cave)
+        if data[0]==VERSION and not ids.decode(saved): return fallback
     return data[1] if typeof(data[1])==typeof(fallback) else fallback
 
 func write_file(name,data):
@@ -59,7 +72,7 @@ func valid_record(r):
 func load_files():
     journal=read_file("journal",[]).filter(valid_record)
     slot=read_file("run",{})
-    if not valid_record(slot) or not slot.get("expanded",false) is bool or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
+    if not valid_record(slot) or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
             or not valid_snapshot(slot.get("current")) or not valid_anchor(slot.get("shrine")) \
             or slot.floor.anchor[1]!=0 or slot.floor.anchor[2]!=-1:
         slot={}
@@ -67,7 +80,7 @@ func load_files():
 # Original saves have no layout field. Keep the original graph and foe
 # indices for the rest of this floor, then upgrade at the next gate.
 func classic_floor():
-    return not slot.get("expanded",false)
+    return slot.get("generator")==FloorIds.CLASSIC
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
@@ -151,7 +164,7 @@ func begin(g,difficulty):
 
 func record(g):
     slot.guardians=maxi(slot.guardians,g.depth-1+int(g.cleared))
-    var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians}
+    var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians,generator=slot.generator}
     if journal and journal[0].id==slot.id:
         if journal[0]==entry: return
         journal[0]=entry
@@ -164,7 +177,8 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.expanded=not g.legacy
+        slot.generator=FloorIds.version(g.legacy)
+        ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false
         slot.shrine=anchor
@@ -172,7 +186,7 @@ func boundary(g,shrine=-1):
     if shrine>=0: slot.shrine=anchor
     slot.current=snapshot(g,anchor)
     record(g)
-    write_file("run",slot)
+    write_file("run",ids.encode(slot))
 
 func retire():
     slot={}
@@ -196,5 +210,5 @@ func lose(g):
         slot.current=slot.floor
         # The next encounter requires traversing the floor again.
         slot.spent=false
-    write_file("run",slot)
+    write_file("run",ids.encode(slot))
     return message

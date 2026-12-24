@@ -1,0 +1,10 @@
+# Checkpoint compatibility
+
+The container version describes the file format. The generator ID describes the floor recipe. Both native and web use the same bytes. Version 2 reads version 1 without writing during inspection. The next ordinary checkpoint writes version 2. Earlier builds cannot read the new format, so use a separate profile or a backup for downgrade tests.
+
+* A version 1 checkpoint with no expansion flag or a false flag uses `classic-1` until the next floor gate. An expanded save and a new run use `expedition-1`. The two recipes keep their existing terrain and encounter RNG draws.
+* A version 2 checkpoint declares the generator. Unrecognized recipes, graph mismatches and invalid IDs disable Continue. Loading never silently substitutes a different floor. The journal remains independent. New journal records track the generator at the latest checkpoint. Old journal records with no recipe retain their original fields until updated.
+* Within a generator, seed and floor, a grid cell identifies a room. Both directions share a door ID built from its sorted endpoints. Foe slots are local to the room. Spawn, paired shrine slots and persistent props (fruit, summit loot, wing loot) are named within a room. The entrance spike reward is still a floor flag. Decorative art has no saved state. Do not reuse slots or change the graph or geometry under these IDs. New terrain needs a separate recipe and explicit gate policy.
+* The in-memory simulation keeps its existing indices. Only the codec maps these to IDs. Living encounters reset on Continue. Death, retry, journal and browser mirror policies are unchanged.
+
+`godot/tests/v1-*.hex` are checksummed save bytes from main 8ef14c3, Godot 4.8, seed 4826, Easy, room 1 at shrine 1. The classic fixture omits the expansion, upgrades and trial fields. The expanded fixture starts overhead. The migration test pins both projections' geometry, swaps foe record order, interrupts replacement and simulates a missing save directory. Run `tools/check.sh` with an isolated user directory.
