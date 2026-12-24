@@ -33,6 +33,7 @@ const MAUL=5
 const FAN=6
 signal sound(cue)
 signal room_entered
+signal credited(foe)
 signal guardian_defeated
 signal dissolved
 signal completed
@@ -275,6 +276,9 @@ func shift_at(index):
         dest.home=home
     for i in range(cave.food.size()):
         if from.food[i]==null: cave.food[i]=null
+    finish_shift()
+
+func finish_shift():
     safe_ground=pos
     face=Vector2.LEFT if face.x<0 else Vector2.RIGHT
     speed=Vector2.ZERO
@@ -1222,6 +1226,10 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     if f.boss and f.state=="open":
         deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
+    credited.emit(f)
+    grant_credit(f)
+
+func grant_credit(f):
     if room_clear():
         bolts.clear()
         if checkpoint==cave.vault:
@@ -1456,7 +1464,7 @@ func burst(p,color,n):
         particles.append({pos=p,vel=Vector2.from_angle(cosmetics.randf()*TAU)*cosmetics.randf_range(16,80),
             ttl=cosmetics.randf_range(.15,.48),color=Color(color)})
 
-func effects(dt):
+func effects(dt,targets=[]):
     for b in bolts.duplicate():
         if bolts.is_empty(): break
         b.ttl-=dt
@@ -1464,18 +1472,23 @@ func effects(dt):
         if b.ttl<=0 or Combat.bolt_blocked(self,b.pos):
             bolts.erase(b)
             continue
-        if b.owner!=null and pos.distance_to(b.pos)<Combat.BOLT_RADIUS:
-            if guard>0:
-                blocked_hit=true
-                b.owner=null
-                b.vel=-b.vel
-                impact(b.pos,-b.vel.normalized(),"8affe3")
-                sound.emit("block")
-                continue
-            damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
-            bolts.erase(b)
+        if b.owner!=null:
+            var touched=false
+            for actor in targets if targets else [self]:
+                if actor.mode!="play" or actor.pos.distance_to(b.pos)>=Combat.BOLT_RADIUS: continue
+                touched=true
+                if actor.guard>0:
+                    blocked_hit=true
+                    b.owner=null
+                    b.vel=-b.vel
+                    actor.impact(b.pos,-b.vel.normalized(),"8affe3")
+                    actor.sound.emit("block")
+                else:
+                    actor.damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
+                    bolts.erase(b)
+                break
             if mode=="lost": return
-            continue
+            if touched: continue
         for f in active:
             if targetable(f) and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
                 if "struck" in b:

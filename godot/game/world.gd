@@ -31,6 +31,7 @@ var trial_time=0.0
 var blocked_hit=false
 var hazard_clock=0.0
 var cleared=false
+var party=false
 
 # This is a room-local simulation seam. Party travel, target selection and
 # reward sharing belong to the co-op rules. Solo uses the same phase order.
@@ -60,14 +61,23 @@ func tick(actors,frames,dt):
         var actor=actors[i]
         if actor.resolve_contact(dt): live.append(actor)
     if live.is_empty(): return
-    # Until party targeting exists, the first available actor draws aggro.
+    # Commit a target when the tell starts. A second actor never adds a tick.
     var lead=live[0]
     for f in active:
-        if f.hp>0: lead.monster(f,dt)
-        if lead.mode=="lost": return
-        for i in range(1,live.size()): live[i].body_contact(f)
+        var target=lead
+        if party:
+            if f.state=="idle" or not f.has("seat") or actors[f.seat] not in live:
+                for candidate in live:
+                    if f.pos.distance_squared_to(candidate.pos)<f.pos.distance_squared_to(target.pos):
+                        target=candidate
+                f.seat=actors.find(target)
+            else: target=actors[f.seat]
+        if f.hp>0: target.monster(f,dt)
+        if target.mode=="lost" and not party: return
+        for actor in live:
+            if actor!=target and actor.mode=="play": actor.body_contact(f)
     for actor in live:
         if actor.mode=="play": actor.collect(dt)
-    lead.effects(dt)
+    lead.effects(dt,live if party else [])
     for i in range(1,live.size()): live[i].visual_effects(dt)
     for actor in recovering: actor.visual_effects(dt)
