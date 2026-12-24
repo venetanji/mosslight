@@ -125,6 +125,16 @@ func plant_row():
     if biome==AMBER: return int(overhead)*2
     return super.plant_row()
 
+# These shared silhouettes include a patch of soil, water or masonry at
+# their feet. Let the foreground rock cover it in profile, even on shelves.
+const FOOTPRINT={ROSEGLASS:10,SALTWIND:14,SPOREHEART:9,MOONWELL:9,
+    BRIAR:6,HONEY:6,VERDIGRIS:14,STARFALL:4,JADE:6}
+
+func draw(v,base,size,t):
+    if not overhead and biome in FOOTPRINT:
+        base.y+=roundi(FOOTPRINT[biome]*size/104.0)
+    super.draw(v,base,size,t)
+
 func regional_row():
     # Side elevations have flush roots. Rounded footprints belong on the map.
     if not overhead:
