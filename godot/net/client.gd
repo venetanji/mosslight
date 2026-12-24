@@ -1,0 +1,124 @@
+extends RefCounted
+
+const Party=preload("res://game/party.gd")
+const Wire=preload("res://net/wire.gd")
+var socket=WebSocketMultiplayerPeer.new()
+var cast
+var seat=-1
+var party
+var code
+var token=""
+var hello=false
+var running=false
+var status="Connecting"
+var layout=""
+var seq=0
+var waiting=[]
+var remote_pos
+var remaining=0
+var corrections=[]
+var updated=false
+var last_ping=0
+var last_state=-1
+
+func _init(packs):
+    cast=packs
+
+func dial(url,invite,ca=null):
+    if not url.begins_with("wss://") or invite.is_empty(): return ERR_INVALID_PARAMETER
+    code=invite
+    return socket.create_client(url,TLSOptions.client(ca) if ca else null)
+
+func send(message):
+    socket.set_target_peer(1)
+    return socket.put_packet(message.to_ascii_buffer())==OK
+
+func stop(reason):
+    socket.close()
+    status=reason
+    running=false
+    waiting.clear()
+
+func apply_state(message):
+    if not party: return
+    var changed=message[1]!=layout
+    var tick=message[4][0][0]
+    if tick<=last_state: return
+    last_state=tick
+    var g=party.actors[seat]
+    var other=party.actors[1-seat]
+    var local=g.pos
+    var remote=other.pos
+    Wire.restore(party,message[4])
+    running=message[3]
+    status="" if running else "Waiting for partner"
+    if changed:
+        layout=Wire.layout(g)
+        if layout!=message[1]:
+            stop("Room mismatch")
+            return
+        seq=message[2]
+        waiting.clear()
+        remaining=0
+        updated=true
+        send("ok "+layout)
+    else:
+        remote_pos=other.pos
+        other.pos=remote
+        remaining=3
+        while waiting and waiting[0].seq<=message[2]: waiting.pop_front()
+        for frame in waiting: predict(frame)
+        corrections.append(local.distance_to(g.pos))
+        if corrections.size()>600: corrections.pop_front()
+
+func poll():
+    socket.poll()
+    var connection=socket.get_connection_status()
+    if connection==MultiplayerPeer.CONNECTION_DISCONNECTED:
+        if status!="Room mismatch": stop("Disconnected / Check invite and build")
+        return
+    if connection!=MultiplayerPeer.CONNECTION_CONNECTED: return
+    if not hello:
+        send("join "+Wire.BUILD+" "+code)
+        hello=true
+        code=""
+    var now=Time.get_ticks_msec()
+    if now-last_ping>=1000:
+        send("ping")
+        last_ping=now
+    while socket.get_available_packet_count()>0:
+        var sender=socket.get_packet_peer()
+        var bytes=socket.get_packet()
+        if sender!=1 or bytes.size()>131072: continue
+        var msg=bytes_to_var(bytes)
+        if not msg is Array or msg.is_empty(): continue
+        if msg[0]=="seat" and msg.size()==6 and msg[1]==Wire.BUILD and seat<0:
+            seat=msg[2]
+            token=msg[3]
+            party=Party.new(cast,msg[4],msg[5])
+        elif msg[0]=="state" and msg.size()==5:
+            apply_state(msg)
+
+func predict(frame):
+    var g=party.actors[seat]
+    if party.paused or party.ended or g.mode!="play" or g.hurt>0 or g.recovery_time>0 or g.hit_pause>0: return
+    # Preview locomotion only. The next server state replaces all local fields.
+    for action in frame.actions:
+        if action in [KEY_SHIFT,KEY_SPACE]: g.action(action)
+    for key in ["dash","hop","recharge","guard","dive"]:
+        g.set(key,maxf(0,g.get(key)-party.DT))
+    g.move(frame.move,party.DT,frame.jump,frame.dash)
+
+func submit(data):
+    if not running or party.ended: return
+    if remaining>0:
+        var remote=party.actors[1-seat]
+        remote.pos=remote.pos.lerp(remote_pos,1.0/remaining)
+        remaining-=1
+    if waiting.size()>=90: return
+    var packet=Wire.encode(party.transitions,seq+1,data)
+    if not send(packet): return
+    var frame=Wire.decode(packet.split(" "),party.transitions,seq)
+    seq+=1
+    waiting.append(frame)
+    predict(frame)
