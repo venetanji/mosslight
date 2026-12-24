@@ -24,9 +24,9 @@ Watch the fox pull back before a lunge or the cobra tighten its coils before it 
 
 [![Cinder fox, dune asp, Rimeheart and Kilnhorn in combat](preview/creatures.webp)](docs/guide.md#creature-animation)
 
-**Art C** puts characters, scenery, lighting and effects on the same pixel grid. It also gives monsters and guardians chunkier outlines and fewer colors. Press **C** or tap the art button to compare the original artwork. Try [the axolotl](https://venetanji.github.io/mosslight/?demo=room), [Cairn](https://venetanji.github.io/mosslight/?demo=boss), [an overhead jump](https://venetanji.github.io/mosslight/?demo=jump) or [the market](https://venetanji.github.io/mosslight/?demo=market). These practice links leave your campaign checkpoint and journal alone.
+**Art C** puts characters, scenery, lighting and effects on the same pixel grid. It also gives monsters and guardians chunkier outlines and fewer colors. Try [the axolotl](https://venetanji.github.io/mosslight/?demo=room), [Cairn](https://venetanji.github.io/mosslight/?demo=boss), [an overhead jump](https://venetanji.github.io/mosslight/?demo=jump) or [the market](https://venetanji.github.io/mosslight/?demo=market). These practice links leave your campaign checkpoint and journal alone.
 
-The resolution selector changes the size of the browser's drawing buffer. Art C keeps the same pixel grid from **360p** through **4K**. Higher resolutions show more detail in Art A. Your position, camera and attack timing stay the same.
+The resolution selector changes the size of the browser's drawing buffer. Art C keeps the same pixel grid from **360p** through **4K**. Your position, camera and attack timing stay the same.
 
 Cave bats and your Duskwing form share a 96-pose wingbeat. The 20 regional monsters and all five guardians have 120 travel poses each. The renderer samples movement at up to 144 poses per second between 60 Hz physics ticks.
 

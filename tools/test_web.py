@@ -153,11 +153,9 @@ with sync_playwright() as p:
     wait_for("pool",pool_ready)
     page.keyboard.press("Enter")
     wait_for("platform",lambda img: playing(img) and starter(img) and move_prompt(img))
-    assert page.locator("#art").text_content()=="Art C"
+    assert page.locator("#art").count()==0
     page.keyboard.press("c")
-    assert page.locator("#art").text_content()=="Art A"
-    page.locator("#art").click()
-    assert page.locator("#art").text_content()=="Art C"
+    # The pixel-grid assertion below proves C is still used after the old shortcut.
     page.locator("#full").click()
     page.wait_for_function("document.fullscreenElement !== null")
     wait_for("fullscreen",lambda img: playing(img) and move_prompt(img))
