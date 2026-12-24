@@ -211,6 +211,21 @@ func check_boar():
                 directions.append(f.aim)
             if f.state=="open": break
         assert(directions==[Vector2.LEFT,Vector2.RIGHT] and f.stun>0 and g.bolts.is_empty())
+        for elite in [false,true]:
+            g=Run.new(cast,1110,top).with_regions(true,true,true)
+            f=g.active.front()
+            f.elite=elite
+            f.hp=1
+            g.pos=f.pos-Vector2(65,0)
+            g.awake=true
+            for tick in 75:
+                if f.state=="strike" and g.pos.distance_to(f.pos)<36 and not g.guard:
+                    g.action(KEY_L)
+                g.step(Vector2.ZERO,false,DT)
+            # The old charge ended inside the slime, inflicting contact
+            # damage on tick 63 even though the guard had blocked the rush.
+            assert(g.blocked_hit and g.guard==0 and g.hp==g.max_hp)
+            assert(f.state=="open" and f.combo.is_empty() and f.pos.x>g.pos.x+24)
     print("PASS Briar boar locks direction, charges, can be dodged and never fires")
 
 func check_duels():

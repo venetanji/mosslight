@@ -1473,6 +1473,9 @@ func monster(f,dt):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
             if delta.length()<radius and -1 not in f.contacts:
                 f.contacts.append(-1)
+                if guard>0 and f.pattern=="Rush" and Combat.briar_boar(f):
+                    block_contact(f,f.aim)
+                    return
                 if guard>0 and f.pattern=="Rush": f.contacts.append("parried")
                 damage(Combat.strike_power(f),f.kind,f.aim if f.pattern=="Rush" else delta,f.pattern)
             for i in range(active.size()):
@@ -1529,6 +1532,20 @@ func monster(f,dt):
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 
+func block_contact(f,away):
+    blocked_hit=true
+    f.recoil=-away*144/f.scale
+    f.flash=.12
+    if Combat.briar_boar(f) and f.state=="strike" and f.pattern=="Rush":
+        # Stop the charge before it can finish inside the player and deal
+        # contact damage when the short guard expires. Also covers a partner.
+        f.state="open"
+        f.clock=0
+        f.stun=Combat.PUNISH if f.elite else .75
+        f.combo.clear()
+    impact(pos-Vector2(0,10),-away,"8affe3")
+    sound.emit("block")
+
 func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
@@ -1553,11 +1570,7 @@ func body_contact(f):
     if f.state=="strike" and "parried" in f.contacts: return
     var away=push_direction(delta)
     if guard>0:
-        blocked_hit=true
-        f.recoil=-away*144/f.scale
-        f.flash=.12
-        impact(pos-Vector2(0,10),-away,"8affe3")
-        sound.emit("block")
+        block_contact(f,away)
         return
     # Dodge frames evade attacks, but bodies stop a dash.
     var rushing=dash>0 or sprinting
