@@ -413,7 +413,8 @@ func advance(move,attack,dt,jump_held=false,dash_held=false):
     if game.mode!="play": return
     opening=maxf(0,opening-dt)
     var before=game.elapsed
-    game.step(move,attack,dt,jump_held,dash_held)
+    var frame=Run.Frame.new(move,attack,jump_held,dash_held)
+    game.world.tick([game],[frame],dt)
     if sampled and game.elapsed>before:
         for f in game.active: motion.track(f,game.elapsed,game.elapsed-before,game.top)
     if intro: update_intro(dt)

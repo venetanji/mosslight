@@ -15,10 +15,16 @@ const UPGRADES=["Haste","Flight","Bloom","Echo"]
 const MAX_RANK=2
 var upgrades=[0,0,0,0]
 var upgrading=false
-var keys=0
+class Stall:
+    var spot=null
+    var keys=0
+
+var stall
+var keys:
+    get: return stall.keys
+    set(value): stall.keys=value
 var charges=[0,0]
 var selected=NOVA
-var _spot=null
 var _sprite
 var _remaining=0.0
 var _spell=NOVA
@@ -30,8 +36,11 @@ var _radius=0
 var _center=Vector2.ZERO
 var _slashes=[]
 
+func _init(shared=null):
+    stall=shared if shared else Stall.new()
+
 func reset_room():
-    _spot=null
+    stall.spot=null
     _remaining=0.0
     _slashes.clear()
 
@@ -41,7 +50,7 @@ func present(g):
 # Search the central lane or the exposed banks once per
 # visit, leaving enough room to trade without touching a door, shrine or trap.
 func position(g):
-    if _spot!=null: return _spot
+    if stall.spot!=null: return stall.spot
     var c=g.cave
     var room=g.checkpoint
     var bounds=c.rooms[room]
@@ -63,8 +72,8 @@ func position(g):
         var score=gap-p.distance_to(c.spawn(room))*.09
         if score>best:
             best=score
-            _spot=p
-    return _spot
+            stall.spot=p
+    return stall.spot
 
 func near(g):
     if not present(g) or g.recovery_time>0: return false
