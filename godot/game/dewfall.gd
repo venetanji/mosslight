@@ -157,26 +157,35 @@ func build_sheet():
                 block(x-1,47-h,2,2,7)
                 block(x,46-h,1,1,8)
             var at=Vector2i(frame,row)*CELL
-            for y in range(1,CELL-1):
-                for x in range(1,CELL-1):
-                    if sprite.get_pixel(x,y).a>0:
-                        atlas.fill_rect(Rect2i(at+Vector2i(x-1,y-1),Vector2i(3,3)),palette[0])
-            atlas.blit_rect_mask(sprite,sprite,Rect2i(0,0,CELL,CELL),at)
+            outline(atlas,at)
     sheet=ImageTexture.create_from_image(atlas)
     sprite=null
+
+func outline(atlas,at):
+    for y in range(1,CELL-1):
+        for x in range(1,CELL-1):
+            if sprite.get_pixel(x,y).a>0:
+                atlas.fill_rect(Rect2i(at+Vector2i(x-1,y-1),Vector2i(3,3)),palette[0])
+    atlas.blit_rect_mask(sprite,sprite,Rect2i(0,0,CELL,CELL),at)
+
+func frames():
+    return sheet
+
+func row_for(variant):
+    return int(overhead)*6+motif*2+variant
 
 func draw(v,base,size,t):
     var slot=posmod(hash(Vector3i(roundi(base.x),roundi(base.y),seed_id)),29)
     var frame=1 if v.fx.reduced else 1+roundi(sin(t*1.7+slot))
     var variant=slot%2
     if overhead and size==80 and outcrops.size()==2: variant=int(base.x>outcrops[0].x)
-    var row=int(overhead)*6+motif*2+variant
+    var row=row_for(variant)
     var source=Rect2(frame*CELL,row*CELL,CELL,CELL)
     var p=(base-v.origin).round()
     var dest=Rect2(p.x-floorf(size*.5),p.y-size,size if slot%3 else -size,size)
     if overhead:
         v.draw_texture_rect(v.art.light,Rect2(p.x-size*.5,p.y-size*.15,size,size*.28),false,Color("06091ca0"))
-    v.paint_prop(sheet,dest,source,p.y)
+    v.paint_prop(frames(),dest,source,p.y)
 
 # The upper seam stays untouched. Hang tiny roots inside the stone face,
 # also on the reverse (overhead) bank. No extra walkable-looking lip.

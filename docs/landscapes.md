@@ -1,0 +1,55 @@
+# Field guide to regional scenery
+
+Start with `./play.sh --seed=5100`. Use the opening shrine to compare both views. The seed shuffles which four biomes you find on each floor. Try **G** to hold the new prop animation on its middle frame and reduce light and particle effects. Movement, combat warnings and the steady player light stay visible.
+
+## Twenty regions at Art C scale
+
+Each pair shows a side view on the left and an overhead view on the right. The test pans the camera to a supported prop in the same generated room, then takes a 136 × 116 crop of the game frame without scaling. For a silhouette check, try the [grayscale sheet](landscapes-grey.png) before reading the key.
+
+![Twenty side and overhead pairs in five rows](landscapes.png)
+
+| Row | First pair | Second pair | Third pair | Fourth pair |
+| --- | --- | --- | --- | --- |
+| 1 | Dewfall · lily | Cinderwood · ember boughs | Opal Reef · pearl coral | Frostpine · snow tiers |
+| 2 | Amber Fen · cattails | Velvet Spires · hanging bells | Saffron Sea · fringed pennant | Roseglass · prisms |
+| 3 | Saltwind · lateen sail | Sunroot · sun disc | Cloudforge · chimneys | Sporeheart · paired caps |
+| 4 | Moonwell · crescent | Blackbriar · thorn berries | Honeystep · wax cells | Verdigris · waterwheel |
+| 5 | Starfall · orrery | Bone Dunes · ribs | Jade Delta · bamboo | Ash Crown · basalt vents |
+
+[Dewfall](dewfall.md) keeps its three route motifs. The other 19 regions each have one main silhouette with two variants per projection, three animation cells, seeded mirroring and a related stone face. Art fills existing supported landmarks and alternate clusters. Small ledges keep their low ground cover. Stone colour follows the moss pixels in the existing tile, including the original alpha at every hook and landing. The outlines feed the same mask that reveals actors behind foliage.
+
+## Optional routes
+
+The base draft needs only the Dewfall renderer. With districts, the same biome lookup selects a different set of silhouettes along each shore. A site's role helps choose the variant. The art adds no doors, rewards, collision or persistent state.
+
+| District | Upper bank | Lower bank | Central path |
+| --- | --- | --- | --- |
+| Western Spring | Frostpine | Amber Fen | Moonwell |
+| Stonecutters | Bone Dunes | Sunroot | Verdigris |
+| Spore gardens | Blackbriar | Amber Fen | Sporeheart |
+| Icebound port | Frostpine | Saltwind | Cloudforge |
+| Kiln road | Ash Crown | Saffron Sea | Cinderwood |
+
+With puzzle groves, the renderer reserves the arch landing before the encounter ends. Only the regional rock and rim treatment carries into the puzzle. Check that the green arch lights, numbered bulbs and breakable vein remain distinct from the surrounding scenery.
+
+## Reproduce the captures
+
+Run Godot 4.8 from the project root with a graphical display. The gallery uses seed 4826 and seed 5100 across all five floors. It writes native and grayscale frames, the paired sheets and separate full and reduced crowd captures to `work/environment/`. The console identifies each selected site. The benchmark runs without screen readback or file saves.
+
+```sh
+godot --headless --path godot --import
+godot --path godot --audio-driver Dummy --disable-vsync --script res://tests/verify_landscapes.gd -- --gallery
+godot --path godot --audio-driver Dummy --disable-vsync --script res://tests/verify_landscapes.gd -- --benchmark
+```
+
+On a combined district or grove build, append `--districts` or `--groves` to the gallery command. This selects the optional-site checks on seed 1002, including the fork and both spell caches on each floor.
+
+## Measuring effects
+
+The top row shows full FX, the bottom row reduced FX. From left to right, compare Frostpine in side view, Sporeheart overhead and Ash Crown in side view. These are staged stress tests. The extra lamps and repeated enemies are temporary fixtures.
+
+![Same three crowds with full and reduced effects](regional-fx.png)
+
+Each test reuses the same frozen scene with five foes, five impacts and four added lamps. The light budget stays at four local sources, with up to 48 weather particles. Visual time advances in steps of 1/60 s. The order is full, reduced, reduced, full. Each block discards 12 warmup frames and measures 60 wall-clock intervals ending at the renderer's frame-post-draw signal. This measures frame delivery on the test display. It excludes first-use texture creation, simulation cost and level loading. The 38 additional prop sheets are cached by biome and view. Both views share the 19 additional terrain textures.
+
+Compare the six pairs of median and p95 times in the console with the software display results recorded in the draft PR. Repeat on a named GPU and phone before setting a frame budget. Check first visits separately for texture upload stalls. Try reading doors, short shelves and enemy warnings while moving at full speed in both views.

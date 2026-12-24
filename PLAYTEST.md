@@ -36,7 +36,7 @@ At a cleared rest stop, parry beside a crystal to practice the district form. Re
 
 ## What to try
 
-* Start a fresh run. Compare the plants, stonework and footing in the first three Dewfall rooms. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
+* Start a fresh run. Compare the plants, stonework and footing in both views. Each of the five floors has four regional looks. Check that you can see the landing before jumping. In a green arch, follow the instruction below the chamber and use Enter at the left doorway to return. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
 * Pause with P and adjust Music, Ambience, Effects and Warnings with the arrows or D-pad. On touch, tap Mix. Compare Reduced audio with the visual effects toggle. M mutes the full mix. Recheck warning cues at a guardian. Master mute, the four channel levels and Reduced audio persist locally. Reopen the game to check them. In the pause menu use O, L3 or Settings to change icons, shake and Basics. Open Settings from the title to export or import a trusted .moss save. Use a spare profile for imports. A confirmed import can replace Continue. It leaves device settings alone.
 * Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
 * In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. These practice links keep the old geometry and separate saves. Choose New Run to test campaign routes.

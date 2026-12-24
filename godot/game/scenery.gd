@@ -6,7 +6,7 @@ const ANCHORS=[[1,3,15],[4,5,6],[8,10,11],[2,3,15]]
 const ACCENTS=[[0,1,2,3],[0,4,6,7],[0,3,7,10],[0,1,2,3]]
 const GLOW={4:"b062ff",5:"f287ff",6:"ffb042",11:"58eeff",14:"ffab31"}
 var rng=RandomNumberGenerator.new()
-var kit=preload("res://game/dewfall.gd").new()
+var kit=preload("res://game/regional_art.gd").new()
 var pieces=[]
 var anchors=[]
 var landmarks=[]
@@ -91,8 +91,8 @@ func cluster(base,style,size):
     piece(id,p,size)
     # Keep the existing spacing, density and accent stream. Alternate the
     # local silhouette with smaller atlas cover to avoid miniature forests.
-    if kit.motif>=0 and anchors.size()%2:
-        pieces.back().dewfall=true
+    if anchors.size()%2 and (size>=23 or kit.biome==0):
+        pieces.back().regional=true
     var side=pick([-1,1])
     var accents=ACCENTS[style].duplicate()
     accents.erase(id)
@@ -206,6 +206,10 @@ func compose(g):
     pieces.clear()
     var c=g.cave
     var room=g.checkpoint
+    if kit.inside:
+        spring=Vector2.INF
+        return
+    if kit.landing.has_area(): occupied.append(kit.landing)
     reserve(c,room)
     spring=c.pond(room)
     if room==c.path[2] or (c.west and room==c.west.outpost):
@@ -313,7 +317,7 @@ func draw(v,origin,t):
         var q=item.corner-origin
         var size=item.size
         if q.x>v.VIEW.x or q.y>v.VIEW.y or q.x< -size or q.y< -size: continue
-        if item.has("dewfall"):
+        if item.has("regional"):
             kit.draw(v,item.corner+Vector2(floorf(size*.5),size),size,t)
         else: draw_piece(v,item,origin,t)
 

@@ -174,13 +174,18 @@ func draw(v,g):
     v.box(at.x-7,at.y-21,14,21,"0f1c2b")
     for i in 3: v.box(at.x-5+i*4,at.y-23,3,3,"9df5ae")
     if not inside:
-        if g.pos.distance_to(door)<92: v.label_at(at.x,at.y-48,NAMES[kind],v.AQUA,1,true)
+        if g.pos.distance_to(door)<92: v.label_at(at.x,at.y-62,NAMES[kind],v.AQUA,1,true)
         return
     var base=(origin-v.origin).round()
     var y=base.y
     var x=base.x
-    v.label_at(x+224,y-111 if not g.top else y-68,hint(g),v.IVORY,1,true)
-    v.label_at(at.x,at.y-34,"Back",v.AQUA,1,true)
+    # Keep the instruction below the chamber, away from the vine,
+    # room notices and the interaction glyph above the arch.
+    var msg=hint(g)
+    var half=ceilf(v.label_width(v.label_parts(msg))*.5)+6
+    v.box(v.VIEW.x*.5-half,v.VIEW.y-63,half*2,18,"081227ec")
+    v.label_at(v.VIEW.x*.5,v.VIEW.y-58,msg,v.IVORY,1,true)
+    v.label_at(at.x,at.y-62,"Back",v.AQUA,1,true)
     if phase<OPEN:
         for i in range(0,96 if g.top else 160,7):
             var h=y-i+(40 if g.top else -5)

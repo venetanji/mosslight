@@ -9,7 +9,7 @@ run_test() {
     shift 2
     local log="work/$name.log"
     local limit=90
-    if [[ "$name" == districts_* || "$name" == ecology ]]; then limit=180; fi
+    if [[ "$name" == districts_* || "$name" == ecology || "$name" == grove_entries ]]; then limit=180; fi
     timeout "$limit" "$@" |& tee "$log"
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
@@ -60,6 +60,10 @@ run_test render_motion "PASS 120 distinct travel poses" xvfb-run -a -s '-screen 
     godot --fixed-fps 144 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_motion.gd
 run_test environment "PASS wall clipping" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
     godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_environment.gd
+run_test landscapes "PASS 20 distinct regional masks" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
+    godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_landscapes.gd
+run_test grove_entries "PASS 30 paired district sites and 30 puzzle entries and returns" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
+    godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_landscapes.gd -- --groves
 save_home="$(mktemp -d "$PWD/work/save-test.XXXXXXXX")"
 for phase in easy normal hard journal terrain storage expedition migration composed western districts groves; do
     run_test "save-$phase" "PASS checkpoint $phase" env XDG_DATA_HOME="$save_home" \
