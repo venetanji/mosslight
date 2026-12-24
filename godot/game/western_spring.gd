@@ -3,6 +3,9 @@ extends RefCounted
 # A separate optional region. Its only connection to the original floor
 # is the west door of the tutorial, so no loop can bypass a main-path seal.
 const WING=1
+var seal=WING
+var outpost=-1
+var challenge=-1
 var fork
 var spring
 var north=[]
@@ -55,6 +58,11 @@ func biome(room):
     if room in north: return 3 # Frostpine
     if room in south: return 4 # Amber Fen
     return 12 # Moonwell
+
+func prize(lane):
+    for room in lane:
+        if room in prizes: return "Nova" if prizes[room]==0 else "Flurry"
+    return ""
 
 func landmark(room):
     if room==fork: return "West fork / Nova north / Flurry south"

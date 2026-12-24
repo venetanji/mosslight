@@ -149,6 +149,8 @@ var rng=RandomNumberGenerator.new()
 var legacy=false
 var composed=false
 var regional=false
+var districts=false
+var crossing_ready=false
 
 func _init(packs,number,overhead,classic=false):
     legacy=classic
@@ -159,7 +161,7 @@ func _init(packs,number,overhead,classic=false):
 
 func load_floor():
     finale=false
-    cave=Cavern.new(world_seed,depth,top,legacy,regional)
+    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
     if composed: cave.compose_routes(world_seed)
     other_cave=null
     summit_loot.clear()
@@ -174,7 +176,8 @@ func load_floor():
     ability_cd=0
     enter_room(checkpoint)
 
-func with_regions():
+func with_regions(expanded=false):
+    districts=expanded
     composed=true
     regional=true
     load_floor()
@@ -203,8 +206,9 @@ func shift_ready(index=-1):
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
     if other_cave==null:
-        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional)
+        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts)
         if composed: other_cave.compose_routes(world_seed)
+    crossing_ready=false
     var from=cave
     cave=other_cave
     other_cave=from
@@ -267,6 +271,7 @@ func shift_at(index):
     sound.emit("shift")
 
 func enter_room(room):
+    crossing_ready=false
     last_hit=""
     hit_caption_time=0
     market.reset_room()
@@ -426,9 +431,20 @@ func use_door():
         return
     var to=near_door()
     if to>=0:
-        if cave.west and to in cave.west.shortcut and blocked(to) and room_clear():
-            tell("Change to Duskwing" if 1 in forms else "Return after Vesper",2.0)
-            return
+        var w=cave.west
+        if w and to in w.shortcut and room_clear() and to not in visited:
+            var need=w.seal
+            if blocked(to):
+                var name=["","Vesper","Cairn","Morella"][need]
+                tell("Change to "+FORMS[need] if need in forms else "Return after "+name,2.0)
+                return
+            if checkpoint in [w.fork,w.spring]:
+                if need==2 and not crossing_ready:
+                    tell("{parry} Brace as Ironhorn, then {door}",2.0)
+                    return
+                if need==3 and not crossing_ready:
+                    tell("{attack} Fire as Morel, then {door}",2.0)
+                    return
         if sealed(to) and room_clear():
             if checkpoint==cave.ascent:
                 tell("Shift at the shrine and climb")
@@ -480,7 +496,7 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top,legacy,regional)
+        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
@@ -530,8 +546,16 @@ func action(key):
         KEY_K: ability()
         KEY_ENTER: use_door()
 
+func prime_crossing(kind):
+    var w=cave.west
+    if not w or form!=kind or w.seal!=kind or not room_clear(): return
+    if checkpoint not in [w.fork,w.spring] or near_door() not in w.shortcut: return
+    crossing_ready=true
+    tell("Crossing open / {door} Enter",2.0)
+
 func parry():
     if ability_cd>0 or dash>0: return
+    prime_crossing(2)
     if checkpoint==Cavern.BOSS and active[0].pattern=="Bloom" and active[0].state=="windup" and (form==2 or (form==0 and 2 not in forms)):
         guard=Combat.BLOOM_GUARD
         ability_cd=1.2
@@ -1043,6 +1067,7 @@ func swing(dt):
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
+        prime_crossing(3)
         # All three darts share the swing's hit list. A point-blank fan
         # can catch a crowd, but cannot triple-hit a single enemy.
         var velocity=218*(1.0+.20*market.upgrades[market.FLIGHT])

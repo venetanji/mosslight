@@ -7,6 +7,7 @@ const SOUTH="ffbf70"
 const SHORT="ce99ff"
 const SPRING="6feabf"
 const INK="101c29"
+var districts="--districts" in OS.get_cmdline_user_args()
 var svg=""
 
 func label(x,y,size,value,color="e4f2e7"):
@@ -18,8 +19,9 @@ func panel(c,x,y,number):
     label(x+24,y+36,21,"Seed %d"%number)
     label(x+208,y+35,16,"Floor %d    /    %d western rooms"%[c.stage,c.grid.size()-w.first],"a4c2d1")
     var points=[]
-    var start=Vector2(x+287,y+169)-Vector2(c.dimensions-Vector2i.ONE)*30
-    for p in c.grid: points.append(start+Vector2(p)*60)
+    var gap=48 if districts else 60
+    var start=Vector2(x+287,y+169)-Vector2(c.dimensions-Vector2i.ONE)*gap/2
+    for p in c.grid: points.append(start+Vector2(p)*gap)
     for i in c.grid.size():
         for j in c.links[i]:
             if j<i: continue
@@ -36,6 +38,10 @@ func panel(c,x,y,number):
         if i in w.north: tint=NORTH
         if i in w.south: tint=SOUTH
         if i in w.shortcut: tint=SHORT
+        if i==w.outpost: mark="M"
+        if i==w.challenge:
+            tint=SHORT
+            mark="T"
         if i in w.prizes: mark="N" if w.prizes[i]==0 else "F"
         if i==w.spring:
             tint=SPRING
@@ -46,27 +52,32 @@ func panel(c,x,y,number):
             mark="0"
         if i==c.BOSS:
             tint="ff897a"
-            mark="V"
+            mark="G" if districts else "V"
         svg+='<circle cx="%d" cy="%d" r="%d" fill="#%s"/>\n'%[p.x,p.y,14 if mark else 7,tint]
         if mark: label(p.x-5,p.y+5,15,mark,INK)
 
 func _initialize():
     svg='<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="804" font-family="DejaVu Sans">\n'
     svg+='<rect width="1240" height="804" fill="#0b1722"/>'
-    label(36,52,30,"Mosslight   /   Western Spring")
-    label(36,94,17,"N   Nova",NORTH)
-    label(175,94,17,"F   Flurry",SOUTH)
-    label(320,94,17,"S   Spring",SPRING)
-    label(470,94,17,"Duskwing passage",SHORT)
-    label(710,94,17,"0   Entrance")
-    label(900,94,17,"V   Vesper","ff897a")
-    label(1060,94,17,"Other rooms","8faebe")
+    label(36,52,30,"Mosslight   /   District routes" if districts else "Mosslight   /   Western Spring")
+    if districts:
+        label(36,94,17,"N   Nova     F   Flurry     S   Rest stop     M   Market     T   Trial     0   Entrance     G   Guardian")
+        label(944,94,17,"Form passage",SHORT)
+    else:
+        label(36,94,17,"N   Nova",NORTH)
+        label(175,94,17,"F   Flurry",SOUTH)
+        label(320,94,17,"S   Spring",SPRING)
+        label(470,94,17,"Duskwing passage",SHORT)
+        label(710,94,17,"0   Entrance")
+        label(900,94,17,"V   Vesper","ff897a")
+        label(1060,94,17,"Other rooms","8faebe")
     var chosen={}
     for i in 16:
         var number=1000+posmod(2+7919*i,9000)
         var g=Run.new([],number,false)
         g.depth=g.cave.order.find(1)+1
-        g.with_regions()
+        if districts: g.depth=[2,5,3,4][i]
+        g.with_regions(districts)
         var key=[g.depth,g.cave.west.width]
         if key in chosen: continue
         var n=chosen.size()
@@ -75,7 +86,7 @@ func _initialize():
         if chosen.size()==4: break
     assert(chosen.size()==4)
     label(36,770,16,"Each dot is one room. The in-game map reveals connections as you explore.","9cbdd0")
-    var out=FileAccess.open("res://../preview/western-spring.svg",FileAccess.WRITE)
+    var out=FileAccess.open("res://../preview/districts.svg" if districts else "res://../preview/western-spring.svg",FileAccess.WRITE)
     out.store_line(svg+"</svg>")
     out.close()
     quit()

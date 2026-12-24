@@ -36,7 +36,7 @@ func reset_room():
     _slashes.clear()
 
 func present(g):
-    return g.checkpoint==g.cave.path[2] and g.room_clear()
+    return (g.checkpoint==g.cave.path[2] or (g.cave.west and g.checkpoint==g.cave.west.outpost)) and g.room_clear()
 
 # Search the central lane or the exposed banks once per
 # visit, leaving enough room to trade without touching a door, shrine or trap.
@@ -44,6 +44,9 @@ func position(g):
     if _spot!=null: return _spot
     var c=g.cave
     var room=g.checkpoint
+    if c.west and room==c.west.outpost and room in c.routes:
+        var plan=c.routes[room]
+        return (plan.overhead if g.top else plan.side)[plan.reward]
     var bounds=c.rooms[room]
     var sites=c.shrines[room]+c.doors[room].values()
     var best=-INF

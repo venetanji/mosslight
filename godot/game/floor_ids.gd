@@ -6,13 +6,15 @@ const CLASSIC="classic-1"
 const EXPANDED="expedition-1"
 const COMPOSED="routes-1"
 const REGIONAL="regions-1"
-const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL]
+const DISTRICTS="regions-2"
+const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL,DISTRICTS]
 const PROPS=["summit","wing","eaten"]
 var rooms=[]
 var doors=[]
 var foes=[]
 
-static func version(legacy,composed=false,regional=false):
+static func version(legacy,composed=false,regional=false,districts=false):
+    if districts: return DISTRICTS
     if regional: return REGIONAL
     if composed: return COMPOSED
     return CLASSIC if legacy else EXPANDED

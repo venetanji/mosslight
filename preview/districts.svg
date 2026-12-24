@@ -1,0 +1,319 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="804" font-family="DejaVu Sans">
+<rect width="1240" height="804" fill="#0b1722"/><text x="36" y="52" font-size="30" fill="#e4f2e7">Mosslight   /   District routes</text>
+<text x="36" y="94" font-size="17" fill="#e4f2e7">N   Nova     F   Flurry     S   Rest stop     M   Market     T   Trial     0   Entrance     G   Guardian</text>
+<text x="944" y="94" font-size="17" fill="#ce99ff">Form passage</text>
+<rect x="36" y="124" width="574" height="294" rx="14" fill="#152937"/>
+<text x="60" y="160" font-size="21" fill="#e4f2e7">Seed 1002</text>
+<text x="244" y="159" font-size="16" fill="#a4c2d1">Floor 2    /    12 western rooms</text>
+<path stroke="#527287" stroke-width="4" d="M299 293L299 245"/>
+<path stroke="#527287" stroke-width="4" d="M299 293L299 341"/>
+<path stroke="#6feabf" stroke-width="4" d="M299 293L251 293"/>
+<path stroke="#527287" stroke-width="4" d="M299 245L347 245"/>
+<path stroke="#527287" stroke-width="4" d="M347 245L347 293"/>
+<path stroke="#527287" stroke-width="4" d="M347 245L395 245"/>
+<path stroke="#527287" stroke-width="4" d="M347 293L395 293"/>
+<path stroke="#527287" stroke-width="4" d="M347 293L347 341"/>
+<path stroke="#527287" stroke-width="4" d="M395 293L443 293"/>
+<path stroke="#527287" stroke-width="4" d="M395 293L395 341"/>
+<path stroke="#527287" stroke-width="4" d="M443 293L443 245"/>
+<path stroke="#527287" stroke-width="4" d="M491 341L443 341"/>
+<path stroke="#527287" stroke-width="4" d="M443 245L491 245"/>
+<path stroke="#527287" stroke-width="4" d="M443 341L395 341"/>
+<path stroke="#ce99ff" stroke-width="4" d="M251 293L203 293"/>
+<path stroke="#83cfff" stroke-width="4" d="M251 293L251 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M251 293L251 341"/>
+<path stroke="#ce99ff" stroke-width="4" d="M155 293L203 293"/>
+<path stroke="#83cfff" stroke-width="4" d="M155 293L155 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M155 293L155 341"/>
+<path stroke="#ce99ff" stroke-width="4" d="M203 293L203 245"/>
+<path stroke="#83cfff" stroke-width="4" d="M251 245L251 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M251 197L203 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M203 197L155 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M155 197L155 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M251 341L203 341"/>
+<path stroke="#ffbf70" stroke-width="4" d="M203 341L155 341"/>
+<circle cx="299" cy="293" r="14" fill="#f3f6e5"/>
+<text x="294" y="298" font-size="15" fill="#101c29">0</text>
+<circle cx="299" cy="245" r="7" fill="#7798a9"/>
+<circle cx="347" cy="245" r="7" fill="#7798a9"/>
+<circle cx="347" cy="293" r="7" fill="#7798a9"/>
+<circle cx="395" cy="293" r="7" fill="#7798a9"/>
+<circle cx="443" cy="293" r="7" fill="#7798a9"/>
+<circle cx="299" cy="341" r="7" fill="#7798a9"/>
+<circle cx="347" cy="341" r="7" fill="#7798a9"/>
+<circle cx="491" cy="341" r="14" fill="#ff897a"/>
+<text x="486" y="346" font-size="15" fill="#101c29">G</text>
+<circle cx="395" cy="245" r="7" fill="#7798a9"/>
+<circle cx="443" cy="245" r="7" fill="#7798a9"/>
+<circle cx="443" cy="341" r="7" fill="#7798a9"/>
+<circle cx="395" cy="341" r="7" fill="#7798a9"/>
+<circle cx="491" cy="245" r="7" fill="#7798a9"/>
+<circle cx="251" cy="293" r="7" fill="#6feabf"/>
+<circle cx="155" cy="293" r="14" fill="#6feabf"/>
+<text x="150" y="298" font-size="15" fill="#101c29">S</text>
+<circle cx="203" cy="293" r="7" fill="#ce99ff"/>
+<circle cx="203" cy="245" r="14" fill="#ce99ff"/>
+<text x="198" y="250" font-size="15" fill="#101c29">T</text>
+<circle cx="251" cy="245" r="7" fill="#83cfff"/>
+<circle cx="251" cy="197" r="7" fill="#83cfff"/>
+<circle cx="203" cy="197" r="14" fill="#83cfff"/>
+<text x="198" y="202" font-size="15" fill="#101c29">F</text>
+<circle cx="155" cy="197" r="14" fill="#83cfff"/>
+<text x="150" y="202" font-size="15" fill="#101c29">M</text>
+<circle cx="155" cy="245" r="7" fill="#83cfff"/>
+<circle cx="251" cy="341" r="7" fill="#ffbf70"/>
+<circle cx="203" cy="341" r="7" fill="#ffbf70"/>
+<circle cx="155" cy="341" r="14" fill="#ffbf70"/>
+<text x="150" y="346" font-size="15" fill="#101c29">N</text>
+<rect x="630" y="124" width="574" height="294" rx="14" fill="#152937"/>
+<text x="654" y="160" font-size="21" fill="#e4f2e7">Seed 8921</text>
+<text x="838" y="159" font-size="16" fill="#a4c2d1">Floor 5    /    20 western rooms</text>
+<path stroke="#527287" stroke-width="4" d="M941 293L941 245"/>
+<path stroke="#527287" stroke-width="4" d="M941 293L989 293"/>
+<path stroke="#6feabf" stroke-width="4" d="M941 293L893 293"/>
+<path stroke="#527287" stroke-width="4" d="M941 245L989 245"/>
+<path stroke="#527287" stroke-width="4" d="M989 293L989 245"/>
+<path stroke="#527287" stroke-width="4" d="M989 293L989 341"/>
+<path stroke="#527287" stroke-width="4" d="M989 293L1037 293"/>
+<path stroke="#527287" stroke-width="4" d="M989 245L1037 245"/>
+<path stroke="#527287" stroke-width="4" d="M989 341L1037 341"/>
+<path stroke="#527287" stroke-width="4" d="M1037 293L1037 245"/>
+<path stroke="#527287" stroke-width="4" d="M1037 341L1037 389"/>
+<path stroke="#527287" stroke-width="4" d="M1037 389L989 389"/>
+<path stroke="#527287" stroke-width="4" d="M1037 389L1085 389"/>
+<path stroke="#527287" stroke-width="4" d="M1085 245L1133 245"/>
+<path stroke="#527287" stroke-width="4" d="M941 389L989 389"/>
+<path stroke="#527287" stroke-width="4" d="M941 389L941 341"/>
+<path stroke="#527287" stroke-width="4" d="M1085 389L1133 389"/>
+<path stroke="#527287" stroke-width="4" d="M1133 389L1133 341"/>
+<path stroke="#527287" stroke-width="4" d="M1133 341L1133 293"/>
+<path stroke="#527287" stroke-width="4" d="M1133 341L1085 341"/>
+<path stroke="#527287" stroke-width="4" d="M1133 293L1085 293"/>
+<path stroke="#527287" stroke-width="4" d="M1133 293L1133 245"/>
+<path stroke="#ce99ff" stroke-width="4" d="M893 293L845 293"/>
+<path stroke="#83cfff" stroke-width="4" d="M893 293L893 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M893 293L893 341"/>
+<path stroke="#ce99ff" stroke-width="4" d="M701 293L749 293"/>
+<path stroke="#83cfff" stroke-width="4" d="M701 293L701 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M701 293L701 341"/>
+<path stroke="#ce99ff" stroke-width="4" d="M845 293L797 293"/>
+<path stroke="#ce99ff" stroke-width="4" d="M797 293L749 293"/>
+<path stroke="#ce99ff" stroke-width="4" d="M797 293L797 245"/>
+<path stroke="#83cfff" stroke-width="4" d="M893 245L845 245"/>
+<path stroke="#83cfff" stroke-width="4" d="M845 245L845 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M845 197L797 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M797 197L749 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M749 197L701 197"/>
+<path stroke="#83cfff" stroke-width="4" d="M701 197L701 245"/>
+<path stroke="#ffbf70" stroke-width="4" d="M893 341L845 341"/>
+<path stroke="#ffbf70" stroke-width="4" d="M845 341L797 341"/>
+<path stroke="#ffbf70" stroke-width="4" d="M797 341L797 389"/>
+<path stroke="#ffbf70" stroke-width="4" d="M797 341L749 341"/>
+<path stroke="#ffbf70" stroke-width="4" d="M797 389L749 389"/>
+<path stroke="#ffbf70" stroke-width="4" d="M749 389L749 341"/>
+<path stroke="#ffbf70" stroke-width="4" d="M749 341L701 341"/>
+<circle cx="941" cy="293" r="14" fill="#f3f6e5"/>
+<text x="936" y="298" font-size="15" fill="#101c29">0</text>
+<circle cx="941" cy="245" r="7" fill="#7798a9"/>
+<circle cx="989" cy="293" r="7" fill="#7798a9"/>
+<circle cx="989" cy="245" r="7" fill="#7798a9"/>
+<circle cx="989" cy="341" r="7" fill="#7798a9"/>
+<circle cx="1037" cy="293" r="7" fill="#7798a9"/>
+<circle cx="1037" cy="341" r="7" fill="#7798a9"/>
+<circle cx="1037" cy="389" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="245" r="14" fill="#ff897a"/>
+<text x="1080" y="250" font-size="15" fill="#101c29">G</text>
+<circle cx="941" cy="389" r="7" fill="#7798a9"/>
+<circle cx="941" cy="341" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="389" r="7" fill="#7798a9"/>
+<circle cx="1037" cy="245" r="7" fill="#7798a9"/>
+<circle cx="1133" cy="389" r="7" fill="#7798a9"/>
+<circle cx="1133" cy="341" r="7" fill="#7798a9"/>
+<circle cx="1133" cy="293" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="341" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="293" r="7" fill="#7798a9"/>
+<circle cx="1133" cy="245" r="7" fill="#7798a9"/>
+<circle cx="989" cy="389" r="7" fill="#7798a9"/>
+<circle cx="893" cy="293" r="7" fill="#6feabf"/>
+<circle cx="701" cy="293" r="14" fill="#6feabf"/>
+<text x="696" y="298" font-size="15" fill="#101c29">S</text>
+<circle cx="845" cy="293" r="7" fill="#ce99ff"/>
+<circle cx="797" cy="293" r="7" fill="#ce99ff"/>
+<circle cx="749" cy="293" r="7" fill="#ce99ff"/>
+<circle cx="797" cy="245" r="14" fill="#ce99ff"/>
+<text x="792" y="250" font-size="15" fill="#101c29">T</text>
+<circle cx="893" cy="245" r="7" fill="#83cfff"/>
+<circle cx="845" cy="245" r="14" fill="#83cfff"/>
+<text x="840" y="250" font-size="15" fill="#101c29">F</text>
+<circle cx="845" cy="197" r="7" fill="#83cfff"/>
+<circle cx="797" cy="197" r="7" fill="#83cfff"/>
+<circle cx="749" cy="197" r="7" fill="#83cfff"/>
+<circle cx="701" cy="197" r="7" fill="#83cfff"/>
+<circle cx="701" cy="245" r="7" fill="#83cfff"/>
+<circle cx="893" cy="341" r="14" fill="#ffbf70"/>
+<text x="888" y="346" font-size="15" fill="#101c29">N</text>
+<circle cx="845" cy="341" r="7" fill="#ffbf70"/>
+<circle cx="797" cy="341" r="7" fill="#ffbf70"/>
+<circle cx="797" cy="389" r="7" fill="#ffbf70"/>
+<circle cx="749" cy="389" r="7" fill="#ffbf70"/>
+<circle cx="749" cy="341" r="14" fill="#ffbf70"/>
+<text x="744" y="346" font-size="15" fill="#101c29">M</text>
+<circle cx="701" cy="341" r="7" fill="#ffbf70"/>
+<rect x="36" y="436" width="574" height="294" rx="14" fill="#152937"/>
+<text x="60" y="472" font-size="21" fill="#e4f2e7">Seed 7840</text>
+<text x="244" y="471" font-size="16" fill="#a4c2d1">Floor 3    /    17 western rooms</text>
+<path stroke="#527287" stroke-width="4" d="M347 605L347 557"/>
+<path stroke="#527287" stroke-width="4" d="M347 605L347 653"/>
+<path stroke="#6feabf" stroke-width="4" d="M347 605L299 605"/>
+<path stroke="#527287" stroke-width="4" d="M347 557L347 509"/>
+<path stroke="#527287" stroke-width="4" d="M347 557L395 557"/>
+<path stroke="#527287" stroke-width="4" d="M347 509L395 509"/>
+<path stroke="#527287" stroke-width="4" d="M395 557L395 605"/>
+<path stroke="#527287" stroke-width="4" d="M395 557L443 557"/>
+<path stroke="#527287" stroke-width="4" d="M395 605L443 605"/>
+<path stroke="#527287" stroke-width="4" d="M395 605L395 653"/>
+<path stroke="#527287" stroke-width="4" d="M443 605L443 653"/>
+<path stroke="#527287" stroke-width="4" d="M443 653L491 653"/>
+<path stroke="#527287" stroke-width="4" d="M491 557L491 605"/>
+<path stroke="#527287" stroke-width="4" d="M491 605L491 653"/>
+<path stroke="#527287" stroke-width="4" d="M443 557L443 509"/>
+<path stroke="#527287" stroke-width="4" d="M443 509L491 509"/>
+<path stroke="#ce99ff" stroke-width="4" d="M299 605L251 605"/>
+<path stroke="#83cfff" stroke-width="4" d="M299 605L299 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M299 605L299 653"/>
+<path stroke="#ce99ff" stroke-width="4" d="M155 605L203 605"/>
+<path stroke="#83cfff" stroke-width="4" d="M155 605L155 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M155 605L155 653"/>
+<path stroke="#ce99ff" stroke-width="4" d="M251 605L203 605"/>
+<path stroke="#ce99ff" stroke-width="4" d="M251 605L251 557"/>
+<path stroke="#83cfff" stroke-width="4" d="M299 557L299 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M299 509L251 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M251 509L203 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M203 509L155 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M155 509L155 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M299 653L251 653"/>
+<path stroke="#ffbf70" stroke-width="4" d="M251 653L251 701"/>
+<path stroke="#ffbf70" stroke-width="4" d="M251 653L203 653"/>
+<path stroke="#ffbf70" stroke-width="4" d="M251 701L203 701"/>
+<path stroke="#ffbf70" stroke-width="4" d="M203 701L203 653"/>
+<path stroke="#ffbf70" stroke-width="4" d="M203 653L155 653"/>
+<circle cx="347" cy="605" r="14" fill="#f3f6e5"/>
+<text x="342" y="610" font-size="15" fill="#101c29">0</text>
+<circle cx="347" cy="557" r="7" fill="#7798a9"/>
+<circle cx="347" cy="509" r="7" fill="#7798a9"/>
+<circle cx="395" cy="557" r="7" fill="#7798a9"/>
+<circle cx="395" cy="605" r="7" fill="#7798a9"/>
+<circle cx="443" cy="605" r="7" fill="#7798a9"/>
+<circle cx="443" cy="653" r="7" fill="#7798a9"/>
+<circle cx="347" cy="653" r="7" fill="#7798a9"/>
+<circle cx="491" cy="557" r="14" fill="#ff897a"/>
+<text x="486" y="562" font-size="15" fill="#101c29">G</text>
+<circle cx="491" cy="605" r="7" fill="#7798a9"/>
+<circle cx="395" cy="509" r="7" fill="#7798a9"/>
+<circle cx="395" cy="653" r="7" fill="#7798a9"/>
+<circle cx="491" cy="653" r="7" fill="#7798a9"/>
+<circle cx="443" cy="557" r="7" fill="#7798a9"/>
+<circle cx="443" cy="509" r="7" fill="#7798a9"/>
+<circle cx="491" cy="509" r="7" fill="#7798a9"/>
+<circle cx="299" cy="605" r="7" fill="#6feabf"/>
+<circle cx="155" cy="605" r="14" fill="#6feabf"/>
+<text x="150" y="610" font-size="15" fill="#101c29">S</text>
+<circle cx="251" cy="605" r="7" fill="#ce99ff"/>
+<circle cx="203" cy="605" r="7" fill="#ce99ff"/>
+<circle cx="251" cy="557" r="14" fill="#ce99ff"/>
+<text x="246" y="562" font-size="15" fill="#101c29">T</text>
+<circle cx="299" cy="557" r="7" fill="#83cfff"/>
+<circle cx="299" cy="509" r="7" fill="#83cfff"/>
+<circle cx="251" cy="509" r="14" fill="#83cfff"/>
+<text x="246" y="514" font-size="15" fill="#101c29">N</text>
+<circle cx="203" cy="509" r="7" fill="#83cfff"/>
+<circle cx="155" cy="509" r="7" fill="#83cfff"/>
+<circle cx="155" cy="557" r="7" fill="#83cfff"/>
+<circle cx="299" cy="653" r="7" fill="#ffbf70"/>
+<circle cx="251" cy="653" r="7" fill="#ffbf70"/>
+<circle cx="251" cy="701" r="14" fill="#ffbf70"/>
+<text x="246" y="706" font-size="15" fill="#101c29">M</text>
+<circle cx="203" cy="701" r="7" fill="#ffbf70"/>
+<circle cx="203" cy="653" r="7" fill="#ffbf70"/>
+<circle cx="155" cy="653" r="14" fill="#ffbf70"/>
+<text x="150" y="658" font-size="15" fill="#101c29">F</text>
+<rect x="630" y="436" width="574" height="294" rx="14" fill="#152937"/>
+<text x="654" y="472" font-size="21" fill="#e4f2e7">Seed 6759</text>
+<text x="838" y="471" font-size="16" fill="#a4c2d1">Floor 4    /    14 western rooms</text>
+<path stroke="#527287" stroke-width="4" d="M893 605L941 605"/>
+<path stroke="#527287" stroke-width="4" d="M893 605L893 653"/>
+<path stroke="#527287" stroke-width="4" d="M893 605L893 557"/>
+<path stroke="#6feabf" stroke-width="4" d="M893 605L845 605"/>
+<path stroke="#527287" stroke-width="4" d="M941 605L989 605"/>
+<path stroke="#527287" stroke-width="4" d="M941 605L941 557"/>
+<path stroke="#527287" stroke-width="4" d="M893 653L893 701"/>
+<path stroke="#527287" stroke-width="4" d="M893 701L941 701"/>
+<path stroke="#527287" stroke-width="4" d="M893 557L941 557"/>
+<path stroke="#527287" stroke-width="4" d="M941 701L941 653"/>
+<path stroke="#527287" stroke-width="4" d="M941 653L989 653"/>
+<path stroke="#527287" stroke-width="4" d="M941 557L989 557"/>
+<path stroke="#527287" stroke-width="4" d="M1037 605L1085 605"/>
+<path stroke="#527287" stroke-width="4" d="M1037 653L989 653"/>
+<path stroke="#527287" stroke-width="4" d="M1037 653L1085 653"/>
+<path stroke="#527287" stroke-width="4" d="M1085 653L1085 605"/>
+<path stroke="#527287" stroke-width="4" d="M1085 653L1085 701"/>
+<path stroke="#527287" stroke-width="4" d="M989 557L989 605"/>
+<path stroke="#527287" stroke-width="4" d="M1085 605L1085 557"/>
+<path stroke="#527287" stroke-width="4" d="M989 653L989 701"/>
+<path stroke="#ce99ff" stroke-width="4" d="M845 605L797 605"/>
+<path stroke="#83cfff" stroke-width="4" d="M845 605L845 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M845 605L845 653"/>
+<path stroke="#ce99ff" stroke-width="4" d="M749 605L797 605"/>
+<path stroke="#83cfff" stroke-width="4" d="M749 605L749 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M749 605L749 653"/>
+<path stroke="#ce99ff" stroke-width="4" d="M797 605L797 653"/>
+<path stroke="#83cfff" stroke-width="4" d="M845 557L797 557"/>
+<path stroke="#83cfff" stroke-width="4" d="M797 557L797 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M797 557L749 557"/>
+<path stroke="#83cfff" stroke-width="4" d="M797 509L749 509"/>
+<path stroke="#83cfff" stroke-width="4" d="M749 509L749 557"/>
+<path stroke="#ffbf70" stroke-width="4" d="M845 653L845 701"/>
+<path stroke="#ffbf70" stroke-width="4" d="M845 701L797 701"/>
+<path stroke="#ffbf70" stroke-width="4" d="M797 701L749 701"/>
+<path stroke="#ffbf70" stroke-width="4" d="M749 701L749 653"/>
+<circle cx="893" cy="605" r="14" fill="#f3f6e5"/>
+<text x="888" y="610" font-size="15" fill="#101c29">0</text>
+<circle cx="941" cy="605" r="7" fill="#7798a9"/>
+<circle cx="893" cy="653" r="7" fill="#7798a9"/>
+<circle cx="893" cy="701" r="7" fill="#7798a9"/>
+<circle cx="893" cy="557" r="7" fill="#7798a9"/>
+<circle cx="941" cy="701" r="7" fill="#7798a9"/>
+<circle cx="941" cy="653" r="7" fill="#7798a9"/>
+<circle cx="941" cy="557" r="7" fill="#7798a9"/>
+<circle cx="1037" cy="605" r="14" fill="#ff897a"/>
+<text x="1032" y="610" font-size="15" fill="#101c29">G</text>
+<circle cx="1037" cy="653" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="653" r="7" fill="#7798a9"/>
+<circle cx="989" cy="557" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="605" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="701" r="7" fill="#7798a9"/>
+<circle cx="989" cy="605" r="7" fill="#7798a9"/>
+<circle cx="989" cy="653" r="7" fill="#7798a9"/>
+<circle cx="1085" cy="557" r="7" fill="#7798a9"/>
+<circle cx="989" cy="701" r="7" fill="#7798a9"/>
+<circle cx="845" cy="605" r="7" fill="#6feabf"/>
+<circle cx="749" cy="605" r="14" fill="#6feabf"/>
+<text x="744" y="610" font-size="15" fill="#101c29">S</text>
+<circle cx="797" cy="605" r="7" fill="#ce99ff"/>
+<circle cx="797" cy="653" r="14" fill="#ce99ff"/>
+<text x="792" y="658" font-size="15" fill="#101c29">T</text>
+<circle cx="845" cy="557" r="7" fill="#83cfff"/>
+<circle cx="797" cy="557" r="14" fill="#83cfff"/>
+<text x="792" y="562" font-size="15" fill="#101c29">F</text>
+<circle cx="797" cy="509" r="7" fill="#83cfff"/>
+<circle cx="749" cy="509" r="7" fill="#83cfff"/>
+<circle cx="749" cy="557" r="7" fill="#83cfff"/>
+<circle cx="845" cy="653" r="7" fill="#ffbf70"/>
+<circle cx="845" cy="701" r="7" fill="#ffbf70"/>
+<circle cx="797" cy="701" r="14" fill="#ffbf70"/>
+<text x="792" y="706" font-size="15" fill="#101c29">M</text>
+<circle cx="749" cy="701" r="7" fill="#ffbf70"/>
+<circle cx="749" cy="653" r="14" fill="#ffbf70"/>
+<text x="744" y="658" font-size="15" fill="#101c29">N</text>
+<text x="36" y="770" font-size="16" fill="#9cbdd0">Each dot is one room. The in-game map reveals connections as you explore.</text>
+</svg>

@@ -43,7 +43,7 @@ func read_file(name,fallback):
             saved.generator=FloorIds.version(not saved.get("expanded",false))
             saved.erase("expanded")
         elif saved.get("generator") not in FloorIds.SUPPORTED: return fallback
-        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC,saved.generator==FloorIds.REGIONAL)
+        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC,saved.generator in [FloorIds.REGIONAL,FloorIds.DISTRICTS],saved.generator==FloorIds.DISTRICTS)
         ids=FloorIds.new(cave)
         if data[0]==VERSION and not ids.decode(saved): return fallback
     return data[1] if typeof(data[1])==typeof(fallback) else fallback
@@ -83,7 +83,7 @@ func classic_floor():
     return slot.get("generator")==FloorIds.CLASSIC
 
 func recipe_cave(top):
-    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.get("generator")==FloorIds.REGIONAL)
+    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.generator in [FloorIds.REGIONAL,FloorIds.DISTRICTS],slot.generator==FloorIds.DISTRICTS)
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
@@ -133,7 +133,7 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
-    if slot.get("generator")==FloorIds.REGIONAL: g.with_regions()
+    if slot.get("generator") in [FloorIds.REGIONAL,FloorIds.DISTRICTS]: g.with_regions(slot.generator==FloorIds.DISTRICTS)
     elif slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
         g.depth=slot.depth
@@ -182,7 +182,7 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional)
+        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts)
         ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false

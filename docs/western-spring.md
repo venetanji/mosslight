@@ -19,7 +19,7 @@ The diagram reveals the full graph for review. In the game the map shows discove
 
 [Western Spring](../godot/game/western_spring.gd) attaches after the main path, trials and seals are chosen. The three lanes are authored regional geography. Their lengths, prize positions, encounters and paired room graphs use the seed. A separate encounter stream keeps the original roster intact. The entrance is the only link to the main dungeon. The detour cannot skip a guardian, trial or required shift. It does grant experience and parts alongside the caches, so its effect on difficulty needs playtesting.
 
-New runs use `regions-1`. Continue rebuilds the saved recipe, including `routes-1` from the preceding draft. The map uses the same room and foe ID codec as the rest of the floor. Loot claims follow defeated packs, including on shrine shifts and Easy respawns. A Normal floor reset also resets the rewards. The seeded `--routes` preview still omits this region. Older builds cannot read the regional recipe.
+The pilot uses `regions-1`. New runs now include [districts on all floors](districts.md). Continue rebuilds the saved recipe, including `routes-1` from the preceding draft. The map uses the same room and foe ID codec as the rest of the floor. Loot claims follow defeated packs, including on shrine shifts and Easy respawns. A Normal floor reset also resets the rewards. The seeded `--routes` preview still omits this region. Older builds cannot read the regional recipe.
 
 This is one region on one guardian’s floor. Further settlements, hidden areas and tuning expedition length require more work. Scripted completion times do not establish human pacing.
 

@@ -8,7 +8,9 @@ run_test() {
     local name="$1" result="$2"
     shift 2
     local log="work/$name.log"
-    timeout 90 "$@" |& tee "$log"
+    local limit=90
+    if [[ "$name" == districts_* ]]; then limit=180; fi
+    timeout "$limit" "$@" |& tee "$log"
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
 }
@@ -27,6 +29,8 @@ run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path g
 run_test composition 'PASS campaign geometry' godot --fixed-fps 60 --headless --path godot --script res://tests/test_campaign_geometry.gd
 run_test regional 'PASS regional geometry' godot --fixed-fps 60 --headless --path godot --script res://tests/test_regional_geometry.gd
 for view in side top; do
+    run_test "districts_$view" 'PASS districts' godot --fixed-fps 60 --headless --path godot \
+        --script res://tests/test_districts.gd -- --seed=4826 --districts "--$view-only"
     run_test "spring_$view" 'PASS Western Spring' godot --fixed-fps 60 --headless --path godot \
         --script res://tests/test_western_spring.gd -- --seed=1002 --regions "--$view-only"
     run_test "campaign_$view" 'PASS composed campaign' godot --fixed-fps 60 --headless --path godot \
@@ -37,7 +41,7 @@ run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' e
 run_test render_motion "PASS 120 distinct travel poses" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
     godot --fixed-fps 144 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_motion.gd
 save_home="$(mktemp -d "$PWD/work/save-test.XXXXXXXX")"
-for phase in easy normal hard journal terrain storage expedition migration composed western; do
+for phase in easy normal hard journal terrain storage expedition migration composed western districts; do
     run_test "save-$phase" "PASS checkpoint $phase" env XDG_DATA_HOME="$save_home" \
         godot --fixed-fps 60 --headless --path godot --script res://tests/test_checkpoints.gd -- "$phase"
 done
