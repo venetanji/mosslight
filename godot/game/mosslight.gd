@@ -194,6 +194,17 @@ func start(number,top):
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
     elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
     bind_game(next)
+    if direct and next.districts and "--lesson" in OS.get_cmdline_user_args():
+        intro=false
+        var room=next.cave.west.spring
+        next.enter_room(room)
+        for f in next.active: f.hp=0
+        next.pos=next.cave.shrines[room][0]
+        next.safe_ground=next.pos
+        next.bank=next.pos
+        next.timeout=0
+        cam=target_camera()
+        opening=0
 
 func fresh_seed():
     var seen={}
@@ -1822,6 +1833,7 @@ func hud():
         for i in range(5):
             box(x+6+i,12+i,1,1,"ff8767")
             box(x+6+i,16-i,1,1,"ff8767")
+    g.skills.draw(self,g)
     if g.timeout>0:
         if g.notice_part:
             part_icon(g.notice_part,11,26)

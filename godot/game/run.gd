@@ -151,6 +151,7 @@ var composed=false
 var regional=false
 var districts=false
 var crossing_ready=false
+var skills=preload("res://game/form_skills.gd").new()
 
 func _init(packs,number,overhead,classic=false):
     legacy=classic
@@ -213,6 +214,7 @@ func shift_at(index):
     cave=other_cave
     other_cave=from
     top=cave.top
+    skills.reset()
     market.reset_room()
     # Transfer each actor, including its live combo, stun, cooldown and phase.
     # Only the home coordinates belong to the projection. In overhead rooms
@@ -274,6 +276,7 @@ func enter_room(room):
     crossing_ready=false
     last_hit=""
     hit_caption_time=0
+    skills.reset()
     market.reset_room()
     var previous=checkpoint
     checkpoint=room
@@ -454,7 +457,9 @@ func use_door():
         if door_cooldown<=0 and room_clear() and not blocked(to):
             if to==cave.vault and to not in visited and cave.locks[to] not in forms:
                 market.keys-=1
+            var part=skills.crossing_reward(self,to)
             enter_room(to)
+            if part: tell("First crossing / +1 "+PARTS[part],1.8,part)
     elif checkpoint==Cavern.BOSS and pos.distance_to(cave.gate)<34:
         if not cleared: return
         elif depth==LAST_FLOOR:
@@ -563,6 +568,7 @@ func parry():
     else:
         guard=.46 if form==2 else .18
         ability_cd=1.2 if form==2 else .75
+        skills.guard(self)
         sound.emit("guard")
 
 func ability():
@@ -586,6 +592,7 @@ func ability():
     sound.emit("dive")
 
 func change_form(next):
+    skills.reset()
     dive=0
     guard=0
     form=next
@@ -658,6 +665,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     guard=maxf(0,guard-dt)
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
+    if districts: skills.tick(self,dt)
     hop=maxf(0,hop-dt)
     if recovery_time>0:
         recovery_time=maxf(0,recovery_time-dt)
@@ -737,6 +745,9 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
     var jumping=buffer>0 and stagger<=0
+    if districts and skills.anchored(self):
+        dir=Vector2.ZERO
+        recoil=Vector2.ZERO
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
@@ -773,9 +784,11 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     if top:
         # Resolve the landing before consuming another buffered jump.
         if jumping and ground:
+            if districts: skills.launch(self)
             hop=HOP_TIME
             buffer=0
             sound.emit("leap")
+        elif jumping and districts: skills.flap(self)
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
@@ -794,7 +807,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         dash=0
         sprinting=false
         burst(pos,"8bffc4",8)
-    if jumping and (coyote>0 or (form==1 and jumped<2)):
+    if jumping and (coyote>0 or (skills.kind(self)==1 and jumped<2)):
+        if districts and coyote>0: skills.launch(self)
         jumped=1 if coyote>0 else 2
         jump_time=0
         released=false
@@ -809,9 +823,11 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
             speed.y*=.42
             jump_time=-1
     if jump_time>=0 and jump_time+0.00001<MAX_LIFT:
-        speed.y=-LIFT
+        speed.y=-LIFT*(1.22 if skills.boosting else 1.0)
     else:
         speed.y=minf(425,speed.y+dt*(GRAVITY if speed.y<0 else FALL_GRAVITY))
+    if districts and jumped==2 and skills.kind(self)==1 and jump_held and not ground:
+        speed.y=minf(speed.y,88)
     if jump_time>=0:
         jump_time+=dt
         if speed.y>=0: jump_time=-1
