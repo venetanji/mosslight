@@ -83,7 +83,7 @@ func classic_floor():
     return slot.get("generator")==FloorIds.CLASSIC
 
 func recipe_cave(top):
-    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.generator in [FloorIds.REGIONAL,FloorIds.DISTRICTS],slot.generator==FloorIds.DISTRICTS)
+    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.get("generator") in [FloorIds.REGIONAL,FloorIds.DISTRICTS],slot.get("generator")==FloorIds.DISTRICTS)
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
