@@ -351,7 +351,7 @@ func fight():
             await climb(g.checkpoint,2)
             await descend()
 
-func boss_fight(prefix):
+func boss_fight(prefix,attack_range=0):
     var f=g.active[0]
     assert(g.active.size()==1 and f.boss and (g.depth>3 or f.kind not in g.forms))
     var dive=f.guardian==2 and 1 in g.forms
@@ -366,6 +366,7 @@ func boss_fight(prefix):
         if f.hp<=0: break
         var delta=f.pos-g.pos
         var near=delta.length()<g.WEAPONS[g.weapon].reach-4
+        if attack_range>0: near=delta.length()<attack_range
         if f.guardian==5: near=delta.length()<110
         var dir=delta.normalized() if not near or delta.dot(g.face)<0 else Vector2.ZERO
         if not g.top: dir.y=0

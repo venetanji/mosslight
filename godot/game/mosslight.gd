@@ -21,6 +21,7 @@ var title=preload("res://game/title.gd").new()
 var book=preload("res://game/checkpoints.gd").new()
 # Seeded launches, pad diagnostics and simulation fixtures bypass local saves.
 var direct=false
+var rehearsal=""
 var loss_action=""
 var input_lock=0.0
 var cam=Vector2.ZERO
@@ -103,7 +104,12 @@ func _ready():
     var ids=Input.get_connected_joypads()
     if ids: pad.select(ids[0])
     var number=randi_range(1000,9999)
+    var overhead="--top" in OS.get_cmdline_user_args()
+    if art_browser and art_browser.pixelBuild:
+        rehearsal=art_browser.pixelBuild
+        overhead=art_browser.pixelTop
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--build="): rehearsal=arg.trim_prefix("--build=")
         if arg.begins_with("--glyphs=") and arg.trim_prefix("--glyphs=") in pad.FAMILIES:
             pad.preference=arg.trim_prefix("--glyphs=")
         if arg.begins_with("--seed="):
@@ -113,7 +119,9 @@ func _ready():
     intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file)
     direct=direct or pad_check or "--top" in OS.get_cmdline_user_args()
     # Practice links use their own file and localStorage slots.
-    if art_browser and art_browser.pixelDemo:
+    if rehearsal in Run.Abilities.BUILDS:
+        start_rehearsal(rehearsal,overhead)
+    elif art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
         var demo_seed=5100 if art_browser.pixelDemo=="coast" else 4826
@@ -190,6 +198,18 @@ func confirm_input(action):
 
 func start(number,top):
     bind_game(Run.new(cast,number,top))
+
+func start_rehearsal(style,overhead):
+    direct=true
+    intro_file=""
+    intro=false
+    rehearsal=style
+    var duel=Run.new(cast,4832,overhead)
+    Run.Abilities.equip(duel,style)
+    bind_game(duel)
+    duel.enter_room(Cavern.BOSS)
+    opening=0
+    duel.tell(Run.WEAPONS[duel.weapon].name+" + "+duel.market.NAMES[2+duel.market.selected],2.0)
 
 func fresh_seed():
     var seen={}
@@ -359,8 +379,12 @@ func command(k):
     elif k==KEY_M:
         score.muted=not score.muted
         if score.muted: score.silence()
-    elif direct and k==KEY_R and game.mode in ["lost","won","pause"]: start(game.world_seed,game.top)
-    elif direct and k==KEY_N and game.mode in ["lost","won","pause"]: start(randi_range(1000,9999),game.top)
+    elif direct and k==KEY_R and game.mode in ["lost","won","pause"]:
+        if rehearsal in Run.Abilities.BUILDS: start_rehearsal(rehearsal,game.top)
+        else: start(game.world_seed,game.top)
+    elif direct and k==KEY_N and game.mode in ["lost","won","pause"]:
+        rehearsal=""
+        start(randi_range(1000,9999),game.top)
     else:
         game.action(k)
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
@@ -1406,6 +1430,11 @@ func monster(f):
         var x=clampf(q.x,23,VIEW.x-23)
         box(x-13,y,26,2,INK)
         box(x-13,y,26*f.clock/f.wind,2,"ff7959")
+    if f.has("snare"):
+        for x in [-7,0,7]:
+            box(p.x+x-1,p.y-3,3,5,INK)
+            box(p.x+x,p.y-2,1,3,AQUA)
+        box(p.x-8,p.y,17,1,AQUA)
     if f.feedback_time>0 and not f.feedback.is_empty():
         damage_mark(f,q)
 

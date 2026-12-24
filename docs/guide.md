@@ -35,6 +35,24 @@ From the project root, run either command with Godot 4.8 installed.
 
 Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
+## Guardian practice builds
+
+Use `./play.sh --build=duelist`, `./play.sh --build=ranger` or `./play.sh --build=warden`. Add `--top` for overhead. In a local web export, add `?build=duelist`, `?build=ranger` or `?build=warden` to the URL. Append `&top=1` for overhead. These drills bypass the journal and checkpoint. Pause and press R to reset your equipment and the fight.
+
+Each drill starts at Queen Morella on seed 4832 with nine hearts at level four, the whip, one two-part weapon, one upgrade rank and two casts. Wait for Bloom and press K just before it bursts. Attack with J and cast with F while the shield is down. Q still cycles weapons. V swaps spells when both are stocked.
+
+| Build | Gear | What to try |
+| --- | --- | --- |
+| Duelist | Gale twins, Haste and Flurry | Close the gap. Cut on both sides and let Flurry follow the nearest target. Wing attacks exploit Morella’s weakness. |
+| Ranger | Star wand, Flight and Nova | Stay outside blade range. Aim down the lane and leave time for the dart to travel before the shield closes. |
+| Warden | Sun maul, Bloom and Nova | Time the slower swing and cast from the edge of the enlarged circle. Morella resists Horn and cannot be rooted. |
+
+Try the Warden combination in a regular room too. With the Sun maul equipped and at least one rank of Bloom, Nova snares ordinary survivors for 0.55 seconds. Three turquoise marks show the effect. It stops pursuit on the ground and lateral pursuit in flight. Recoil, attacks, leaps and vertical flight continue. Elites and guardians are immune.
+
+Weapon recovery begins on press. A swing deals damage in the strike animation’s contact window. A target can take one hit from the entire swing, including all its darts. Attacks use no energy. Both spells spend one charge only with a target in range and share a 0.62 second recovery. Flurry makes its first cut immediately, then one every 0.105 seconds. The last cut at maximum Echo lands before recovery ends. Casts retain their starting affinity when you switch weapons.
+
+Run `godot --fixed-fps 60 --headless --path godot --script res://tests/test_abilities.gd` after importing the project. It checks the [recipes](../godot/game/abilities.gd), old inventory IDs, effect limits and six fights using the game scene. The fight budget is 3,600 simulation ticks per attempt. It covers this encounter only. Other guardians have different resistances.
+
 ## Touch controls
 
 On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.

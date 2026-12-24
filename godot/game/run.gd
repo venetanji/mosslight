@@ -3,7 +3,7 @@ extends RefCounted
 const Cavern=preload("res://game/cavern.gd")
 const Combat=preload("res://game/combat.gd")
 const Travel=preload("res://game/travel.gd")
-const Actions=preload("res://actions.gd")
+const Abilities=preload("res://game/abilities.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
 const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot"]
 const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
@@ -16,17 +16,10 @@ var market=preload("res://game/market.gd").new()
 func region_name():
     return Cavern.Regions.NAMES[cave.region(checkpoint)]
 
-const WEAPONS=[
-    {name="Gel whip",parts=[],power=2,reach=38,rate=1.0,cooldown=.78,color="72ffc4"},
-    {name="Wingblade",parts=[1,2],power=3,reach=48,rate=1.48,cooldown=.58,color="a8ecff"},
-    {name="Briar pike",parts=[2,3],power=5,reach=68,rate=.83,cooldown=1.14,color="ffbd64"},
-    {name="Star wand",parts=[1,3],power=3,reach=34,rate=.95,cooldown=1.02,color="ffa2f5"},
-    {name="Gale twins",parts=[1,1],power=3,reach=34,rate=1.55,cooldown=.55,color="79ffd6",special="Both sides"},
-    {name="Sun maul",parts=[2,2],power=5,reach=47,rate=.90,cooldown=1.03,color="ff9173",special="Heavy push"},
-    {name="Thorn fan",parts=[3,3],power=3,reach=34,rate=1.05,cooldown=1.18,color="cdb1ff",special="Triple shot"}]
-const TWINS=4
-const MAUL=5
-const FAN=6
+const WEAPONS=Abilities.WEAPONS
+const TWINS=Abilities.TWINS
+const MAUL=Abilities.MAUL
+const FAN=Abilities.FAN
 signal sound(cue)
 signal room_entered
 signal guardian_defeated
@@ -269,6 +262,7 @@ func enter_room(room):
     shift_cd=0
     for f in cave.foes:
         if f.room!=room: continue
+        f.erase("snare")
         if room not in visited: f.rank=Combat.rank_for(f,level,world_seed)
         active.append(f)
     if room not in visited: visited.append(room)
@@ -648,13 +642,13 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
             aim=Vector2.DOWN
         else:
             start_recovery()
-            if weapon==1: rising_cut=not rising_cut
+            if WEAPONS[weapon].get("alternate",false): rising_cut=not rising_cut
             aim=Vector2.UP if not top and vertical<-.38 else face
         strike=0.0
         # An earlier projectile may still be in flight with its own hit list.
         struck=[]
         attack_buffer=0
-        sound.emit(["whip","blade","pike","wand"][attack_type() if weapon else 0])
+        sound.emit(WEAPONS[weapon].cue)
     attack_buffer=maxf(0,attack_buffer-dt)
     if attack_buffer<=0: cut_buffer=0.0
     if awake and trial==Cavern.RUSH: trial_time+=dt
@@ -989,10 +983,10 @@ func down_cut(dt):
         return
 
 func attack_type(index=weapon):
-    return 1+(index-1)%3 if index else form
+    return form if WEAPONS[index].kind<0 else WEAPONS[index].kind
 
 func weapon_cooldown(index):
-    return WEAPONS[index].cooldown*(1.0-.08*market.upgrades[market.HASTE])
+    return Abilities.recovery(index,market.upgrades[market.HASTE])
 
 func level_bonus():
     return mini(3,floori((level-1)/3.0))
@@ -1002,7 +996,7 @@ func weapon_power(index=weapon):
     return maxi(2,power-1) if index else power
 
 func fires_shot(index=weapon):
-    return index in [3,FAN] or form==3
+    return Abilities.shot(index,form)!=null
 
 func swing(dt):
     if pogoing():
@@ -1014,32 +1008,21 @@ func swing(dt):
     if strike>=anim.frames:
         strike=-1
         return
-    if not Actions.in_window(anim,int(strike),"hit"): return
+    if not Abilities.contact(anim,strike): return
     var power=weapon_power()
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
-        # All three darts share the swing's hit list. A point-blank fan
-        # can catch a crowd, but cannot triple-hit a single enemy.
-        var velocity=218*(1.0+.20*market.upgrades[market.FLIGHT])
-        for angle in ([0.0,-.34,.34] if weapon==FAN else [0.0]):
-            bolts.append({pos=pos,vel=aim.rotated(angle)*velocity,ttl=.72 if weapon==FAN else 1.05,
-                owner=null,kind=3,power=power,struck=struck})
+        Abilities.launch(self,power)
     for f in active:
         if not targetable(f) or f in struck: continue
-        var delta=f.pos-pos
-        # The blade starts at hand height. For an uppercut it reaches
-        # past the slime's head before meeting the other creature's feet.
-        var along=delta.length() if top else absf(delta.dot(aim))
-        if not top and aim==Vector2.UP: along-=10
-        var near=along<w.reach+9*f.scale and (top or absf(delta.cross(aim))<24+5*f.scale)
-        var reverse=weapon==TWINS and (top or aim!=Vector2.UP) and delta.dot(aim)<0
-        if near and (reverse or delta.dot(aim)>-12*f.scale):
+        var direction=Abilities.contact_direction(w,top,aim,f.pos-pos,f.scale)
+        if direction!=Vector2.ZERO:
             struck.append(f)
             if f.boss and f.state=="windup" and f.pattern=="Fault" and 1 not in forms:
                 expose(f)
-            hit(f,power,attack_type(),-aim if reverse else aim,Hit.MELEE)
-            if weapon==MAUL and not f.boss: f.recoil*=1.8
+            hit(f,power,attack_type(),direction,Hit.MELEE)
+            if not f.boss: f.recoil*=w.get("push",1.0)
 
 func impact(point,direction,color):
     sparks.append({point=point,dir=direction,age=0.0,color=Color(color)})
@@ -1278,6 +1261,7 @@ func monster(f,dt):
     f.flash=maxf(0,f.flash-dt)
     f.feedback_time=maxf(0,f.feedback_time-dt)
     if not awake or practicing: return
+    var rooted=Abilities.tick_status(f,dt)
     # Do not start attacks below the camera when arriving on a high ledge.
     if not f.boss and f.state=="idle" and f.recoil.length_squared()<1:
         if not top and f.pos.y-pos.y>85 and cave.ground_y(checkpoint,pos.x)-pos.y>48: return
@@ -1334,7 +1318,7 @@ func monster(f,dt):
             # A flyer needs its trailing wing clear of the lip to descend.
             var rear=f.pos.x-signf(target.x)*10 if flying else f.pos.x
             lip=cave.next_lip(checkpoint,rear,pos.x)
-            if not flying and Travel.pursue(self,f,lip): return
+            if not rooted and not flying and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
         if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
@@ -1346,6 +1330,7 @@ func monster(f,dt):
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":
         velocity=-f.aim*94
+    if rooted and f.state=="idle": velocity=Vector2.ZERO
     velocity+=f.recoil
     f.recoil*=exp(-12*dt)
     if top:

@@ -17,6 +17,7 @@ run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path god
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
+run_test abilities "PASS ability recipes" godot --fixed-fps 60 --headless --path godot --script res://tests/test_abilities.gd
 run_test market "PASS market placement" godot --fixed-fps 60 --headless --path godot --script res://tests/test_market.gd
 run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path godot --script res://tests/test_mosslight.gd
 run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \

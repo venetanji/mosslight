@@ -1,15 +1,13 @@
 extends RefCounted
 
 # Owned by the run. Only placement and spells in flight expire at a doorway.
-const COST=[2,4,3,3]
-const NAMES=["Nectar","Vault key","Nova","Flurry"]
+const Abilities=preload("res://game/abilities.gd")
+const SPELLS=Abilities.SPELLS
+const NOVA=Abilities.NOVA
+const FLURRY=Abilities.FLURRY
+const COST=[2,4,SPELLS[NOVA].price,SPELLS[FLURRY].price]
+const NAMES=["Nectar","Vault key",SPELLS[NOVA].name,SPELLS[FLURRY].name]
 const HUES=["ff8e9c","ffd680","8efde7","ffaeeb"]
-const NOVA=0
-const FLURRY=1
-const RADIUS=114
-const REACH=88
-const INTERVAL=.105
-const CAST_TIME=.62
 enum { HASTE, FLIGHT, BLOOM, ECHO }
 const UPGRADES=["Haste","Flight","Bloom","Echo"]
 const MAX_RANK=2
@@ -113,7 +111,7 @@ func trade(g,index):
             1: keys+=1
             _:
                 selected=slot-2
-                charges[selected]+=2
+                charges[selected]+=SPELLS[selected].stock
     g.sound.emit("bell")
     return true
 
@@ -125,27 +123,30 @@ func targets(g,radius):
 
 func cast(g):
     if g.mode!="play" or _remaining>0 or g.recovery_time>0 or g.hit_pause>0 or g.hurt>0: return false
-    if charges[selected]<=0: return false
-    _radius=RADIUS+20*upgrades[BLOOM] if selected==NOVA else REACH
+    var spell=SPELLS[selected]
+    if charges[selected]<spell.cost: return false
+    _radius=spell.reach+spell.get("bloom_reach",0)*upgrades[BLOOM]
     var foes=targets(g,_radius)
     if foes.is_empty():
         g.tell("Move closer to cast")
         return false
     g.awake=true
     _spell=selected
-    _remaining=CAST_TIME
+    _remaining=spell.recovery
     _kind=g.attack_type()
-    charges[selected]-=1
+    charges[selected]-=spell.cost
     if charges[selected]==0: cycle()
     _center=g.pos-Vector2(0,10)
     g.sound.emit("magic")
-    if _spell==NOVA:
+    if spell.effect=="burst":
         g.burst(_center,HUES[2],18)
-        for f in foes: g.hit(f,4+g.level_bonus()+upgrades[BLOOM],_kind,f.pos-g.pos)
+        for f in foes:
+            g.hit(f,spell.power+g.level_bonus()+upgrades[BLOOM],_kind,f.pos-g.pos)
+            Abilities.snare(f,spell.snare,g.weapon,upgrades[BLOOM])
     else:
         _swings=0
-        _cuts=4+upgrades[ECHO]
-        _power=2+floori(g.level_bonus()/2.0)
+        _cuts=spell.cuts+upgrades[ECHO]
+        _power=spell.power+floori(g.level_bonus()/2.0)
         strike(g,foes)
     return true
 
@@ -157,7 +158,7 @@ func strike(g,foes):
     var target=foes.front()
     for f in foes:
         if f.pos.distance_squared_to(g.pos)<target.pos.distance_squared_to(g.pos): target=f
-    var angle=[-.88,.81,-.35,.39,-1.18,1.22][_swings-1]
+    var angle=SPELLS[_spell].angles[_swings-1]
     _slashes.append({at=target.pos-Vector2(0,11*target.scale),angle=angle,time=_remaining})
     g.hit(target,_power,_kind,target.pos-g.pos)
     g.sound.emit("blade")
@@ -165,9 +166,10 @@ func strike(g,foes):
 func step(g,dt):
     if _remaining<=0 or g.mode!="play": return
     _remaining=maxf(0,_remaining-dt)
-    if _spell==FLURRY:
-        while _swings<_cuts and CAST_TIME-_remaining>=_swings*INTERVAL:
-            strike(g,targets(g,REACH))
+    var spell=SPELLS[_spell]
+    if spell.effect=="sequence":
+        while _swings<_cuts and spell.recovery-_remaining>=_swings*spell.interval:
+            strike(g,targets(g,_radius))
     if _remaining<=0: _slashes.clear()
 
 # A midnight cloak, a berry-red parasol, a pack and a brass lantern.
@@ -245,7 +247,7 @@ func draw(v):
 
 func draw_spells(v):
     if _remaining<=0: return
-    var t=(CAST_TIME-_remaining)/CAST_TIME
+    var t=1.0-_remaining/SPELLS[_spell].recovery
     if _spell==NOVA:
         var p=_center-v.origin
         v.glow(p,_radius,Color(.31,1,.81,.54*(1-t)))
@@ -292,7 +294,7 @@ func hud(v):
             if not v.touch.browser: v.label_at(x,y,"{cast}" if active else "{swap}")
             glyph(v,slot+2,x+offset,y)
             v.label_at(x+offset+12,y,str(charges[slot]),v.IVORY if active and _remaining<=0 else v.DIM)
-            if active and _remaining>0: v.box(x,y+10,(width-2)*(1-_remaining/CAST_TIME),1,HUES[slot+2])
+            if active and _remaining>0: v.box(x,y+10,(width-2)*(1-_remaining/SPELLS[_spell].recovery),1,HUES[slot+2])
             x+=width+6
     if keys:
         v.box(x-3,y-4,30,16,"080d22d9")
