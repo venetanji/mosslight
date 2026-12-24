@@ -1,0 +1,111 @@
+extends RefCounted
+
+const Regions=preload("res://game/regions.gd")
+const TABS=["Runs","Bestiary","Recipes"]
+const TIPS=["","Step away from the rush.","Jump past the charge.","Watch the spread of shots."]
+
+static func hearth(v,t):
+    v.glow(Vector2(91,288),70+4*sin(t*6),"ff9b4970")
+    v.box(31,302,84,3,"192138")
+    v.box(76,300,28,3,"653637")
+    v.box(81,299,17,1,"ffc667")
+    for i in 3:
+        var x=82+i*7
+        var h=roundi(12+sin(t*8+i*2)*4)+int(i==1)*7
+        for j in h:
+            var w=roundi((1.0-float(j)/h)*4)
+            v.box(x-w+sin(t*6+j*.2)*j*.13,298-j,2*w+1,1,"ff813e" if j>5 else "ffe39a")
+    for i in 5:
+        var drift=fposmod(t*12+i*8,40)
+        v.box(90+sin(t+i)*8,283-drift,1,2,v.GOLD)
+    v.sprite(0,3,Vector2.RIGHT,Vector2(50,302),"idle",t*5,1.5,Color.WHITE)
+
+static func runs(v,camp,n):
+    var rows=v.book.journal
+    var start=clampi(n-1,0,maxi(0,rows.size()-3))
+    v.label_at(154,158,"Seed       Mode         Deepest     Guardians",v.DIM)
+    for i in range(start,mini(start+3,rows.size())):
+        var row=rows[i]
+        var y=177+18*(i-start)
+        if i==n:
+            v.box(144,y-5,352,17,"204052")
+            v.box(144,y-5,3,17,v.GOLD)
+        v.label_at(154,y,str(row.seed),v.IVORY)
+        v.label_at(220,y,row.mode,v.IVORY)
+        v.label_at(298,y,"Floor "+str(row.depth),v.IVORY)
+        v.label_at(383,y,"%d / %d"%[row.guardians,v.Run.LAST_FLOOR],v.GOLD)
+    var row=rows[n]
+    if row.id not in camp.records:
+        v.label_at(320,263,"Archived run / No field notes",v.DIM,1,true)
+        return
+    var r=camp.records[row.id]
+    var state="In camp"
+    if r.won: state="Victory"
+    elif row.mode=="Hard" and r.deaths: state="Run ended"
+    elif v.book.slot.get("id")!=row.id: state="Archived"
+    var time=int(r.seconds)
+    v.label_at(320,241,"%s    %d:%02d    Deaths %d"%[state,time/60,time%60,r.deaths],v.AQUA,1,true)
+    v.weapon_art(r.weapon,175,270,48)
+    v.label_at(216,257,v.Run.WEAPONS[r.weapon].name+" / "+v.Run.FORMS[r.form],v.IVORY)
+    v.label_at(216,275,"Last seen in "+Regions.NAMES[r.region],v.DIM)
+
+static func beast(v,camp,n,age):
+    var id=camp.creatures.keys()[n]
+    var f=camp.creatures[id]
+    var hue=Regions.HUE[f.region]
+    v.glow(Vector2(207,222),78,hue+"60")
+    v.box(167,260,80,2,hue)
+    v.label_at(268,168,camp.name_for(id),v.IVORY,2)
+    v.label_at(268,197,Regions.NAMES[f.region]+" / Floor "+str(f.depth),hue)
+    v.label_at(268,214,"Seed %d / %s"%[f.seed,f.room],v.DIM)
+    var boss=id>=Regions.SPECIES.size()
+    var status="Defeated" if f.defeated else "Sighted"
+    var role="Guardian" if boss else v.Run.PARTS[f.kind]+" family"
+    v.label_at(268,239,status+" / "+role,v.GOLD)
+    v.label_at(268,259,"Watch for the opening." if boss else TIPS[f.kind],v.IVORY)
+    # Sprite helpers reset the transform. Draw the portrait last in canvas
+    # space so it also fits the 400px phone viewport.
+    var offset=Vector2((v.VIEW.x-640)*.5,0)
+    var p=Vector2(207,257)+offset
+    if id>=0: v.motion.draw(v,id,int(age*48)%120,p,1,2.0,Color.WHITE)
+    else: v.sprite(-id,0,Vector2.RIGHT,p,"idle",age*5,Vector2(2,2),Color.WHITE)
+    v.draw_set_transform(offset)
+
+static func recipe(v,camp,n):
+    var id=camp.recipes[n]
+    var w=v.Run.WEAPONS[id]
+    v.glow(Vector2(210,218),60,w.color+"50")
+    v.weapon_art(id,210,217,72)
+    v.label_at(266,171,w.name,w.color,2)
+    var parts=[]
+    for part in w.parts: parts.append(v.Run.PARTS[part])
+    v.label_at(266,206," + ".join(parts) if parts else "Starting weapon",v.IVORY)
+    for i in w.parts.size(): v.part_icon(w.parts[i],266+i*15,224)
+    v.label_at(266,247,"Power %d / Reach %d"%[w.power,w.reach],v.DIM)
+    v.label_at(266,264,"Recovery %.2f s"%w.cooldown,v.DIM)
+
+static func draw(v,title):
+    var camp=title.camp
+    var n=title.offset
+    var count=title.count(v.book)
+    v.panel(128,106,384,201)
+    for i in TABS.size():
+        var x=194+126*i
+        if i==title.tab:
+            v.box(x-53,116,106,24,"17434d")
+            v.box(x-53,140,106,2,v.GOLD)
+        v.label_at(x,121,TABS[i],v.GOLD if i==title.tab else v.DIM,2,true)
+    if count==0:
+        var prompt=["Your first cave awaits.","Meet a creature to record it.","Equip a weapon to learn its recipe."][title.tab]
+        v.label_at(320,205,prompt,v.IVORY,1,true)
+        v.label_at(320,229,"Discoveries stay here after defeat.",v.DIM,1,true)
+    else:
+        match title.tab:
+            0: runs(v,camp,n)
+            1: beast(v,camp,n,title.age)
+            2: recipe(v,camp,n)
+        v.label_at(320,291,"%d / %d"%[n+1,count],v.DIM,1,true)
+    if not v.touch.browser:
+        v.label_at(320,321,"{weapon} {form} Pages    {move} Entries    {back} Back",v.IVORY,1,true)
+    if camp.read_only or v.book.write_failed:
+        v.label_at(320,344,"Field notes unavailable" if camp.read_only else "Local save failed",v.GOLD,1,true)

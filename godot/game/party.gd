@@ -1,0 +1,162 @@
+extends RefCounted
+
+const Run=preload("res://game/run.gd")
+const DT=1.0/60
+const REVIVE=120
+const RANGE=38
+const FLOOR_EXIT=1000
+const CRYSTAL=2000
+var actors=[]
+var ready=[-1,-1]
+var rescue=[0,0]
+var votes=[false,false]
+var paused=false
+var ended=false
+var tick=0
+var transitions=0
+
+func _init(cast,number,top):
+    var a=Run.new(cast,number,top)
+    actors=[a,a.room_partner()]
+    a.world.party=true
+    for i in 2:
+        actors[i].credited.connect(share.bind(1-i))
+
+func share(foe,seat):
+    var ally=actors[seat]
+    var down=ally.hp==0
+    # The scorer resolves the shared trial once after both payouts.
+    var trial=ally.trial
+    ally.grant_credit(foe)
+    ally.trial=trial
+    if down: ally.hp=0
+
+func destination(g):
+    if g.mode!="play" or g.hp==0 or g.recovery_time>0 or g.market.near(g): return -1
+    var shrine=g.shrine_index()
+    if shrine>=0: return CRYSTAL+shrine
+    if not g.room_clear() or g.door_cooldown>0: return -1
+    if g.checkpoint==Run.Cavern.BOSS and g.cleared and g.pos.distance_to(g.cave.gate)<34:
+        return FLOOR_EXIT
+    return g.near_door()
+
+func gather():
+    var at=ready[0]
+    if at<0 or at!=ready[1]: return false
+    var a=actors[0]
+    var b=actors[1]
+    if a.finale or b.finale: return false
+    if at>=CRYSTAL:
+        var index=at-CRYSTAL
+        if not a.shift_ready(index) or not b.shift_ready(index): return false
+        a.shift_at(index)
+        b.top=a.top
+        b.market.reset_room()
+        b.pos=a.pos
+        b.finish_shift()
+        a.bank=a.pos
+        b.bank=b.pos
+    elif at==FLOOR_EXIT:
+        a.use_door()
+        b.depth=a.depth
+        b.hp=b.max_hp
+        b.cooldown=0
+        b.ability_cd=0
+        b.enter_room(0)
+    else:
+        var leader=0 if not a.blocked(at) else 1
+        if actors[leader].blocked(at):
+            for actor in actors: actor.tell("Check the seal")
+            ready=[-1,-1]
+            return false
+        # Only one interaction can spend the party key.
+        actors[leader].use_door()
+        if actors[leader].checkpoint!=at: return false
+        actors[1-leader].enter_room(at)
+        actors[1-leader].pos=actors[leader].pos
+        actors[1-leader].safe_ground=actors[leader].pos
+        actors[1-leader].bank=actors[leader].pos
+    ready=[-1,-1]
+    rescue=[0,0]
+    transitions+=1
+    return true
+
+func revive(seat):
+    var g=actors[seat]
+    g.mode="play"
+    g.hp=2
+    g.invincible=1.4
+    g.hurt=0
+    g.stagger=0
+    g.hit_pause=0
+    g.recoil=Vector2.ZERO
+    g.recovery_time=0
+    g.tell("Back up")
+    rescue[1-seat]=0
+
+func after_damage():
+    for i in 2:
+        var g=actors[i]
+        if g.hp<=0 and g.mode=="lost":
+            g.mode="down"
+            g.pos=g.safe_ground if g.top else g.bank
+            g.speed=Vector2.ZERO
+            g.strike=-1
+            g.guard=0
+            g.dive=0
+            g.dash=0
+            g.hop=0
+            g.buffer=0
+            g.attack_buffer=0
+            g.dash_buffer=0
+            ready=[-1,-1]
+            rescue=[0,0]
+    if actors.all(func(g):return g.hp<=0):
+        ended=true
+        return
+    for i in 2:
+        if actors[i].mode=="down" and actors[i].room_clear(): revive(i)
+
+# The two seats supply held input and edge-triggered actions separately.
+func step(inputs):
+    if ended: return
+    tick+=1
+    after_damage()
+    if ended: return
+    for i in 2:
+        if KEY_P in inputs[i].get("actions",[]):
+            if paused:
+                votes=[false,false]
+                paused=false
+                return
+            votes[i]=not votes[i]
+    if votes[0] and votes[1]: paused=true
+    if paused: return
+    var frames=[]
+    for i in 2:
+        var g=actors[i]
+        var other=actors[1-i]
+        var data=inputs[i]
+        var use=data.get("use",false)
+        var aiding=other.mode=="down" and g.pos.distance_to(other.pos)<=RANGE
+        var actions=data.get("actions",[])
+        var healing=aiding and use and g.mode=="play" and g.hurt<=0
+        rescue[i]=rescue[i]+1 if healing else 0
+        if g.mode not in ["down","won"] and not g.finale:
+            for action in actions:
+                if action==KEY_P: continue
+                if action==KEY_ENTER and g.mode=="play":
+                    if not aiding:
+                        if g.market.near(g): g.use_door()
+                        else: ready[i]=destination(g)
+                elif action!=KEY_X or g.room_clear(): g.action(action)
+        if ready[i]!=destination(g) or aiding: ready[i]=-1
+        var frame=Run.Frame.new(data.get("move",Vector2.ZERO),data.get("attack",false),data.get("jump",false),data.get("dash",false))
+        frames.append(Run.Frame.new() if healing else frame)
+    if gather(): return
+    actors[0].world.tick(actors,frames,DT)
+    after_damage()
+    for i in 2:
+        if actors[i].hurt>0: rescue[i]=0
+        if rescue[i]>=REVIVE and actors[1-i].mode=="down": revive(1-i)
+    if actors[0].mode=="won" and actors[1].mode=="won": ended=true

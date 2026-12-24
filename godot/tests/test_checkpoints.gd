@@ -350,7 +350,7 @@ func composed():
     h.new_run("Normal")
     unlock()
     var g=h.game
-    assert(g.composed and h.book.slot.generator=="regions-2")
+    assert(g.interactive and h.book.slot.generator=="groves-1")
     for depth in [1,3,5]:
         if depth!=1:
             g.depth=depth
@@ -378,7 +378,7 @@ func composed():
     die(g)
     g=reload_slot()
     assert(g.composed and g.depth==5 and g.checkpoint==0)
-    assert(h.book.journal.front().generator=="regions-2")
+    assert(h.book.journal.front().generator=="groves-1")
 
 func western():
     # A previous composed run on the same seed must keep its old graph.
@@ -461,6 +461,55 @@ func districts():
         g.enter_room(w.challenge)
         assert(g.room_clear() and g.market.upgrades[w.upgrade]==1)
 
+func groves():
+    var previous=h.Run.new(h.cast,4826,false).with_regions(true)
+    h.book.begin(previous,"Normal")
+    h.bind_game(previous)
+    assert(not reload_slot().interactive)
+    for mode in ["Easy","Normal"]:
+        var g=h.Run.new(h.cast,1002,false).with_regions(true,true)
+        h.book.begin(g,mode)
+        h.bind_game(g)
+        var r=g.cave.west.fork
+        g.enter_room(r)
+        for foe in g.active: foe.hp=0
+        g.pos=g.cave.shrines[r][0]
+        g.action(KEY_ENTER)
+        assert(g.top)
+        var id=g.groves.sites[r].id
+        var original=g.cave.cells[r].duplicate()
+        g.pos=g.groves.portal(g)
+        g.action(KEY_ENTER)
+        g.pos=g.groves.origin+Vector2(132,0)
+        g.action(KEY_ENTER)
+        assert(g.groves.state[id]==1)
+        var bad=h.book.slot.current.duplicate(true)
+        bad.groves[id]=5
+        assert(not h.book.valid_snapshot(bad))
+        bad.groves.erase(id)
+        bad.groves["unknown"]=1
+        assert(not h.book.valid_snapshot(bad))
+        g=reload_slot()
+        assert(g.top and g.checkpoint==r and not g.groves.inside and g.groves.state[id]==1)
+        assert(g.cave.cells[r]==original)
+        g.pos=g.groves.portal(g)
+        g.action(KEY_ENTER)
+        for i in [1,2]:
+            g.pos=g.groves.origin+Vector2(132+i*48,0)
+            g.action(KEY_ENTER)
+        g.pos=g.groves.origin+Vector2(384,0)
+        var parts=g.bag.duplicate()
+        g.action(KEY_ENTER)
+        g=reload_slot()
+        assert(g.groves.state[id]==4 and g.bag[1]==parts[1]+1)
+        die(g)
+        g=reload_slot()
+        if mode=="Easy":
+            assert(g.top and g.checkpoint==r and g.groves.state[id]==4)
+            assert(g.pos==g.cave.shrines[r][0] and g.bag[1]==parts[1]+1)
+        else:
+            assert(g.checkpoint==0 and g.groves.state[id]==0 and g.bag[1]==parts[1])
+
 func storage():
     # Start with a file-only save from the original release.
     var g=h.Run.new(h.cast,4826,false)
@@ -503,6 +552,7 @@ func run():
         "composed": composed()
         "western": western()
         "districts": districts()
+        "groves": groves()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)

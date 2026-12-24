@@ -43,7 +43,7 @@ func read_file(name,fallback):
             saved.generator=FloorIds.version(not saved.get("expanded",false))
             saved.erase("expanded")
         elif saved.get("generator") not in FloorIds.SUPPORTED: return fallback
-        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC,saved.generator in [FloorIds.REGIONAL,FloorIds.DISTRICTS],saved.generator==FloorIds.DISTRICTS)
+        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC,saved.generator in FloorIds.REGIONS,saved.generator in FloorIds.DISTRICT_RECIPES)
         ids=FloorIds.new(cave)
         if data[0]==VERSION and not ids.decode(saved): return fallback
     return data[1] if typeof(data[1])==typeof(fallback) else fallback
@@ -83,7 +83,7 @@ func classic_floor():
     return slot.get("generator")==FloorIds.CLASSIC
 
 func recipe_cave(top):
-    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.get("generator") in [FloorIds.REGIONAL,FloorIds.DISTRICTS],slot.get("generator")==FloorIds.DISTRICTS)
+    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.get("generator") in FloorIds.REGIONS,slot.get("generator") in FloorIds.DISTRICT_RECIPES)
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
@@ -100,6 +100,10 @@ func numbers(values,count,limit):
 func valid_snapshot(s):
     if not s is Dictionary or not valid_anchor(s.get("anchor")): return false
     var cave=recipe_cave(s.anchor[0])
+    if slot.get("generator")==FloorIds.GROVES:
+        var groves=preload("res://game/groves.gd").new(cave,slot.seed)
+        if not groves.valid(s.get("groves")): return false
+    elif "groves" in s: return false
     if "trial" in s:
         if not s.trial is int or s.trial not in [-1,cave.trials.get(s.anchor[1],-1)]: return false
         if not s.get("blocked_hit") is bool or not s.get("trial_time") is float or not is_finite(s.trial_time) or s.trial_time<0: return false
@@ -117,6 +121,7 @@ func valid_snapshot(s):
 func snapshot(g,anchor,heal=false):
     var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
+    if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
         s.trial=g.trial
         s.trial_time=g.trial_time
@@ -133,11 +138,12 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
-    if slot.get("generator") in [FloorIds.REGIONAL,FloorIds.DISTRICTS]: g.with_regions(slot.generator==FloorIds.DISTRICTS)
+    if slot.get("generator") in FloorIds.REGIONS: g.with_regions(slot.generator in FloorIds.DISTRICT_RECIPES,slot.generator==FloorIds.GROVES)
     elif slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
         g.depth=slot.depth
         g.load_floor()
+    if g.groves: g.groves.state=s.groves.duplicate()
     for key in PLAYER: g[key]=s[key]
     for key in ["keys","selected","charges"]: g.market[key]=s[key]
     if "upgrades" in s: g.market.upgrades=s.upgrades
@@ -182,7 +188,7 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts)
+        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts,g.interactive)
         ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false

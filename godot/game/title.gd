@@ -12,10 +12,17 @@ var age=0.0
 var lock=0.0
 var difficulty="Normal"
 var offset=0
+var tab=0
+var camp=preload("res://game/camp.gd").new()
+const CampView=preload("res://game/camp_view.gd")
 var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
 var logo=load("res://native/logo.png") if OS.has_feature("native_release") else null
 
+func count(book):
+    return [book.journal.size(),camp.creatures.size(),camp.recipes.size()][tab]
+
 func home(book):
+    tab=0
     page="home"
     cursor=int(book.slot.is_empty())
     age=DURATION
@@ -42,7 +49,11 @@ func choose(v,k):
         return
     var step=int(k in [KEY_DOWN,KEY_S])-int(k in [KEY_UP,KEY_W])
     if page=="journal":
-        offset=clampi(offset+step,0,maxi(0,book.journal.size()-6))
+        var turn=int(k in [KEY_RIGHT,KEY_E])-int(k in [KEY_LEFT,KEY_Q])
+        if turn:
+            tab=posmod(tab+turn,CampView.TABS.size())
+            offset=0
+        offset=posmod(offset+step,maxi(1,count(book)))
         if accept: home(book)
         return
     if step:
@@ -91,6 +102,7 @@ func draw(v):
     else:
         var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
         v.label_at(185,61,title,v.AQUA,5)
+    if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,age)
     if v.touch.browser and page!="journal":
         if v.book.write_failed: v.label_at(320,322,"Local save failed",v.GOLD,1,true)
         return
@@ -100,23 +112,9 @@ func draw(v):
     var book=v.book
     var slot=book.slot
     if page=="journal":
-        v.panel(116,117,408,188)
-        v.label_at(320,131,"Run Journal",v.GOLD,2,true)
-        if book.journal.is_empty():
-            v.label_at(320,207,"Your first cave awaits.",v.IVORY,1,true)
-        else:
-            v.label_at(159,161,"Seed       Mode         Deepest       Guardians",v.DIM)
-            for i in range(mini(6,book.journal.size()-offset)):
-                var r=book.journal[i+offset]
-                var y=180+18*i
-                v.label_at(159,y,str(r.seed),v.IVORY)
-                v.label_at(225,y,r.mode,v.AQUA)
-                v.label_at(303,y,"Floor "+str(r.depth),v.IVORY)
-                v.label_at(387,y,"%d / 5"%r.guardians,v.GOLD)
-            v.label_at(320,289,"%d - %d  /  %d"%[offset+1,mini(offset+6,book.journal.size()),book.journal.size()],v.DIM,1,true)
-        if not v.touch.browser: v.label_at(320,326,"{move} Scroll    {back} Back",v.IVORY,1,true)
+        CampView.draw(v,self)
         return
-    var rows=["Continue","New Run","Run Journal"]
+    var rows=["Continue","New Run","Camp Journal"]
     var lines=[]
     if page=="difficulty":
         rows=Checkpoints.MODES
@@ -124,6 +122,8 @@ func draw(v):
     elif page=="replace":
         rows=["Keep run","Replace"]
         lines=["Start on "+difficulty+" and erase the saved checkpoint?","Your journal will stay."]
+    elif cursor==2:
+        lines=["%d creatures    /    %d recipes"%[camp.creatures.size(),camp.recipes.size()],"Discoveries stay here after defeat."]
     elif slot:
         lines=["%s    /    Floor %d    /    Seed %d"%[slot.mode,slot.depth,slot.seed]]
     v.panel(185,126,270,115)

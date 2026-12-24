@@ -191,6 +191,7 @@ func _ready():
         fx.light.hide()
         fx.backdrop.hide()
         book.load_files()
+        title.camp.load_data(book)
     if pad_check:
         print("Pad check: ",Input.get_joy_name(pad.device) if pad.device>=0 else "waiting for controller")
 
@@ -201,7 +202,8 @@ func confirm_input(action):
 
 func start(number,top):
     var next=Run.new(cast,number,top)
-    if "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
+    if "--groves" in OS.get_cmdline_user_args(): next.with_regions(true,true)
+    elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
     elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
     bind_game(next)
@@ -228,7 +230,7 @@ func fresh_seed():
     return number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_regions(true)
+    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true)
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -247,10 +249,12 @@ func bind_game(next):
     if not direct:
         game.guardian_defeated.connect(save_guardian)
         game.dissolved.connect(on_loss)
-        game.completed.connect(book.retire)
+        game.completed.connect(on_victory)
+        if not (art_browser and art_browser.pixelDemo): title.camp.begin(book,game)
         intro=not intro_file.is_empty() and not FileAccess.file_exists(intro_file) and can_teach()
     game.sound.connect(play_cue)
     game.room_entered.connect(arrive)
+    game.mechanism_changed.connect(grove_progress)
     game.creature.connect(score.voice)
     if intro: begin_intro()
     motion.enter(game.active)
@@ -303,6 +307,15 @@ func save_guardian():
 
 func on_loss():
     loss_action=book.lose(game)
+    title.camp.record(book,game,"death")
+
+func on_victory():
+    book.retire()
+    title.camp.record(book,game,"win")
+
+func grove_progress():
+    if not direct: book.boundary(game)
+    refresh_floor()
 
 func arrive():
     atlas.refresh(game)
@@ -315,9 +328,12 @@ func arrive():
     cam=target_camera()
     opening=REVEAL_TIME
     loss_time=0
+    if not direct: title.camp.record(book,game)
     score.cue("door")
 
 func play_cue(cue):
+    if not direct and cue in ["absorb","feather"]:
+        title.camp.record(book,game,"discovery")
     if cue=="loss":
         loss_time=0
         opening=0
@@ -397,6 +413,7 @@ func command(k):
             var difficulty=book.journal[0].mode
             game.action(k)
             book.begin(game,difficulty)
+            title.camp.begin(book,game)
             input_lock=.25
             return
     if game.mode=="pause" and k in [KEY_V,KEY_F6] and can_teach():
@@ -415,6 +432,7 @@ func command(k):
     else:
         game.action(k)
         if game.mode=="shop" and k==KEY_ENTER: pad.choice=1
+        if game.mode=="pause" and not direct and k in [KEY_P,KEY_ESCAPE]: title.camp.record(book,game)
     queue_redraw()
 
 func axis(a,b):
@@ -445,6 +463,9 @@ func camera_axis(focus,lo,hi,span):
 
 func target_camera():
     var room=game.cave.rooms[game.checkpoint]
+    if game.groves and game.groves.inside:
+        return Vector2(camera_axis(game.pos.x,room.position.x,room.end.x,VIEW.x),
+            game.groves.origin.y-VIEW.y*.5+(0 if game.top else 42))
     if game.in_gallery():
         var hall=game.cave.gallery
         return Vector2(camera_axis(game.pos.x,hall.position.x-8,hall.end.x+8,VIEW.x),
@@ -1652,6 +1673,7 @@ func world():
     if g.checkpoint==Cavern.BOSS: prop(3,g.cave.gate-origin)
     cover.paint(self)
     g.market.draw(self)
+    if g.groves: g.groves.draw(self,g)
     var foes=g.active
     if g.top:
         foes=foes.duplicate()
@@ -1772,6 +1794,10 @@ func boss_hud(f):
 func interaction():
     var g=game
     if g.finale: return []
+    if g.groves:
+        var portal=g.groves.portal(g)
+        if g.pos.distance_to(portal)<24: return ["door",portal-Vector2(0,38)]
+        if g.groves.inside: return []
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
     if g.wall!=0 and g.wall_lessons<2:
         return ["jump",g.pos-Vector2(g.wall*19,32)]

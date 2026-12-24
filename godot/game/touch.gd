@@ -56,7 +56,9 @@ func update(v):
             var slot=v.book.slot
             state.save="%s / Floor %d / Seed %d"%[slot.mode,slot.depth,slot.seed]
         if v.title.page=="replace": state.difficulty=v.title.difficulty
-        if v.title.page=="journal": state.scroll=v.book.journal.size()>6
+        if v.title.page=="journal":
+            state.scroll=v.title.count(v.book)>1
+            state.tab=v.title.tab
     else:
         var g=v.game
         var m=g.market

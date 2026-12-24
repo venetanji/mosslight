@@ -140,7 +140,7 @@ func climb(room,count=99):
     else: await super.climb(room,count)
 
 func run():
-    assert(Array(OS.get_cmdline_user_args()).any(func(arg): return arg in ["--routes","--regions","--districts"]))
+    assert(Array(OS.get_cmdline_user_args()).any(func(arg): return arg in ["--routes","--regions","--districts","--groves"]))
     scene=load("res://game/mosslight.tscn").instantiate()
     scene.direct=true
     scene.intro_file=""

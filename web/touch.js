@@ -113,14 +113,16 @@
         '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
       case 'opening': return primary('confirm','Skip intro');
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
-        : primary('row1','New run'))+button('row2','Run journal');
+        : primary('row1','New run'))+button('row2','Camp journal');
       case 'difficulty': return '<b>Choose difficulty</b>'+
         button('row0','Easy<small>Keep progress and retry guardians freely</small>')+
         primary('row1','Normal<small>Restart the floor on death. One boss retry.</small>')+
         button('row2','Hard<small>One life for the entire run</small>')+back;
       case 'replace': return '<b>Replace your checkpoint?</b><small>'+s.save+'<br>Starting on '+s.difficulty+
         ' erases this save. Your journal stays.</small>'+primary('row0','Keep run')+button('row1','Replace and start','danger');
-      case 'journal': return (s.scroll ? button('up','Previous')+button('down','Next') : '')+back;
+      case 'journal': return '<div class="row">'+button('weapon',['Recipes','Runs','Bestiary'][s.tab])+
+        button('form',['Bestiary','Recipes','Runs'][s.tab])+'</div>'+
+        (s.scroll ? '<div class="row">'+button('up','Previous')+button('down','Next')+'</div>' : '')+back;
       case 'pause': return primary('pause','Resume')+'<div class="row">'+button('checkpoint','Checkpoint')+
         button('title','Title')+'</div><div class="row">'+button('fx',s.reduced?'Full FX':'Reduce FX')+
         (s.basics ? button('swap',s.basics) : '')+'</div>';

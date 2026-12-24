@@ -25,7 +25,9 @@ const TWINS=Abilities.TWINS
 const MAUL=Abilities.MAUL
 const FAN=Abilities.FAN
 signal sound(cue)
+signal mechanism_changed
 signal room_entered
+signal credited(foe)
 signal guardian_defeated
 signal dissolved
 signal completed
@@ -177,6 +179,8 @@ var legacy=false
 var composed=false
 var regional=false
 var districts=false
+var interactive=false
+var groves
 var crossing_ready=false
 
 func _init(packs,number,overhead,classic=false,host=null):
@@ -204,6 +208,7 @@ func load_floor():
     finale=false
     cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
     if composed: cave.compose_routes(world_seed)
+    if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
     other_cave=null
     summit_loot.clear()
     wing_loot.clear()
@@ -217,7 +222,8 @@ func load_floor():
     ability_cd=0
     enter_room(checkpoint)
 
-func with_regions(expanded=false):
+func with_regions(expanded=false,puzzles=false):
+    interactive=puzzles
     districts=expanded
     composed=true
     regional=true
@@ -290,6 +296,9 @@ func shift_at(index):
         dest.home=home
     for i in range(cave.food.size()):
         if from.food[i]==null: cave.food[i]=null
+    finish_shift()
+
+func finish_shift():
     safe_ground=pos
     face=Vector2.LEFT if face.x<0 else Vector2.RIGHT
     speed=Vector2.ZERO
@@ -463,6 +472,7 @@ func lesson():
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
+    if groves and groves.use(self): return
     if market.near(self):
         market.upgrading=false
         mode="shop"
@@ -828,6 +838,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
+        if groves and groves.inside and groves.step_at(checkpoint)>=3 and pos.x>groves.origin.x+320:
+            speed.x+=24
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
@@ -1112,6 +1124,7 @@ func swing(dt):
         strike=-1
         return
     if not Abilities.contact(anim,strike): return
+    if groves: groves.strike(self)
     var power=weapon_power()
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
@@ -1254,6 +1267,10 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     if f.boss and f.state=="open":
         deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
+    credited.emit(f)
+    grant_credit(f)
+
+func grant_credit(f):
     if room_clear():
         bolts.clear()
         if checkpoint==cave.vault:
@@ -1491,7 +1508,7 @@ func burst(p,color,n):
         particles.append({pos=p,vel=Vector2.from_angle(cosmetics.randf()*TAU)*cosmetics.randf_range(16,80),
             ttl=cosmetics.randf_range(.15,.48),color=Color(color)})
 
-func effects(dt):
+func effects(dt,targets=[]):
     for b in bolts.duplicate():
         if bolts.is_empty(): break
         b.ttl-=dt
@@ -1499,18 +1516,23 @@ func effects(dt):
         if b.ttl<=0 or Combat.bolt_blocked(self,b.pos):
             bolts.erase(b)
             continue
-        if b.owner!=null and pos.distance_to(b.pos)<Combat.BOLT_RADIUS:
-            if guard>0:
-                blocked_hit=true
-                b.owner=null
-                b.vel=-b.vel
-                impact(b.pos,-b.vel.normalized(),"8affe3")
-                sound.emit("block")
-                continue
-            damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
-            bolts.erase(b)
+        if b.owner!=null:
+            var touched=false
+            for actor in targets if targets else [self]:
+                if actor.mode!="play" or actor.pos.distance_to(b.pos)>=Combat.BOLT_RADIUS: continue
+                touched=true
+                if actor.guard>0:
+                    blocked_hit=true
+                    b.owner=null
+                    b.vel=-b.vel
+                    actor.impact(b.pos,-b.vel.normalized(),"8affe3")
+                    actor.sound.emit("block")
+                else:
+                    actor.damage(b.power,b.kind,b.vel,b.get("pattern","Bolt"))
+                    bolts.erase(b)
+                break
             if mode=="lost": return
-            continue
+            if touched: continue
         for f in active:
             if targetable(f) and f!=b.owner and b.pos.distance_to(f.pos)<12*f.scale+4:
                 if "struck" in b:

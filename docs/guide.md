@@ -22,7 +22,15 @@ Choose **New Run** to pick a difficulty. If you have a checkpoint, you must choo
 
 A fall that costs a heart follows these rules only when your last heart is gone. Death saves the result immediately, even during the dissolve. Reloading or shifting views cannot restore a spent retry. A retry heals both sides. Continue uses the saved view and room, at its spawn or the paired shrine landing. It restores collected rewards, defeated foes, visited rooms, equipment, forms and spells. Living enemies start fresh. Attacks in flight and temporary effects expire.
 
-The **Run Journal** keeps one entry per run with its seed, difficulty, deepest floor and guardian count, even after defeat or replacement. It grants no rewards. Your checkpoint and journal stay on this device. In the browser, allow site storage to keep them between visits. Clearing site data removes both.
+### Camp Journal
+
+Open **Camp Journal** from the title. Switch pages with Q/E, Left/Right or the controller shoulders. Move between entries with Up/Down. On a phone, tap a page name. Back returns to the title without changing Continue.
+
+- **Runs** keeps each seed, difficulty, deepest floor and guardian count. The latest 128 tracked runs also record play time at save events, deaths, last region, form and weapon. Earlier entries keep their original details.
+- **Bestiary** remembers the first location of each creature you encounter and whether you defeated it. Look up its family and a combat tip. [See the bestiary](../preview/camp-bestiary.png).
+- **Recipes** keeps the parts and base stats of weapons you have equipped. [See a recipe](../preview/camp-recipe.png).
+
+Even a Hard defeat leaves these notes in camp. New runs still start with the usual gear. Notes do not grant combat bonuses. The journal, checkpoint and separate field notes stay on this device. Clearing browser site data removes them. Seeded practice sessions leave them alone.
 
 ## Try the same cave twice
 
