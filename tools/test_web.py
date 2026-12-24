@@ -145,6 +145,15 @@ with sync_playwright() as p:
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
     wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
+    # With no ambient cue in this paused opening, the music slider alone
+    # must silence the final Web Audio signal and restore the looping track.
+    for _ in range(10):
+        page.keyboard.press("ArrowLeft")
+    page.wait_for_function("audioPeak() < 0.00001", timeout=8000)
+    for _ in range(10):
+        page.keyboard.press("ArrowRight")
+    page.wait_for_function("audioPeak() > 0.001", timeout=10000)
+    print("PASS pause mixer Web Audio output and recovery")
     pause_rect=canvas.bounding_box()
     for height in (720,360,2160,1080):
         print(f"Checking paused game at {height}p",flush=True)

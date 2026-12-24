@@ -1,8 +1,10 @@
 """Exercise the exported game with Chromium touch events and no keyboard."""
+import io
 import os
 import sys
 from pathlib import Path
 
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8614/"
@@ -30,6 +32,34 @@ def fit(width, height):
             r.bottom > innerHeight+1 || r.height < 43 || r.width < 43);
         }).map(node => node.outerHTML.slice(0,120))""")
     assert not clipped, (width, height, clipped)
+
+
+def check_mixer():
+    canvas = page.locator("canvas")
+    box = canvas.bounding_box()
+
+    def press(x, y):
+        page.touchscreen.tap(box["x"] + box["width"] * x / 400,
+                             box["y"] + box["height"] * y / 360)
+
+    def check_bar(full):
+        # Sample the right end of the mint music meter on the 400x360 grid.
+        for _ in range(12):
+            page.wait_for_timeout(150)
+            frame = Image.open(io.BytesIO(page.screenshot(clip=box))).convert("RGB")
+            r, g, b = frame.getpixel((round(frame.width * .72), round(frame.height * 100 / 360)))
+            if (g > 210 and b > 165 if full else 65 < g < 105 and b > g > r):
+                return
+        raise AssertionError(f"Unexpected touch mixer bar {(r,g,b)}, full={full}")
+
+    press(322, 35)
+    check_bar(True)
+    press(61, 80)
+    check_bar(False)
+    press(339, 80)
+    check_bar(True)
+    press(322, 35)
+    print("PASS touch mixer volume")
 
 
 def save():
@@ -110,6 +140,7 @@ with sync_playwright() as p:
     tap("pause")
     screen("pause")
     assert page.locator('[data-key="swap"]').text_content() == "Replay basics"
+    check_mixer()
     tap("checkpoint")
     screen("play")
     page.wait_for_selector('[data-key="door"].hint')

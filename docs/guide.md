@@ -334,6 +334,19 @@ Tested engine pin was Godot 4.8 stable `6b1d9928d`. Observed upstream engine HEA
 
 ## Audio and transitions
 
+Pause with **P** and use the **Mix** panel on the left. Select a row with Up or Down and change the level in 10% steps with Left or Right. The D-pad works the same way. On a phone, pause and tap **Mix** on the game canvas. Tap the minus or plus side of a row, then **Back**. Settings last until you close or reload the game.
+
+| Channel | What it changes |
+| --- | --- |
+| Music | Exploration and guardian themes |
+| Ambience | Occasional gusts and cues near a spring |
+| Effects | Movement, interaction, weapons and pickups |
+| Warnings | Creature calls, attack releases, damage, shield breaks and victory or defeat cues |
+
+**Reduced** turns off ambience and lowers the volume and number of simultaneous ordinary effects. It preserves the warning level you chose. You can also start with `./play.sh --reduced-audio`. **M** still mutes everything without changing the four levels.
+
+A shrine shift keeps the current loop playing and replaces the door sound with the shift cue. Entering or clearing a guardian room crossfades the two tracks over 0.55 seconds. The music softens in overhead exploration and during danger. Environmental events wait while enemies wind up. The current [biome profiles](../godot/game/soundscape.gd) reuse the existing short `slash` and `cast` clips at low volume for gusts and spring proximity. Some regions deliberately stay quiet.
+
 The score uses six original Suno v6 instrumentals. Each loop has a 2.4-second crossfade at the seam. Music continues across doors on a floor. Guardians keep their themes in every boss order and the exploration music returns when a guardian falls. The final two floors and guardians reuse the first two exploration and guardian tracks. Pause, the shop and fusion lower the music. M toggles the entire mix, as does the attack button in the pause menu.
 
 | Encounter | Track | Loop length |
