@@ -130,6 +130,7 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
+    if slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
         g.depth=slot.depth
         g.load_floor()
@@ -177,7 +178,7 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.generator=FloorIds.version(g.legacy)
+        slot.generator=FloorIds.version(g.legacy,g.composed)
         ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false

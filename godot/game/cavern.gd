@@ -58,6 +58,8 @@ var approaches=[]
 var shrine_paths={}
 var banks={}
 var repairs=0
+var routes={}
+const Graph=preload("res://game/route_graph.gd")
 var rooms=[]
 var cells=[]
 const PROP_SIZE=[Vector2(52,33),Vector2(54,25),Vector2(22,56)]
@@ -193,6 +195,20 @@ func _init(world_seed,depth,overhead,classic=false):
     gate=Vector2(336,128 if top else FLOOR_Y)
     doors[BOSS][links[BOSS][0]]=Vector2(48,gate.y)
 
+# The two recipes share progression, encounters and hazard budgets. The
+# original generator remains the fallback if no graph fits the room.
+func compose_routes(number):
+    for r in range(1,grid.size()):
+        if r in [BOSS,path[2],ascent,passage]: continue
+        var count=foes.filter(func(f): return f.room==r).size()
+        for attempt in Graph.ATTEMPTS:
+            var plan=Graph.new()
+            plan.floor_y=FLOOR_Y
+            if not plan.generate(number,stage,r,links[r].size(),count,attempt): continue
+            plan.carve(self,r,true)
+            routes[r]=plan
+            break
+
 # Matching shrine indices connect authored landmarks, never raw screen pixels.
 func traversal(i):
     if i==BOSS:
@@ -275,7 +291,7 @@ func plan_progression(world_seed,depth):
 func thorn(room,clock):
     var trap=traps[room]
     var t=clock*trap.speed+trap.phase
-    if top: return Vector2(trap.x-26,128+sin(t)*72)
+    if top: return Vector2(trap.x-26,trap.get("y",128)+sin(t)*72)
     return Vector2(trap.x,ground_y(room,trap.x)-61+sin(t)*47)
 
 
@@ -402,6 +418,7 @@ func add_foe(room,kind,depth,slot,count,elite=false):
         feedback="",effectiveness=0,feedback_time=0.0,contacts=[]})
 
 func spawn(room):
+    if room in routes: return doors[room].values()[0]
     if room==BOSS: return Vector2(76,128 if top else FLOOR_Y)
     if top and room!=0:
         var x=rooms[room].position.x+72

@@ -181,6 +181,7 @@ var rng:
     set(value): world.rng=value
 
 var legacy=false
+var composed=false
 
 func _init(packs,number,overhead,classic=false,host=null):
     world=host.world if host else World.new()
@@ -206,6 +207,7 @@ func room_partner():
 func load_floor():
     finale=false
     cave=Cavern.new(world_seed,depth,top,legacy)
+    if composed: cave.compose_routes(world_seed)
     other_cave=null
     summit_loot.clear()
     wing_loot.clear()
@@ -218,6 +220,11 @@ func load_floor():
     cooldown=0
     ability_cd=0
     enter_room(checkpoint)
+
+func with_routes():
+    composed=true
+    cave.compose_routes(world_seed)
+    return self
 
 func shrine_index():
     if not ground: return -1
@@ -236,7 +243,9 @@ func shift_ready(index=-1):
 
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
-    if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top,legacy)
+    if other_cave==null:
+        other_cave=Cavern.new(world_seed,depth,not top,legacy)
+        if composed: other_cave.compose_routes(world_seed)
     var from=cave
     cave=other_cave
     other_cave=from
@@ -268,6 +277,8 @@ func shift_at(index):
             var side=1 if dest.home.x>=pos.x else -1
             x=clampf(pos.x+side*(34 if top else 46),left,right)
             f.pos=Vector2(x,cave.lane_y(f.room,x)) if top else cave.footing(f.room,x)
+        # A branched channel has no unique y for a given horizontal offset.
+        if f.room in cave.routes: f.pos=dest.home
         from.foes[i]=dest
         cave.foes[i]=f
         var home=f.home
@@ -324,7 +335,7 @@ func enter_room(room):
     if room!=previous and previous in cave.doors[room]:
         # Enter from above when descending a shaft. Empty rooms also remember
         # the entry side, so returning along a branch is spatially consistent.
-        if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
+        if room in cave.routes or room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
             pos=cave.doors[room][previous]
     safe_ground=pos
     bank=pos

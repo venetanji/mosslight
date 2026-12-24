@@ -4,13 +4,15 @@ extends RefCounted
 # No dependence on the order of decoration, the projection or a global foe list.
 const CLASSIC="classic-1"
 const EXPANDED="expedition-1"
-const SUPPORTED=[CLASSIC,EXPANDED]
+const COMPOSED="routes-1"
+const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED]
 const PROPS=["summit","wing","eaten"]
 var rooms=[]
 var doors=[]
 var foes=[]
 
-static func version(legacy):
+static func version(legacy,composed=false):
+    if composed: return COMPOSED
     return CLASSIC if legacy else EXPANDED
 
 func _init(cave):

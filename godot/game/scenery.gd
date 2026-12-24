@@ -209,7 +209,7 @@ func compose(g):
         if shop!=null: occupied.append(Rect2(shop-Vector2(22,46),Vector2(44,50)))
     if room in c.traps:
         var center=c.thorn(room,0)
-        var y=128 if overhead else c.ground_y(room,center.x)-61
+        var y=c.traps[room].get("y",128) if overhead else c.ground_y(room,center.x)-61
         var radius_y=90 if overhead else 65
         occupied.append(Rect2(center.x-18,y-radius_y,36,radius_y*2))
     var bounds=c.rooms[room]

@@ -33,6 +33,8 @@ From the project root, run either command with Godot 4.8 installed.
 ./play.sh --seed=4826 --top
 ```
 
+Title-menu New Run uses [composed rooms](composed-campaign.md). Add `--routes` to either seed command above to practice that campaign. The unflagged commands keep the original generator for the previews.
+
 Use plain `./play.sh` for the title menu. Seeded launches, `--top` and `--pad-check` start a separate practice session with the original replay controls and leave the checkpoint and journal alone. The same seed reproduces the map, boss order, monster assignments, door requirements and hazards in either view. The previews use 4826. Both controller layouts work in both views.
 
 ## Touch controls
