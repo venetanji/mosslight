@@ -90,6 +90,8 @@ Use Godot 4.8 stable. Open `godot/project.godot` in the editor or launch from th
 
 ## Test and publish
 
+Use the [release acceptance matrix](docs/release-acceptance.md) for seed statistics, export checks, unsigned desktop test builds and physical playtests.
+
 The GitHub Actions workflow tests pull requests, pushes to `main` and release tags. Passing main builds deploy the single-threaded WebGL 2 version. [Version tags publish native Linux builds](docs/linux.md#shipping-a-version).
 
 | Command | What it checks or builds |
