@@ -219,7 +219,7 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
         var right=room.end.x-102
         if f.room==0: right=room.end.x-62 if top else SPIKE_X-109
         if f.room==0 and entrance>=0:
-            left=276+16*(entrance%3) if top else [336,304,320,310,324,302][entrance]
+            left=276+16*(entrance%3) if top else STARTS[entrance].foe
         var fraction=float(f.slot)/maxi(1,f.count-1)
         var x=lerpf(left,right,fraction)
         # A close pair guards the arch. Other rooms spread fights across the floor.
@@ -258,8 +258,10 @@ func traversal(i):
         shrines[i]=[Vector2(154,128 if top else FLOOR_Y)]
         return
     if top:
-        shrines[i]=[Vector2(64,128),Vector2(351,128)]
+        var far=SHORES[entrance].shrine if entrance>=0 else Vector2(351,128)
+        shrines[i]=[Vector2(64,128),far]
         return
+    if i==0 and entrance>=0: return # The bank and shelf define the two landings.
     shrines[i]=[Vector2(78 if i==0 else 376,FLOOR_Y),Vector2(shafts[i].position.x+8,BASE)]
 
 func link_gallery(i,depth,number):
@@ -467,6 +469,7 @@ func add_foe(room,kind,depth,slot,count,elite=false):
         feedback="",effectiveness=0,feedback_time=0.0,contacts=[]})
 
 func spawn(room):
+    if room==0 and entrance>=0 and not top: return footing(0,STARTS[entrance].spawn)
     if room in routes: return doors[room].values()[0]
     if room==BOSS: return Vector2(76,128 if top else FLOOR_Y)
     if top and room!=0:
@@ -492,6 +495,57 @@ func clear_body(i,p):
         if rock(i,Vector2(x,p.y-.01)) or rock(i,Vector2(x,p.y-BODY.y+.01)): return false
     return true
 
+# A bank ends at the given tile column, at a height relative to the spike
+# runway. Keep each step within a basic slime jump in either direction.
+# Shelves are listed in climbing order, ending at the mouth of the root shaft.
+const STARTS=[
+    # Drop from a high ledge into a shallow cut.
+    {banks=[[10,3],[17,0],[26,-2]],spawn=96,foe=442,shaft=48,
+        steps=[Rect2(16,72,128,25)],west=32,south=234,east=504,mark=344,lamp=184},
+    # Scramble onto a central mesa. The west fork is above the start.
+    {banks=[[11,0],[20,3],[27,1]],spawn=112,foe=448,shaft=208,
+        steps=[Rect2(176,72,128,25)],west=40,south=240,east=504,mark=376,lamp=148,
+        balcony=Rect2(0,120,80,25)},
+    # Climb out of the basin by reversing direction at each shelf.
+    {banks=[[5,0],[17,-3],[25,0],[32,2]],spawn=160,foe=390,shaft=80,
+        steps=[Rect2(144,176,80,25),Rect2(64,120,80,25),Rect2(96,64,112,25)],
+        west=36,south=240,east=478,mark=336,lamp=424},
+    # Cross the high bridge or drop to the arch below it.
+    {banks=[[9,0],[17,-3],[25,-1]],spawn=84,foe=430,shaft=272,
+        steps=[Rect2(128,120,176,25),Rect2(256,64,112,25)],
+        west=32,south=208,east=504,mark=336,lamp=478},
+    # A high island with a lower route in each direction.
+    {banks=[[7,0],[15,3],[24,0],[32,-2]],spawn=178,foe=406,shaft=144,
+        steps=[Rect2(112,72,112,25)],west=32,south=448,east=488,mark=312,lamp=82,
+        balcony=Rect2(400,152,96,25)},
+    # Ascend a staircase of solid rock to the upper shrine.
+    {banks=[[10,0],[16,2],[23,4],[31,2]],spawn=112,foe=342,shaft=272,
+        steps=[Rect2(240,56,128,25)],west=32,south=208,east=524,mark=432,lamp=274}
+]
+
+func starter_floor(width):
+    var plan=STARTS[entrance]
+    var bed=[]
+    for bank in plan.banks:
+        while bed.size()<bank[0]: bed.append(bank[1])
+    while bed.size()<width/CELL: bed.append(0)
+    floors[0]=bed
+    rooms[0].end.y-=bed.min()*CELL
+    ladders[0]=plan.steps.duplicate()
+    if plan.has("balcony"): terraces[0].append(plan.balcony)
+    var summit=plan.steps.back()
+    var shrine_x=plan.shaft+16
+    shrines[0]=[spawn(0)+Vector2(12,0),Vector2(shrine_x,summit.position.y)]
+    food[0]=Vector2(shrine_x+50,summit.position.y-11)
+    props[0]=[[4+layouts[0],footing(0,plan.mark)],[2,footing(0,plan.lamp)]]
+
+func starter_door(d):
+    var plan=STARTS[entrance]
+    var x=plan.west if d.x<0 else plan.east if d.x>0 else plan.south
+    if plan.has("balcony") and x==plan.balcony.get_center().x:
+        return Vector2(x,plan.balcony.position.y)
+    return footing(0,x)
+
 func make_ledge(i,depth,number):
     var style=layouts[i]
     var pick=RandomNumberGenerator.new()
@@ -500,9 +554,12 @@ func make_ledge(i,depth,number):
     var width=400 if i==BOSS else 1088 if i==0 else CELL*pick.randi_range(72,103)
     # Move the whole climb together so the upper jumps retain their lengths.
     var opening=i==0 and entrance>=0
-    var shift=[0,32,64,96,144,176][entrance] if opening else 0
+    var shift=STARTS[entrance].shaft-48 if opening else 0
     width+=shift
     rooms.append(Rect2(0,-616,width,FLOOR_Y+616))
+    if opening:
+        food.append(null)
+        starter_floor(width)
     var height=192+32*(depth-1)+(0 if i==0 else pick.randi_range(0,4)*16)
     var y=BASE-height
     var plan=["run","spikes"]
@@ -534,30 +591,22 @@ func make_ledge(i,depth,number):
         if opening and (x<offset+48 or x>=offset+128) and x<480:
             ceiling=8-16*posmod(x/96+entrance,3)
         if i==BOSS: ceiling-=64
-        dig(i,x,ceiling,mini(x+32,width),FLOOR_Y)
+        for col in range(x,mini(x+32,width),CELL):
+            dig(i,col,ceiling,col+CELL,ground_y(i,col))
     if i==BOSS:
         # Keep the approach and the guardian's windup clear of flare.
         props[i]=[[2,Vector2(29,FLOOR_Y)],[2,Vector2(width-29,FLOOR_Y)]]
         food.append(null)
         return
-    props[i]=[[2,Vector2(217 if i==0 else 75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)],
-        [4+style,Vector2(147,FLOOR_Y)],[2,Vector2(433,FLOOR_Y)]]
-    if i!=0 or not links[i].any(func(to): return grid[to].y>grid[i].y):
-        props[i].append([1,Vector2(266,FLOOR_Y)])
     var east=512 if i==0 else width
     var reverse=offset>=112 and shape==RAVINE
-    ladders[i]=[Rect2(offset+(-80 if reverse else 144),128,112,25),Rect2(offset+16,BASE,128,25)]
-    food.append(Vector2(offset+105,BASE-11))
-    if opening:
-        # A short first hop, then back across to the fruit and paired shrine.
-        var step=offset-80 if entrance>=4 else offset+144
-        ladders[i][0]=Rect2(step,[128,120,136][entrance%3],80+16*(entrance%3),25)
-        if entrance in [1,3,4]: ladders[i].append(Rect2(384,120,80,25))
-        var landmark_x=[164,392,156,390,176,388][entrance]
-        var lamp=Vector2(412 if entrance%2==0 else 142,FLOOR_Y)
-        if entrance==4: lamp=Vector2(424,120)
-        if entrance==5: lamp=Vector2(158,136)
-        props[i]=[[4+style,Vector2(landmark_x,FLOOR_Y)],[2,lamp]]
+    if not opening:
+        props[i]=[[2,Vector2(217 if i==0 else 75,FLOOR_Y)],[0,Vector2(326,FLOOR_Y)],
+            [4+style,Vector2(147,FLOOR_Y)],[2,Vector2(433,FLOOR_Y)]]
+        if i!=0 or not links[i].any(func(to): return grid[to].y>grid[i].y):
+            props[i].append([1,Vector2(266,FLOOR_Y)])
+        ladders[i]=[Rect2(offset+(-80 if reverse else 144),128,112,25),Rect2(offset+16,BASE,128,25)]
+        food.append(Vector2(offset+105,BASE-11))
     if i!=0:
         if shape==OPEN:
             props[i]=[[2,Vector2(278,FLOOR_Y)],[4+style,Vector2(135,FLOOR_Y)]]
@@ -626,7 +675,9 @@ func make_ledge(i,depth,number):
     for to in links[i]:
         var d=grid[to]-grid[i]
         var floor_x=36 if d.x<0 else east-36 if d.x>0 else east*.5
-        doors[i][to]=perch if d.y<0 else Vector2(floor_x,FLOOR_Y)
+        if d.y<0: doors[i][to]=perch
+        elif opening: doors[i][to]=starter_door(d)
+        else: doors[i][to]=Vector2(floor_x,FLOOR_Y)
 
 # Tile heights increase upwards from the entrance. A missed jump lands on
 # the bed of a cut, at most three tiles below either bank.
@@ -885,6 +936,7 @@ func carve(i,rect):
             cells[i][Vector2i(x,y)]=roll(0,3)
 
 func pond(room):
+    if room==0 and entrance>=0: return SHORES[entrance].pond
     return Vector2(73,165) if room%2==0 else Vector2(281,96)
 
 # The main path is sorted west to east. Interpolate between bends so a
@@ -1072,6 +1124,22 @@ func make_wings(i,depth,number):
                     repairs+=1
             a=b
 
+# Headlands and islands leave a continuous east-west lane for pursuit.
+const SHORES=[
+    {cuts=[Rect2i(-2,1,8,5),Rect2i(16,11,14,6)],
+        north=208,south=148,shrine=Vector2(376,140),pond=Vector2(58,208),lamp=Vector2(132,70)},
+    {cuts=[Rect2i(4,1,3,5),Rect2i(17,1,3,5),Rect2i(4,12,3,5),Rect2i(17,12,3,5)],
+        north=152,south=216,shrine=Vector2(384,206),pond=Vector2(213,77),lamp=Vector2(28,234)},
+    {cuts=[Rect2i(-2,1,5,5),Rect2i(20,1,10,5),Rect2i(-2,12,9,5),Rect2i(16,12,14,5)],
+        north=176,south=200,shrine=Vector2(356,146),pond=Vector2(278,166),lamp=Vector2(254,74)},
+    {cuts=[Rect2i(5,11,3,6),Rect2i(15,11,4,6),Rect2i(23,1,7,5)],
+        north=256,south=176,shrine=Vector2(370,206),pond=Vector2(28,228),lamp=Vector2(140,64)},
+    {cuts=[Rect2i(0,3,6,3),Rect2i(18,3,6,3),Rect2i(14,11,6,3)],
+        north=202,south=332,shrine=Vector2(414,190),pond=Vector2(62,201),lamp=Vector2(180,234)},
+    {cuts=[Rect2i(-2,1,9,2),Rect2i(-2,3,5,2),Rect2i(17,13,13,4),Rect2i(22,10,8,3)],
+        north=256,south=144,shrine=Vector2(324,172),pond=Vector2(197,210),lamp=Vector2(136,82)}
+]
+
 func make_map(i):
     var style=layouts[i]
     var rect=Rect2i(1,3,22,10)
@@ -1089,16 +1157,22 @@ func make_map(i):
         food.append(null)
         return
     # Preserve the centre lane and door approaches in both recipes.
+    if entrance>=0:
+        props[i]=[[2,SHORES[entrance].lamp]]
+        for bank in SHORES[entrance].cuts:
+            for x in range(bank.position.x,bank.end.x):
+                for y in range(bank.position.y,bank.end.y):
+                    cells[i].erase(Vector2i(x,y))
     for sx in [-1,1]:
         for sy in [-1,1]:
             var at=Vector2i(12,8)+Vector2i(sx,sy)*Vector2i(6+int(sx==sy)*3,4+int(style==3))
             if sx<0: at.x-=1
             if entrance>=0:
-                var spread=4+posmod(entrance+int(sx==sy)*3,6)
-                # Keep the upper canopies clear of both braziers. Leave a
-                # full lane between the lower islands and the two shrines.
-                if sy<0: spread=8+spread%3
-                at=Vector2i(11+sx*spread,8+sy*(4+posmod(entrance+sx,2)))
+                if sy<0:
+                    at=Vector2i(2 if sx<0 else 20,5)
+                else:
+                    at=Vector2i(11+sx*(5+entrance%4),13)
+                    if not cells[i].has(at+Vector2i.UP): continue
             cells[i].erase(at)
             cells[i].erase(at+Vector2i.RIGHT)
             props[i].append([4+style if sy<0 else style%2,Vector2(at*16)+Vector2(16,0)])
@@ -1108,6 +1182,8 @@ func make_map(i):
         var p=Vector2(192,128)
         if d.x!=0: p.x=rect.position.x*16+24 if d.x<0 else rect.end.x*16-24
         if d.y!=0: p.y=rect.position.y*16+24 if d.y<0 else rect.end.y*16-24
+        if entrance>=0 and d.y!=0:
+            p.x=SHORES[entrance].north if d.y<0 else SHORES[entrance].south
         doors[i][to]=p
 
 func walkable(room,p):

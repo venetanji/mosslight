@@ -293,7 +293,7 @@ func compose(g):
                     var y=bounds.get_center().y+sign_y*(bounds.size.y*.5-54)
                     cluster(Vector2(x,y),style,rng.randi_range(33,48))
         return
-    if room in c.floors:
+    if room in c.floors and room!=0:
         var sites=[]
         for col in range(4,c.floors[room].size()-3):
             sites.append(Vector2(col*16,c.ground_y(room,col*16)))

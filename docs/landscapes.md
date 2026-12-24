@@ -26,7 +26,19 @@ The [plant sheet](../godot/game/fen_lilies.png) uses four sizes of each plant an
 
 The [regional sheet](../godot/game/regional.png) holds the other 20 motifs. BFL Studio drew separate silhouettes for small, medium, large and overhead props. The packed sheet uses the same size groups and three frame slots as the plant sheet, with an extra 72-pixel group for overhead view. The [small prop sheet](../godot/game/fragments.png) includes simpler miniature drawings and widths from 8 to 64 pixels. Hanging objects align at the top of each cell. The [large prop sheet](../godot/game/relics.png) holds six widths from 60 to 112 pixels. All four sheets use the same source and destination dimensions for rendering and cover.
 
-To preview the shuffled solo recipe without changing a save, run `./play.sh --seed=1000 --groves --shuffle-start`. Add `--top` to start overhead. Seeds 1000, 1001, 1003, 1004, 1007 and 1009 cover the six entrances.
+The last four rows of the regional sheet hold side elevations for the Ash Crown crags, Dewfall spillway, Cloudforge chimneys and Bone Dunes ribs. The original rounded footprints remain visible from overhead.
+
+## Six entrances in Ash Crown
+
+Run `./play.sh --seed=1284 --groves --shuffle-start` for a practice session that leaves your checkpoint alone. Substitute any seed below to compare the routes in one biome. Add `--top` to start overhead.
+
+![Six Ash Crown entrances at the moment the slime arrives](entrances.png)
+
+| Row | Left | Right |
+| --- | --- | --- |
+| 1 | 1284 · Drop down from a high ledge. | 1569 · Jump onto the central mesa. |
+| 2 | 1139 · Reverse direction on the shelves above the basin. | 1174 · Cross the bridge or take the lower route. |
+| 3 | 1019 · Drop off either side of the island. | 1036 · Climb the solid steps. |
 
 ## Optional routes
 

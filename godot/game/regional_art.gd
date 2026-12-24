@@ -126,6 +126,12 @@ func plant_row():
     return super.plant_row()
 
 func regional_row():
+    # Side elevations have flush roots. Rounded footprints belong on the map.
+    if not overhead:
+        if biome==ASH: return 20
+        if biome==DEWFALL and motif==SPILLWAY: return 21
+        if biome==CLOUDFORGE: return 22
+        if biome==BONE: return 23
     if biome==DEWFALL: return super.regional_row()
     # Rows 0 and 1 are the spillway and fern. Amber uses the lily atlas.
     return biome+1 if biome<AMBER else biome

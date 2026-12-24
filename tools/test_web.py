@@ -47,11 +47,23 @@ def slime(image, rect):
     return sum(n for n,(r,g,b) in image.crop(rect).getcolors(10000)
                if r<130 and g>200 and 72<b<g-24)>60
 
+# Screen-space feet for the six starting banks at 640x360. The shrine
+# returns the player twelve pixels to the right of the original spawn.
+starts = [(96,200), (112,280), (160,280), (84,232), (178,200), (112,280)]
+
+def starter(image, offset=0):
+    return any(slime(image,(x+offset-16,y-34,x+offset+16,y+2)) for x,y in starts)
+
 def move_prompt(image):
-    # The first tutorial speech bubble has a dark plate above the player.
-    area=image.crop((36,234,92,247))
-    return sum(n for n,(r,g,b) in area.getcolors(2048)
-               if r>210 and g>205 and b>145)>25
+    # Check the fixed Basics label and the bubble above the active spawn.
+    if mint(image,(252,8,388,24))<40:
+        return False
+    for x,y in starts:
+        area=image.crop((x-28,y-46,x+28,y-33))
+        if sum(n for n,(r,g,b) in area.getcolors(2048)
+               if r>210 and g>205 and b>145)>25:
+            return True
+    return False
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM"),
@@ -136,7 +148,7 @@ with sync_playwright() as p:
                     if r>230 and g>180 and b<195)>45)
     wait_for("pool",pool_ready)
     page.keyboard.press("Enter")
-    wait_for("platform",lambda img: playing(img) and slime(img,(48,246,80,282)) and move_prompt(img))
+    wait_for("platform",lambda img: playing(img) and starter(img) and move_prompt(img))
     assert page.locator("#art").text_content()=="Art C"
     page.keyboard.press("c")
     assert page.locator("#art").text_content()=="Art A"
@@ -225,7 +237,7 @@ with sync_playwright() as p:
     wait_for("continued",lambda img: playing(img) and slime(img,(143,145,179,180)))
     page.wait_for_timeout(1300)
     page.keyboard.press("Enter")
-    wait_for("returning",lambda img: playing(img) and slime(img,(60,246,96,282)) and not move_prompt(img))
+    wait_for("returning",lambda img: playing(img) and starter(img,12) and not move_prompt(img))
     assert not errors, errors[:10]
     browser.close()
     print("PASS versioned pack, title, journal, difficulty, 360p through 4K, 1080p fullscreen, audio, mute, pause, tutorial, view change, fusion and compact Continue after reload",url)

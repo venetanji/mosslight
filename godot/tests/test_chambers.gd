@@ -77,7 +77,53 @@ func trial_checks(top,success):
         g.enter_room(room)
         assert(g.room_clear() and g.bag==expected)
 
+# Walk and jump from the actual spawn to the wall-climb shrine. No sprint,
+# combat powers or repositioning the player on the first ledge.
+func starter_climb(g):
+    var c=g.cave
+    g.active.clear()
+    var routes=[
+        [[96,64]],
+        [[156,212],[212,224]],
+        [[160,160],[154,114],[114,108]],
+        [[110,160],[250,288]],
+        [[178,178]],
+        [[144,200],[238,294],[294,288]]
+    ]
+    for hop_to in routes[c.entrance]:
+        for tick in 90:
+            var dx=hop_to[0]-g.pos.x
+            g.step(Vector2(signf(dx) if absf(dx)>3 else 0,0),false,DT)
+            if absf(dx)<=3 and g.speed.x==0: break
+        assert(g.ground and absf(g.pos.x-hop_to[0])<=3,str([c.entrance,hop_to,g.pos]))
+        g.action(KEY_SPACE)
+        for tick in 70:
+            var dx=hop_to[1]-g.pos.x
+            g.step(Vector2(signf(dx) if absf(dx)>3 else 0,0),false,DT,true)
+            if g.ground: break
+    assert(g.shrine_index()==1,str([c.entrance,g.pos,c.shrines[0]]))
+    g.shift_cd=0
+    g.shift_at(1)
+    assert(g.top and g.shrine_index()==1)
+
+func check_shore(c):
+    var pending=[Vector2i(c.spawn(0)/16)]
+    var seen={}
+    while pending:
+        var here=pending.pop_back()
+        if here in seen: continue
+        seen[here]=true
+        for dir in Cavern.DIRECTIONS:
+            if c.cells[0].has(here+dir): pending.append(here+dir)
+    var shore=Cavern.SHORES[c.entrance]
+    # A particular seed might not have all four links.
+    var targets=[c.food[0],c.pond(0),shore.lamp,Vector2(shore.north,40),Vector2(shore.south,248)]
+    for p in c.shrines[0]+c.doors[0].values()+targets:
+        assert(c.walkable(0,p) and Vector2i((p/16).floor()) in seen,str([c.entrance,p]))
+
 func entrances():
+    var profiles={}
+    var maps={}
     var openers={}
     var layouts={}
     for number in range(1000,1256):
@@ -93,29 +139,23 @@ func entrances():
         var c=g.cave
         if c.entrance in layouts: continue
         layouts[c.entrance]=true
+        profiles[str(c.floors[0].slice(0,32))]=true
+        for p in c.shrines[0]+c.doors[0].values()+[g.pos,g.active[0].pos]:
+            assert(c.clear_body(0,p) and c.landing(0,p,p)==p.y,str([number,p]))
+        for j in range(1,34):
+            assert(absi(c.floors[0][j]-c.floors[0][j-1])<=3)
         assert(c.region(0)==deck[0] and g.active[0].native==deck[0])
         assert(g.pos.distance_to(g.active[0].pos)>200 and g.shrine_index()==0)
         g.shift_at(0)
+        maps[str(g.cave.cells[0].keys())]=true
         assert(g.top and g.cave.entrance==c.entrance and g.cave.biomes==c.biomes)
-        for p in g.cave.shrines[0]+g.cave.doors[0].values()+[g.cave.food[0],g.active[0].home]:
-            assert(g.cave.walkable(0,p),str([number,p]))
+        check_shore(g.cave)
+        assert(g.cave.walkable(0,g.active[0].home))
         g.shift_cd=0
         g.shift_at(0)
         assert(not g.top and g.cave==c)
-        g.active.clear()
-        # Jump to the first shelf then cross to the upper shrine as Slime.
-        var left=c.ladders[0][0].position.x<c.ladders[0][1].position.x
-        var edge=c.ladders[0][0].end.x-8 if left else c.ladders[0][0].position.x+8
-        g.pos.x=edge
-        for i in 2:
-            var shelf=c.ladders[0][i]
-            g.action(KEY_SPACE)
-            for tick in 70:
-                var dx=shelf.get_center().x-g.pos.x
-                var dir=signf(dx) if i==1 and absf(dx)>3 else 0.0
-                g.step(Vector2(dir,0),false,DT,true)
-                if g.ground: break
-            assert(g.ground and g.pos.y==shelf.position.y,str([number,c.entrance,i,g.pos,shelf]))
+        starter_climb(g)
+    assert(profiles.size()==6 and maps.size()==6)
     assert(layouts.size()==6 and openers.size()==20)
     print("PASS six starter climbs, paired shrines and 20 shuffled opening biomes")
 

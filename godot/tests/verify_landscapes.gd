@@ -111,17 +111,22 @@ func check_native_scenery():
         for motif in ([kit.SPILLWAY,kit.FIDDLEHEAD] if id==kit.DEWFALL else [id+3]):
             kit.motif=motif
             assert(kit.frames()==kit.REGIONAL)
+            var flat=id in [kit.ASH,kit.CLOUDFORGE,kit.BONE] or (id==kit.DEWFALL and motif==kit.SPILLWAY)
             for top in [false,true]:
                 kit.overhead=top
                 for size in kit.SIZES:
-                    if top and size!=72: continue
+                    if top and not flat and size!=72: continue
                     for frame_index in 3:
                         var rect=Rect2i(kit.source_rect(size,frame_index,0))
                         assert(rect.size==Vector2i.ONE*size and not cells.has(rect))
                         assert(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect))
                         cells[rect]=true
-                        var bounds=atlas.get_region(rect).get_used_rect()
+                        var cell=atlas.get_region(rect)
+                        var bounds=cell.get_used_rect()
                         assert(bounds.size.y>=size/3 and bounds.end.y==size,str([id,rect,bounds]))
+                        if flat and not top:
+                            var base=cell.get_region(Rect2i(0,size-1,size,1)).get_used_rect()
+                            assert(base.size.x>=bounds.size.x*.75,str([id,size,base]))
     var scenery=view.scenery
     for large in [false,true]:
         var image=(view.art.relics if large else view.art.fragments).get_image()
