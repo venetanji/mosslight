@@ -11,7 +11,7 @@ func climb(g,room):
     var c=g.cave
     g.enter_room(room)
     g.active.clear()
-    c.traps.erase(room)
+    if room not in c.shafts: c.traps.erase(room)
     var shelves=c.ladders[room]
     var start=shelves[0].get_center().x
     g.pos=Vector2(start,c.ground_y(room,start))
@@ -56,6 +56,16 @@ func climb_vines(g,room):
         assert(g.ground and g.pos==start)
         var kicks=g.wall_lessons
         var dir=Vector2.LEFT if (room+j)%2 else Vector2.RIGHT
+        for hazard in c.ridges[room].hazards:
+            if hazard.has("side") and shaft.intersects(hazard.rect):
+                dir.x=-hazard.side
+        if room in c.rails:
+            # Launch when the ball crosses the middle toward the clean wall.
+            var rail=c.rails[room][j]
+            for tick in 210:
+                var angle=rail.speed*g.hazard_clock+rail.phase
+                if absf(sin(angle))<.045 and cos(angle)*dir.x>0: break
+                g.step(Vector2.ZERO,false,DT)
         g.action(KEY_SPACE)
         for tick in 360:
             if g.pos.y<=shaft.position.y:
@@ -64,6 +74,7 @@ func climb_vines(g,room):
                 dir.x=-g.wall
                 g.action(KEY_SPACE)
             g.step(dir,false,DT,true)
+            assert(g.hp==g.max_hp,str([label,shaft,g.pos,tick,g.hazard_clock]))
             if g.ground: break
         assert(g.ground and g.pos.y==shaft.position.y and g.wall_lessons-kicks>=2,
             str([label,shaft,g.pos]))
@@ -79,8 +90,56 @@ func climb_vines(g,room):
         g.action(KEY_ENTER)
         assert(not g.top and g.pos==perch)
 
+func climb_risks():
+    var g=Run.new([],4826,false)
+    g.depth=4
+    g.with_regions(true,true,true)
+    var c=g.cave
+    var room=c.ascent
+    var shelf=c.fragile[room].front()
+    var launch=c.ladders[room].back()
+    assert(launch not in c.fragile[room] and c.ladders[room][1] not in c.fragile[room])
+    g.enter_room(room)
+    g.active.clear()
+    g.pos=Vector2(shelf.get_center().x,shelf.position.y)
+    g.step(Vector2.ZERO,false,DT)
+    assert(g.ground and g.world.crumbling[shelf]==0)
+    for frame in 59:
+        if frame==6: g.action(KEY_SPACE)
+        g.step(Vector2.ZERO,false,DT)
+        if frame==10: assert(not g.ground and g.pos.y<shelf.position.y)
+    assert(g.ground and g.pos.y==shelf.position.y)
+    g.step(Vector2.ZERO,false,DT)
+    assert(not g.ground and g.pos.y>shelf.position.y)
+    for frame in 120: g.step(Vector2.ZERO,false,DT)
+    assert(shelf not in g.world.crumbling)
+    g.pos=Vector2(shelf.get_center().x,shelf.position.y)
+    g.step(Vector2.ZERO,false,DT)
+    assert(g.ground and shelf in g.world.crumbling)
+
+    var shaft=c.shafts[room].front()
+    var barbs=c.ridges[room].hazards.filter(func(h): return h.has("side") and shaft.intersects(h.rect)).front()
+    for spikes in [true,false]:
+        g.enter_room(room)
+        g.active.clear()
+        assert(g.world.crumbling.is_empty())
+        g.pos=Vector2(shaft.get_center().x,launch.position.y)
+        var dir=Vector2(barbs.side if spikes else -barbs.side,0)
+        # Start with the ball at the clear wall, rolling into the first kick.
+        if not spikes: g.hazard_clock=PI/c.rails[room].front().speed
+        var before=g.hp
+        g.action(KEY_SPACE)
+        for frame in 60:
+            if g.wall and g.speed.y>=0:
+                dir.x=-g.wall
+                g.action(KEY_SPACE)
+            g.step(dir,false,DT,true)
+            if g.hp<before: break
+        assert(g.hp==before-1 and (g.pos.y>shaft.end.y-60)==spikes,str([spikes,g.pos,g.hp]))
+    print("PASS wall spikes, mistimed ball, one-second drop and two-second reform")
+
 func wall_routes():
-    for number in [4826,1019]:
+    for number in [1,4826,1019]:
         var g=Run.new([],number,false).with_regions(true,true,true)
         for depth in range(1,Run.LAST_FLOOR+1):
             g.depth=depth
@@ -88,7 +147,12 @@ func wall_routes():
             var c=g.cave
             assert(c.shafts[c.ascent].size()==1+int(depth>=3))
             assert(c.shafts[c.passage].size()==1+int(depth>=4))
-            for room in [c.ascent,c.passage]: climb(g,room)
+            for room in [c.ascent,c.passage]:
+                var legs=c.shafts[room].size()
+                assert(c.rails.get(room,[]).size()==(legs if depth>=3 else 0))
+                var spikes=c.ridges[room].hazards.filter(func(h): return h.has("side"))
+                assert(spikes.size()==(legs if depth>=2 else 0))
+                climb(g,room)
     print("PASS summit doors, amber gallery round trips and missed grips across five floors")
 
 func hop(g,room):
@@ -224,6 +288,7 @@ func entrances():
 func _initialize():
     entrances()
     wall_routes()
+    climb_risks()
     for top in [false,true]:
         trial_checks(top,false)
         trial_checks(top,true)

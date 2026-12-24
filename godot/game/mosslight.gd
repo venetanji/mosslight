@@ -584,6 +584,9 @@ func side_view():
     for r in c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
         if p.x>VIEW.x or p.x+r.size.x<0 or p.y>VIEW.y+5 or p.y< -120: continue
+        if r in c.fragile.get(game.checkpoint,[]):
+            brittle_shelf(p,int(r.size.x),game.world.crumbling.get(r,0.0))
+            continue
         var first=maxi(0,floori(-p.x/16))
         var end=mini(int(r.size.x/16),ceili((VIEW.x-p.x)/16))
         for i in range(first,end):
@@ -609,6 +612,40 @@ func side_view():
             glow(p,33,"6be4ffb2")
             for j in range(3): icon(2+j,p+Vector2(j*10-14,roundf(sin(visual_time*2+j)*3)))
             icon(0,p-Vector2(4,10))
+
+func brittle_shelf(p,w,age):
+    var left=1.0-age/Cavern.CRUMBLE_TIME
+    var gone=age-Cavern.CRUMBLE_TIME
+    if gone>=0:
+        # Only the two sockets remain solid-looking while the slab is gone.
+        for x in [p.x,p.x+w-4]:
+            box(x,p.y,4,3,"9b593e")
+        if gone>Cavern.REFORM_TIME-.4:
+            for x in range(0,w,5): box(p.x+x,p.y,2,1,GOLD)
+    for j in range(0,w,8):
+        var k=posmod(j/8*17,7)
+        var x=p.x+j
+        var y=p.y
+        if gone>=0:
+            if gone>.36: continue
+            y+=roundf(gone*gone*(220+k*54))
+            box(x+2,y,4,3,Color("b56a52",1-gone/.36))
+            continue
+        if left<.4: y+=roundf(sin(age*51+k))
+        var h=6+k
+        box(x,y-2,8,h+2,"311e36")
+        box(x,y-1,7,h-2,"92444a")
+        box(x+1,y,6,3,"d27446")
+        box(x,y-2,8,2,"ffb953")
+        box(x+2,y-2,4,1,"fff0aa")
+        for n in range(4):
+            box(x+3+(n+k)%2,y-2+n*2,1,2,"4a2541")
+        if age>0:
+            var t=fposmod(age*2+k*.29,1)
+            box(x+4,y+h+roundf(t*t*24),2,2,Color("ffa454",1-t))
+    if left>0 and age>0:
+        box(p.x,p.y-5,w,2,INK)
+        box(p.x,p.y-5,ceilf(w*left),2,GOLD if left>.4 else "ff564a")
 
 func stone_rect(x,y,w,h,tint):
     floor_layer.draw_rect(Rect2(x,y,w,h),Color(tint))
@@ -659,6 +696,7 @@ func draw_bedrock():
             if not rim and hash_id==7:
                 for k in range(5): stone_rect(x+2*k,y+9-k,2,2,"354465")
 
+    scenery.moss(floor_layer,game)
     for shaft in c.shafts.get(room,[]): root_wall(shaft)
 
 # The thick roots and leaf shadows are part of the room texture. Only the
@@ -712,6 +750,22 @@ func root_wall(r):
 
 func thorn_patch(hazard):
     var rect=hazard.rect
+    if hazard.has("side"):
+        var base=rect.get_center()-origin
+        if not Rect2(-16,-16,672,392).has_point(base): return
+        var side=hazard.side
+        var anchor=base+Vector2(side*rect.size.x/2,-side*rect.size.y/2)
+        draw_set_transform(anchor,side*PI/2)
+        box(0,-3,rect.size.y,5,"581f45")
+        for j in range(0,int(rect.size.y),8):
+            for y in range(int(rect.size.x)):
+                var radius=3-floori(y/3.0)
+                box(j+4-radius,y,radius*2+1,1,"a12149")
+                box(j+4-radius,y,radius+1,1,"ff555a")
+                box(j+4-radius,y,1,1,"ffe2ac")
+        draw_set_transform(Vector2.ZERO)
+        glow(base,22,"ff376463")
+        return
     var root=rect.position-origin
     if not hazard.down: root.y+=rect.size.y
     if root.x< -60 or root.x>660 or root.y< -36 or root.y>396: return
@@ -841,6 +895,8 @@ func draw_floor():
                 if row==128:
                     floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
                     if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,p+Vector2(0,5),p.x)
+
+    scenery.moss(floor_layer,game)
 
 func overhead():
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)

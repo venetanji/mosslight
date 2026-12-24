@@ -19,6 +19,63 @@ var occupied=[]
 var overhead=false
 var cells={}
 
+# Paint on the room cache once, using a separate stream from prop placement.
+# The same patch curls over a lip in profile and spreads into mats overhead.
+func moss(layer,g):
+    var c=g.cave
+    var room=g.checkpoint
+    var air=c.cells[room]
+    var roll=RandomNumberGenerator.new()
+    roll.seed=g.world_seed*3037+room*127+g.depth*41+int(g.top)
+    var y0=0 if g.top else c.FLOOR_Y
+    for cell_id in air:
+        var p=Vector2(cell_id*16)+Vector2(0,y0)
+        if cell_id+Vector2i.DOWN not in air and roll.randf()<.68:
+            cushion(layer,p+Vector2(roll.randi_range(2,14),14),roll,g.top)
+        if cell_id+Vector2i.UP not in air and roll.randf()<.52:
+            cushion(layer,p+Vector2(roll.randi_range(2,14),-2),roll,false)
+        if g.top:
+            for side in [-1,1]:
+                if cell_id+Vector2i(side,0) not in air and roll.randf()<.54:
+                    cushion(layer,p+Vector2(8+side*6,roll.randi_range(2,14)),roll,true)
+            if roll.randf()<.04: cushion(layer,p+Vector2(8,8),roll,true)
+    if g.top: return
+    for shelf in c.ladders[room]+c.terraces[room]:
+        if shelf in c.fragile.get(room,[]): continue
+        for x in range(9,int(shelf.size.x)-4,16):
+            if roll.randf()<.45:
+                cushion(layer,shelf.position+Vector2(x,-3),roll,false)
+
+const MOSS=[
+    ["0d3033","155343","328055","73af66","c4df79"],
+    ["0c2833","124542","226960","48a678","94dc78"],
+    ["122e31","214b35","457339","84aa48","d3e477"]]
+
+func cushion(layer,p,roll,flat):
+    var colors=MOSS[roll.randi_range(0,2)]
+    var width=roll.randi_range(5,11)
+    for dx in range(-width,width,2):
+        var x=p.x+dx
+        var h=roundi((1.0-absf(dx)/width)*roll.randi_range(3,6))
+        var y=p.y-h+roll.randi_range(0,2)
+        var tail=h if flat else roll.randi_range(2,6)
+        if not flat and roll.randf()<.24:
+            tail+=roll.randi_range(4,13)
+            layer.draw_rect(Rect2(x,p.y+tail,1,3),Color(colors[2]))
+            layer.draw_rect(Rect2(x+1,p.y+tail-2,2,2),Color(colors[3]))
+        layer.draw_rect(Rect2(x,y,2,maxf(1,p.y+tail-y+1)),Color(colors[0]))
+        layer.draw_rect(Rect2(x,y,2,maxf(1,p.y+tail-y-2)),Color(colors[1]))
+        layer.draw_rect(Rect2(x,y,2,h+1),Color(colors[2]))
+        if roll.randf()<.72:
+            layer.draw_rect(Rect2(x,y,2,1),Color(colors[3]))
+        if h>=2 and roll.randf()<.22:
+            layer.draw_rect(Rect2(x,y-2,1,3),Color(colors[3]))
+            layer.draw_rect(Rect2(x-1,y-3,2,2),Color(colors[4]))
+    if flat:
+        for j in 7:
+            var offset=Vector2(roll.randi_range(-width,width),roll.randi_range(-7,7))
+            layer.draw_rect(Rect2(p+offset,Vector2(1+j%2,1)),Color(colors[1+j%3]))
+
 func pick(options):
     return options[rng.randi_range(0,options.size()-1)]
 
@@ -298,6 +355,7 @@ func compose(g):
             sites.append(Vector2(col*16,c.ground_y(room,col*16)))
         place_landmarks(g,sites)
     var shelves=c.ladders[room]+c.terraces[room]
+    for shelf in c.fragile.get(room,[]): shelves.erase(shelf)
     if room in c.ridges:
         var route=c.ridges[room]
         for ledge in route.ledges: plant_shelf(ledge,style)

@@ -126,14 +126,26 @@ func embers(v):
 
 func obstacle(v,g,cam):
     var c=g.cave
-    if g.checkpoint not in c.traps: return
-    var p=c.thorn(g.checkpoint,g.hazard_clock)-cam
-    var lo=56 if g.top else 76
-    var hi=200 if g.top else 170
-    for y in range(lo,hi,5):
-        v.box(p.x-1,y-cam.y,2,2,"ffae6288")
-    v.glow(p,33,"ff332e8c")
-    v.effect(5,p,g.hazard_clock*12)
+    if g.checkpoint in c.traps:
+        var trap=c.traps[g.checkpoint]
+        var x=trap.x-26 if g.top else trap.x
+        var center=trap.get("y",128) if g.top else c.ground_y(g.checkpoint,x)-61
+        var radius=72 if g.top else 47
+        for y in range(center-radius,center+radius,5):
+            v.box(x-1-cam.x,y-cam.y,2,2,"ffae6288")
+    for rail in c.rails.get(g.checkpoint,[]):
+        var mid=rail.center-cam
+        for x in range(-rail.span,rail.span+1,5):
+            v.box(mid.x+x,mid.y-1,2,2,"ffae6299")
+        for side in [-1,1]:
+            var x=mid.x+side*(rail.span+8)
+            v.box(x-3,mid.y-5,6,11,"47223b")
+            v.box(x-1,mid.y-3,3,7,"ff6358")
+            v.box(x,mid.y-1,1,3,"ffe485")
+    for ball in c.thorns(g.checkpoint,g.hazard_clock):
+        var p=ball-cam
+        v.glow(p,33,"ff332e8c")
+        v.effect(5,p,g.hazard_clock*12)
 
 # Use the same fixed steps as the strike. Rush checks contact before moving,
 # whereas a bolt moves before it checks for walls or contact.

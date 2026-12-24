@@ -30,6 +30,7 @@ var trial=-1
 var trial_time=0.0
 var blocked_hit=false
 var hazard_clock=0.0
+var crumbling={}
 var cleared=false
 var party=false
 
@@ -37,6 +38,12 @@ var party=false
 # reward sharing belong to the co-op rules. Solo uses the same phase order.
 func tick(actors,frames,dt):
     assert(actors.size()==frames.size() and actors.size() in [1,2])
+    # Expire slabs before resolving feet, once per room tick.
+    if crumbling and actors[0].hit_pause<=0:
+        for shelf in crumbling.keys():
+            crumbling[shelf]+=dt
+            if crumbling[shelf]+.000001>=Cavern.CRUMBLE_TIME+Cavern.REFORM_TIME:
+                crumbling.erase(shelf)
     var ready=[]
     var recovering=[]
     for i in actors.size():
@@ -55,7 +62,7 @@ func tick(actors,frames,dt):
         return
     var room=actors[0].checkpoint
     if awake and trial==Cavern.RUSH: trial_time+=dt
-    if awake and room in cave.traps: hazard_clock+=dt
+    if room in cave.rails or (awake and room in cave.traps): hazard_clock+=dt
     var live=[]
     for i in ready:
         var actor=actors[i]

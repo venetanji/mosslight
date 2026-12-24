@@ -36,6 +36,10 @@ var terraces=[]
 var shrines=[]
 var pools=[]
 var shafts={}
+var rails={}
+var fragile={}
+const CRUMBLE_TIME=1.0
+const REFORM_TIME=2.0
 var ridges={}
 # A cell is solid unless the generator excavated it. Rows start at FLOOR_Y.
 const CELL=16
@@ -345,6 +349,12 @@ func thorn(room,clock):
     if top: return Vector2(trap.x-26,trap.get("y",128)+sin(t)*72)
     return Vector2(trap.x,ground_y(room,trap.x)-61+sin(t)*47)
 
+func thorns(room,clock):
+    var balls=[]
+    if room in traps: balls.append(thorn(room,clock))
+    for rail in rails.get(room,[]):
+        balls.append(rail.center+Vector2(rail.span*sin(clock*rail.speed+rail.phase),0))
+    return balls
 
 func maze():
     var count=room_count(stage,legacy)
@@ -837,6 +847,30 @@ func vine_climb(i,launch,width,pick):
         start=Vector2(lip+direction*128,y)
         direction=-direction
 
+# The first full jump rises 81 px. Leave one clean grip, then sweep
+# below the second grip so the player can read the timing from the bank.
+func climb_hazards(i):
+    var steps=ladders[i]
+    var brittle=[]
+    for j in range(steps.size()-2,1,-2):
+        brittle.append(steps[j])
+    if brittle: fragile[i]=brittle
+    if stage<2: return
+    # The third grip can just crest a 240 px climb. Put that grip
+    # on the exit side even in the widest shafts.
+    var exit_x=shafts[i][1].get_center().x if shafts[i].size()>1 else ridges[i].perch.x
+    var side=signf(shafts[i].front().get_center().x-exit_x)
+    for shaft in shafts[i]:
+        var x=shaft.position.x if side<0 else shaft.end.x-11
+        var teeth=Rect2(x,shaft.end.y-40,11,32)
+        ridges[i].hazards.append({rect=teeth,side=side,down=true,vine=false})
+        if stage>=3:
+            if i not in rails: rails[i]=[]
+            var center=Vector2(shaft.get_center().x,shaft.end.y-96)
+            rails[i].append({center=center,span=shaft.size.x/2-10,
+                phase=side*PI/2,speed=1.9+(stage-3)*.25})
+        side=-side
+
 func make_chamber(i,depth,number,vines=false):
     var pick=RandomNumberGenerator.new()
     pick.seed=number*317+depth*79+i
@@ -921,6 +955,7 @@ func make_chamber(i,depth,number,vines=false):
     while not rock(i,Vector2(edge*CELL,lip-1)): lip-=CELL
     var patch={rect=Rect2(edge*CELL,lip,16,32),down=true,vine=pick.randi_range(0,1)==1}
     ridges[i]={ledges=[],spans=[],teeth=Rect2(),roost=roost,perch=perch,hazards=[patch]}
+    if vines: climb_hazards(i)
     var shrine=ladders[i][1].position+Vector2(36,0)
     shrines[i]=[Vector2(112,FLOOR_Y),shrine]
     food.append(shrine+Vector2(48,-11))
@@ -939,6 +974,7 @@ func make_chamber(i,depth,number,vines=false):
     # decorate after all terrain rolls so the route never depends on art.
     var previous=-1
     for ledge in ladders[i].slice(2,-1):
+        if ledge in fragile.get(i,[]): continue
         if ledge.size.x<96 or not pick.randi_range(0,1): continue
         var id=pick.randi_range(0,2)
         if id==previous: id=(id+pick.randi_range(1,2))%3
@@ -1248,17 +1284,22 @@ func slide(room,p,delta):
     if walkable(room,p+dy): p+=dy
     return p
 
-func shelf_landing(room,prev,p):
+func shelf_landing(room,prev,p,crumbling=null):
     for shelf in ladders[room]+terraces[room]:
+        if crumbling and crumbling.get(shelf,0.0)>=CRUMBLE_TIME: continue
         var y=shelf.position.y
         if prev.y<=y and p.y>=y and absf(p.x-shelf.get_center().x)<shelf.size.x*.5+5:
-            return y
-    return -INF
+            return shelf
+    return Rect2()
 
-func landing(room,prev,p):
+func landing(room,prev,p,crumbling=null):
     if p.y<prev.y: return -INF
-    var shelf=shelf_landing(room,prev,p)
-    if shelf!=-INF: return shelf
+    var shelf=shelf_landing(room,prev,p,crumbling)
+    if shelf.has_area():
+        # Geometry probes never start the timer. A second landing can't reset it.
+        if crumbling!=null and room in fragile and shelf in fragile[room] and shelf not in crumbling:
+            crumbling[shelf]=0.0
+        return shelf.position.y
     for x in [p.x-BODY.x+.01,p.x+BODY.x-.01]:
         if rock(room,Vector2(x,p.y)):
             var surface=FLOOR_Y+cell_at(p).y*CELL

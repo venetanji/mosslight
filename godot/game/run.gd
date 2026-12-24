@@ -360,6 +360,7 @@ func enter_room(room):
     if room!=0 or depth!=1: practicing=false
     active=[]
     hazard_clock=0.0
+    world.crumbling.clear()
     trial=cave.trials.get(room,-1)
     trial_time=0.0
     blocked_hit=false
@@ -806,10 +807,10 @@ func advance_actor(dir,attacking,dt,jump_held,dash_held):
 func resolve_contact(dt):
     if strike>=0: swing(dt)
     # Resolve a live blade before a body touching the same obstacle.
-    if awake and checkpoint in cave.traps:
-        var thorn=cave.thorn(checkpoint,hazard_clock)
-        if thorn.distance_to(pos-Vector2(0,9))<17 and not above_hazard() and (top or impact_time<=0):
-            damage(1,0,pos-thorn)
+    if awake and not above_hazard() and (top or impact_time<=0):
+        for thorn in cave.thorns(checkpoint,hazard_clock):
+            if thorn.distance_to(pos-Vector2(0,9))<17:
+                damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
     if top: check_pools(dt,previous_footing)
     elif checkpoint in cave.ridges: check_ridge()
@@ -838,7 +839,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     var drift=recoil
     recoil*=exp(-12*dt)
     if not top:
-        if dir.y>0 and jumping and ground and cave.shelf_landing(checkpoint,pos,pos)!=-INF:
+        if dir.y>0 and jumping and ground and cave.shelf_landing(checkpoint,pos,pos,world.crumbling).has_area():
             pos.y+=3
             speed.y=50
             coyote=0
@@ -946,7 +947,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         pos.y=Cavern.FLOOR_Y+(head.y+1)*16+Cavern.BODY.y
         speed.y=0
         jump_time=-1
-    var floor_y=cave.landing(checkpoint,prev,pos)
+    var floor_y=cave.landing(checkpoint,prev,pos,world.crumbling)
     ground=floor_y!=-INF
     if ground:
         if speed.y>205: sound.emit("land")
@@ -985,6 +986,9 @@ func check_ridge():
             invincible=0
             dodge_time=0
             damage(1,0)
+            if hazard.has("side"):
+                wall=0
+                wall_grace=0
             speed.y=155 if hazard.down else -160
             jump_time=-1
             ground=false
@@ -1130,8 +1134,7 @@ func down_cut(dt):
         if gap>=0 and gap<=reach:
             rebound(Vector2(pos.x,Cavern.SPIKE_TIP))
             return
-    if checkpoint in cave.traps:
-        var thorn=cave.thorn(checkpoint,hazard_clock)
+    for thorn in cave.thorns(checkpoint,hazard_clock):
         if absf(thorn.x-pos.x)<=19 and thorn.y>=pos.y and thorn.y-pos.y<=reach+12:
             rebound(thorn-Vector2(0,12))
             return

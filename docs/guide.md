@@ -159,6 +159,10 @@ Look for braided green roots and small leaves above a shelf. Jump into the openi
 
 In shuffled solo runs, the summit door and the amber shrine each have a wall climb on every floor. The door route gains a second shaft on floor three and the shrine route gains one on floor four. Look for a torch at the turn. If you slip in the upper shaft, the landing catches you. Both routes work as Slime.
 
+On the approach, cracked amber platforms give you one second from the first landing. The strip drains as the stone breaks up. Jumping back onto it won’t restart the timer. If you fall, wait two seconds for it to return. The launch shelf, turn and shrine stay solid.
+
+From floor two, start on the wall without red spikes. From floor three, watch the spiked ball above you. Jump as it crosses the middle toward the clear wall. Your first kick should take you underneath it and up the other side.
+
 To practice on Linux, run `./play.sh --walls=4 --seed=4826`. You start on the launch shelf in a cleared room. Choose a floor from 1 to 5 or omit the seed for a random climb. Pause and press **R** to restart. Practice leaves the campaign checkpoint alone.
 
 Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
