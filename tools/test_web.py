@@ -42,8 +42,10 @@ def playing(image):
     return sum(n for n,(r,g,b) in hearts if r>210 and g<135 and b<155)>65
 
 def slime(image, rect):
+    # Dewfall's shrine light lifts blue above 170 even on a stationary
+    # slime. Require green dominance and a substantial patch of the body.
     return sum(n for n,(r,g,b) in image.crop(rect).getcolors(10000)
-               if r<130 and g>200 and 72<b<170)>30
+               if r<130 and g>200 and 72<b<g-24)>60
 
 def move_prompt(image):
     # The first tutorial speech bubble has a dark plate above the player.
