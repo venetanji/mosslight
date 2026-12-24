@@ -4,7 +4,7 @@
 
 ## First steps
 
-The first room teaches movement, jumping or dashing, and striking. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
+The first room gives you three short prompts. Move, jump (or dash overhead), then strike. The [Basics counter](../preview/basics.png) shows what to try next. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
 
 Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
 
@@ -31,6 +31,18 @@ Open **Camp Journal** from the title. Switch pages with Q/E, Left/Right or the c
 - **Recipes** keeps the parts and base stats of weapons you have equipped. [See a recipe](../preview/camp-recipe.png).
 
 Even a Hard defeat leaves these notes in camp. New runs still start with the usual gear. Notes do not grant combat bonuses. The journal, checkpoint and separate field notes stay on this device. Clearing browser site data removes them. Seeded practice sessions leave them alone.
+
+## Settings and backups
+
+Choose [Settings](../preview/settings.png) on the title screen or pause and press **O**, click the left stick or tap **Settings**. Select a row to change sound, controller icons, camera shake or the first-room Basics prompts. These choices stay on this device. Turn Basics on again to practice in the opening room. If the active controller disconnects during play, the game pauses. Reconnect it or use the keyboard, then resume when ready.
+
+Use the title screen for file transfers. Save a copy of your current game before replacing Continue.
+
+1. Choose **Export save**. Save the `.moss` file in the file dialog or in your browser downloads. It contains the latest checkpoint if present, the journal and camp discoveries. It excludes settings.
+2. On the other device, choose **Import save** and open your own trusted backup. Check the difficulty, floor and seed in the [preview](../preview/restore.png). Cancel is selected first.
+3. Confirm **Import** to merge history and discoveries. An incoming checkpoint replaces Continue. A history-only backup keeps your local Continue. The latest 128 tracked runs retain the extra camp details. Use **Back** to return to the title.
+
+A Hard checkpoint already recorded in this device’s journal cannot be imported here again, even after defeat. Manual backups cannot enforce this across devices. Clearing site data removes local saves and settings.
 
 ## Try the same cave twice
 

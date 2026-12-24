@@ -115,6 +115,26 @@
       }
     }
   };
+  // User-selected local backup only. Keep the payload out of storage
+  // until Godot has checked its schema and the player confirms import.
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.hidden = true;
+  picker.accept = '.moss';
+  document.body.append(picker);
+  let pendingBackup = null;
+  picker.addEventListener('cancel', () => { pendingBackup = 'cancel'; });
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    try {
+      pendingBackup = file && file.size <= 6*1048576+1024 ? await file.text() : 'invalid';
+    } catch { pendingBackup = 'invalid'; }
+    canvas.focus({preventScroll:true});
+  });
+  window.mosslightTransfer = {
+    pick() { pendingBackup = null; picker.value = ''; picker.click(); },
+    take() { const data = pendingBackup; pendingBackup = null; return data; }
+  };
   function resizeGame() {
     if (window.mosslightTouch) {
       canvas.width = 800;

@@ -13,6 +13,7 @@ var lock=0.0
 var difficulty="Normal"
 var offset=0
 var tab=0
+var settings=preload("res://game/settings.gd").new()
 var camp=preload("res://game/camp.gd").new()
 const CampView=preload("res://game/camp_view.gd")
 var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
@@ -35,6 +36,9 @@ func tick(dt,book):
     if page=="opening" and age>=DURATION: home(book)
 
 func choose(v,k):
+    if page in ["settings","restore"]:
+        settings.choose(v,k)
+        return
     var book=v.book
     var accept=k in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER]
     var back=k in [KEY_ESCAPE,KEY_X]
@@ -58,7 +62,7 @@ func choose(v,k):
         return
     if step:
         var first=int(page=="home" and book.slot.is_empty())
-        cursor=first+posmod(cursor-first+step,(2 if page=="replace" else 3)-first)
+        cursor=first+posmod(cursor-first+step,(2 if page=="replace" else 4 if page=="home" else 3)-first)
         v.score.cue("leap")
     if not accept or lock>0: return
     lock=.22
@@ -69,6 +73,7 @@ func choose(v,k):
                 page="difficulty"
                 cursor=1
             elif cursor==2: page="journal"
+            elif cursor==3: settings.open(v,false)
         "difficulty":
             difficulty=Checkpoints.MODES[cursor]
             if book.slot:
@@ -102,6 +107,9 @@ func draw(v):
     else:
         var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
         v.label_at(185,61,title,v.AQUA,5)
+    if page in ["settings","restore"]:
+        settings.draw(v)
+        return
     if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,age)
     if v.touch.browser and page!="journal":
         if v.book.write_failed: v.label_at(320,322,"Local save failed",v.GOLD,1,true)
@@ -114,7 +122,7 @@ func draw(v):
     if page=="journal":
         CampView.draw(v,self)
         return
-    var rows=["Continue","New Run","Camp Journal"]
+    var rows=["Continue","New Run","Camp Journal","Settings"]
     var lines=[]
     if page=="difficulty":
         rows=Checkpoints.MODES
@@ -126,7 +134,8 @@ func draw(v):
         lines=["%d creatures    /    %d recipes"%[camp.creatures.size(),camp.recipes.size()],"Discoveries stay here after defeat."]
     elif slot:
         lines=["%s    /    Floor %d    /    Seed %d"%[slot.mode,slot.depth,slot.seed]]
-    v.panel(185,126,270,115)
+    var extra=33 if page=="home" else 0
+    v.panel(185,126,270,115+extra)
     for i in range(rows.size()):
         var y=143+i*33+(16 if rows.size()==2 else 0)
         var color="738398" if page=="home" and i==0 and not slot else v.IVORY
@@ -138,8 +147,8 @@ func draw(v):
             color=v.AQUA
         v.label_at(320,y,rows[i],color,2,true)
     if lines:
-        v.box(143,251,354,12+lines.size()*15,"060e20e6")
-        for i in range(lines.size()): v.label_at(320,260+i*15,lines[i],v.IVORY,1,true)
+        v.box(143,251+extra,354,12+lines.size()*15,"060e20e6")
+        for i in range(lines.size()): v.label_at(320,260+extra+i*15,lines[i],v.IVORY,1,true)
     var hint="{move} Choose    {confirm} Select"
     if page!="home": hint+="    {back} Back"
     elif launcher: hint+="    {back} Versions"

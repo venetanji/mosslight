@@ -110,7 +110,14 @@
     switch(s.page) {
       case 'opening': return primary('confirm','Skip intro');
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
-        : primary('row1','New run'))+button('row2','Camp journal');
+        : primary('row1','New run'))+'<div class="row">'+button('row2','Camp journal')+button('row3','Settings')+'</div>';
+      case 'settings': {
+        const settings = ['Sound','Icons','Shake','Basics'].map((key,i) =>
+          button('row'+i,key+' / '+s.values[i]));
+        return '<div class="choices">'+settings.join('')+'</div>'+
+          (s.paused ? '' : '<div class="row">'+button('row4','Export')+button('row5','Import')+'</div>')+back;
+      }
+      case 'restore': return primary('row0','Cancel')+button('row1','Import save','danger');
       case 'difficulty': return '<b>Choose difficulty</b>'+
         button('row0','Easy<small>Keep progress and retry guardians freely</small>')+
         primary('row1','Normal<small>Restart the floor on death. One boss retry.</small>')+
@@ -120,7 +127,8 @@
       case 'journal': return '<div class="row">'+button('weapon',['Recipes','Runs','Bestiary'][s.tab])+
         button('form',['Bestiary','Recipes','Runs'][s.tab])+'</div>'+
         (s.scroll ? '<div class="row">'+button('up','Previous')+button('down','Next')+'</div>' : '')+back;
-      case 'pause': return primary('pause','Resume')+'<div class="row">'+button('checkpoint','Checkpoint')+
+      case 'pause': return '<div class="row">'+primary('pause','Resume')+button('settings','Settings')+'</div>'+
+        '<div class="row">'+button('checkpoint','Checkpoint')+
         button('title','Title')+'</div>'+(s.basics ? button('swap',s.basics) : '');
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');

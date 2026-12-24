@@ -12,6 +12,11 @@ run_test() {
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then exit 1; fi
     grep -Fq "$result" "$log"
 }
+settings_home="$(mktemp -d "$PWD/work/settings-test.XXXXXXXX")"
+for phase in options restore; do
+    run_test "settings-$phase" "PASS settings $phase" env XDG_DATA_HOME="$settings_home" \
+        godot --fixed-fps 60 --headless --path godot --script res://tests/test_settings.gd -- "$phase"
+done
 camp_home="$(mktemp -d "$PWD/work/camp-test.XXXXXXXX")"
 for phase in loss restart legacy; do
     run_test "camp-$phase" "PASS camp $phase" env XDG_DATA_HOME="$camp_home" \
