@@ -107,6 +107,10 @@ with sync_playwright() as p:
     screen("difficulty")
     fit(320, 568)
     tap("row0")
+    screen("pool")
+    page.wait_for_selector('[data-key="confirm"]:has-text("Enter portal")')
+    assert not save()
+    tap("confirm")
     screen("play")
     first = save()
     assert first

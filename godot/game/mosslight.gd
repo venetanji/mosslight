@@ -387,7 +387,7 @@ func _input(event):
     var k=0
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
         var previous=pad.layout()
-        k=pad.handle(event,"title" if title.page else game.mode)
+        k=pad.handle(event,"pool" if title.page=="pool" else "title" if title.page else game.mode)
         if previous!=pad.layout(): queue_redraw()
         if not k:
             if not title.page and game.mode in ["forge","shop"]: queue_redraw()
@@ -488,7 +488,7 @@ func _physics_process(dt):
         touch.update(self)
     if title.page:
         if title.page=="settings": title.settings.poll(self)
-        title.tick(dt,book)
+        title.tick(dt,self)
         return
     input_lock=maxf(0,input_lock-dt)
     var move=Vector2(axis(KEY_RIGHT,KEY_D)-axis(KEY_LEFT,KEY_A),axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W))
@@ -2203,7 +2203,7 @@ func _draw():
         draw_set_transform(Vector2((VIEW.x-Cavern.VIEW.x)*.5,0))
         title.draw(self)
         draw_set_transform(Vector2.ZERO)
-        if touch.browser and title.page not in ["journal","settings","restore"]:
+        if touch.browser and title.page not in ["journal","settings","restore","pool"]:
             title.CampView.touch_hearth(self,title.age,title.companions)
         return
     world()

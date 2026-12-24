@@ -8,7 +8,9 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 ## The playable prototype
 
-Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Run Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.
+Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Camp Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.
+
+In a new solo run, watch the title light fall into the spawning pool. Press **Enter**, **△** or **Y** to enter the portal when it lights up. Back returns to the title without replacing a save.
 
 Explore 80 rooms across five floors. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order. New solo runs draw one form per family, giving eight possible lineups. Vesper grants Duskwing or Moonveil, Cairn grants Ironhorn or Reefclaw, and Queen Morella grants Morel or Thornbud. The forms you have earned gather at the title camp. Rimeheart and Kilnhorn guard the final two floors.
 

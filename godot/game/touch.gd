@@ -58,6 +58,9 @@ func update(v):
         if v.title.page=="settings":
             state.values=v.title.settings.labels(v)
             state.paused=v.title.settings.paused
+        if v.title.page=="pool":
+            state.ready=v.title.pool.time>=v.title.pool.BORN
+            state.entering=v.title.pool.approach
         if v.title.page=="replace": state.difficulty=v.title.difficulty
         if v.title.page=="journal":
             state.scroll=v.title.count(v.book)>1

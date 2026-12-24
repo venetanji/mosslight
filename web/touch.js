@@ -111,6 +111,7 @@
       case 'atlas': return '<div class="row">'+button('weapon','Zoom '+s.zoom)+
         primary('confirm',s.pin?'Unpin':'Pin')+button('form',s.count?'To pin':'Center')+'</div>'+
         '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
+      case 'pool': return s.entering ? '' : primary('confirm',s.ready?'Enter portal':'Skip awakening')+back;
       case 'opening': return primary('confirm','Skip intro');
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
         : primary('row1','New run'))+'<div class="row">'+button('row2','Camp journal')+button('row3','Settings')+'</div>';

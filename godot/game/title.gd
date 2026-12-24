@@ -6,6 +6,7 @@ const RULES=[
     ["Death resets this floor. Earlier floors stay.","One guardian retry, then reset this floor."],
     ["Any death ends the run, even against a guardian.","Only the journal survives."]]
 const DURATION=2.8
+var pool
 var page="opening"
 var cursor=0
 var age=0.0
@@ -32,12 +33,21 @@ func home(book):
     offset=0
     lock=.22
 
-func tick(dt,book):
+func tick(dt,v):
     age+=dt
     lock=maxf(0,lock-dt)
-    if page=="opening" and age>=DURATION: home(book)
+    if page=="opening" and age>=DURATION: home(v.book)
+    elif page=="pool": pool.tick(v,dt)
+
+func awaken(v):
+    pool=preload("res://game/spawning_pool.gd").new()
+    page="pool"
+    v.score.play_effect("magic",.72)
 
 func choose(v,k):
+    if page=="pool":
+        pool.choose(v,k)
+        return
     if page in ["settings","restore"]:
         settings.choose(v,k)
         return
@@ -81,10 +91,17 @@ func choose(v,k):
             if book.slot:
                 page="replace"
                 cursor=0
-            else: v.new_run(difficulty)
+            else: awaken(v)
         "replace":
             if cursor==0: home(book)
-            else: v.new_run(difficulty)
+            else: awaken(v)
+
+func draw_light(v,p,lit):
+    v.glow(p,35+lit*114+8*sin(age*3),"66ffd98c")
+    v.glow(p,18,"b9ffe1")
+    v.box(p.x-2,p.y-4,5,9,v.AQUA)
+    v.box(p.x-4,p.y-2,9,5,v.AQUA)
+    v.box(p.x-1,p.y-2,3,5,v.IVORY)
 
 func draw(v):
     var lit=smoothstep(.35,1.9,age)
@@ -98,11 +115,11 @@ func draw(v):
         var y=fposmod(i*67-age*(4+i%8),360)
         var alpha=lit*(.35+.3*sin(age*2+i))
         v.box(x,y,2,2,Color(.55,1,.81,alpha))
-    v.glow(p,35+lit*114+8*sin(age*3),"66ffd98c")
-    v.glow(p,18,"b9ffe1")
-    v.box(p.x-2,p.y-4,5,9,v.AQUA)
-    v.box(p.x-4,p.y-2,9,5,v.AQUA)
-    v.box(p.x-1,p.y-2,3,5,v.IVORY)
+    if page=="pool":
+        v.draw_set_transform(Vector2.ZERO)
+        pool.draw(v,p)
+        return
+    draw_light(v,p,lit)
     if logo:
         var appear=smoothstep(1.1,1.95,age)
         v.draw_texture_rect(logo,Rect2(173,roundi(26-10*appear),294,84),false,Color(1,1,1,appear))

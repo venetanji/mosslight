@@ -48,6 +48,16 @@ func win_guardian(g):
         g.hit(boss,200,0)
     assert(g.cleared and boss.hp==0)
 
+func enter_pool():
+    assert(h.title.page=="pool")
+    var previous=h.book.slot.duplicate(true)
+    for tick in 155: h._physics_process(1.0/60)
+    assert(h.title.page=="pool" and h.title.pool.time>h.title.pool.BORN)
+    assert(h.book.slot==previous)
+    press(JOY_BUTTON_Y)
+    for tick in 95: h._physics_process(1.0/60)
+    assert(not h.title.page and h.book.slot!=previous and h.game.checkpoint==0)
+
 func easy():
     assert(not h.book.slot and not h.book.journal)
     press(JOY_BUTTON_A)
@@ -64,6 +74,7 @@ func easy():
     unlock()
     press(JOY_BUTTON_A)
     press(JOY_BUTTON_A)
+    enter_pool()
     assert(h.book.slot.mode=="Easy" and not h.game.top and h.intro)
     unlock()
     press(JOY_BUTTON_START)
@@ -120,6 +131,20 @@ func easy():
     press(JOY_BUTTON_A)
     assert(h.book.slot.seed==seed_number and h.title.page=="home")
     unlock()
+    press(JOY_BUTTON_DPAD_DOWN)
+    press(JOY_BUTTON_A)
+    unlock()
+    press(JOY_BUTTON_A)
+    unlock()
+    press(JOY_BUTTON_DPAD_DOWN)
+    press(JOY_BUTTON_A)
+    assert(h.title.page=="pool")
+    unlock()
+    press(JOY_BUTTON_A)
+    assert(h.title.pool.time==h.title.pool.BORN)
+    press(JOY_BUTTON_B)
+    assert(h.title.page=="home" and h.book.slot.seed==seed_number)
+    unlock()
     press(JOY_BUTTON_A)
     assert(h.game.world_seed==seed_number and not h.title.page and h.book.journal.size()==1)
 
@@ -135,6 +160,7 @@ func normal():
     h.command(KEY_DOWN)
     h.command(KEY_ENTER)
     unlock()
+    enter_pool()
     assert(h.book.slot.mode=="Normal")
     var g=h.game
     g.gear.append(1)

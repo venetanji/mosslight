@@ -12,7 +12,7 @@ Hearts and a thin XP meter sit in the upper left. Small bars under the slime sho
 
 Press Enter, ✕ or A to skip the opening or confirm a choice. Move with Up and Down, W and S, the stick or the D-pad. Go back with X, Esc, ○ or B. Click the browser game to focus it and enable sound.
 
-Choose **New Run** to pick a difficulty. If you have a checkpoint, you must choose **Replace** before the new run starts. **Continue** loads the last checkpoint. The game saves locally on floor and room entry, after a shrine shift, when you defeat a guardian and on death. Return to the title from pause to load a checkpoint or read the journal. Changes since the last checkpoint are lost when you leave.
+Choose **New Run** to pick a difficulty. If you have a checkpoint, you must choose **Replace** before the new run starts. The light from the title drops into a quiet pool and the slime emerges. Use Left or Right to explore. Press **Enter**, **△** or **Y** to walk through the glowing portal, or tap **Enter portal** on a phone. Pressing confirm during the awakening skips the animation. Back returns to the title and keeps your previous checkpoint until you enter the portal. **Continue** loads the last checkpoint directly. The game saves locally on floor and room entry, after a shrine shift, when you defeat a guardian and on death. Return to the title from pause to load a checkpoint or read the journal. Changes since the last checkpoint are lost when you leave.
 
 | Difficulty | World death | Guardian death |
 | --- | --- | --- |
