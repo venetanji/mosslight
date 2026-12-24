@@ -520,6 +520,7 @@ func run():
     root.size=Vector2i(640,360)
     await process_frame
     check_audio()
+    preload("res://tests/check_soundscape.gd").new().run(view)
     check_trajectories()
     check_boss_damage()
     check_phases()

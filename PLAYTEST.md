@@ -21,6 +21,7 @@ An earlier playtest save continues with its original generator. Choose New Run t
 ## What to try
 
 * Start a fresh run. Compare the plants, stonework and footing in the first three Dewfall rooms. Use Enter at a shrine, then step away and watch the light fade. Toggle reduced effects with G or in the touch pause menu.
+* Pause with P and adjust Music, Ambience, Effects and Warnings with the arrows or D-pad. On touch, tap Mix. Compare Reduced audio with the visual effects toggle. M mutes the full mix. Recheck warning cues at a guardian. Mixer settings reset on reload.
 * Try both directions at a shrine, pause and close the game. Check Continue after reopening. On Easy and Normal, check recovery after defeat. Hard ends the run.
 * In the browser, append `?demo=climb` for the seed 4826 shrine, `?demo=coast` for 5100, or `?demo=final` for Kilnhorn. These practice links keep the old geometry and separate saves. Choose New Run to test campaign routes.
 * The campaign remains solo. The shared-actor fixture is a source test only.
