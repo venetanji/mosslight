@@ -9,6 +9,13 @@ const GROVE=["stone","seed","ore"]
 const FORMS=[31,25,26,27,28,29,30] # slime and the six body sprites
 const RANGE=340.0
 const WARNING_FLOOR=-4.0
+# Trim only the louder weather recordings towards -25 LUFS before the
+# perspective mix. Apply each cut to its own player during a crossfade.
+const BED_TRIM_DB={
+    "Amber Fen":-2, "Ash Crown":-2, "Blackbriar":-6, "Cloudforge":-8,
+    "Honeystep":-4, "Jade Delta":-3, "Saltwind":-7, "Sporeheart":-1,
+    "Starfall":-3, "Sunroot":-8, "Velvet Spires":-3
+}
 var beds=[]
 var ids=[-1,-1]
 var mix=[0.0,0.0]
@@ -84,7 +91,8 @@ func blend(scene,dt):
             beds[i].stream=null
             ids[i]=-1
         else:
-            beds[i].volume_db=bed_db+linear_to_db(maxf(.001,sqrt(mix[i])))
+            var trim=BED_TRIM_DB.get(Regions.NAMES[ids[i]],0)
+            beds[i].volume_db=bed_db+trim+linear_to_db(maxf(.001,sqrt(mix[i])))
 
 func allow(key,seconds):
     if locks.has(key): return false

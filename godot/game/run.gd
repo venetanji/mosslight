@@ -1369,7 +1369,8 @@ func grant_credit(f):
 
 func start_tell(f):
     var habitat=Ecology.applies(self)
-    if habitat:
+    # Boars keep their charge even in districts with ranged attack rules.
+    if habitat and not Combat.briar_boar(f):
         Ecology.plan(self,f)
     else:
         if f.combo.is_empty():
@@ -1480,6 +1481,8 @@ func monster(f,dt):
                     f.contacts.append(i)
                     hit(other,2,f.kind,other.pos-f.pos)
         if f.clock>.38:
+            if f.elite and Combat.briar_boar(f) and f.combo.is_empty():
+                f.stun=Combat.PUNISH-.38
             f.state="open" if f.stun>0 else "idle"
             f.cool=Combat.recovery(f,mini(3,depth) if not f.boss else depth)
             f.clock=0

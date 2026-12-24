@@ -11,6 +11,7 @@ func _initialize():
     check_crossings()
     check_pursuit()
     check_ambush()
+    check_boar()
     check_duels()
     check_blasts()
     check_elites()
@@ -171,6 +172,46 @@ func check_ambush():
     for tick in 60:
         overhead.monster(other,DT)
         assert(other.state=="idle" and overhead.targetable(other))
+
+func check_boar():
+    for top in [false,true]:
+        for dodge in [false,true]:
+            var g=Run.new(cast,1110,top).with_regions(true,true,true)
+            var f=g.active.front()
+            assert(Travel.Regions.SPECIES[f.native]=="Briar boar")
+            g.pos=f.pos-Vector2(65,0)
+            g.awake=true
+            var start=f.pos
+            g.monster(f,DT)
+            assert(f.state=="windup" and f.pattern=="Rush" and f.aim==Vector2.LEFT)
+            var evading=false
+            for tick in 90:
+                if dodge and not evading and f.wind-f.clock<.09:
+                    evading=true
+                    if not top: g.action(KEY_SPACE)
+                g.step(Vector2.DOWN if top and evading else Vector2.ZERO,false,DT,evading)
+                assert(g.bolts.is_empty())
+                if f.state=="windup": assert(f.pos==start)
+                if f.state=="idle": break
+            assert(f.state=="idle" and f.pos.x<start.x-60 and f.pos.y==start.y)
+            assert(g.hp==g.max_hp-(0 if dodge else 2))
+            if not dodge: assert(g.last_hit.begins_with("Rush"))
+        var g=Run.new(cast,1110,top).with_regions(true,true,true)
+        var f=g.active.front()
+        f.elite=true
+        f.hp=1
+        g.pos=f.pos-Vector2(45,0)
+        g.awake=true
+        g.invincible=10
+        var directions=[]
+        for tick in 180:
+            g.monster(f,DT)
+            if f.state=="windup" and f.clock==0:
+                assert(f.pattern=="Rush")
+                directions.append(f.aim)
+            if f.state=="open": break
+        assert(directions==[Vector2.LEFT,Vector2.RIGHT] and f.stun>0 and g.bolts.is_empty())
+    print("PASS Briar boar locks direction, charges, can be dodged and never fires")
 
 func check_duels():
     var g=Run.new([],4826,false)

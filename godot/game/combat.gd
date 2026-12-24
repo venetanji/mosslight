@@ -36,6 +36,9 @@ static func counter_window(g,f):
 static func crowned_fox(f):
     return f.get("elite",false) and f.native==1
 
+static func briar_boar(f):
+    return f.get("native",-1)==13
+
 static func rush_radius(f):
     return 14+10*f.scale
 
@@ -113,6 +116,9 @@ static func guardian_sequence(f,depth,rng):
 
 static func sequence(f,depth,rng):
     if f.boss: return guardian_sequence(f,depth,rng)
+    if briar_boar(f):
+        # A wounded champion turns for a separately aimed and warned charge.
+        return ["Rush","Rush"] if f.elite and f.hp*2<=f.max_hp else ["Rush"]
     if crowned_fox(f):
         # Re-aim the return rush after a separate warning.
         if f.turn==0: return ["Rush","Brand"]

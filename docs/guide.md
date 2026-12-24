@@ -297,6 +297,8 @@ Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and
 
 Touching a regular monster or miniboss costs one heart and knocks you away. Guardians only deal damage through attacks. When a guardian hits you, look under its health bar for the attack name and hearts lost. The defeat screen also shows the final hit.
 
+The **Briar boar** picks a direction when it flashes. Jump over its charge or sidestep it overhead. At half health a crowned boar turns for a second charge. Wait for the second flash before dodging again.
+
 The **Crowned Cinder Fox** takes half damage while its orange armor is up. Dodge its rush and punish the opening after a blast. At half health it turns for a second rush, then fires a volley before its next blast. Watch for the safe band during Flare.
 
 Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush in and retreat after a slam. Thorn buds attack from farther away. Their families determine resistances and the parts you collect.

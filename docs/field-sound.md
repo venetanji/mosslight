@@ -2,6 +2,8 @@
 
 Start with `./play.sh --seed=4826 --groves` or choose New Run in the combined playtest. Stand by a lit brazier and use Enter at the purple shrine. The perspective changes the ambient level without restarting the bed. Approach an enemy on each side. Listen for its call at the visual tell, followed by the attack. Turn Music, Effects and Ambience down independently in the pause mix to isolate Warnings. Compare Reduced, then restore your levels. In a cleared district, enter a grove and try the stone, seed and ore mechanisms. Check a region boundary, a death and retry, and a return to title.
 
+For a rain and combat check, run `./play.sh --groves --shuffle-start --seed=1110`. Blackbriar opens with a Briar boar. Listen for the grunt, then the rush. Blackbriar rain, spring splashes and wind gusts are each 6 dB quieter. The [regional trims](../godot/game/field.gd) apply independently to each recording as rooms crossfade.
+
 ## Coverage
 
 The old mix had six music tracks, 35 named one-shots including three family calls, and two ambience substitutes (`cast` and `slash`). The expansion keeps the music and adds 20 regional beds and 77 cuts. The [prompt and edit manifest](field-recordings.json) records the OpenAI Sound sources, SHA-256 hashes, timing, speeds and layers. Some original takes contained spoken descriptions or empty intervals. Only reviewed nonverbal cuts are included. A creature can share source material with another creature, with distinct edits and pitches. The game reads the [PCM index](../godot/sound/field/cuts.gd) and the existing biome, species and sprite IDs. Save data and encounter random draws stay independent of the mixer.
