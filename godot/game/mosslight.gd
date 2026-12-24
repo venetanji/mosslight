@@ -16,6 +16,7 @@ const LOSS_TIME=1.2
 var opening=0.0
 var loss_time=0.0
 var score=preload("res://game/score.gd").new()
+var atlas=preload("res://game/atlas.gd").new()
 var game
 var title=preload("res://game/title.gd").new()
 var book=preload("res://game/checkpoints.gd").new()
@@ -218,6 +219,7 @@ func bind_game(next):
     loss_time=0
     score.silence()
     game=next
+    atlas.refresh(game,true)
     if not direct:
         game.guardian_defeated.connect(save_guardian)
         game.dissolved.connect(on_loss)
@@ -278,6 +280,7 @@ func on_loss():
     loss_action=book.lose(game)
 
 func arrive():
+    atlas.refresh(game)
     if not direct: book.boundary(game,game.shrine_index() if game.shift_cd>0 else -1)
     sampled=false
     motion.enter(game.active)
@@ -306,6 +309,10 @@ func controller_changed(id,connected):
     queue_redraw()
 
 func _input(event):
+    if not title.page and game.mode=="atlas" and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
+        atlas.pointer(event)
+        queue_redraw()
+        return
     var k=0
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
         var previous=pad.layout()
@@ -326,7 +333,7 @@ func _input(event):
         k=event.keycode
     else: return
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
-    if not title.page and k==KEY_J:
+    if not title.page and game.mode!="atlas" and k==KEY_J:
         var vertical=axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W)
         game.cut_buffer=vertical if vertical else pad.movement().y
     command(k)
@@ -334,6 +341,14 @@ func _input(event):
 func command(k):
     if title.page:
         title.choose(self,k)
+        queue_redraw()
+        return
+    if game.mode=="atlas" and k!=KEY_M:
+        atlas.command(game,k)
+        queue_redraw()
+        return
+    if game.mode=="pause" and k==KEY_ENTER:
+        atlas.open(game,touch.browser)
         queue_redraw()
         return
     if not direct and input_lock>0 and k in [KEY_ENTER,KEY_SPACE,KEY_X,KEY_ESCAPE]: return
@@ -958,10 +973,11 @@ func current_room_mark(p):
 func minimap(paused=false):
     var c=game.cave
     var span=Vector2(c.dimensions-Vector2i.ONE)
-    var gap=Vector2(minf(34,22*4/span.x),54/span.y).floor() if paused else Vector2(20,18)
+    var fit=span.max(Vector2.ONE)
+    var gap=Vector2(minf(34,88/fit.x),54/fit.y).floor() if paused else (Vector2(160,90)/fit).min(Vector2(20,18)).floor()
     var size=span*gap+Vector2(17,17)
     var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)
-    var next=game.next_exit()
+    var next=atlas.next_exit(game)
     if not paused:
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
@@ -991,7 +1007,7 @@ func minimap(paused=false):
         box(p.x-3,p.y-2,7,5,AQUA if i==game.checkpoint else "6989a8")
         if i==Cavern.BOSS: icon(5,p-Vector2(4,4))
         elif i==game.checkpoint: box(p.x-1,p.y-1,3,3,IVORY)
-    var trader=c.path[2]
+    var trader=game.market.room_for(c)
     if trader in game.visited:
         var place=start+Vector2(c.grid[trader])*gap
         box(place.x-4,place.y-4,9,8,INK)
@@ -1969,6 +1985,9 @@ func equipped_line():
 func menu():
     var g=game
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
+    if g.mode=="atlas":
+        atlas.draw(self)
+        return
     if touch.browser and g.mode=="pause":
         touch_pause()
         return
@@ -2024,7 +2043,9 @@ func menu():
         label_at(200,182,"{restart} Replay     {new} New cave" if direct else "{new} Title",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
-    if g.mode=="pause" and (g.visited.size()>1 or g.room_clear()): pause_map()
+    if g.mode=="pause":
+        pause_map()
+        label_at(566,303,"{door} Open map",GOLD,1,true)
 
 func touch_pause():
     var g=game

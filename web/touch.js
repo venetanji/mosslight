@@ -118,7 +118,11 @@
       case 'replace': return '<b>Replace your checkpoint?</b><small>'+s.save+'<br>Starting on '+s.difficulty+
         ' erases this save. Your journal stays.</small>'+primary('row0','Keep run')+button('row1','Replace and start','danger');
       case 'journal': return (s.scroll ? button('up','Previous')+button('down','Next') : '')+back;
-      case 'pause': return primary('pause','Resume')+'<div class="row">'+button('checkpoint','Checkpoint')+
+      case 'atlas': return '<div class="row">'+button('weapon','Zoom '+s.zoom)+
+        primary('confirm',s.pin?'Unpin':'Pin')+button('form',s.count?'To pin':'Center')+'</div>'+
+        '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
+      case 'pause': return '<div class="row">'+primary('pause','Resume')+button('confirm','Map')+'</div>'+
+        '<div class="row">'+button('checkpoint','Checkpoint')+
         button('title','Title')+'</div>'+(s.basics ? button('swap',s.basics) : '');
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');

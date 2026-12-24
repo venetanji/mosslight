@@ -183,7 +183,24 @@ Regular rooms hold three enemies on the first floor, four on the second and five
 | Mint open lock | You have the required form. Change shape to open the door. |
 | Amber crystal | Climb to the high shrine to enter the overhead passage. |
 
-When you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
+### Floor map
+
+![Floor map with two pins and a direction to the boss](../preview/atlas.png)
+
+Pause and press **Enter**, **Triangle** on PlayStation or **Y** on Xbox. On a phone, tap **Map**. Mint corners show your location. Gold corners show the room you selected. The region name and a local clue appear below the map. Lines connect visited rooms. A short branch ends at the symbol for a door you haven't taken.
+
+| Map action | Keyboard | PlayStation / Xbox | Phone |
+| --- | --- | --- | --- |
+| Select a connected room and pan | Arrows | D-pad | Drag to pan, tap a room |
+| Cycle three zoom levels | Q | L1 / LB | Zoom |
+| Add or remove a numbered pin | Enter | Cross / A | Pin or Unpin |
+| Guide me to the next pin | E | R1 / RB | To pin |
+| Change hints or stop tracking a pin | J | Square / X | Hints |
+| Return to pause | X or Esc | Circle / B | Back |
+
+**Explore** suggests the nearest available branch. Choose **Boss** for a direction to the guardian after the fight, or **Off** to hide directional hints. A locked door still needs its form. Pin a cache or the market before leaving, then use **To pin** to follow a route through rooms you've seen. Press again to switch destinations. Pins survive shrine shifts. Moving to a new floor or loading a run clears them.
+
+In Explore mode, when you run out of local exits, follow the moving gold dots to the nearest accessible branch on the discovered map. After every available branch is explored, the dots lead back to the cleared guardian room.
 
 The entrance teaches wall jumps. The seed carves 10–18 chambers between it and the guardian arena. [See the four shapes in a single seeded floor](../preview/chambers.png). Viaducts have long sprint jumps, ravines double back on tight ledges, cascades mix drops with climbs and thickets hide loops around islands. Later cascades chain up to three overhead hazard beds in each arm. The two views share exits and encounters. Each has its own terrain.
 

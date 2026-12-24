@@ -41,7 +41,7 @@ func read(v):
             v.title.lock=0
             v.command(KEY_ENTER)
         elif event in KEYS:
-            if event=="attack" and not v.title.page: v.game.cut_buffer=move.y
+            if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
             if event in ["attack","dash","jump"]: held[event]=true
             v.command(KEYS[event])
         if page(v)!=previous.get("page",""):
@@ -71,6 +71,11 @@ func update(v):
             if state.hint=="door":
                 state.use=use_label(g)
             if m.has_stock(): state.spell="%s %d"%[m.NAMES[2+m.selected],m.charges[m.selected]]
+        if g.mode=="atlas":
+            state.pin=v.atlas.cursor in v.atlas.pins
+            state.count=v.atlas.pins.size()
+            state.hint=v.atlas.guidance()
+            state.zoom=v.atlas.zoom+1
         if g.mode=="pause" and v.can_teach(): state.basics="Skip basics" if v.intro else "Replay basics"
         if g.mode=="lost":
             state.retry=v.loss_action if v.book.slot else ""

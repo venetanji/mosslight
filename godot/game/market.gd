@@ -35,8 +35,11 @@ func reset_room():
     _remaining=0.0
     _slashes.clear()
 
+func room_for(cave):
+    return cave.path[2]
+
 func present(g):
-    return g.checkpoint==g.cave.path[2] and g.room_clear()
+    return g.checkpoint==room_for(g.cave) and g.room_clear()
 
 # Search the central lane or the exposed banks once per
 # visit, leaving enough room to trade without touching a door, shrine or trap.

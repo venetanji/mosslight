@@ -22,6 +22,7 @@ for view in side top; do
 done
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
+run_test atlas 'PASS atlas boss guidance' godot --headless --path godot --script res://tests/test_atlas.gd
 run_test market "PASS market placement" godot --fixed-fps 60 --headless --path godot --script res://tests/test_market.gd
 run_test routes 'PASS Mosslight routes' godot --fixed-fps 60 --headless --path godot --script res://tests/test_mosslight.gd
 run_test composition 'PASS campaign geometry' godot --fixed-fps 60 --headless --path godot --script res://tests/test_campaign_geometry.gd
