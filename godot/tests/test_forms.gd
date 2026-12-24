@@ -61,6 +61,7 @@ func order_checks():
         seen[key]=true
         for top in [false,true]:
             var hero=scene.Run.new(scene.cast,number,top).with_regions(true)
+            hero.roll_forms()
             for depth in range(1,6):
                 hero.depth=depth
                 hero.load_floor()
@@ -95,6 +96,46 @@ func order_checks():
     assert(seen.size()==6)
     print("PASS six orders, five floors, both projections, unlocks and one-time returns")
 
+func variant_checks():
+    var draws={}
+    var hero=scene.Run.new(scene.cast,1000,false)
+    for number in range(1000,1100):
+        hero.world_seed=number
+        hero.roll_forms()
+        draws[hero.variants]=number
+    assert(draws.size()==8)
+    for top in [false,true]:
+        for roll in [0,7]:
+            hero=scene.Run.new(scene.cast,draws[roll],top).with_regions(true,true)
+            hero.roll_forms()
+            assert(hero.variants==roll and hero.body()==0)
+            hero.forms=[0,1,2,3]
+            hero.action(KEY_E)
+            assert(hero.body()==(4 if roll else 1))
+            var foe=hero.active[0]
+            foe.hp=40
+            foe.max_hp=40
+            foe.pos=hero.pos
+            hero.awake=true
+            hero.ability()
+            hero.body_contact(foe)
+            assert(foe.hp<40 and (foe.get("snare",0)>0)==bool(roll))
+            hero.action(KEY_E)
+            assert(hero.body()==(5 if roll else 2))
+            hero.ability_cd=0
+            hero.action(KEY_L)
+            var bolt={owner=foe,pos=hero.pos+Vector2(25,0),vel=Vector2.LEFT,ttl=1.0,kind=1,power=2}
+            hero.bolts.append(bolt)
+            hero.effects(1.0/60)
+            assert((bolt.owner==null)==bool(roll))
+            hero.bolts.clear()
+            hero.action(KEY_E)
+            assert(hero.body()==(6 if roll else 3))
+            hero.Abilities.launch(hero,2)
+            assert(hero.bolts.size()==(3 if roll else 1))
+            assert(is_same(hero.bolts.back().struck,hero.struck))
+    print("PASS eight form rolls, dive snare, wide reflection and spore volleys in both views")
+
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()
     scene.direct=true
@@ -106,6 +147,7 @@ func run():
     await physics_frame
     for top in [false,true]:
         for form in [1,2,3]: await practice([0,4833,4826,4832][form],top,form)
+    variant_checks()
     order_checks()
     print("PASS absorption lessons")
     quit()

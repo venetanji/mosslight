@@ -22,6 +22,7 @@ static func history(book):
     var rows=book.journal.filter(func(r): return r.id!=slot.id)
     rows.push_front({id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,
         guardians=slot.guardians,generator=slot.generator})
+    if slot.has("variants"): rows[0].variants=slot.variants
     return rows
 
 static func snapshot(book,camp):
@@ -68,6 +69,7 @@ func preview(text,book,camp):
     var slot=incoming.slot
     if bundle.run:
         if not slot or not raw or slot.id!=raw[0].id or slot.mode!=raw[0].mode or slot.seed!=raw[0].seed: return false
+        if slot.get("variants",0)!=raw[0].get("variants",0): return false
         for s in [slot.current,slot.floor]:
             if s.max_hp>100 or s.level>10000 or s.xp>10000: return false
         if slot.mode=="Hard" and book.journal.any(func(r): return r.id==slot.id):
@@ -86,7 +88,7 @@ func preview(text,book,camp):
             raw.append(row)
             continue
         var other=known[row.id]
-        if other.mode!=row.mode or other.seed!=row.seed: return false
+        if other.mode!=row.mode or other.seed!=row.seed or other.get("variants",0)!=row.get("variants",0): return false
         other.depth=maxi(other.depth,row.depth)
         other.guardians=maxi(other.guardians,row.guardians)
     var active=slot if slot else book.slot

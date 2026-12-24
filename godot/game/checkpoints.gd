@@ -70,6 +70,7 @@ func write_file(name,data):
 
 func valid_record(r):
     return r is Dictionary and r.get("id") is String and r.get("mode") in MODES \
+        and r.get("variants",0) is int and r.get("variants",0) in range(8) \
         and r.get("seed") is int and r.get("depth") is int and r.depth in range(1,6) \
         and r.get("guardians") is int and r.guardians in range(6)
 
@@ -142,6 +143,7 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
+    g.variants=slot.get("variants",0)
     if slot.get("generator") in FloorIds.REGIONS: g.with_regions(slot.generator in FloorIds.DISTRICT_RECIPES,slot.generator==FloorIds.GROVES)
     elif slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
@@ -175,11 +177,13 @@ func restore(cast):
 func begin(g,difficulty):
     slot={id=Crypto.new().generate_random_bytes(12).hex_encode(),seed=g.world_seed,
         mode=difficulty,depth=0,guardians=0}
+    if g.variants: slot.variants=g.variants
     boundary(g)
 
 func record(g):
     slot.guardians=maxi(slot.guardians,g.depth-1+int(g.cleared))
     var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians,generator=slot.generator}
+    if slot.has("variants"): entry.variants=slot.variants
     if journal and journal[0].id==slot.id:
         if journal[0]==entry: return
         journal[0]=entry

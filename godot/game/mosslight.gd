@@ -210,7 +210,9 @@ func confirm_input(action):
 
 func start(number,top):
     var next=Run.new(cast,number,top)
-    if "--groves" in OS.get_cmdline_user_args(): next.with_regions(true,true)
+    if "--groves" in OS.get_cmdline_user_args():
+        next.with_regions(true,true)
+        next.roll_forms()
     elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
     elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
@@ -250,6 +252,7 @@ func fresh_seed():
 
 func new_run(difficulty):
     var next=Run.new(cast,fresh_seed(),false).with_regions(true,true)
+    next.roll_forms()
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -414,6 +417,11 @@ func command(k):
         return
     if title.page:
         title.choose(self,k)
+        queue_redraw()
+        return
+    if game.mode=="play" and k==KEY_H:
+        title.settings.minimap=not title.settings.minimap
+        title.settings.save(self)
         queue_redraw()
         return
     if game.mode=="atlas" and k!=KEY_M:
@@ -1058,7 +1066,7 @@ func doors():
             elif g.checkpoint==c.west.fork:
                 if to in c.west.north: hint=c.west.prize(c.west.north)
                 if to in c.west.south: hint=c.west.prize(c.west.south)
-                if to in c.west.shortcut: hint=g.FORMS[c.west.seal]
+                if to in c.west.shortcut: hint=g.form_name(c.west.seal)
             if hint: label_at(crest.x,crest.y-17,hint,GOLD,1,true)
         if to==Cavern.BOSS: icon(5,crest+Vector2(7,0))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
@@ -1077,13 +1085,16 @@ func current_room_mark(p):
             box(x,y,2,2,IVORY)
 
 func minimap(paused=false):
+    var next=atlas.next_exit(game)
+    if not paused and not title.settings.minimap:
+        exit_beacon(next,VIEW.x,0)
+        return
     var c=game.cave
     var span=Vector2(c.dimensions-Vector2i.ONE)
     var fit=span.max(Vector2.ONE)
     var gap=Vector2(minf(34,88/fit.x),54/fit.y).floor() if paused else (Vector2(160,90)/fit).min(Vector2(20,18)).floor()
     var size=span*gap+Vector2(17,17)
     var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)
-    var next=atlas.next_exit(game)
     if not paused:
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
@@ -1132,17 +1143,20 @@ func minimap(paused=false):
             elif i==c.west.outpost: game.market.glyph(self,1,site.x-3,site.y-4)
             elif i in c.west.prizes: game.market.glyph(self,2+c.west.prizes[i],site.x-3,site.y-4)
     current_room_mark(here)
-    if paused or next<0: return
+    if not paused: exit_beacon(next,start.x-20,size.y+16)
+
+func exit_beacon(next,map_left,map_bottom):
+    if next<0: return
     # One small beacon on the way out of a cleared room, even if the arch
     # is a screen away. It also leads out of a completed dead end.
     var target=game.door_position(next)-origin-Vector2(0,39)
     if game.sealed(next):
         var index=0 if game.top else 2
-        target=c.shrines[game.checkpoint][index]-origin-Vector2(0,39)
+        target=game.cave.shrines[game.checkpoint][index]-origin-Vector2(0,39)
     var tip=target.clamp(Vector2(10,10),VIEW-Vector2(10,12))
     if tip==target and next not in game.visited: return
     if tip==target: tip.x+=17
-    if tip.x>start.x-20: tip.y=maxf(size.y+16,tip.y)
+    if tip.x>map_left: tip.y=maxf(map_bottom,tip.y)
     if tip.x<42+game.max_hp*10: tip.y=maxf(43,tip.y)
     glow(tip,15,"ffc74b81")
     if next in game.visited:
@@ -1599,11 +1613,13 @@ func hero():
         move="dive"
         frame=clampi(int((1-g.dive/.29)*6),0,5)
         dir=g.dive_dir
+    var body=g.body()
     if g.stagger>0:
         if g.form==0:
             sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73),cover.tint(true,feet,true))
         else:
-            sprite(g.form,3,dir,p,"stagger",2 if g.hit_pause>0 else 3,1,cover.tint(true,feet,true))
+            var flinch="stagger" if "stagger" in cast[body].actions else "windup"
+            sprite(body,3,dir,p,flinch,2 if g.hit_pause>0 else 3,1,cover.tint(true,feet,true))
     elif g.wall and g.form==0 and not attacking:
         var x=p.x+g.wall*7
         box(x-1,p.y-19,3,20,"58e7a5")
@@ -1613,7 +1629,9 @@ func hero():
         sprite(0,3,-dir,p+Vector2(g.wall,0),"idle",frame,Vector2(.77,1.27),cover.tint(true,feet,blink))
     else:
         var facing=g.face if not g.top and dir.y!=0 else dir
-        sprite(g.form,3,facing,p,move,frame,1,cover.tint(true,feet,blink or g.hurt>.1))
+        if body==Run.MOONVEIL and move=="dive": move="strike"
+        if body==Run.REEFCLAW and move=="guard": move="windup"
+        sprite(body,3,facing,p,move,frame,1,cover.tint(true,feet,blink or g.hurt>.1))
     if g.poison>0:
         box(p.x-11,p.y-28,22,4,INK)
         box(p.x-10,p.y-27,20*minf(1,g.poison/.48),2,"baf54b")
@@ -1633,6 +1651,8 @@ func hero():
         box(p.x-10,p.y+9,20*(1-g.ability_cd/1.2),1,AQUA)
     if g.guard>0:
         effect(7,p-Vector2(0,12),frame,1.55)
+        if body==Run.REEFCLAW:
+            draw_arc(p-Vector2(0,6),Run.Combat.REFLECT_RADIUS,0,TAU,32,Color("8affe3aa"),1)
     if g.dive>0:
         for j in range(1,5):
             var trail=p-g.dive_dir*j*10-Vector2(0,12)
@@ -1784,7 +1804,7 @@ func boss_hint(f,button):
         "Kiln": return key+("Hit twice" if f.hits==0 else "One more hit")
         "Fault":
             match button:
-                "form": return key+"Switch to Duskwing"
+                "form": return key+"Switch to "+game.form_name(1)
                 "attack": return key+"Strike up close"
                 "skill": return key+"Dive into Cairn"
             return "Move closer"
@@ -1793,7 +1813,7 @@ func boss_hint(f,button):
             if game.top: return "Dash on flash" if game.dash_window<=f.wind-f.clock else "Dashing"
             return "Jump on flash" if game.pos.y>=Cavern.FLOOR_Y-Combat.PULSE_HEIGHT else "Stay airborne"
         "Bloom":
-            if button=="form": return key+("Switch to Ironhorn" if 2 in game.forms else "Switch to Slime")
+            if button=="form": return key+"Switch to "+game.form_name(2 if 2 in game.forms else 0)
             if button=="parry": return key+"Parry now"
             return "Parry on flash" if game.guard<=f.wind-f.clock else "Guarding"
     return ""
@@ -2104,7 +2124,7 @@ func menu():
     elif g.mode=="pause":
         panel(22,9,356,222)
         label_at(200,20,"Mosslight",AQUA,2,true)
-        var options_hint="O Settings" if pad.layout()=="keyboard" else "L3 Settings"
+        var options_hint="O Settings    H Minimap in play" if pad.layout()=="keyboard" else "L3 Settings    L3 in play toggles minimap"
         label_at(200,244,options_hint,GOLD,1,true)
         if title.settings.reconnect: label_at(200,260,title.settings.reconnect,AQUA,1,true)
         var title="%02d / %s    LV %d    Seed %d"%[g.depth,g.region_name(),g.level,g.world_seed]
@@ -2119,7 +2139,7 @@ func menu():
                 label_at(40+column*82,66+row*18,rows[row][column],IVORY)
         box(38,118,324,1,"334964")
         var dive="  /  {skill} Dive" if g.form==1 else ""
-        label_at(200,127,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form]+dive,AQUA,1,true)
+        label_at(200,127,g.form_name()+"  /  "+Run.TRAITS[g.body()]+dive,AQUA,1,true)
         equipped_line()
         if g.checkpoint==Cavern.BOSS and not g.cleared:
             label_at(200,170,g.lesson(),GOLD,1,true)
@@ -2161,7 +2181,7 @@ func touch_pause():
     panel(12,12,376,336)
     label_at(200,29,"Paused",AQUA,2,true)
     label_at(200,59,"%s  /  LV %d  /  Seed %d"%[g.region_name(),g.level,g.world_seed],GOLD,1,true)
-    label_at(200,85,Run.FORMS[g.form]+"  /  "+Run.TRAITS[g.form],IVORY,1,true)
+    label_at(200,85,g.form_name()+"  /  "+Run.TRAITS[g.body()],IVORY,1,true)
     draw_set_transform(Vector2(0,-32))
     equipped_line()
     draw_set_transform(Vector2.ZERO)
@@ -2184,13 +2204,7 @@ func _draw():
         title.draw(self)
         draw_set_transform(Vector2.ZERO)
         if touch.browser and title.page not in ["journal","settings","restore"]:
-            var p=Vector2(VIEW.x/2,260)
-            glow(p-Vector2(0,44),105,"61ffc565")
-            for i in 6:
-                var rock=Rect2(56+i*48,245,48,96)
-                draw_texture_rect_region(art.tiles,rock,Rect2(i%4*16,64,16,32))
-            shadow(p,64)
-            sprite(0,3,Vector2.RIGHT,p,"idle",title.age*5,5,Color.WHITE)
+            title.CampView.touch_hearth(self,title.age,title.companions)
         return
     world()
     var center=(visual_pos-origin).round()

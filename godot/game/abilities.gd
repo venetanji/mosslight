@@ -4,6 +4,7 @@ extends RefCounted
 enum { WHIP, BLADE, PIKE, WAND, TWINS, MAUL, FAN }
 enum { NOVA, FLURRY }
 const Actions=preload("res://actions.gd")
+const THORNBUD=6
 const DART={angles=[0.0],life=1.05,speed=218,kind=3}
 const SPREAD={angles=[0.0,-.34,.34],life=.72,speed=218,kind=3}
 const WEAPONS=[
@@ -31,12 +32,14 @@ static func recovery(index,haste):
 static func contact(animation,frame):
     return Actions.in_window(animation,int(frame),"hit")
 
-static func shot(index,form):
-    return WEAPONS[index].get("shot",DART if form==3 else null)
+static func shot(index,body):
+    # Explicit weapon patterns still take precedence over innate shots.
+    if body==THORNBUD: return WEAPONS[index].get("shot",SPREAD)
+    return WEAPONS[index].get("shot",DART if body==3 else null)
 
 # All darts retain the same ledger as the blade, even after a weapon swap.
 static func launch(g,power):
-    var projectile=shot(g.weapon,g.form)
+    var projectile=shot(g.weapon,g.body())
     var speed=projectile.speed*(1.0+FLIGHT_STEP*g.market.upgrades[g.market.FLIGHT])
     for angle in projectile.angles:
         g.bolts.append({pos=g.pos,vel=g.aim.rotated(angle)*speed,ttl=projectile.life,

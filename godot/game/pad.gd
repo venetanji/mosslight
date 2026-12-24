@@ -3,6 +3,7 @@ extends RefCounted
 # Godot's standardized south/east/west/north positions are Cross, Circle,
 # Square and Triangle on a DualSense. Keep menu actions context-sensitive.
 const PLAY={
+    JOY_BUTTON_LEFT_STICK:KEY_H,
     JOY_BUTTON_RIGHT_STICK:KEY_V,
     JOY_BUTTON_A:KEY_SPACE, JOY_BUTTON_B:KEY_L, JOY_BUTTON_X:KEY_J, JOY_BUTTON_Y:KEY_ENTER,
     JOY_BUTTON_LEFT_SHOULDER:KEY_Q,

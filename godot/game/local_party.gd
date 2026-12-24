@@ -62,6 +62,9 @@ func _notification(what):
 func _input(event):
     if not party: return
     if event is InputEventKey and not event.echo:
+        if event.keycode==KEY_H and event.pressed:
+            for view in views: view.command(KEY_H)
+            return
         if event.keycode==KEY_R and event.pressed and party.ended:
             start()
             return
@@ -79,6 +82,9 @@ func _input(event):
         var pad=views[seat].pad
         if pad.device!=event.device: pad.select(event.device)
         var action=pad.handle(event,party.actors[seat].mode)
+        if action==KEY_H:
+            views[seat].command(KEY_H)
+            return
         if action==KEY_ENTER: pad.choice=1
         if action: edges[seat].append(action)
         if event is InputEventJoypadButton and event.button_index==JOY_BUTTON_Y:

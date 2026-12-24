@@ -12,6 +12,22 @@ var read_only=false
 var current=""
 var stamp=0.0
 
+# Reconstruct past rewards from the journal even after a Hard loss. A
+# practice echo or a guardian sighting is not an earned transformation.
+func unlocked_forms(book):
+    var found={}
+    if book.slot:
+        for family in book.slot.current.forms:
+            if family: found[Run.body_id(family,book.slot.get("variants",0))]=true
+    for row in book.journal:
+        if not row.guardians: continue
+        var order=Run.Cavern.guardian_order(row.seed)
+        for i in mini(row.guardians,3): found[Run.body_id(order[i],row.get("variants",0))]=true
+        if found.size()==Run.FORMS.size()-1: break
+    var result=found.keys()
+    result.sort()
+    return result
+
 static func valid(data):
     if not data is Dictionary or data.get("schema")!=SCHEMA: return false
     if not data.get("runs") is Dictionary or data.runs.size()>LIMIT: return false
@@ -21,7 +37,7 @@ static func valid(data):
         if not r.get("seconds") is float or not is_finite(r.seconds) or r.seconds<0: return false
         if not r.get("deaths") is int or r.deaths<0 or not r.get("won") is bool: return false
         if not r.get("weapon") is int or r.weapon not in range(Run.WEAPONS.size()): return false
-        if not r.get("form") is int or r.form not in range(Run.FORMS.size()): return false
+        if not r.get("form") is int or r.form not in range(4): return false
         if not r.get("region") is int or r.region not in range(Regions.NAMES.size()): return false
     if not data.get("recipes") is Array or not data.get("creatures") is Dictionary: return false
     for i in data.recipes:

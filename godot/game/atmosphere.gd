@@ -418,7 +418,7 @@ func absorb(v,d):
 func dissolve(v,g,p,t):
     v.box(0,0,VIEW.x,VIEW.y,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
     if g.form!=0 and t<.46:
-        fall_frame(v,p,1+(g.form-1)*4+3,t/.46,g.face.x,1,1-smoothstep(.14,.46,t))
+        fall_frame(v,p,1+(g.body()-1)*4+3,t/.46,g.face.x,1,1-smoothstep(.14,.46,t))
     var u=clampf((t-(.11 if g.form else 0))/(v.LOSS_TIME-(.11 if g.form else 0)),0,1)
     if u==0 and g.form!=0: return
     var fade=1-smoothstep(.78,1,u)

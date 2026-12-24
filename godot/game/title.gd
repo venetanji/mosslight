@@ -15,6 +15,7 @@ var offset=0
 var tab=0
 var settings=preload("res://game/settings.gd").new()
 var camp=preload("res://game/camp.gd").new()
+var companions=[]
 const CampView=preload("res://game/camp_view.gd")
 var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
 var logo=load("res://native/logo.png") if OS.has_feature("native_release") else null
@@ -23,6 +24,7 @@ func count(book):
     return [book.journal.size(),camp.creatures.size(),camp.recipes.size()][tab]
 
 func home(book):
+    companions=camp.unlocked_forms(book)
     tab=0
     page="home"
     cursor=int(book.slot.is_empty())
@@ -110,7 +112,7 @@ func draw(v):
     if page in ["settings","restore"]:
         settings.draw(v)
         return
-    if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,age)
+    if page in ["home","journal"] and not v.touch.browser: CampView.hearth(v,age,companions)
     if v.touch.browser and page!="journal":
         if v.book.write_failed: v.label_at(320,322,"Local save failed",v.GOLD,1,true)
         return

@@ -44,7 +44,7 @@ static func compass(v,m):
     var delta=g.cave.grid[n]-g.cave.grid[g.checkpoint]
     var direction="West" if delta.x<0 else "East" if delta.x>0 else "North" if delta.y<0 else "South"
     var state=g.exit_state(g.checkpoint,n)
-    if state=="change": return direction+" / "+g.FORMS[g.required_form(n)]
+    if state=="change": return direction+" / "+g.form_name(g.required_form(n))
     if state=="amber": return direction+" / Shift"
     return direction
 

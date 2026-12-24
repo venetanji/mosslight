@@ -19,6 +19,7 @@ func run():
     var camp=h.title.camp
     var phase=OS.get_cmdline_user_args()[0]
     if phase=="loss":
+        assert(camp.unlocked_forms(b).is_empty())
         var g=h.Run.new(h.cast,4826,false).with_routes()
         b.begin(g,"Hard")
         h.bind_game(g)
@@ -40,6 +41,7 @@ func run():
         assert(not b.slot and b.journal.size()==1)
         var r=camp.records[b.journal[0].id]
         assert(r.deaths==1 and r.seconds>1 and r.weapon==1)
+        assert(camp.unlocked_forms(b).is_empty())
     elif phase=="restart":
         assert(not b.slot and b.journal.size()==1 and camp.recipes==[0,1])
         assert(camp.records[b.journal[0].id].deaths==1 and camp.creatures.size()>1)
@@ -82,6 +84,21 @@ func run():
         camp.begin(b,g)
         assert(b.read_file("camp",{}).schema==99 and FileAccess.get_file_as_bytes(b.prefix+"run")==old)
         assert(b.journal==prior)
+        var next=h.Run.new(h.cast,4826,false).with_regions(true,true)
+        next.variants=7
+        b.begin(next,"Hard")
+        h.bind_game(next)
+        win_guardian(next)
+        var earned=next.body()
+        assert(earned>=4 and camp.unlocked_forms(b).has(earned))
+        assert(reload_slot().body()==earned)
+        die(h.game)
+        b.load_files()
+        assert(not b.slot and camp.unlocked_forms(b).has(earned))
+        b.journal=[{seed=4826,guardians=3},{seed=4826,guardians=5,variants=7}]
+        h.title.home(b)
+        assert(h.title.companions==[1,2,3,4,5,6])
+        await image("camp-forms")
     assert(not b.write_failed)
     print("PASS camp ",phase)
     h.queue_free()

@@ -10,7 +10,7 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Run Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.
 
-Explore 80 rooms across five floors. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order and give you forms. Rimeheart and Kilnhorn guard the final two floors.
+Explore 80 rooms across five floors. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. A run begins in Dewfall and deals the other 19 biomes without replacement. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order. New solo runs draw one form per family, giving eight possible lineups. Vesper grants Duskwing or Moonveil, Cairn grants Ironhorn or Reefclaw, and Queen Morella grants Morel or Thornbud. The forms you have earned gather at the title camp. Rimeheart and Kilnhorn guard the final two floors.
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
@@ -30,7 +30,7 @@ Cave bats and your Duskwing form share a 96-pose wingbeat. The 20 regional monst
 
 Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Choose Continue to load your latest local checkpoint. [See how difficulty affects death and recovery](docs/guide.md#runs-and-checkpoints).
 
-Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to Duskwing and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
+Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to your Wing form and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
 
 Look for **gold stars** on unexplored exits and **blue checks** on doors you have used. Pause to see the larger map and symbol key. Moving gold dots guide you back toward an open branch.
 
@@ -57,7 +57,8 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 | Shift at a shrine | Enter | △ | Y |
 | Strike | Hold J | Hold □ | Hold X |
 | Upward cut in side view | W or ↑ + J | ↑ + □ | ↑ + X |
-| Duskwing dive | Shift + J or K | R2 + □ | RT + X |
+| Toggle minimap during play | H | L3 | Click left stick |
+| Wing dive | Shift + J or K | R2 + □ | RT + X |
 | Change weapon / form | Q / E | L1 / R1 | LB / RB |
 | Open Forge | X | Create / touchpad | View |
 | Use a door or trade | Enter | △ | Y |

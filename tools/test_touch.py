@@ -178,7 +178,9 @@ with sync_playwright() as p:
     tap("settings")
     screen("settings")
     assert page.locator('[data-key="row3"]').text_content()=="Basics / Off"
-    assert page.locator('[data-key="row4"]').count()==0
+    assert page.locator('[data-key="row5"]').count()==0
+    tap("row4")
+    page.wait_for_selector('[data-key="row4"]:has-text("Minimap / Off")')
     tap("back")
     screen("pause")
     check_mixer()
@@ -228,14 +230,15 @@ with sync_playwright() as p:
     tap("row3")
     screen("settings")
     page.wait_for_selector('[data-key="row2"]:has-text("Shake / Off")')
+    page.wait_for_selector('[data-key="row4"]:has-text("Minimap / Off")')
     with page.expect_download(timeout=15000) as exported:
-        tap("row4")
+        tap("row5")
     backup = out / "Mosslight.moss"
     exported.value.save_as(backup)
     assert backup.stat().st_size > 130
     for action in ("row0", "row1"):
         with page.expect_file_chooser(timeout=15000) as picker:
-            tap("row5")
+            tap("row6")
         picker.value.set_files(backup)
         screen("restore")
         assert save() == shifted

@@ -115,10 +115,10 @@
       case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
         : primary('row1','New run'))+'<div class="row">'+button('row2','Camp journal')+button('row3','Settings')+'</div>';
       case 'settings': {
-        const settings = ['Sound','Icons','Shake','Basics'].map((key,i) =>
+        const settings = ['Sound','Icons','Shake','Basics','Minimap'].map((key,i) =>
           button('row'+i,key+' / '+s.values[i]));
-        return '<div class="choices">'+settings.join('')+'</div>'+
-          (s.paused ? '' : '<div class="row">'+button('row4','Export')+button('row5','Import')+'</div>')+back;
+        return '<div class="choices">'+settings.join('')+back+'</div>'+
+          (s.paused ? '' : '<div class="row">'+button('row5','Export')+button('row6','Import')+'</div>');
       }
       case 'restore': return primary('row0','Cancel')+button('row1','Import save','danger');
       case 'difficulty': return '<b>Choose difficulty</b>'+
@@ -178,7 +178,7 @@
     const key = name => panel.querySelector('[data-key="'+name+'"]');
     const tips = {move:'Drag the stick to move', jump:'Hold Jump to leap higher', attack:'Hold Strike to keep attacking',
       dash:'Hold Dash to sprint', door:s.use==='Shift' ? 'Shift between views at the shrine' : 'Tap '+s.use+' to interact',
-      parry:'Parry just before impact', form:'Change your form', skill:'Dive with Duskwing'};
+      parry:'Parry just before impact', form:'Change your form', skill:'Dive through the target'};
     if (s.boss) {
       tips.attack = 'Strike while the shield flashes';
       tips.dash = 'Dash clear of the attack';

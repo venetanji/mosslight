@@ -35,7 +35,7 @@ func _draw():
             var action="run" if other.moving and other.ground else "idle"
             if other.strike>=0: action="strike"
             var frame=other.strike if action=="strike" else other.elapsed*7
-            sprite(other.form,3,other.face,p-Vector2(0,other.hop*36),action,frame,scale_px,Color(tint,.88))
+            sprite(other.body(),3,other.face,p-Vector2(0,other.hop*36),action,frame,scale_px,Color(tint,.88))
         else:
             var dir=(p-marker).normalized()
             draw_line(marker,marker+dir*9,Color(tint),2)

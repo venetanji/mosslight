@@ -23,6 +23,7 @@ const SLAM_RADIUS=62
 const RUSH_DURATION=.31
 const BOLT_LIFE=2.4
 const BOLT_RADIUS=14
+const REFLECT_RADIUS=32
 
 static func warning_alpha(progress):
     return lerpf(.4,.7,clampf(progress,0,1))
@@ -175,8 +176,8 @@ static func windup(f,depth):
     var duration=.82 if f.pattern=="Slam" else .66
     return maxf(.42,(duration-.055*(depth-1))*[1.0,.88,.76][f.rank])
 
-static func lesson(depth,top):
+static func lesson(depth,top,wing,horn):
     match depth:
         1: return "{dash} Dash on pulse" if top else "{jump} Jump over pulse"
-        2: return "Duskwing / {skill} Dive into Cairn on fault"
-        _: return "Ironhorn / {parry} Guard when bloom flashes"
+        2: return wing+" / {skill} Dive into Cairn on fault"
+        _: return horn+" / {parry} Guard when bloom flashes"

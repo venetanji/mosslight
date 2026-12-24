@@ -5,8 +5,12 @@ const Combat=preload("res://game/combat.gd")
 const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
-const FORMS=["Slime","Duskwing","Ironhorn","Morel"]
-const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot"]
+const FORMS=["Slime","Duskwing","Ironhorn","Morel","Moonveil","Reefclaw","Thornbud"]
+const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot",
+    "Air jump / Snaring dive","{parry} Wide reflection / Armor","Short spore volley"]
+const MOONVEIL=4
+const REEFCLAW=5
+const THORNBUD=Abilities.THORNBUD
 const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella","Rimeheart","Kilnhorn"]
@@ -74,6 +78,10 @@ var weapon=0
 var forge_page=0
 var forms=[0]
 var form=0
+# Locks, damage affinities and inventory use the three families. Each bit
+# picks the alternate body and combat trait for one family for this run.
+var variants=0
+
 var pos=Vector2.ZERO
 var speed=Vector2.ZERO
 var face=Vector2.RIGHT
@@ -202,6 +210,20 @@ func _init(packs,number,overhead,classic=false,host=null):
         safe_ground=pos
         return
     load_floor()
+
+static func body_id(family,roll):
+    return family+3 if family>0 and (roll & (1 << (family-1))) else family
+
+func body(family=form):
+    return body_id(family,variants)
+
+func form_name(family=form):
+    return FORMS[body(family)]
+
+func roll_forms():
+    var draw=RandomNumberGenerator.new()
+    draw.seed=world_seed*617+97
+    variants=draw.randi_range(0,7)
 
 func room_partner():
     return get_script().new(cast,world_seed,top,legacy,self)
@@ -476,7 +498,7 @@ func lesson():
     if depth==5: return "{attack} Hit twice while the horns flare"
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
     if cave.boss_kind==3 and 2 not in forms: return "Slime / {parry} Brace when bloom flashes"
-    return Combat.lesson(cave.boss_kind,top)
+    return Combat.lesson(cave.boss_kind,top,form_name(1),form_name(2))
 
 func use_door():
     if groves and groves.use(self): return
@@ -495,14 +517,14 @@ func use_door():
             var need=w.seal
             if blocked(to):
                 var name=["","Vesper","Cairn","Morella"][need]
-                tell("Change to "+FORMS[need] if need in forms else "Return after "+name,2.0)
+                tell("Change to "+form_name(need) if need in forms else "Return after "+name,2.0)
                 return
             if checkpoint in [w.fork,w.spring]:
                 if need==2 and not crossing_ready:
-                    tell("{parry} Brace as Ironhorn, then {door}",2.0)
+                    tell("{parry} Brace as "+form_name(2)+", then {door}",2.0)
                     return
                 if need==3 and not crossing_ready:
-                    tell("{attack} Fire as Morel, then {door}",2.0)
+                    tell("{attack} Fire as "+form_name(3)+", then {door}",2.0)
                     return
         if sealed(to) and room_clear():
             if checkpoint==cave.ascent:
@@ -653,7 +675,7 @@ func change_form(next):
     guard=0
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
-    tell(FORMS[form])
+    tell(form_name())
     sound.emit("shift")
 
 func forge_index(row):
@@ -1131,14 +1153,14 @@ func weapon_power(index=weapon):
     return maxi(2,power-1) if index else power
 
 func fires_shot(index=weapon):
-    return Abilities.shot(index,form)!=null
+    return Abilities.shot(index,body())!=null
 
 func swing(dt):
     if pogoing():
         down_cut(dt)
         return
     var w=WEAPONS[weapon]
-    var anim=cast[form].actions.strike
+    var anim=cast[body()].actions.strike
     strike+=anim.fps*w.rate*dt
     if strike>=anim.frames:
         strike=-1
@@ -1312,7 +1334,7 @@ func grant_credit(f):
         if depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
-            tell(FORMS[form]+" absorbed",1.6)
+            tell(form_name()+" absorbed",1.6)
         elif depth<LAST_FLOOR:
             market.charges[1]+=2
             market.selected=1
@@ -1511,6 +1533,9 @@ func body_contact(f):
         if f not in struck:
             struck.append(f)
             hit(f,2+level_bonus(),1,dive_dir)
+            if body()==MOONVEIL and f.hp>0 and not f.boss and not f.elite:
+                f.snare=maxf(f.get("snare",0.0),1.1)
+                burst(f.pos,"c5adff",8)
         return
     # Guardians deal damage through their signalled attacks alone.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
@@ -1548,7 +1573,9 @@ func effects(dt,targets=[]):
         if b.owner!=null:
             var touched=false
             for actor in targets if targets else [self]:
-                if actor.mode!="play" or actor.pos.distance_to(b.pos)>=Combat.BOLT_RADIUS: continue
+                var radius=Combat.BOLT_RADIUS
+                if actor.guard>0 and actor.body()==REEFCLAW: radius=Combat.REFLECT_RADIUS
+                if actor.mode!="play" or actor.pos.distance_to(b.pos)>=radius: continue
                 touched=true
                 if actor.guard>0:
                     blocked_hit=true

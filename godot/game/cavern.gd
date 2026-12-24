@@ -286,14 +286,20 @@ func link_gallery(i,depth,number):
             var row=y/16+(-5 if high else -1)+z
             for col in range(2): cells[i].erase(Vector2i((x+40)/CELL+col,row))
 
-func plan_progression(world_seed,depth):
-    # Separate streams keep the order independent of room geometry and view.
+static func guardian_order(world_seed):
     var plan=RandomNumberGenerator.new()
     plan.seed=world_seed
     var bag=[1,2,3]
+    var result=[]
     for j in range(3):
-        order.append(bag.pop_at(plan.randi_range(0,bag.size()-1)))
+        result.append(bag.pop_at(plan.randi_range(0,bag.size()-1)))
+    return result
+
+func plan_progression(world_seed,depth):
+    # Separate streams keep the order independent of room geometry and view.
+    order=guardian_order(world_seed)
     boss_kind=order[depth-1] if stage<=3 else stage-3
+    var plan=RandomNumberGenerator.new()
     plan.seed=world_seed+stage*529
     var index=1+posmod(world_seed+stage*7,path.size()-3)
     passage=path[index]

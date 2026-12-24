@@ -35,6 +35,18 @@ func options():
     h.input_lock=0
     var g=h.game
     assert(h.intro and h.intro_action()=="move")
+    assert(s.minimap)
+    press(JOY_BUTTON_LEFT_STICK)
+    assert(not s.minimap and g.mode=="play")
+    h.command(KEY_H)
+    assert(s.minimap)
+    press(JOY_BUTTON_LEFT_STICK)
+    press(JOY_BUTTON_START)
+    press(JOY_BUTTON_Y)
+    assert(g.mode=="atlas" and not s.minimap)
+    press(JOY_BUTTON_B)
+    press(JOY_BUTTON_START)
+    assert(g.mode=="play" and not s.minimap)
     for i in 24: h.advance(Vector2.RIGHT,false,1.0/60)
     assert(h.intro_action()=="jump")
     await image("lesson")
@@ -66,6 +78,7 @@ func restore_backup():
     var b=h.book
     var t=h.title
     var s=t.settings
+    assert(not s.minimap)
     assert(b.slot and h.score.muted and not s.basics and not s.allow_shake and h.pad.preference=="ps")
     assert(h.score.reduced and h.score.levels=={"Music":90,"Ambience":80,"Effects":70,"Warnings":60})
     assert(b.slot.generator=="groves-1")

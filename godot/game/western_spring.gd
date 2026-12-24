@@ -67,7 +67,7 @@ func prize(lane):
 func landmark(room):
     if room==fork: return "West fork / Nova north / Flurry south"
     if room==spring: return "Western spring"
-    if room in shortcut: return "Duskwing passage"
+    if room in shortcut: return "Wing passage"
     if room in prizes: return "Nova cache" if prizes[room]==0 else "Flurry cache"
     return ""
 

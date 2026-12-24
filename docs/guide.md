@@ -32,9 +32,21 @@ Open **Camp Journal** from the title. Switch pages with Q/E, Left/Right or the c
 
 Even a Hard defeat leaves these notes in camp. New runs still start with the usual gear. Notes do not grant combat bonuses. The journal, checkpoint and separate field notes stay on this device. Clearing browser site data removes them. Seeded practice sessions leave them alone.
 
+## Forms at camp
+
+Every new solo campaign starts as Slime. Its seed determines one reward from each pair. This gives eight possible lineups, with four playable forms in any one run. Continue, retry and save transfers preserve the draw. Older checkpoints and co-op keep Duskwing, Ironhorn and Morel. All earned forms gather at the title camp across runs, including after a Hard defeat. Practice echoes stay at the spring.
+
+| Guardian | Family | Original form | Alternate form |
+| --- | --- | --- | --- |
+| Vesper | Wing | Duskwing can air jump, glide and dive. | Moonveil also snares ordinary enemies hit by a dive for 1.1 seconds. |
+| Cairn | Horn | Ironhorn wears armor and braces. | Reefclaw also reflects incoming bolts within 32 pixels while guarding. |
+| Queen Morella | Spore | Morel fires a long-range dart. | Thornbud fires a shorter three-way volley. The projectiles share one hit per target. |
+
+Both members of each family open the same routes, use the same guardian counters and share the same movement skills. The Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle the forms earned this run.
+
 ## Settings and backups
 
-Choose [Settings](../preview/settings.png) on the title screen or pause and press **O**, click the left stick or tap **Settings**. Select a row to change sound, controller icons, camera shake or the first-room Basics prompts. These choices stay on this device. Turn Basics on again to practice in the opening room. If the active controller disconnects during play, the game pauses. Reconnect it or use the keyboard, then resume when ready.
+Choose [Settings](../preview/settings.png) on the title screen or pause and press **O**, click the left stick or tap **Settings**. Select a row to change sound, controller icons, camera shake, the first-room Basics prompts or the minimap. During play, click the left stick (L3/LS) or press **H** to toggle the corner map. The exit beacon and pause map remain available. These choices stay on this device. Turn Basics on again to practice in the opening room. If the active controller disconnects during play, the game pauses. Reconnect it or use the keyboard, then resume when ready.
 
 Use the title screen for file transfers. Save a copy of your current game before replacing Continue.
 
@@ -80,7 +92,7 @@ Run `godot --fixed-fps 60 --headless --path godot --script res://tests/test_abil
 On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.
 
 - Drag the left stick to move. Aim up or down as you strike. Hold down and tap Jump to drop through a shelf.
-- Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Duskwing gets a separate Dive button.
+- Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Both Wing forms get a separate Dive button.
 - Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
 - Tap Forge to equip or fuse a weapon. Pairs switches recipes. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
 - Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
@@ -106,7 +118,8 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons on this device. T
 | Enter an open door or gate | △ | Y | Enter |
 | Attack | Hold □ | Hold X | Hold J |
 | Upward cut in side view | ↑ + □ | ↑ + X | W or ↑ + J |
-| Duskwing dive | R2 + □ | RT + X | Shift + J or K |
+| Toggle minimap during play | L3 | Click left stick | H |
+| Wing dive | R2 + □ | RT + X | Shift + J or K |
 | Cycle weapon / form | L1 / R1 | LB / RB | Q / E |
 | Talk to merchant | △ | Y | Enter |
 | Buy | Up or down, then ✕ | Up or down, then A | 1 to 4 |
@@ -146,7 +159,7 @@ In a chimney, jump onto the low shelf, then toward the opening above the shrine.
 
 Silver teeth sit on a riveted metal strip. A downward strike rebounds off the tips. Touching them costs a heart and returns you to the last bank. Red crystals and leafy briars hurt on contact and cannot be used for rebounds. Look up before committing to a high jump. A short hop fits under a low cluster.
 
-The summit gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to Duskwing and press jump again in midair to reach the pocket above the summit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
+The summit gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to your Wing form and press jump again in midair to reach the pocket above the summit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
 Overhead routes can bend around rock, squeeze across a bridge or split around an island. Some hazard beds have a dry path around the outside. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
 
@@ -162,7 +175,7 @@ Touching a regular enemy costs one heart. Running into a crowned enemy or hittin
 
 Every form can parry. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn holds its guard for 0.46 seconds and needs 1.2 seconds between guards.
 
-As Duskwing, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
+As Duskwing or Moonveil, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
 
 ![Cairn’s dive prompt on PlayStation and Xbox](../preview/dive.png)
 
@@ -347,9 +360,9 @@ Each phase shortens the opening and changes the attack sequence. Starting in pha
 
 | Boss | How to open the shield | Reward |
 | --- | --- | --- |
-| Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing gains a second jump, longer dash and a forward dive. |
-| Cairn | Face Cairn and dive into Fault as Duskwing. If you haven't earned Duskwing yet, land a close strike during Fault. Retreat outside the circle to avoid the blast if you miss. | Ironhorn halves damage after resistances and extends the parry window. |
-| Queen Morella | Guard against Bloom as Ironhorn. If Ironhorn is still locked, parry as Slime. Both forms get a 0.58-second guard during Bloom. | Morel adds a Spore shot to melee attacks. |
+| Vesper | On Pulse, jump above the shockwave or dash as the overhead pulse lands. | Duskwing or Moonveil gains a second jump, longer dash and a forward dive. |
+| Cairn | Face Cairn and dive into Fault in Wing form. If you haven't earned a Wing form yet, land a close strike during Fault. Retreat outside the circle to avoid the blast if you miss. | Ironhorn or Reefclaw halves damage after resistances and extends the parry window. |
+| Queen Morella | Guard against Bloom in Horn form. If the Horn form is still locked, parry as Slime. Both forms get a 0.58-second guard during Bloom. | Morel or Thornbud adds Spore shots to melee attacks. |
 | Rimeheart | Escape the ring of ice before it bursts. Dash toward open space. | Two Flurry charges. |
 | Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Victory and the choice to start again with your forms and gear. |
 

@@ -34,7 +34,7 @@ func guard(g):
     if trial and trial not in g.forms:
         echo=trial
         var tip=["","Jump twice / Hold to glide","Brace / Stop recoil","Jump from the sprout"][trial]
-        g.tell(g.FORMS[trial]+" / "+tip,2.3)
+        g.tell(g.form_name(trial)+" / "+tip,2.3)
     if not g.ground: return
     match kind(g):
         HORN:
@@ -105,6 +105,6 @@ func draw(v,g):
             v.box(p.x+side*17-2,p.y-4,5,3,COLORS[kind(g)])
     var id=lesson(g)
     if id and g.timeout<=0:
-        var text="{parry} Try "+g.FORMS[id] if id not in g.forms else "Return / "+g.FORMS[id]
-        if v.touch.browser and id not in g.forms: text="Parry / Try "+g.FORMS[id]
+        var text="{parry} Try "+g.form_name(id) if id not in g.forms else "Return / "+g.form_name(id)
+        if v.touch.browser and id not in g.forms: text="Parry / Try "+g.form_name(id)
         v.label_at(11,26,text,COLORS[id])

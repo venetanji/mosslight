@@ -95,6 +95,9 @@ func connect_party(returning=false):
     set_process_input(true)
 
 func command(k):
+    if k==KEY_H and party:
+        super.command(k)
+        return
     if k in Client.Wire.BUTTONS:
         if k==KEY_ENTER: pad.choice=1
         if k not in edges: edges.append(k)

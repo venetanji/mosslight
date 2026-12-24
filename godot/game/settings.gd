@@ -1,9 +1,10 @@
 extends RefCounted
 
 const Backup=preload("res://game/backup.gd")
-const ROWS=["Sound","Button icons","Camera shake","Basics","Export save","Import save"]
+const ROWS=["Sound","Button icons","Camera shake","Basics","Minimap","Export save","Import save"]
 var allow_shake=true
 var basics=true
+var minimap=true
 var paused=false
 var status=""
 var backup=Backup.new()
@@ -20,6 +21,7 @@ func read(v):
         v.pad.preference=p.icons
     if p.get("shake") is bool: allow_shake=p.shake
     if p.get("basics") is bool: basics=p.basics
+    if p.get("minimap") is bool: minimap=p.minimap
     if p.get("mute") is bool: v.score.muted=p.mute
     # Older settings contain only the master mute. Keep default levels
     # for absent, malformed or newly introduced channels.
@@ -32,7 +34,7 @@ func read(v):
 
 func save(v):
     if v.direct or (v.art_browser and v.art_browser.pixelDemo): return
-    v.book.write_file("settings",{version=1,icons=v.pad.preference,shake=allow_shake,basics=basics,
+    v.book.write_file("settings",{version=1,icons=v.pad.preference,shake=allow_shake,basics=basics,minimap=minimap,
         mute=v.score.muted,levels=v.score.levels.duplicate(),reduced_audio=v.score.reduced})
 
 func open(v,from_pause):
@@ -45,7 +47,7 @@ func open(v,from_pause):
 func labels(v):
     var icons={"auto":"Auto","ps":"PlayStation","xbox":"Xbox"}
     return ["Off" if v.score.muted else "On",icons[v.pad.preference],"On" if allow_shake else "Off",
-        "On" if basics else "Off"]
+        "On" if basics else "Off","On" if minimap else "Off"]
 
 func cancel(v):
     waiting=false
@@ -67,7 +69,7 @@ func choose(v,k):
     var confirm=t.page=="restore"
     var step=int(k in [KEY_DOWN,KEY_S])-int(k in [KEY_UP,KEY_W])
     if step:
-        t.cursor=posmod(t.cursor+step,2 if confirm else 4 if paused else ROWS.size())
+        t.cursor=posmod(t.cursor+step,2 if confirm else 5 if paused else ROWS.size())
         return
     if k not in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER] or t.lock>0: return
     t.lock=.15
@@ -92,8 +94,9 @@ func choose(v,k):
                 if basics: v.begin_intro()
                 else: v.finish_intro()
             elif basics: status="Basics on next opening room"
-        4,5:
-            if not paused: transfer(v,t.cursor==5)
+        4: minimap=not minimap
+        5,6:
+            if not paused: transfer(v,t.cursor==6)
             return
         _: return
     save(v)
@@ -181,11 +184,11 @@ func draw(v):
             v.label_at(320,222+32*i,["Cancel","Import"][i],v.AQUA if t.cursor==i else v.IVORY,2,true)
     else:
         var values=labels(v)
-        for i in (4 if paused else ROWS.size()):
-            var y=125+i*25
+        for i in (5 if paused else ROWS.size()):
+            var y=120+i*22
             if t.cursor==i:
-                v.box(146,y-4,348,23,"17434d")
-                v.box(146,y-4,3,23,v.GOLD)
+                v.box(146,y-4,348,21,"17434d")
+                v.box(146,y-4,3,21,v.GOLD)
             v.label_at(160,y,ROWS[i],v.AQUA if i==t.cursor else v.IVORY,2)
             if i<values.size(): v.label_at(473-values[i].length()*12,y,values[i],v.GOLD,2)
         var note=status

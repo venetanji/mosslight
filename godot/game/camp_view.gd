@@ -4,11 +4,29 @@ const Regions=preload("res://game/regions.gd")
 const TABS=["Runs","Bestiary","Recipes"]
 const TIPS=["","Step away from the rush.","Jump past the charge.","Watch the spread of shots."]
 
-static func hearth(v,t):
-    v.glow(Vector2(91,288),70+4*sin(t*6),"ff9b4970")
-    v.box(31,302,84,3,"192138")
-    v.box(76,300,28,3,"653637")
-    v.box(81,299,17,1,"ffc667")
+const GROUND=302
+
+# The first five pixels of each cave column are grass above the collision line.
+static func bank(v,right):
+    for i in 9:
+        var x=624-i*16 if right else i*16
+        var y=GROUND+[0,12,29][maxi(0,i-6)]
+        var col=(i*3+int(right))%4
+        v.draw_texture_rect_region(v.art.tiles,Rect2(x,y-5,16,64),Rect2(col*16,0,16,64))
+    var x=630 if right else 9
+    v.draw_texture_rect_region(v.art.props,Rect2(x-16,GROUND-30,32,32),Rect2(64,0,64,64))
+
+static func hearth(v,t,companions):
+    bank(v,false)
+    bank(v,true)
+    v.glow(Vector2(91,288),70+4*sin(t*6),"ff9b498c")
+    v.shadow(Vector2(91,GROUND),17)
+    for i in 6:
+        var x=76+i*5
+        var y=299+int(i in [2,3])
+        v.box(x,y,6,4,"34273a")
+        v.box(x+1,y-1,4,3,"986051")
+        v.box(x+1,y-1,3,1,"ffc667")
     for i in 3:
         var x=82+i*7
         var h=roundi(12+sin(t*8+i*2)*4)+int(i==1)*7
@@ -18,7 +36,49 @@ static func hearth(v,t):
     for i in 5:
         var drift=fposmod(t*12+i*8,40)
         v.box(90+sin(t+i)*8,283-drift,1,2,v.GOLD)
-    v.sprite(0,3,Vector2.RIGHT,Vector2(50,302),"idle",t*5,1.5,Color.WHITE)
+    var slime=Vector2(49,GROUND)
+    v.shadow(slime,18)
+    v.sprite(0,3,Vector2.RIGHT,slime,"idle",t*5,1.5,Color.WHITE)
+    var ground=companions.filter(func(id): return id not in [1,4])
+    # The second pair settles on a shelf above the fire.
+    if ground.size()>2:
+        for i in 7:
+            v.draw_texture_rect_region(v.art.tiles,Rect2(i*16,214,16,32),Rect2(i%4*16,64,16,32))
+    for i in ground.size():
+        var left=i>=2
+        var pair=ground.slice(2 if left else 0,4 if left else 2)
+        var x=(57 if left else 573)+(i%2-(pair.size()-1)*.5)*50
+        var p=Vector2(x,219 if left else GROUND)
+        v.shadow(p,16)
+        var scale_px=1.2 if ground[i] in [5,6] else 1.5
+        v.sprite(ground[i],3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",t*5+i*2,scale_px,Color.WHITE)
+    for id in [1,4]:
+        if id not in companions: continue
+        var left=id==4
+        var p=Vector2(76 if left else 570, (155 if ground.size()>2 else 246) if left else 237)
+        p+=Vector2(sin(t+id)*7,sin(t*2+id)*5)
+        # Use authored idle clips. The in-game flight clock is stopped at boot.
+        v.sprite(id,3,Vector2.RIGHT if left else Vector2.LEFT,p,"idle",t*5,Vector2(1.5,1.5),Color.WHITE)
+
+static func touch_hearth(v,t,companions):
+    var p=Vector2(v.VIEW.x/2,260)
+    v.glow(p-Vector2(0,44),105,"61ffc565")
+    for i in 6:
+        v.draw_texture_rect_region(v.art.tiles,Rect2(56+i*48,245,48,96),Rect2(i%4*16,64,16,32))
+    var count=0
+    for id in companions:
+        if id in [1,4]:
+            var side=1 if id==1 else -1
+            var at=p+Vector2(100*side,-68+sin(t*2+id)*5)
+            v.sprite(id,3,Vector2(-side,0),at,"idle",t*5,Vector2(1.7,1.7),Color.WHITE)
+        else:
+            var side=1 if count%2 else -1
+            var at=p+Vector2((77 if count<2 else 121)*side,0)
+            v.shadow(at,17)
+            v.sprite(id,3,Vector2(-side,0),at,"idle",t*5+id,1.2,Color.WHITE)
+            count+=1
+    v.shadow(p,50)
+    v.sprite(0,3,Vector2.RIGHT,p,"idle",t*5,4 if count else 5,Color.WHITE)
 
 static func runs(v,camp,n):
     var rows=v.book.journal
@@ -46,7 +106,7 @@ static func runs(v,camp,n):
     var time=int(r.seconds)
     v.label_at(320,241,"%s    %d:%02d    Deaths %d"%[state,time/60,time%60,r.deaths],v.AQUA,1,true)
     v.weapon_art(r.weapon,175,270,48)
-    v.label_at(216,257,v.Run.WEAPONS[r.weapon].name+" / "+v.Run.FORMS[r.form],v.IVORY)
+    v.label_at(216,257,v.Run.WEAPONS[r.weapon].name+" / "+v.Run.FORMS[v.Run.body_id(r.form,row.get("variants",0))],v.IVORY)
     v.label_at(216,275,"Last seen in "+Regions.NAMES[r.region],v.DIM)
 
 static func beast(v,camp,n,age):
