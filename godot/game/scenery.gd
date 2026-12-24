@@ -127,6 +127,10 @@ func landmark_keys(g):
         if i==g.checkpoint: primary=key
     if unused.is_empty(): unused=range(12)
     unused.erase(primary)
+    # On larger floors a previous deck can own the last unused key.
+    if unused.is_empty():
+        unused=range(12)
+        unused.erase(primary)
     return [primary,pick(unused)]
 
 # Give larger silhouettes first choice of space. The overhead bank supports
@@ -198,12 +202,12 @@ func compose(g):
     var room=g.checkpoint
     reserve(c,room)
     spring=c.pond(room)
-    if room==c.path[2]:
+    if room==c.path[2] or (c.west and room==c.west.outpost):
         var shop=g.market.position(g)
         if shop!=null: occupied.append(Rect2(shop-Vector2(22,46),Vector2(44,50)))
     if room in c.traps:
         var center=c.thorn(room,0)
-        var y=128 if overhead else c.ground_y(room,center.x)-61
+        var y=c.traps[room].get("y",128) if overhead else c.ground_y(room,center.x)-61
         var radius_y=90 if overhead else 65
         occupied.append(Rect2(center.x-18,y-radius_y,36,radius_y*2))
     var bounds=c.rooms[room]

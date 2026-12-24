@@ -1,12 +1,14 @@
 extends RefCounted
 
 # A checkpoint is a recipe for a fresh simulation. Rebuild both projections
-# from the seed and keep only stable room/foe indices and earned progress.
+# from the seed. FloorIds translates persistent identities at the file boundary.
+const FloorIds=preload("res://game/floor_ids.gd")
 const Run=preload("res://game/run.gd")
 const MODES=["Easy","Normal","Hard"]
 const PLAYER=["hp","max_hp","xp","level","bag","gear","weapon","forms","form",
     "vaults","visited","spike_reward","cleared","wall_lessons"]
-const VERSION=1
+const VERSION=2
+var ids
 const MAX_BYTES=1048576
 var browser=JavaScriptBridge.get_interface("mosslightSaves") if OS.has_feature("web") else null
 var prefix="user://mosslight-"
@@ -32,7 +34,18 @@ func read_file(name,fallback):
     if bytes.hex_encode().sha256_text()!=digest: return fallback
     # bytes_to_var does not allow object instantiation.
     var data=bytes_to_var(bytes)
-    if not data is Array or data.size()!=2 or data[0]!=VERSION: return fallback
+    if not data is Array or data.size()!=2 or not data[0] is int or data[0] not in [1,VERSION]: return fallback
+    if name=="run" and data[1] is Dictionary and data[1]:
+        var saved=data[1]
+        if not valid_record(saved): return fallback
+        if data[0]==1:
+            if not saved.get("expanded",false) is bool: return fallback
+            saved.generator=FloorIds.version(not saved.get("expanded",false))
+            saved.erase("expanded")
+        elif saved.get("generator") not in FloorIds.SUPPORTED: return fallback
+        var cave=Run.Cavern.new(saved.seed,saved.depth,false,saved.generator==FloorIds.CLASSIC,saved.generator in FloorIds.REGIONS,saved.generator in FloorIds.DISTRICT_RECIPES)
+        ids=FloorIds.new(cave)
+        if data[0]==VERSION and not ids.decode(saved): return fallback
     return data[1] if typeof(data[1])==typeof(fallback) else fallback
 
 func write_file(name,data):
@@ -59,7 +72,7 @@ func valid_record(r):
 func load_files():
     journal=read_file("journal",[]).filter(valid_record)
     slot=read_file("run",{})
-    if not valid_record(slot) or not slot.get("expanded",false) is bool or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
+    if not valid_record(slot) or not slot.get("spent") is bool or not valid_snapshot(slot.get("floor")) \
             or not valid_snapshot(slot.get("current")) or not valid_anchor(slot.get("shrine")) \
             or slot.floor.anchor[1]!=0 or slot.floor.anchor[2]!=-1:
         slot={}
@@ -67,13 +80,16 @@ func load_files():
 # Original saves have no layout field. Keep the original graph and foe
 # indices for the rest of this floor, then upgrade at the next gate.
 func classic_floor():
-    return not slot.get("expanded",false)
+    return slot.get("generator")==FloorIds.CLASSIC
+
+func recipe_cave(top):
+    return Run.Cavern.new(slot.seed,slot.depth,top,classic_floor(),slot.get("generator") in FloorIds.REGIONS,slot.get("generator") in FloorIds.DISTRICT_RECIPES)
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
-    if not a[1] is int or not a[2] is int or a[1] not in range(Run.Cavern.room_count(slot.depth,classic_floor())) or a[2] not in range(-1,3): return false
-    var cave=Run.Cavern.new(slot.seed,slot.depth,a[0],classic_floor())
-    return a[2]<cave.shrines[a[1]].size()
+    if not a[1] is int or not a[2] is int or a[2] not in range(-1,3): return false
+    var cave=recipe_cave(a[0])
+    return a[1] in range(cave.grid.size()) and a[2]<cave.shrines[a[1]].size()
 
 func numbers(values,count,limit):
     if not values is Array or values.size()!=count: return false
@@ -83,7 +99,11 @@ func numbers(values,count,limit):
 
 func valid_snapshot(s):
     if not s is Dictionary or not valid_anchor(s.get("anchor")): return false
-    var cave=Run.Cavern.new(slot.seed,slot.depth,s.anchor[0],classic_floor())
+    var cave=recipe_cave(s.anchor[0])
+    if slot.get("generator")==FloorIds.GROVES:
+        var groves=preload("res://game/groves.gd").new(cave,slot.seed)
+        if not groves.valid(s.get("groves")): return false
+    elif "groves" in s: return false
     if "trial" in s:
         if not s.trial is int or s.trial not in [-1,cave.trials.get(s.anchor[1],-1)]: return false
         if not s.get("blocked_hit") is bool or not s.get("trial_time") is float or not is_finite(s.trial_time) or s.trial_time<0: return false
@@ -101,6 +121,7 @@ func valid_snapshot(s):
 func snapshot(g,anchor,heal=false):
     var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
+    if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
         s.trial=g.trial
         s.trial_time=g.trial_time
@@ -117,9 +138,12 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
+    if slot.get("generator") in FloorIds.REGIONS: g.with_regions(slot.generator in FloorIds.DISTRICT_RECIPES,slot.generator==FloorIds.GROVES)
+    elif slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
         g.depth=slot.depth
         g.load_floor()
+    if g.groves: g.groves.state=s.groves.duplicate()
     for key in PLAYER: g[key]=s[key]
     for key in ["keys","selected","charges"]: g.market[key]=s[key]
     if "upgrades" in s: g.market.upgrades=s.upgrades
@@ -151,7 +175,7 @@ func begin(g,difficulty):
 
 func record(g):
     slot.guardians=maxi(slot.guardians,g.depth-1+int(g.cleared))
-    var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians}
+    var entry={id=slot.id,seed=slot.seed,mode=slot.mode,depth=slot.depth,guardians=slot.guardians,generator=slot.generator}
     if journal and journal[0].id==slot.id:
         if journal[0]==entry: return
         journal[0]=entry
@@ -164,7 +188,8 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.expanded=not g.legacy
+        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts,g.interactive)
+        ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false
         slot.shrine=anchor
@@ -172,7 +197,7 @@ func boundary(g,shrine=-1):
     if shrine>=0: slot.shrine=anchor
     slot.current=snapshot(g,anchor)
     record(g)
-    write_file("run",slot)
+    write_file("run",ids.encode(slot))
 
 func retire():
     slot={}
@@ -196,5 +221,5 @@ func lose(g):
         slot.current=slot.floor
         # The next encounter requires traversing the floor again.
         slot.spent=false
-    write_file("run",slot)
+    write_file("run",ids.encode(slot))
     return message

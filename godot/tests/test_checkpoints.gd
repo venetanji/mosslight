@@ -23,7 +23,9 @@ func press(button):
     h._input(event)
 
 func unlock():
-    h._physics_process(.3)
+    # Never simulate a 300 ms fall. It crosses multiple shelves in a
+    # single step on seed 1017, unlike the actual 60 Hz scene.
+    for tick in 18: h._physics_process(1.0/60)
 
 func reload_slot():
     h.book.load_files()
@@ -237,15 +239,68 @@ func terrain():
         assert(g.cave.cells[2]==tiles and g.active.map(func(f): return f.home)==homes)
         assert(h.scenery.pieces==pieces and h.scenery.landmarks==landmarks)
 
+func fixture(name):
+    var data=FileAccess.get_file_as_string("res://tests/v1-"+name+".hex").strip_edges().hex_decode()
+    var file=FileAccess.open(h.book.prefix+"run",FileAccess.WRITE)
+    file.store_buffer(data)
+    file.close()
+    return reload_slot()
+
+func migration():
+    var book=h.book
+    for name in ["classic","expanded"]:
+        var g=fixture(name)
+        var classic=name=="classic"
+        assert(not g.composed and g.legacy==classic and g.top!=classic and g.checkpoint==1)
+        assert(g.pos==g.cave.shrines[1][1] and g.bag[1]==4)
+        assert(g.active.front().rank==2 and g.active.back().hp==0 and g.cave.food[1]==null)
+        for top in [true,false]:
+            var c=g.Cavern.new(4826,1,top,classic)
+            var ids=book.FloorIds.new(c)
+            assert(ids.rooms==book.ids.rooms and ids.doors==book.ids.doors and ids.foes==book.ids.foes)
+            var shapes=[c.grid,c.links,c.cells,c.ladders,c.doors,c.shrines,c.pools,c.foes.map(func(f):return f.home)]
+            assert(var_to_bytes(shapes).hex_encode().sha256_text()==[
+                "89645402eb03e497c662be6f450bde9763b48ec2af737f1bec2cad3b72727be4",
+                "942e4915a252f69a169153fdafa410ee14b34ce2d0024d611c736b3fbfd30218",
+                "50c73f724464de5734d43f605ae04ca005a0c5dac7344cc171b60264537c448e",
+                "2c1887d8aa3e9913deda7b513df1e473a915fc133cd8dbbf20fcd205f2b6aae7"][2*int(classic)+int(top)])
+        g.summit_loot[1]=true
+        g.wing_loot[1]=true
+        book.boundary(g,1)
+        assert(book.journal[0].generator==book.FloorIds.version(classic))
+        # Interrupt between writing the temp file and replacing the slot.
+        var tmp=FileAccess.open(book.prefix+"run.tmp",FileAccess.WRITE)
+        tmp.store_string("incomplete")
+        tmp.close()
+        g=reload_slot()
+        assert(g.legacy==classic and g.pos==g.cave.shrines[1][1])
+        assert(g.active.back().hp==0 and g.active.front().rank==2 and g.cave.food[1]==null)
+        assert(1 in g.summit_loot and 1 in g.wing_loot)
+        var raw=book.ids.encode(book.slot)
+        var shuffled={}
+        var keys=raw.current.foes.keys()
+        keys.reverse()
+        for key in keys: shuffled[key]=raw.current.foes[key]
+        raw.current.foes=shuffled
+        book.write_file("run",raw)
+        g=reload_slot()
+        assert(g.active.back().hp==0 and g.active.front().rank==2)
+        for field in ["generator","doors","foes","collected"]:
+            var bad=raw.duplicate(true)
+            match field:
+                "generator": bad.generator="future"
+                "doors": bad.doors.pop_back()
+                "foes": bad.current.foes.erase(keys[0])
+                "collected": bad.current.collected.append("unknown")
+            book.write_file("run",bad)
+            book.load_files()
+            assert(not book.slot and book.journal)
+    book.prefix="user://missing-directory/fixture-"
+    book.begin(h.Run.new(h.cast,4826,false),"Normal")
+    assert(book.write_failed and book.slot and book.restore(h.cast).world_seed==4826)
+
 func expedition():
-    var g=h.Run.new(h.cast,4826,false,true)
-    h.book.begin(g,"Normal")
-    # Checkpoints from the nine-room build have no expansion fields.
-    h.book.slot.erase("expanded")
-    for s in [h.book.slot.current,h.book.slot.floor]:
-        for key in ["upgrades","trial","trial_time","blocked_hit"]: s.erase(key)
-    h.book.write_file("run",h.book.slot)
-    g=reload_slot()
+    var g=fixture("classic")
     assert(g.legacy and g.cave.grid.size()==9 and g.market.upgrades==[0,0,0,0])
     win_guardian(g)
     g.pos=g.cave.gate
@@ -282,6 +337,178 @@ func expedition():
     h.book.journal.clear()
     for n in range(1000,9999): h.book.journal.append({seed=n})
     assert(h.fresh_seed()==9999)
+
+func composed():
+    var probe=h.Run.new(h.cast,1017,false).with_regions(true)
+    h.book.begin(probe,"Normal")
+    h.bind_game(probe)
+    probe.enter_room(1)
+    var ledge=probe.cave.shrines[1][1]
+    h.book.boundary(probe,1)
+    probe=reload_slot()
+    assert(probe.pos==ledge and probe.ground)
+    h.new_run("Normal")
+    unlock()
+    var g=h.game
+    assert(g.interactive and h.book.slot.generator=="groves-1")
+    for depth in [1,3,5]:
+        if depth!=1:
+            g.depth=depth
+            g.load_floor()
+        var room=g.cave.routes.keys().front()
+        g.enter_room(room)
+        g.active[0].hp=0
+        g.active[1].hp=2
+        g.cave.food[room]=null
+        g.summit_loot[room]=true
+        for index in [0,1]:
+            g.shift_cd=0
+            g.pos=g.cave.shrines[room][index]
+            var before=g.top
+            g.action(KEY_ENTER)
+            assert(g.top!=before)
+            assert(g.active[0].hp==0 and g.active[1].hp==2)
+            var c=g.cave
+            g=reload_slot()
+            assert(g.composed and g.cave.cells[room]==c.cells[room])
+            assert(g.cave.doors[room]==c.doors[room] and g.pos==c.shrines[room][index])
+            assert(g.cave.food[room]==null and room in g.summit_loot)
+            assert(g.active[0].hp==0 and g.active[1].hp==g.active[1].max_hp)
+            g.active[1].hp=2
+    die(g)
+    g=reload_slot()
+    assert(g.composed and g.depth==5 and g.checkpoint==0)
+    assert(h.book.journal.front().generator=="groves-1")
+
+func western():
+    # A previous composed run on the same seed must keep its old graph.
+    var g=h.Run.new(h.cast,1002,false).with_routes()
+    h.book.begin(g,"Easy")
+    h.bind_game(g)
+    g=reload_slot()
+    assert(g.composed and not g.regional and not g.cave.west and h.book.slot.generator=="routes-1")
+    g=h.Run.new(h.cast,1002,false).with_regions()
+    h.book.begin(g,"Easy")
+    h.bind_game(g)
+    var w=g.cave.west
+    g.market.keys=1
+    g.enter_room(w.fork)
+    assert(g.blocked(w.shortcut.front()))
+    for r in w.prizes:
+        g.enter_room(r)
+        for f in g.active:
+            for i in 12:
+                if f.hp>0: g.hit(f,100,0)
+        assert(g.room_clear() and g.market.charges[w.prizes[r]]==2)
+        g.shift_cd=0
+        g.pos=g.cave.shrines[r][0]
+        g.action(KEY_ENTER)
+        var top=g.top
+        g=reload_slot()
+        assert(g.top==top and g.regional and g.cave.west.prizes==w.prizes)
+        assert(g.checkpoint==r and g.room_clear() and g.market.charges[w.prizes[r]]==2)
+    assert(g.market.charges==[2,2])
+    die(g)
+    g=reload_slot()
+    assert(g.checkpoint in w.prizes and g.room_clear() and g.market.charges==[2,2])
+    win_guardian(g)
+    g.enter_room(w.shortcut.front())
+    g=reload_slot()
+    assert(g.form==1 and g.cleared and g.checkpoint in w.shortcut)
+    assert(g.market.keys==1 and g.exit_state(w.fork,w.shortcut.front())=="visited")
+    for r in w.prizes:
+        g.enter_room(r)
+        assert(g.room_clear() and g.market.charges==[2,2])
+
+func districts():
+    # 37 rooms leave exactly one secondary landmark in the last deck.
+    var probe=h.Run.new(h.cast,7840,false)
+    probe.depth=5
+    probe.with_regions(true)
+    assert(probe.cave.grid.size()==37)
+    for r in range(1,probe.cave.grid.size()):
+        if r==probe.Cavern.BOSS: continue
+        probe.enter_room(r)
+        var pair=h.scenery.landmark_keys(probe)
+        assert(pair.size()==2 and pair[0]!=pair[1])
+    for expanded in [false,true]:
+        var g=h.Run.new(h.cast,4826,false).with_regions(expanded)
+        h.book.begin(g,"Easy")
+        h.bind_game(g)
+        g=reload_slot()
+        assert(g.districts==expanded)
+        if not expanded:
+            assert(not g.cave.west and h.book.slot.generator=="regions-1")
+            continue
+        assert(h.book.slot.generator=="regions-2")
+        win_guardian(g)
+        var w=g.cave.west
+        g.enter_room(w.shortcut.front())
+        g.enter_room(w.challenge)
+        for f in g.active:
+            for i in 5: g.hit(f,100,0)
+        assert(g.room_clear() and g.market.upgrades[w.upgrade]==1)
+        var cells=g.cave.grid.duplicate()
+        g.pos=g.cave.shrines[w.challenge][0]
+        g.action(KEY_ENTER)
+        assert(g.top)
+        g=reload_slot()
+        assert(g.top and g.cave.grid==cells and g.room_clear())
+        assert(g.checkpoint==w.challenge and g.cleared and w.shortcut.front() in g.visited)
+        die(g)
+        g=reload_slot()
+        g.enter_room(w.shortcut.front())
+        g.enter_room(w.challenge)
+        assert(g.room_clear() and g.market.upgrades[w.upgrade]==1)
+
+func groves():
+    var previous=h.Run.new(h.cast,4826,false).with_regions(true)
+    h.book.begin(previous,"Normal")
+    h.bind_game(previous)
+    assert(not reload_slot().interactive)
+    for mode in ["Easy","Normal"]:
+        var g=h.Run.new(h.cast,1002,false).with_regions(true,true)
+        h.book.begin(g,mode)
+        h.bind_game(g)
+        var r=g.cave.west.fork
+        g.enter_room(r)
+        for foe in g.active: foe.hp=0
+        g.pos=g.cave.shrines[r][0]
+        g.action(KEY_ENTER)
+        assert(g.top)
+        var id=g.groves.sites[r].id
+        var original=g.cave.cells[r].duplicate()
+        g.pos=g.groves.portal(g)
+        g.action(KEY_ENTER)
+        g.pos=g.groves.origin+Vector2(132,0)
+        g.action(KEY_ENTER)
+        assert(g.groves.state[id]==1)
+        var bad=h.book.slot.current.duplicate(true)
+        bad.groves[id]=5
+        assert(not h.book.valid_snapshot(bad))
+        bad.groves.erase(id)
+        bad.groves["unknown"]=1
+        assert(not h.book.valid_snapshot(bad))
+        g=reload_slot()
+        assert(g.top and g.checkpoint==r and not g.groves.inside and g.groves.state[id]==1)
+        assert(g.cave.cells[r]==original)
+        g.pos=g.groves.portal(g)
+        g.action(KEY_ENTER)
+        for i in [1,2]:
+            g.pos=g.groves.origin+Vector2(132+i*48,0)
+            g.action(KEY_ENTER)
+        g.pos=g.groves.origin+Vector2(384,0)
+        var parts=g.bag.duplicate()
+        g.action(KEY_ENTER)
+        g=reload_slot()
+        assert(g.groves.state[id]==4 and g.bag[1]==parts[1]+1)
+        die(g)
+        g=reload_slot()
+        if mode=="Easy":
+            assert(g.top and g.checkpoint==r and g.groves.state[id]==4)
+            assert(g.pos==g.cave.shrines[r][0] and g.bag[1]==parts[1]+1)
+        else:
+            assert(g.checkpoint==0 and g.groves.state[id]==0 and g.bag[1]==parts[1])
 
 func storage():
     # Start with a file-only save from the original release.
@@ -321,6 +548,11 @@ func run():
         "terrain": terrain()
         "storage": storage()
         "expedition": expedition()
+        "migration": migration()
+        "composed": composed()
+        "western": western()
+        "districts": districts()
+        "groves": groves()
     print("PASS checkpoint ",phase)
     h.score.silence()
     OS.delay_msec(200)

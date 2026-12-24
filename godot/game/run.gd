@@ -32,6 +32,7 @@ const TWINS=4
 const MAUL=5
 const FAN=6
 signal sound(cue)
+signal mechanism_changed
 signal room_entered
 signal credited(foe)
 signal guardian_defeated
@@ -182,6 +183,12 @@ var rng:
     set(value): world.rng=value
 
 var legacy=false
+var composed=false
+var regional=false
+var districts=false
+var interactive=false
+var groves
+var crossing_ready=false
 
 func _init(packs,number,overhead,classic=false,host=null):
     world=host.world if host else World.new()
@@ -206,7 +213,9 @@ func room_partner():
 
 func load_floor():
     finale=false
-    cave=Cavern.new(world_seed,depth,top,legacy)
+    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts)
+    if composed: cave.compose_routes(world_seed)
+    if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
     other_cave=null
     summit_loot.clear()
     wing_loot.clear()
@@ -219,6 +228,19 @@ func load_floor():
     cooldown=0
     ability_cd=0
     enter_room(checkpoint)
+
+func with_regions(expanded=false,puzzles=false):
+    interactive=puzzles
+    districts=expanded
+    composed=true
+    regional=true
+    load_floor()
+    return self
+
+func with_routes():
+    composed=true
+    cave.compose_routes(world_seed)
+    return self
 
 func shrine_index():
     if not ground: return -1
@@ -237,7 +259,10 @@ func shift_ready(index=-1):
 
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
-    if other_cave==null: other_cave=Cavern.new(world_seed,depth,not top,legacy)
+    if other_cave==null:
+        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts)
+        if composed: other_cave.compose_routes(world_seed)
+    crossing_ready=false
     var from=cave
     cave=other_cave
     other_cave=from
@@ -269,6 +294,8 @@ func shift_at(index):
             var side=1 if dest.home.x>=pos.x else -1
             x=clampf(pos.x+side*(34 if top else 46),left,right)
             f.pos=Vector2(x,cave.lane_y(f.room,x)) if top else cave.footing(f.room,x)
+        # A branched channel has no unique y for a given horizontal offset.
+        if f.room in cave.routes: f.pos=dest.home
         from.foes[i]=dest
         cave.foes[i]=f
         var home=f.home
@@ -301,6 +328,7 @@ func finish_shift():
     sound.emit("shift")
 
 func enter_room(room):
+    crossing_ready=false
     last_hit=""
     hit_caption_time=0
     market.reset_room()
@@ -328,7 +356,7 @@ func enter_room(room):
     if room!=previous and previous in cave.doors[room]:
         # Enter from above when descending a shaft. Empty rooms also remember
         # the entry side, so returning along a branch is spatially consistent.
-        if room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
+        if room in cave.routes or room_clear() or (not top and cave.grid[previous].y<cave.grid[room].y):
             pos=cave.doors[room][previous]
     safe_ground=pos
     bank=pos
@@ -375,6 +403,9 @@ func enter_room(room):
         tell("Crowned "+Cavern.Regions.SPECIES[cave.region(room)],1.75)
     elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
+    if cave.west:
+        var label=cave.west.landmark(room)
+        if label: tell(label,2.0)
     room_entered.emit()
 
 func targetable(f):
@@ -447,6 +478,7 @@ func lesson():
     return Combat.lesson(cave.boss_kind,top)
 
 func use_door():
+    if groves and groves.use(self): return
     if market.near(self):
         market.upgrading=false
         mode="shop"
@@ -457,6 +489,20 @@ func use_door():
         return
     var to=near_door()
     if to>=0:
+        var w=cave.west
+        if w and to in w.shortcut and room_clear() and to not in visited:
+            var need=w.seal
+            if blocked(to):
+                var name=["","Vesper","Cairn","Morella"][need]
+                tell("Change to "+FORMS[need] if need in forms else "Return after "+name,2.0)
+                return
+            if checkpoint in [w.fork,w.spring]:
+                if need==2 and not crossing_ready:
+                    tell("{parry} Brace as Ironhorn, then {door}",2.0)
+                    return
+                if need==3 and not crossing_ready:
+                    tell("{attack} Fire as Morel, then {door}",2.0)
+                    return
         if sealed(to) and room_clear():
             if checkpoint==cave.ascent:
                 tell("Shift at the shrine and climb")
@@ -508,7 +554,7 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top,legacy)
+        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
@@ -558,8 +604,16 @@ func action(key):
         KEY_K: ability()
         KEY_ENTER: use_door()
 
+func prime_crossing(kind):
+    var w=cave.west
+    if not w or form!=kind or w.seal!=kind or not room_clear(): return
+    if checkpoint not in [w.fork,w.spring] or near_door() not in w.shortcut: return
+    crossing_ready=true
+    tell("Crossing open / {door} Enter",2.0)
+
 func parry():
     if ability_cd>0 or dash>0: return
+    prime_crossing(2)
     if checkpoint==Cavern.BOSS and active[0].pattern=="Bloom" and active[0].state=="windup" and (form==2 or (form==0 and 2 not in forms)):
         guard=Combat.BLOOM_GUARD
         ability_cd=1.2
@@ -790,6 +844,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
+        if groves and groves.inside and groves.step_at(checkpoint)>=3 and pos.x>groves.origin.x+320:
+            speed.x+=24
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
@@ -1074,10 +1130,12 @@ func swing(dt):
         strike=-1
         return
     if not Actions.in_window(anim,int(strike),"hit"): return
+    if groves: groves.strike(self)
     var power=weapon_power()
     if fires_shot() and not "cast" in struck:
         sound.emit("magic")
         struck.append("cast")
+        prime_crossing(3)
         # All three darts share the swing's hit list. A point-blank fan
         # can catch a crowd, but cannot triple-hit a single enemy.
         var velocity=218*(1.0+.20*market.upgrades[market.FLIGHT])
@@ -1276,6 +1334,7 @@ func grant_credit(f):
             sound.emit("bell")
             tell("Bonus  +1 of each part",2.0)
         trial=-1
+    if cave.west and room_clear(): cave.west.reward(self)
 
 func start_tell(f):
     if f.combo.is_empty():
