@@ -30,6 +30,10 @@ func dial(url,invite,ca=null,returning=false):
     resuming=returning
     if not url.begins_with("wss://") or invite.is_empty(): return ERR_INVALID_PARAMETER
     code=invite
+    # A WebGL frame or a terrain rebuild can stall polling for longer than
+    # the default 64 KiB (~one second in the opening room at 20 Hz).
+    socket.inbound_buffer_size=1024*1024
+    socket.max_queued_packets=96
     return socket.create_client(url,TLSOptions.client(ca) if ca else null)
 
 func send(message):

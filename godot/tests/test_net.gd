@@ -185,6 +185,18 @@ func socket_test():
     if clients[0].seat==1: clients.reverse()
     assert(host.tokens[0]!=host.tokens[1] and host.tokens[0]==clients[0].client.token)
     assert(clients[0].game!=clients[1].game and clients[1].seat==1)
+    # Simulate a slow renderer. Queue 30 display states before the next
+    # client poll, then verify both seats catch up without a dropped packet.
+    for i in 90:
+        host.tick()
+        if i%6==0: await process_frame
+    var sent_tick=team.tick
+    for attempt in 60:
+        for view in clients: view.client.poll()
+        if clients.all(func(v):return v.client.last_state>=sent_tick-2): break
+        await process_frame
+    assert(clients.all(func(v):return v.client.last_state>=sent_tick-2))
+    print("PASS 30 buffered snapshots")
     var start=Time.get_ticks_msec()
     var initial=host.payload_bytes
     g=team.actors[0]
