@@ -28,7 +28,13 @@ From a run, pause and use **RB / R1** to return to the title menu. Downloading p
 
 The title screen shows the active version in the bottom left starting with v0.1.1. The picker shows the first line of each release's notes when online. Downloaded builds live in `versions/` next to the launcher.
 
-The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. Starting with the v0.1.1 picker, switching versions also keeps the last checkpoint and journal from the version you are leaving under `backups/<version>/` in the save folder. To restore a backup, close the game, keep a copy of your current files, then copy the two `mosslight-*` files from that backup into the save folder.
+The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. When you switch versions, the picker saves the previous checkpoint and journal under `backups/<version>/` in that folder. The current picker also backs up camp notes and settings when present. To restore a backup, close the game, keep a copy of your current files, then copy the saved `mosslight-*` files back into the save folder.
+
+You can continue a v0.2.1 game. After you save with this version, older builds cannot read the new format. Use the same picker when switching versions so it can back up your progress.
+
+## Two players
+
+Run `./launch.sh --duo` for split screen or `./launch.sh --party` for two local windows. These options use the binary shipped with the script. If you upgraded from v0.2.1 through the picker, extract the latest ZIP into a fresh folder to get the new script. [Two-player controls and requirements](../PLAYTEST.md#two-players-on-linux)
 
 The launcher only accepts stable `vMAJOR.MINOR.PATCH` releases of this repository. It checks the ZIP size and SHA-256 from GitHub, unpacks the game and notices into a staging folder, verifies the binary against the packaged receipt, then renames the folder into place. The original launcher script stays in place. A newer installation can supply the picker even when an older game is selected. A missing or corrupt picker falls back to the bundled one.
 
@@ -46,11 +52,11 @@ The [steam folder](../steam/) contains five PNGs. Use the portrait for a vertica
 
 ## Shipping a version
 
-Choose the next unused version on the tested main commit. For example, a future release could use the following commands.
+Choose the next unused version on the tested main commit. Set `version` to the unused tag in `vMAJOR.MINOR.PATCH` format before running these commands.
 
 ```sh
-git tag -a v0.2.0 -m "Describe the changes players will see."
-git push origin v0.2.0
+git tag -a "$version" -m "Describe the changes players will see."
+git push origin "$version"
 ```
 
 The [workflow](../.github/workflows/pages.yml) runs the game tests, exports the official Godot 4.8 Linux x86-64 template with the pack embedded, checks the actual ZIP and opens the game through the launcher under Xvfb. The web export also has to pass. Only the release job gets permission to publish the tagged ZIP and `SHA256SUMS`. An annotated tag supplies the release notes. An ordinary push to main updates the web game and runs the same tests. Choose a fresh tag for every build to preserve installed versions.

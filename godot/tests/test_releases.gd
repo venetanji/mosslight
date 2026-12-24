@@ -74,10 +74,14 @@ func run():
     var journal=sandbox.path_join("mosslight-journal")
     assert(Releases.put(checkpoint,"first run".to_utf8_buffer()))
     assert(Releases.put(journal,"first journal".to_utf8_buffer()))
+    for name in ["mosslight-camp","mosslight-settings"]:
+        assert(Releases.put(sandbox.path_join(name),name.to_utf8_buffer()))
     assert(lib.choose(tag,sandbox) and not lib.choose("v999.0.0",sandbox))
     var backups=sandbox.path_join("backups")
     assert(FileAccess.get_file_as_string(backups.path_join(fake).path_join("mosslight-run"))=="first run")
     assert(FileAccess.get_file_as_string(backups.path_join(fake).path_join("mosslight-journal"))=="first journal")
+    for name in ["mosslight-camp","mosslight-settings"]:
+        assert(FileAccess.get_file_as_string(backups.path_join(fake).path_join(name))==name)
     var offline=Releases.new(sandbox)
     assert(offline.last==tag and offline.verify(fake) and offline.verify(tag))
     assert(Releases.put(checkpoint,"next run".to_utf8_buffer()))

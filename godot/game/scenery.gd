@@ -19,6 +19,82 @@ var occupied=[]
 var overhead=false
 var cells={}
 
+# End tiles, facing into the rock to the right. The first four columns
+# overhang the collision edge. Mirror the same art on the opposite bank.
+enum { LIP, UNDERCUT, CROWN, TENDRIL }
+const CAP_INK={
+    "#":"0a1729","s":"15253a","r":"253b53","f":"3a5369","h":"648198",
+    "v":"103138","d":"205541","g":"35845b","m":"67b65e","l":"b1df75"}
+const CAPS=[
+    [
+        "          v   v",
+        "     vv  vmv vg",
+        "    vgmvvdmgvdg",
+        "   vdmmlggddggm",
+        "  vgmggdmmmgddg",
+        "  vdgddvddvgdv",
+        "   vdvrffsvdv",
+        "   #vhrss#vgv",
+        "   #frss#  v",
+        "    #ss#",
+        "    #frs",
+        "    #rs",
+        "    #s"],
+    [
+        "    #rs",
+        "    #srs",
+        "   #frss",
+        "   #rss#  ss",
+        "    #srffrss",
+        "    #hrrss###",
+        "     #fs##",
+        "      ##"],
+    [
+        "            vv",
+        "          vvlv",
+        "  vv     vlmgv",
+        "  vlvv  vlmgdv  vvv",
+        "  vgmlv vmgdv vvlmgv",
+        "   vgmmvggdvvlmggdv",
+        "    vdmgdgvmggddvv",
+        "    vgmdmgdgddv",
+        "   vgmggdmgvvv",
+        "  vmgvddggdv",
+        " vmgv vgddmgv",
+        " vdv  vmv dgmgv",
+        " v    vg    vggv",
+        "      vd      vv"],
+    [
+        "    vgvd   vgdv",
+        "    vmgv vvgdv  vv",
+        "     vmgvggdv vvgv",
+        "   vvvggmgvvvgmgv",
+        "  vgmggdgggmgddv",
+        " vmgddvgdvvddvv",
+        " vdv  vmgv vv",
+        " v    vgdv",
+        "     vgdv vv",
+        "     vgvvmgv",
+        "    vgdggdv",
+        "    vdvvv",
+        "     vg",
+        "      vd",
+        "       v"]]
+var caps=[]
+
+func end_tile(layer,id,edge,side):
+    if not caps:
+        for rows in CAPS:
+            var image=Image.create(20,rows.size(),false,Image.FORMAT_RGBA8)
+            for y in rows.size():
+                for x in rows[y].length():
+                    var key=rows[y][x]
+                    if key!=" ": image.set_pixel(x,y,Color(CAP_INK[key]))
+            caps.append(ImageTexture.create_from_image(image))
+    layer.draw_set_transform(edge,0,Vector2(side,1))
+    layer.draw_texture(caps[id],Vector2(-4,0))
+    layer.draw_set_transform(Vector2.ZERO)
+
 # Paint on the room cache once, using a separate stream from prop placement.
 # The same patch curls over a lip in profile and spreads into mats overhead.
 func moss(layer,g):

@@ -14,9 +14,9 @@ From the extracted folder, run `python3 play_web.py --combined`. Open the printe
 
 ## New campaign routes
 
-Choose **New Run** on the title screen. This build uses the groves-1 generator for new campaigns. The starting room, market, required ascent, amber gallery and guardian arenas keep their familiar layouts. Follow a branch into an ordinary room and look for loops, pockets, different jump heights and two matching shrines. Try a short jump to a lower shelf. Go back through a door, shift, then save at a shrine and reopen the same run.
+Choose **New Run** and a difficulty. Step through the spawning pool portal to start a shuffled solo campaign (`groves-2`). Compare the first room across seeds, then follow the route to the summit door or amber shrine. Try the [wall climbs](docs/guide.md#wall-climbs-and-crossings) and test both sides of a shift. Use H or click the left stick during play to toggle the minimap.
 
-An earlier playtest save continues with its original generator. Choose New Run to see the new routes. Use a fresh browser profile if you want to keep a previous test run. Earlier candidates cannot read groves-1 saves. Keep separate profiles to switch back.
+Continue keeps the generator recorded in the save. Co-op uses `groves-1`. Use fresh profiles to compare builds without replacing another run.
 
 ## Districts and map
 

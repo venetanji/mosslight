@@ -598,6 +598,9 @@ func side_view():
                 tile(q,i%4,0,64)
                 box(q.x,q.y+64,16,60,"0a1126")
 
+        if first==0: scenery.end_tile(self,scenery.LIP,p-Vector2(0,5),1)
+        if end==int(r.size.x/16): scenery.end_tile(self,scenery.LIP,p+Vector2(r.size.x,-5),-1)
+
     if game.checkpoint==0: spike_lane()
     if game.checkpoint in c.ridges:
         var route=c.ridges[game.checkpoint]
@@ -650,6 +653,31 @@ func brittle_shelf(p,w,age):
 func stone_rect(x,y,w,h,tint):
     floor_layer.draw_rect(Rect2(x,y,w,h),Color(tint))
 
+# Each stone has a chipped face and a recessed mortar joint. The two
+# edges of a single-tile column need independent highlights.
+func rock_face(edge,y,side,n):
+    var seam=4+n%8
+    var x=edge if side>0 else edge-1
+    stone_rect(edge-1,y,2,16,"0a1729")
+    for course in [0,1]:
+        var start=0 if course==0 else seam
+        var h=(seam if course==0 else 16-seam)-1
+        var offset=(n+course)%3-1
+        var lip=x+side*offset
+        stone_rect(lip+mini(0,side*3),y+start,4,h,"1c3048")
+        stone_rect(lip+mini(0,side),y+start+1,2,h-2,"354d63")
+        stone_rect(lip+side,y+start,1,1,"526c81")
+        if h>=5: stone_rect(lip,y+start+1,1,h-4,"577086")
+
+func near_air(air,at,distance):
+    var dx=Vector2i(distance,0)
+    var dy=Vector2i(0,distance)
+    return air.has(at+dx) or air.has(at-dx) or air.has(at+dy) or air.has(at-dy)
+
+func rock_end(edge,y,side,above,below):
+    if above: scenery.end_tile(floor_layer,scenery.LIP,Vector2(edge,y-5),side)
+    if below: scenery.end_tile(floor_layer,scenery.UNDERCUT,Vector2(edge,y+10),side)
+
 func draw_bedrock():
     var c=game.cave
     var room=game.checkpoint
@@ -669,23 +697,27 @@ func draw_bedrock():
             var left=air.has(at+Vector2i.LEFT)
             var right=air.has(at+Vector2i.RIGHT)
             var rim=above or below or left or right
-            var near=rim or air.has(at+Vector2i(0,2)) or air.has(at-Vector2i(0,2)) or air.has(at+Vector2i(2,0)) or air.has(at-Vector2i(2,0))
+            var near=rim or near_air(air,at,2)
             stone_rect(x,y,16,16,"080e20")
-            if not near: continue
+            if not near:
+                # Break up the straight boundary between the last row of
+                # textured stone and the dark interior of a thick wall.
+                if hash_id%5 and near_air(air,at,3):
+                    floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y,16,16),Rect2(hash_id%4*16,144,16,16),Color(tint,.13+.06*(hash_id%4)))
+                continue
             var col=hash_id%4*16
             var layer=Rect2(col,144,16,16)
-            var light=1.0 if rim else .58
+            var light=1.0 if rim else .35+.08*(hash_id%5)
             floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y,16,16),layer,Color(tint,light))
             if above:
                 floor_layer.draw_texture_rect_region(scenery.kit.stone(art.tiles),Rect2(x,y-5,16,21),Rect2(col,0,16,21))
                 if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,Vector2(x,y+2),x)
-            if left or right:
-                var lip=x if left else x+14
-                stone_rect(lip,y,2,16,"364b69")
-                stone_rect(lip,y+hash_id%9,2,6,"587692")
             if below:
-                stone_rect(x,y+13,16,3,"2b3c59")
-                stone_rect(x+1,y+15,13,1,"52647e")
+                var chip=hash_id%4
+                stone_rect(x,y+13,16,3,"1b2c41")
+                stone_rect(x+chip,y+14,11,2,"324960")
+                stone_rect(x+chip+1,y+15,6,1,"52647e")
+                if hash_id%3==0: stone_rect(x+chip+2,y+16,5,1,"243450")
                 if hash_id%3==1:
                     var src=scenery.cell(13,mini(16,10+hash_id%11))
                     floor_layer.draw_texture_rect_region(art.fragments,Rect2(Vector2(x+8-src.size.x*.5,y+13),src.size),src,tint)
@@ -693,6 +725,12 @@ func draw_bedrock():
                     for k in range(4):
                         stone_rect(x+3*k,y+13,2,5+posmod(hash_id*3+k*9,15),"295958")
                         stone_rect(x+3*k,y+13,2,3,"459486")
+            if left:
+                rock_face(x,y,1,hash_id)
+                rock_end(x,y,1,above,below)
+            if right:
+                rock_face(x+16,y,-1,hash_id)
+                rock_end(x+16,y,-1,above,below)
             if not rim and hash_id==7:
                 for k in range(5): stone_rect(x+2*k,y+9-k,2,2,"354465")
 
@@ -710,18 +748,19 @@ func root_wall(r):
         for j in range(0,int(r.size.y),2):
             var y=int(r.position.y)+j
             var twist=sin(j*.13+phase)+sin(j*.043)*.7
-            var depth=8+roundi(twist*3)
+            var taper=clampf(minf(j+2,r.size.y-j)/12.0,0,1)
+            var depth=roundi((8+twist*3)*taper)
             stone_rect(edge+mini(0,side*(depth+4))-1,y,depth+6,2,"0b2633")
             stone_rect(edge+mini(0,side*depth)-1,y,depth+2,2,"164943")
             var bud=edge+side*pick.randi_range(-2,1)
             stone_rect(bud-1,y,3,2,"3d9464")
             for strand in [-1,1]:
-                var x=edge+side*(5+roundi(strand*twist*3))
+                var x=edge+side*roundi(5+strand*twist*3*taper)
                 stone_rect(x-2,y,5,2,"0b302e")
                 stone_rect(x-1,y,3,2,"3e8350" if strand==1 else "25695a")
                 stone_rect(x-side,y,1,2,"91bf63" if strand==1 else "55b288")
-        var y=int(r.position.y)+4
-        while y<r.end.y-5:
+        var y=int(r.position.y)+12
+        while y<r.end.y-9:
             var length=pick.randi_range(7,15)
             var tilt=pick.randi_range(-5,6)
             # A spray of pointed leaves curls out across the rock face.
@@ -747,6 +786,8 @@ func root_wall(r):
                 stone_rect(edge-1,y+2,3,3,"f2b95b")
                 stone_rect(edge,y+2,1,2,"ffef9e")
             y+=pick.randi_range(12,23)
+        scenery.end_tile(floor_layer,scenery.CROWN,Vector2(edge,r.position.y-7),side)
+        scenery.end_tile(floor_layer,scenery.TENDRIL,Vector2(edge,r.end.y-5),side)
 
 func thorn_patch(hazard):
     var rect=hazard.rect
@@ -895,6 +936,10 @@ func draw_floor():
                 if row==128:
                     floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
                     if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,p+Vector2(0,5),p.x)
+                var above=cells.has(at+Vector2i.UP)
+                if above or row==128:
+                    if cells.has(at+Vector2i.LEFT): rock_end(p.x,p.y,1,above,row==128)
+                    if cells.has(at+Vector2i.RIGHT): rock_end(p.x+16,p.y,-1,above,row==128)
 
     scenery.moss(floor_layer,game)
 

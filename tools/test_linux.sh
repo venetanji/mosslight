@@ -14,6 +14,20 @@ test "$revision" = "$(git rev-parse HEAD)"
 test "$digest" = "$(sha256sum "$GAME/Mosslight.x86_64" | cut -d' ' -f1)"
 test -x "$GAME/launch.sh" && test -x "$GAME/Mosslight.x86_64"
 for name in portrait landscape hero logo icon; do cmp "steam/$name.png" "$GAME/steam/$name.png"; done
+# Probe the packaged script without making the test depend on GitHub.
+# Release pickers can refresh, while local builds and explicit offline runs cannot.
+probe="$scratch/picker"
+mkdir "$probe"
+cp "$GAME/launch.sh" "$probe/"
+printf '%s\n' '#!/bin/bash' 'echo "${MOSSLIGHT_OFFLINE:-0}"' > "$probe/Mosslight.x86_64"
+chmod +x "$probe/Mosslight.x86_64"
+echo "v0.0.0 $digest $revision" > "$probe/release.txt"
+test "$(env -u MOSSLIGHT_OFFLINE "$probe/launch.sh")" = 1
+echo "v0.3.0 $digest $revision" > "$probe/release.txt"
+test "$(env -u MOSSLIGHT_OFFLINE "$probe/launch.sh")" = 0
+test "$(env -u MOSSLIGHT_OFFLINE "$probe/launch.sh" --offline)" = 1
+echo "PASS release refresh and offline opt-out"
+
 mkdir "$scratch/versions-test"
 timeout 45 godot --headless --path godot --script res://tests/test_releases.gd \
     -- "$scratch/versions-test" "$archive" "$tag" |& tee work/linux-versions.log

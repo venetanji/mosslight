@@ -2,12 +2,10 @@
 # This small, stable entry point keeps Steam attached across version changes.
 set -eu
 cd -- "$(dirname -- "$0")"
-# Integration package only. Never fetch a regular release into this picker.
-export MOSSLIGHT_OFFLINE=1
 export MOSSLIGHT_LIBRARY="$PWD"
 export LC_NUMERIC=C
 root=./Mosslight.x86_64
-# The opt-in playtest paths always use this bundled binary.
+# Co-op uses the binary bundled with this script.
 case ${1:-} in
     --duo|--join) exec "$root" -- "$@" ;;
     --party)
@@ -62,6 +60,10 @@ esac
 flags=(--fullscreen)
 if [[ -n ${SteamGameId:-} && -n ${DISPLAY:-} ]]; then
     flags+=(--display-driver x11 --resolution 1920x1080)
+fi
+# Keep local v0.0.0 playtests separate from the release library.
+if read -r bundle _ < release.txt && [[ $bundle == v0.0.0 ]]; then
+    export MOSSLIGHT_OFFLINE=1
 fi
 if [[ ${1:-} == --offline ]]; then
     export MOSSLIGHT_OFFLINE=1

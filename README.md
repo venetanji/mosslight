@@ -1,6 +1,6 @@
 # Mosslight
 
-[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Co-op proposal](docs/multiplayer.md) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Two-player setup](docs/linux.md#two-players) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
 You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 
@@ -32,7 +32,7 @@ Cave bats and your Duskwing form share a 96-pose wingbeat. The 20 regional monst
 
 Shift at violet shrines. Try the crystal beside your starting point, cross to the right crystal overhead, then shift back to the foot of the shaft. Enemies keep their combat state. A shrine dims while an attack is in flight. Choose Continue to load your latest local checkpoint. [See how difficulty affects death and recovery](docs/guide.md#runs-and-checkpoints).
 
-Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. A Wing awaits on the far bank. After beating Vesper, switch to your Wing form and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
+Wall-jump between vine-covered walls, sprint across gaps and watch for briars hanging from the ceiling. On [solo climbs](docs/guide.md#wall-climbs-and-crossings), cracked amber platforms break after one second. Aim for the wall without spikes and time your first jump as the moving ball crosses toward it. A Wing awaits on the far bank. After beating Vesper, switch to your Wing form and double-jump to the high cache. Overhead, time your hops across pits, poison, lava and spike beds.
 
 Look for **gold stars** on unexplored exits and **blue checks** on doors you have used. Pause to see the larger map and symbol key. Moving gold dots guide you back toward an open branch.
 
@@ -80,7 +80,7 @@ The five floors share three exploration themes and three guardian themes. Listen
 
 ## Play on Linux or SteamOS
 
-Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. The current picker also backs up the checkpoint and journal before switching builds. [Setup, controls and Steam artwork](docs/linux.md)
+Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. The current picker also backs up the checkpoint, journal, camp notes and settings before switching builds. [Setup, controls and Steam artwork](docs/linux.md)
 
 ## Run from source
 
