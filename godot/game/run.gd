@@ -1035,7 +1035,7 @@ func recover_at(footing):
 func check_pools(dt,footing=null):
     var grounded=not above_hazard() and dash<=0 and dive<=0
     pool_grace=maxf(0,pool_grace-dt) if grounded and footing!=null else 0.0
-    var on_poison=false
+    poison=maxf(0,poison-dt)
     var safe=grounded and ground
     for pool in cave.pools[checkpoint]:
         # Leave enough dry ground to begin a fresh hop after recovery.
@@ -1053,18 +1053,18 @@ func check_pools(dt,footing=null):
             return
         if not grounded: continue
         if pool.kind==Cavern.POISON:
-            on_poison=true
-            poison+=dt
-            if poison>=.48:
-                poison=0
-                damage(1,0)
+            # Even a walking slime clears a 16 px strip in 0.15 s. Hit on
+            # contact, then let normal hurt immunity space out further hits.
+            guard=0
+            var before=hp
+            damage(1,0,Vector2.ZERO,"Poison")
+            if hp<before: poison=.32
         elif pool.kind==Cavern.PIT:
             recover_at(safe_ground)
             return
         else:
             guard=0
-            damage(2,0,pos-pool.rect.get_center())
-    if not on_poison: poison=maxf(0,poison-dt*2)
+            damage(2,0,pos-pool.rect.get_center(),"Lava")
     if safe: safe_ground=pos
 
 func above_hazard():

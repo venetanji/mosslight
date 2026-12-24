@@ -213,8 +213,8 @@ func traversal():
                 var safe=g.safe_ground
                 g.check_pools(.1)
                 if pool.kind==Cavern.POISON:
-                    assert(g.hp==g.max_hp)
-                    g.check_pools(.4)
+                    assert(g.hp==g.max_hp-1 and g.last_hit.begins_with("Poison"))
+                    g.check_pools(DT)
                 if pool.kind==Cavern.PIT or pool.kind>=Cavern.SPIKES: assert(g.pos==safe)
                 assert(g.hp==g.max_hp-(2 if pool.kind==Cavern.LAVA else 1))
                 var axis=Vector2.RIGHT if pool.rect.size.y>pool.rect.size.x else Vector2.DOWN
@@ -245,6 +245,44 @@ func hop_across(room,rect,dir,lead,delay,approach=0):
             "Hop from %dpx, delay %d, tick %d, dir %s across %s"%[lead,delay,tick,dir,rect])
         if g.ground: break
     assert(g.ground and dir.dot(g.pos-rect.get_center())>half,"hop %s %s %s -> %s"%[rect,lead,dir,g.pos])
+
+func liquid_crossings():
+    fresh()
+    g.action(KEY_ENTER)
+    var room=1
+    g.enter_room(room)
+    g.cave.traps.erase(room)
+    var pool=g.cave.pools[room][0]
+    var bed=pool.rect
+    assert(bed.size.y==16)
+    for kind in [Cavern.POISON,Cavern.LAVA,Cavern.PIT]:
+        pool.kind=kind
+        for dir in [Vector2.UP,Vector2.DOWN]:
+            for motion in ["walk","sprint","dash","jump"]:
+                g.enter_room(room)
+                g.active.clear()
+                g.hp=g.max_hp
+                g.pos=bed.get_center()-dir*12
+                g.safe_ground=g.pos
+                if motion=="dash": g.action(KEY_SHIFT)
+                if motion=="jump": g.action(KEY_SPACE)
+                for tick in 30:
+                    g.step(dir,false,DT,false,motion=="sprint")
+                    if g.hp<g.max_hp or (g.pos-bed.get_center()).dot(dir)>10: break
+                if motion in ["walk","sprint"]:
+                    assert(g.hp==g.max_hp-(2 if kind==Cavern.LAVA else 1),str([kind,dir,motion,g.pos]))
+                else:
+                    assert(g.hp==g.max_hp and (g.pos-bed.get_center()).dot(dir)>10)
+    pool.kind=Cavern.POISON
+    g.enter_room(room)
+    g.active.clear()
+    g.hp=g.max_hp
+    g.pos=bed.get_center()
+    for tick in 30: g.step(Vector2.ZERO,false,DT)
+    assert(g.hp==g.max_hp-1)
+    for tick in 30: g.step(Vector2.ZERO,false,DT)
+    assert(g.hp==g.max_hp-2)
+    print("PASS walking, sprinting, repeat damage, clean dashes and jumps across 16 px pools in both directions")
 
 func hop_landing():
     fresh()
@@ -394,6 +432,7 @@ func run():
     check_jumps()
     held_dash()
     traversal()
+    liquid_crossings()
     hop_landing()
     ridge_contacts()
     recovery()

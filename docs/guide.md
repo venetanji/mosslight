@@ -161,7 +161,7 @@ Silver teeth sit on a riveted metal strip. A downward strike rebounds off the ti
 
 The summit gives you a Wing and heals one heart on your first visit. After beating Vesper, switch to your Wing form and press jump again in midair to reach the pocket above the summit. It restores all hearts and gives one of each part. You can finish the climb to the door in slime form regardless of boss order.
 
-Overhead routes can bend around rock, squeeze across a bridge or split around an island. Some hazard beds have a dry path around the outside. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Lava hits for two before armor. Poison builds over 0.48 seconds and drains on dry ground.
+Overhead routes can bend around rock, squeeze across a bridge or split around an island. Some hazard beds have a dry path around the outside. Jump right from the edge and keep moving until you land on dry ground. You can jump and dash together to clear raised hazards. A fresh dash can cross pits or liquid. Walking or sprinting through green poison costs one heart. Lava hits for two before armor. Standing in either liquid hurts again when your brief damage immunity ends.
 
 A pit or raised hazard costs one heart and puts you back on dry ground. After a fall or a failed spike crossing, movement pauses for 0.32 seconds after the hit. Steer away or release and move again. Release and squeeze the trigger again to resume sprinting.
 

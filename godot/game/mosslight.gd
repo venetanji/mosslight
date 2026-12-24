@@ -1652,8 +1652,10 @@ func hero():
         if body==Run.REEFCLAW and move=="guard": move="windup"
         sprite(body,3,facing,p,move,frame,1,cover.tint(true,feet,blink or g.hurt>.1))
     if g.poison>0:
-        box(p.x-11,p.y-28,22,4,INK)
-        box(p.x-10,p.y-27,20*minf(1,g.poison/.48),2,"baf54b")
+        var age=1.0-g.poison/.32
+        for i in 5:
+            var x=(i-2)*(4+age*4)
+            box(p.x+x,p.y-2-sin(age*PI)*(9+4*(i%2)),2,2,Color("baf54b",1.0-age))
     if g.impact_time>0:
         var q=(g.impact_point-origin).round()
         var t=1.0-g.impact_time/.12
