@@ -8,7 +8,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-def desktop(out, revision, run):
+def desktop(out, revision, run) -> list[Path]:
     for platform in ("windows", "macos"):
         run(platform + "-template", sys.executable, "tools/export_template.py", platform)
     run("desktop-import", "godot", "--headless", "--path", "godot", "--import")
@@ -64,3 +64,4 @@ def desktop(out, revision, run):
                           payload, "--quit-after", "5")
                 if "Completed load for: 'res://game/mosslight.tscn'" not in log:
                     raise RuntimeError(f"Missing game entry scene in {target}")
+    return [windows, mac]
