@@ -13,8 +13,14 @@ run_test() {
     grep -Fq "$result" "$log"
 }
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
+run_test world "PASS solo replays" godot --fixed-fps 60 --headless --path godot --script res://tests/test_world.gd
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd
 run_test chambers "PASS chamber variety" godot --fixed-fps 60 --headless --path godot --script res://tests/test_chambers.gd
+run_test route_lab "PASS route lab" godot --fixed-fps 60 --headless --path godot --script res://tests/test_route_lab.gd
+for view in side top; do
+    run_test "route_scene_$view" "PASS route lab scene" godot --fixed-fps 60 --headless --path godot \
+        --script res://tests/route_lab.gd -- --seed=4826 --verify-lab "--$view"
+done
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test market "PASS market placement" godot --fixed-fps 60 --headless --path godot --script res://tests/test_market.gd
@@ -23,8 +29,10 @@ run_test input 'PASS controller events' xvfb-run -a -s '-screen 0 1280x800x24' e
     godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_mosslight.gd
 run_test render_motion "PASS 120 distinct travel poses" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
     godot --fixed-fps 144 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_motion.gd
+run_test environment "PASS wall clipping" xvfb-run -a -s '-screen 0 1280x800x24' env -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 \
+    godot --fixed-fps 60 --display-driver x11 --audio-driver Dummy --path godot --script res://tests/verify_environment.gd
 save_home="$(mktemp -d "$PWD/work/save-test.XXXXXXXX")"
-for phase in easy normal hard journal terrain storage expedition; do
+for phase in easy normal hard journal terrain storage expedition migration; do
     run_test "save-$phase" "PASS checkpoint $phase" env XDG_DATA_HOME="$save_home" \
         godot --fixed-fps 60 --headless --path godot --script res://tests/test_checkpoints.gd -- "$phase"
 done

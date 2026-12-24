@@ -8,7 +8,9 @@ const PAN_SCALE=.65
 const ROCK_SIZE=Vector2(896,480)
 var backdrop=ColorRect.new()
 var light=ColorRect.new()
-var fire=[]
+var lights=preload("res://game/scene_lights.gd").new()
+var weather=preload("res://game/weather.gd").new()
+var reduced="--reduced-fx" in OS.get_cmdline_user_args()
 
 func attach(view):
     VIEW=view.VIEW
@@ -52,18 +54,7 @@ func update(g,cam,player,t):
         offset=Vector2(clampf(15+cam.x*.15,12,84),-76+cam.y*.21)
         backdrop.material.set_shader_parameter("seconds",t)
     backdrop.material.set_shader_parameter("scroll",offset)
-    var mat=light.material
-    fire.clear()
-    for prop in g.cave.props[room]:
-        if prop[0]==2: fire.append(prop[1]-cam-Vector2(0,44))
-    fire.sort_custom(func(a,b):return a.distance_squared_to(VIEW*.5)<b.distance_squared_to(VIEW*.5))
-    # Sparse chambers may have fewer than two lamps. Keep unused lights offscreen.
-    var dark=Vector2(-256,-256)
-    mat.set_shader_parameter("fire_a",fire[0] if fire.size()>0 else dark)
-    mat.set_shader_parameter("fire_b",fire[1] if fire.size()>1 else dark)
-    mat.set_shader_parameter("source",player-cam-Vector2(0,13))
-    mat.set_shader_parameter("seconds",t)
-    mat.set_shader_parameter("flash",1.0 if g.guard>0 or g.dive>0 or (g.strike>=2 and g.strike<4) else 0.0)
+    lights.update(light.material,g,Rect2(cam,VIEW),player,t,reduced)
 
 # Keep the rift over the committed exit, even when the slime runs away.
 # Little rocks lift faster as the ground gives way. The eyes blink once.
@@ -111,6 +102,7 @@ func spring(v,p,t):
         if abs(y)<6:
             var x=sin(y*7+t*1.6)*w*.62
             v.box(p.x+x-3,p.y+y,7,1,"3ca8ac" if y%3 else "2a7e94")
+    if reduced: return
     for i in range(2):
         var age=fposmod(t*.9+i*.5,1)
         var r=Vector2(18,5)*age
@@ -118,11 +110,14 @@ func spring(v,p,t):
             var a=j*TAU/20.0
             var q=p+r*Vector2(cos(a),sin(a))
             v.box(q.x,q.y,2,1,Color(.5,1,.92,1-age))
+    var feet=v.visual_pos-v.origin
+    if absf(feet.x-p.x)<30 and absf(feet.y-p.y)<8:
+        weather.ripple(v,feet,fposmod(t*2,1),Color("abfff6"))
     steam(v,p,t)
 
 func embers(v):
     var t=v.visual_time
-    for p in fire:
+    for p in lights.fire:
         if p.x< -16 or p.x>VIEW.x+16: continue
         for j in range(8):
             var age=fposmod(j*.126+t*.55,1)
@@ -340,7 +335,8 @@ func release(v,g,cam):
                 v.effect(row,q,frame,1.15,dir.angle()+PI/2 if row==4 else dir.angle(),tint)
 
 func contacts(v,g,origin):
-    for spark in g.sparks:
+    for index in mini(g.sparks.size(),1 if reduced else 4):
+        var spark=g.sparks[g.sparks.size()-1-index]
         var t=spark.age/.18
         var p=(spark.point-origin).round()
         v.glow(p,34*(1-t),Color(spark.color,.8*(1-t)))
@@ -349,6 +345,7 @@ func contacts(v,g,origin):
                 var ray=Vector2.from_angle(.34+i*PI/2)
                 var tip=p+ray*(15 if i%2 else 9)*(1-t)
                 v.draw_line(p,tip.round(),Color(v.IVORY),2)
+        if reduced: continue
         for i in range(-3,4):
             var d=spark.dir.rotated(i*.36)
             var reach=26+cos(i*3)*8

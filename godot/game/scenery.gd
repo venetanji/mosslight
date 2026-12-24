@@ -6,6 +6,7 @@ const ANCHORS=[[1,3,15],[4,5,6],[8,10,11],[2,3,15]]
 const ACCENTS=[[0,1,2,3],[0,4,6,7],[0,3,7,10],[0,1,2,3]]
 const GLOW={4:"b062ff",5:"f287ff",6:"ffb042",11:"58eeff",14:"ffab31"}
 var rng=RandomNumberGenerator.new()
+var kit=preload("res://game/dewfall.gd").new()
 var pieces=[]
 var anchors=[]
 var landmarks=[]
@@ -88,6 +89,10 @@ func cluster(base,style,size):
     anchors.append({id=id,at=p})
     if not overhead: p.y+=ROOT
     piece(id,p,size)
+    # Keep the existing spacing, density and accent stream. Alternate the
+    # local silhouette with smaller atlas cover to avoid miniature forests.
+    if kit.motif>=0 and anchors.size()%2:
+        pieces.back().dewfall=true
     var side=pick([-1,1])
     var accents=ACCENTS[style].duplicate()
     accents.erase(id)
@@ -189,6 +194,7 @@ func hang(shelf,previous):
     return previous
 
 func compose(g):
+    kit.select(g)
     anchors.clear()
     landmarks.clear()
     overhead=g.top
@@ -297,12 +303,15 @@ func draw(v,origin,t):
     for mark in landmarks:
         var at=mark.at-origin
         if at.x< -mark.size or at.x>v.VIEW.x+mark.size or at.y<0 or at.y>v.VIEW.y+mark.size: continue
-        v.landmark(at,mark.key%4,mark.key/4,mark.size)
+        if kit.motif>=0: kit.draw(v,mark.at,mark.size,t)
+        else: v.landmark(at,mark.key%4,mark.key/4,mark.size)
     for item in pieces:
         var q=item.corner-origin
         var size=item.size
         if q.x>v.VIEW.x or q.y>v.VIEW.y or q.x< -size or q.y< -size: continue
-        draw_piece(v,item,origin,t)
+        if item.has("dewfall"):
+            kit.draw(v,item.corner+Vector2(floorf(size*.5),size),size,t)
+        else: draw_piece(v,item,origin,t)
 
 func draw_piece(v,item,origin,t):
     var q=item.corner-origin

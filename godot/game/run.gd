@@ -11,7 +11,11 @@ const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella","Rimeheart","Kilnhorn"]
 const LAST_FLOOR=5
 enum Hit { OTHER, MELEE, POGO, SHOT }
-var market=preload("res://game/market.gd").new()
+const World=preload("res://game/world.gd")
+const Frame=World.Frame
+var world
+var market
+var cosmetics=RandomNumberGenerator.new()
 
 func region_name():
     return Cavern.Regions.NAMES[cave.region(checkpoint)]
@@ -37,8 +41,12 @@ var cast
 var world_seed
 var depth=1
 var top=false
-var cave
-var other_cave
+var cave:
+    get: return world.cave
+    set(value): world.cave=value
+var other_cave:
+    get: return world.other_cave
+    set(value): world.other_cave=value
 var shift_cd=0.0
 var wall=0
 var last_wall=0
@@ -50,8 +58,12 @@ var recovery_time=0.0
 var release_dash=false
 var held_direction=Vector2.ZERO
 var poison=0.0
-var summit_loot={}
-var wing_loot={}
+var summit_loot:
+    get: return world.summit_loot
+    set(value): world.summit_loot=value
+var wing_loot:
+    get: return world.wing_loot
+    set(value): world.wing_loot=value
 var bank=Vector2.ZERO
 var wall_lessons=0
 var mode="play"
@@ -84,7 +96,9 @@ const FALL_GRAVITY=1150.0
 const REBOUND=336.0
 var jump_time=-1.0
 var released=false
-var spike_reward=false
+var spike_reward:
+    get: return world.spike_reward
+    set(value): world.spike_reward=value
 var pogo_lock=0.0
 var impact_time=0.0
 var impact_point=Vector2.ZERO
@@ -99,7 +113,9 @@ var dash=0.0
 var sprinting=false
 var dash_dir=Vector2.ZERO
 var recharge=0.0
-var awake=false
+var awake:
+    get: return world.awake
+    set(value): world.awake=value
 var practicing=false
 var strike=-1.0
 var rising_cut=true
@@ -116,9 +132,13 @@ var notice=""
 var notice_part=0
 var timeout=0.0
 var particles=[]
-var bolts=[]
+var bolts:
+    get: return world.bolts
+    set(value): world.bolts=value
 var drops=[]
-var cleared=false
+var cleared:
+    get: return world.cleared
+    set(value): world.cleared=value
 var shake=0.0
 var recoil=Vector2.ZERO
 var hit_pause=0.0
@@ -135,25 +155,53 @@ var guard=0.0
 var dash_window=0.0
 var dive=0.0
 var dive_dir=Vector2.ZERO
-var visited=[]
+var visited:
+    get: return world.visited
+    set(value): world.visited=value
 var vaults=0
-var hazard_clock=0.0
-var trial=-1
-var trial_time=0.0
-var blocked_hit=false
+var hazard_clock:
+    get: return world.hazard_clock
+    set(value): world.hazard_clock=value
+var trial:
+    get: return world.trial
+    set(value): world.trial=value
+var trial_time:
+    get: return world.trial_time
+    set(value): world.trial_time=value
+var blocked_hit:
+    get: return world.blocked_hit
+    set(value): world.blocked_hit=value
 const DOOR_COOLDOWN=.55
 var door_cooldown=0.0
-var active=[]
-var rng=RandomNumberGenerator.new()
+var active:
+    get: return world.active
+    set(value): world.active=value
+var rng:
+    get: return world.rng
+    set(value): world.rng=value
 
 var legacy=false
 
-func _init(packs,number,overhead,classic=false):
+func _init(packs,number,overhead,classic=false,host=null):
+    world=host.world if host else World.new()
+    market=preload("res://game/market.gd").new(world.stall)
+    cosmetics.seed=number+9127
     legacy=classic
     cast=packs
     world_seed=number
     top=overhead
+    if host:
+        # Attach to the current room without resetting its enemies or trial.
+        depth=host.depth
+        checkpoint=host.checkpoint
+        pos=host.pos
+        bank=pos
+        safe_ground=pos
+        return
     load_floor()
+
+func room_partner():
+    return get_script().new(cast,world_seed,top,legacy,self)
 
 func load_floor():
     finale=false
@@ -569,7 +617,14 @@ func fuse(index):
     sound.emit("feather")
 
 func step(dir,attacking,dt,jump_held=false,dash_held=false):
-    if mode!="play": return
+    world.tick([self],[Frame.new(dir,attacking,jump_held,dash_held)],dt)
+
+enum { PAUSED, RECOVERING, READY }
+var previous_footing
+var recovery_direction
+var recovery_dash
+
+func advance_actor(dir,attacking,dt,jump_held,dash_held):
     if recovery_time>0: release_dash=dash_held
     elif not dash_held: release_dash=false
     if held_direction!=Vector2.ZERO and dir.normalized().dot(held_direction)<.9:
@@ -578,7 +633,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     if hit_pause>0:
         hit_pause=maxf(0,hit_pause-dt)
         if is_zero_approx(hit_pause): hit_pause=0
-        return
+        return PAUSED
     elapsed+=dt
     for i in range(deaths.size()-1,-1,-1):
         if elapsed>=deaths[i].start+deaths[i].duration: deaths.remove_at(i)
@@ -594,7 +649,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
             finale=false
             mode="won"
             sound.emit("clear")
-        return
+        return PAUSED
     shift_cd=maxf(0,shift_cd-dt)
     door_cooldown=maxf(0,door_cooldown-dt)
     timeout=maxf(0,timeout-dt)
@@ -613,8 +668,7 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     hop=maxf(0,hop-dt)
     if recovery_time>0:
         recovery_time=maxf(0,recovery_time-dt)
-        effects(dt)
-        return
+        return RECOVERING
     var staggered=stagger>0
     if held_direction!=Vector2.ZERO or staggered: dir=Vector2.ZERO
     if release_dash or staggered: dash_held=false
@@ -630,10 +684,10 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
     var combo=(attack_buffer>0 and (dash_held or dash_buffer>0)) or (dash_buffer>0 and attacking)
     var down_cut_queued=not top and down_pressed and (not ground or buffer>0)
     var diving=not staggered and form==1 and combo and not pogoing() and not down_cut_queued
-    var footing=pos if top and ground else null
+    previous_footing=pos if top and ground else null
     move(dir,dt,jump_held,dash_held,diving)
     stagger=maxf(0,stagger-dt)
-    if mode=="lost": return
+    if mode=="lost": return PAUSED
     buffer=maxf(0,buffer-dt)
     dash_buffer=maxf(0,dash_buffer-dt)
     # A downward cut is a deliberate press. Rebounds can chain even with a
@@ -657,8 +711,11 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         sound.emit(["whip","blade","pike","wand"][attack_type() if weapon else 0])
     attack_buffer=maxf(0,attack_buffer-dt)
     if attack_buffer<=0: cut_buffer=0.0
-    if awake and trial==Cavern.RUSH: trial_time+=dt
-    if awake and checkpoint in cave.traps: hazard_clock+=dt
+    recovery_direction=dir
+    recovery_dash=dash_held
+    return READY
+
+func resolve_contact(dt):
     if strike>=0: swing(dt)
     # Resolve a live blade before a body touching the same obstacle.
     if awake and checkpoint in cave.traps:
@@ -666,16 +723,15 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         if thorn.distance_to(pos-Vector2(0,9))<17 and not above_hazard() and (top or impact_time<=0):
             damage(1,0,pos-thorn)
     if has_spikes(): check_spikes()
-    if top: check_pools(dt,footing)
+    if top: check_pools(dt,previous_footing)
     elif checkpoint in cave.ridges: check_ridge()
     if recovery_time>0:
-        held_direction=dir.normalized()
-        release_dash=dash_held
-        return
-    if mode=="lost": return
-    for f in active:
-        if f.hp>0: monster(f,dt)
-        if mode=="lost": return
+        held_direction=recovery_direction.normalized()
+        release_dash=recovery_dash
+        return false
+    return mode=="play"
+
+func collect(dt):
     market.step(self,dt)
     var fruit=cave.food[checkpoint]
     if fruit!=null and hp<max_hp and pos.distance_to(fruit)<21:
@@ -683,7 +739,6 @@ func step(dir,attacking,dt,jump_held=false,dash_held=false):
         cave.food[checkpoint]=null
         burst(fruit,"ff747d",10)
         sound.emit("feather")
-    effects(dt)
 
 func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
@@ -1398,8 +1453,8 @@ func body_contact(f):
 
 func burst(p,color,n):
     for i in range(n):
-        particles.append({pos=p,vel=Vector2.from_angle(randf()*TAU)*randf_range(16,80),
-            ttl=randf_range(.15,.48),color=Color(color)})
+        particles.append({pos=p,vel=Vector2.from_angle(cosmetics.randf()*TAU)*cosmetics.randf_range(16,80),
+            ttl=cosmetics.randf_range(.15,.48),color=Color(color)})
 
 func effects(dt):
     for b in bolts.duplicate():
@@ -1429,6 +1484,9 @@ func effects(dt):
                 bolts.erase(b)
                 hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER)
                 break
+    visual_effects(dt)
+
+func visual_effects(dt):
     for p in particles.duplicate():
         p.pos+=p.vel*dt
         p.vel.y+=dt*120

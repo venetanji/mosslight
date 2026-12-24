@@ -119,7 +119,8 @@
         ' erases this save. Your journal stays.</small>'+primary('row0','Keep run')+button('row1','Replace and start','danger');
       case 'journal': return (s.scroll ? button('up','Previous')+button('down','Next') : '')+back;
       case 'pause': return primary('pause','Resume')+'<div class="row">'+button('checkpoint','Checkpoint')+
-        button('title','Title')+'</div>'+(s.basics ? button('swap',s.basics) : '');
+        button('title','Title')+'</div><div class="row">'+button('fx',s.reduced?'Full FX':'Reduce FX')+
+        (s.basics ? button('swap',s.basics) : '')+'</div>';
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');
       case 'forge':

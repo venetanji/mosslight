@@ -84,6 +84,12 @@ with sync_playwright() as p:
     page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)
     tap("pause")
     screen("pause")
+    fit(320, 568)
+    tap("fx")
+    page.wait_for_selector('[data-key="fx"]:has-text("Full FX")')
+    tap("fx")
+    page.wait_for_selector('[data-key="fx"]:has-text("Reduce FX")')
+    fit(390, 844)
     assert page.locator('[data-key="sound"]').text_content() == "Mute"
     tap("sound")
     page.wait_for_selector('[data-key="sound"]:has-text("Unmute")')

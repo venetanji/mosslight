@@ -90,7 +90,9 @@ func _ready():
         art[id]=load("res://game/"+id+".png")
     for id in Run.KINDS: cast.append(Pack.load_pack("res://game/"+id))
     score.attach(self)
+    scenery.kit.build_sheet()
     fx.attach(self)
+    if art_browser and art_browser.reducedFX: fx.reduced=true
     cover.attach(self)
     floor_cache.disable_3d=true
     floor_cache.transparent_bg=true
@@ -227,6 +229,7 @@ func bind_game(next):
     if intro: begin_intro()
     motion.enter(game.active)
     scenery.compose(game)
+    fx.lights.enter(game)
     refresh_floor()
     cam=target_camera()
     queue_redraw()
@@ -280,6 +283,7 @@ func arrive():
     sampled=false
     motion.enter(game.active)
     scenery.compose(game)
+    fx.lights.enter(game)
     refresh_floor()
     cam=target_camera()
     opening=REVEAL_TIME
@@ -330,6 +334,10 @@ func _input(event):
     command(k)
 
 func command(k):
+    if k==KEY_G:
+        fx.reduced=not fx.reduced
+        queue_redraw()
+        return
     if title.page:
         title.choose(self,k)
         queue_redraw()
@@ -413,7 +421,8 @@ func advance(move,attack,dt,jump_held=false,dash_held=false):
     if game.mode!="play": return
     opening=maxf(0,opening-dt)
     var before=game.elapsed
-    game.step(move,attack,dt,jump_held,dash_held)
+    var frame=Run.Frame.new(move,attack,jump_held,dash_held)
+    game.world.tick([game],[frame],dt)
     if sampled and game.elapsed>before:
         for f in game.active: motion.track(f,game.elapsed,game.elapsed-before,game.top)
     if intro: update_intro(dt)
@@ -447,6 +456,7 @@ func side_view():
             var q=p+Vector2(i*16,-5)
             if r.size.y<80:
                 tile(q,i%4,64,32)
+                if scenery.kit.motif>=0: scenery.kit.rim(self,q+Vector2(0,7),q.x+origin.x)
             else:
                 tile(q,i%4,0,64)
                 box(q.x,q.y+64,16,60,"0a1126")
@@ -497,6 +507,7 @@ func draw_bedrock():
             floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y,16,16),layer,Color(tint,light))
             if above:
                 floor_layer.draw_texture_rect_region(art.tiles,Rect2(x,y-5,16,21),Rect2(col,0,16,21))
+                if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,Vector2(x,y+2),x)
             if left or right:
                 var lip=x if left else x+14
                 stone_rect(lip,y,2,16,"364b69")
@@ -692,7 +703,9 @@ func draw_floor():
                 elif not (cells.has(at+Vector2i.UP) or cells.has(at+Vector2i.LEFT) or cells.has(at+Vector2i.RIGHT)):
                     color=Color("51597280")
                 floor_layer.draw_texture_rect_region(art.tiles,dst,Rect2(column*16,row,16,16),color)
-                if row==128: floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
+                if row==128:
+                    floor_layer.draw_rect(Rect2(p.x,p.y+14,16,2),Color("0d1728"))
+                    if scenery.kit.motif>=0: scenery.kit.rim(floor_layer,p+Vector2(0,5),p.x)
 
 func overhead():
     draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
@@ -1530,7 +1543,10 @@ func swing_cell(weapon,t,down,rising=false):
 
 func landscape():
     for item in game.cave.props[game.checkpoint]:
-        if item[0]>=4: prop(item[0],item[1]-origin+Vector2.DOWN*2)
+        if item[0]<4: continue
+        if item[1] in scenery.kit.outcrops:
+            scenery.kit.draw(self,item[1]+Vector2.DOWN*2,80 if game.top else 104,visual_time)
+        else: prop(item[0],item[1]-origin+Vector2.DOWN*2)
     scenery.draw(self,origin,visual_time)
 
 func world():
@@ -1559,6 +1575,7 @@ func world():
             glow(visual_pos-origin-Vector2(0,9),48,"53ffb33c")
         landscape()
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
+    fx.weather.draw(self,g,origin,visual_time,fx.reduced)
     var sites=g.cave.shrines[g.checkpoint]
     for i in range(sites.size()):
         var shift_here=g.top and i==0 and (g.sealed(g.cave.beyond) or g.sealed(g.cave.summit_exit))
@@ -1599,40 +1616,9 @@ func world():
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
-    weather()
     if g.mode=="play":
         fx.contacts(self,g,origin)
         if g.hurt>0: box(0,0,VIEW.x,VIEW.y,Color(1,.18,.12,g.hurt*.6))
-
-func weather():
-    var style=Cavern.Regions.WEATHER[region_id()]
-    var color=hue()
-    var wind=[0,7,0,11,-40,-17,57][style]
-    var fall=[-7,-21,-16,22,182,18,-6][style]
-    var t=visual_time
-    var count=30 if game.top else 44
-    for j in count:
-        var speed=.74+(j%8)*.09
-        var drift=sin(t*speed+j*21)*5 if style!=Cavern.Regions.RAIN else 0
-        var x=fposmod(93*j+drift+t*wind*speed-origin.x*.78,VIEW.x)
-        var y=fposmod(j*133+t*fall*speed-origin.y*.8,VIEW.y)
-        var alpha=.12+.19*speed
-        match style:
-            Cavern.Regions.RAIN:
-                box(x,y,1,4,Color(color,.19))
-                box(x-1,y+4,1,3,Color(color,.14))
-            Cavern.Regions.BUBBLES:
-                box(x,y,1,1,Color(color,alpha))
-                if j%5==0:
-                    box(x+1,y-1,2,1,Color(color,.45))
-                    box(x+3,y,1,2,Color(color,.35))
-                    box(x+1,y+2,2,1,Color(color,.3))
-            Cavern.Regions.PETALS:
-                box(x,y,2,1,Color(color,alpha))
-                box(x+signf(drift),y+1,2,1,Color(color,.38))
-            _:
-                var d=2 if j%5==0 and style==Cavern.Regions.SNOW else 1
-                box(x,y,d,d,Color(color.lerp(Color.WHITE,.36),alpha))
 
 func boss_button(boss):
     var g=game
@@ -2004,6 +1990,7 @@ func menu():
         label_at(200,208,"{pause} Resume",AQUA,1,true)
         if pad.layout()=="keyboard" or pad.preference!="auto":
             label_at(40,208,"{F2} Icons",DIM)
+            label_at(40,190,"G FX "+("low" if fx.reduced else "on"),DIM)
         if can_teach() or (g.checkpoint==Cavern.BOSS and not g.cleared):
             label_at(275,208,"{mute} Sound "+("off" if score.muted else "on"),DIM)
     else:

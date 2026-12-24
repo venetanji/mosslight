@@ -80,6 +80,8 @@
 <script>
   const canvas = document.getElementById('canvas');
   window.pixelStyleC = true;
+  window.reducedFX = new URLSearchParams(location.search).get("fx")==="reduced" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
   const trial = new URLSearchParams(location.search).get("demo");
   window.pixelDemo = ["room","boss","jump","market","climb","coast","crown","final"].includes(trial) ? trial : "";
   const art = document.getElementById("art");
