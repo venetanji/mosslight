@@ -55,6 +55,11 @@ func portal(g):
     return (plan.overhead if g.top else plan.side)[plan.reward]
 
 func transfer(g):
+    toggle_space(g)
+    arrive(g)
+
+# Toggle shared geometry once, then place each participating actor.
+func toggle_space(g):
     var c=g.cave
     var r=g.checkpoint
     if inside:
@@ -72,6 +77,8 @@ func transfer(g):
         origin=Vector2(ceilf(bounds.end.x/16)*16+480,128 if g.top else c.FLOOR_Y)
         c.rooms[r]=Rect2(origin-Vector2(0,176),Vector2(448,240))
         build(g)
+
+func arrive(g):
     g.pos=portal(g)
     g.safe_ground=g.pos
     g.bank=g.pos

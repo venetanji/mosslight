@@ -1,6 +1,11 @@
 extends RefCounted
 
 const Run=preload("res://game/run.gd")
+const IDs=preload("res://game/floor_ids.gd")
+const RECIPES=[IDs.GROVES,IDs.EXPANDED]
+const GROVE=3000
+var recipe
+var revision=0
 const DT=1.0/60
 const REVIVE=120
 const RANGE=38
@@ -15,12 +20,35 @@ var ended=false
 var tick=0
 var transitions=0
 
-func _init(cast,number,top):
+func _init(cast,number,top,version=IDs.EXPANDED):
+    assert(version in RECIPES)
+    recipe=version
     var a=Run.new(cast,number,top)
+    if recipe==IDs.GROVES: a.with_regions(true,true)
     actors=[a,a.room_partner()]
+    var b=actors[1]
+    b.regional=a.regional
+    b.composed=a.composed
+    b.districts=a.districts
+    b.interactive=a.interactive
+    b.groves=a.groves
     a.world.party=true
     for i in 2:
         actors[i].credited.connect(share.bind(1-i))
+        actors[i].mechanism_changed.connect(site_changed.bind(i))
+
+func site_changed(seat):
+    revision+=1
+    var g=actors[seat]
+    var ally=actors[1-seat]
+    var sites=g.groves
+    # Only the triggering actor receives the built-in reward. The single
+    # OPEN -> CLAIMED edge credits the other seat just once.
+    if sites.step_at(g.checkpoint)==sites.CLAIMED:
+        for part in [1,2,3]: ally.bag[part]+=1
+        ally.hp=ally.max_hp
+        ally.tell("Bloom / Full heal and one of each part")
+    ally.room_entered.emit()
 
 func share(foe,seat):
     var ally=actors[seat]
@@ -33,6 +61,9 @@ func share(foe,seat):
 
 func destination(g):
     if g.mode!="play" or g.hp==0 or g.recovery_time>0 or g.market.near(g): return -1
+    if g.groves:
+        if g.ground and g.pos.distance_to(g.groves.portal(g))<24: return GROVE
+        if g.groves.inside: return -1
     var shrine=g.shrine_index()
     if shrine>=0: return CRYSTAL+shrine
     if not g.room_clear() or g.door_cooldown>0: return -1
@@ -46,11 +77,15 @@ func gather():
     var a=actors[0]
     var b=actors[1]
     if a.finale or b.finale: return false
-    if at>=CRYSTAL:
+    if at==GROVE:
+        a.groves.transfer(a)
+        a.groves.arrive(b)
+    elif at>=CRYSTAL:
         var index=at-CRYSTAL
         if not a.shift_ready(index) or not b.shift_ready(index): return false
         a.shift_at(index)
         b.top=a.top
+        b.crossing_ready=false
         b.market.reset_room()
         b.pos=a.pos
         b.finish_shift()
@@ -59,12 +94,15 @@ func gather():
     elif at==FLOOR_EXIT:
         a.use_door()
         b.depth=a.depth
+        b.groves=a.groves
         b.hp=b.max_hp
         b.cooldown=0
         b.ability_cd=0
         b.enter_room(0)
     else:
         var leader=0 if not a.blocked(at) else 1
+        # Either seat may have primed the regional arch.
+        if b.crossing_ready and not b.blocked(at): leader=1
         if actors[leader].blocked(at):
             for actor in actors: actor.tell("Check the seal")
             ready=[-1,-1]
@@ -133,6 +171,7 @@ func step(inputs):
     if votes[0] and votes[1]: paused=true
     if paused: return
     var frames=[]
+    var start_revision=revision
     for i in 2:
         var g=actors[i]
         var other=actors[1-i]
@@ -147,7 +186,10 @@ func step(inputs):
                 if action==KEY_P: continue
                 if action==KEY_ENTER and g.mode=="play":
                     if not aiding:
-                        if g.market.near(g): g.use_door()
+                        if g.groves and g.groves.inside and destination(g)!=GROVE:
+                            # Simultaneous Use on one seed should not reset it.
+                            if revision==start_revision: g.groves.use(g)
+                        elif g.market.near(g): g.use_door()
                         else: ready[i]=destination(g)
                 elif action!=KEY_X or g.room_clear(): g.action(action)
         if ready[i]!=destination(g) or aiding: ready[i]=-1

@@ -29,8 +29,8 @@ var sent=0
 var dropped=0
 var failed=false
 
-func _init(cast,number,top,code):
-    party=Party.new(cast,number,top)
+func _init(cast,number,top,code,recipe=Party.IDs.EXPANDED):
+    party=Party.new(cast,number,top,recipe)
     invite=code
     expires=Time.get_ticks_msec()+INVITE_MS
     layout=Wire.layout(party.actors[0])
@@ -128,7 +128,10 @@ func join(id,fields,now):
     if now-limit[0]>=60000: limit=[now,0]
     limit[1]+=1
     limits[addr]=limit
-    if limit[1]>8 or fields.size()!=3 or fields[0] not in ["join","resume"] or fields[1]!=Wire.BUILD:
+    if limit[1]>8 or fields.size()!=4 or fields[0] not in ["join","resume"] or fields[1]!=Wire.BUILD:
+        reject(id)
+        return
+    if party.recipe not in fields[3].split(","):
         reject(id)
         return
     var seat=-1
@@ -147,7 +150,7 @@ func join(id,fields,now):
     last_seen[seat]=now
     pending.erase(id)
     var g=party.actors[0]
-    send(id,["seat",Wire.BUILD,seat,tokens[seat],g.world_seed,g.top])
+    send(id,["seat",Wire.BUILD,seat,tokens[seat],g.world_seed,g.top,party.recipe])
     snapshot(seat)
 
 func receive(i,fields):
@@ -173,11 +176,12 @@ func advance():
         if f: ack[i]=f.seq
         inputs.append(f)
     var before=party.transitions
+    var revision=party.revision
     party.step(inputs)
     if party.ended and party.actors[0].hp<=0:
         rewind(true)
         return
-    if before!=party.transitions:
+    if before!=party.transitions or revision!=party.revision:
         epoch+=1
         queued=[[],[]]
         ready=[false,false]
@@ -217,7 +221,7 @@ func poll():
 
 func tick():
     poll()
-    var before=party.transitions
+    var before=epoch
     var tick_before=party.tick
     advance()
     if sync_pending:
@@ -226,5 +230,5 @@ func tick():
             if ids[i]: snapshot(i)
         return
     if tick_before==party.tick: return
-    if party.tick%3==0 or party.ended or before!=party.transitions:
+    if party.tick%3==0 or party.ended or before!=epoch:
         for i in 2: snapshot(i)

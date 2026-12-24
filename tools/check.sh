@@ -17,6 +17,7 @@ run_test() {
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test world "PASS solo replays" godot --fixed-fps 60 --headless --path godot --script res://tests/test_world.gd
 run_test party "PASS local party" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party.gd -- --seed=4826
+run_test party_codec "PASS shared grove identities" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party_codec.gd
 tools/test-party-net.sh
 run_test expedition 'PASS party expedition' godot --fixed-fps 60 --headless --path godot --script res://tests/test_expedition.gd -- --seed=4826
 run_test movement 'PASS jump heights' godot --fixed-fps 60 --headless --path godot --script res://tests/test_movement.gd

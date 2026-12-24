@@ -67,8 +67,9 @@ func delayed_inputs(cast):
     for i in 20: server.receive(0,Wire.encode(0,370+i,{}).split(" "))
     assert(server.queued[0].size()==12)
 
-func refusal(url,ca,value,resume):
+func refusal(url,ca,value,resume,recipes=Host.Party.RECIPES):
     var bad=preload("res://net/client.gd").new([])
+    bad.recipes=recipes
     assert(bad.dial(url,value,ca,resume)==OK)
     for i in 240:
         host.poll()
@@ -164,6 +165,8 @@ func socket_test():
     team=host.party
     var port=randi_range(24000,39000)
     assert(host.listen(port,"127.0.0.1",key,cert)==OK)
+    await refusal("wss://127.0.0.1:"+str(port),cert,invite,false,["future-99"])
+    assert(host.tokens==["",""])
     # A wrong invite cannot reserve a seat or obtain a reconnect credential.
     var stranger=preload("res://net/client.gd").new([])
     assert(stranger.dial("wss://127.0.0.1:"+str(port),"incorrect",cert)==OK)

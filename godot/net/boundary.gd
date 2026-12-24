@@ -13,10 +13,20 @@ func use_slot(slot):
 
 func capture(p):
     var g=p.actors[0]
-    # Only the host writes these at shared boundaries with no shots in flight.
-    if g.bolts or p.ended: return false
-    memory=var_to_bytes([Wire.BUILD,g.world_seed,g.top,Wire.layout(g),Wire.snapshot(p),
-        g.cave.foes,g.cave.food,g.rng.state])
+    # Only the host writes these at shared boundaries or on a mechanism change.
+    if p.ended: return false
+    var ids=Party.IDs.new(g.cave)
+    var foes={}
+    var food={}
+    for i in ids.foes.size(): foes[ids.foes[i]]=g.cave.foes[i]
+    for i in ids.rooms.size(): food[ids.rooms[i]]=g.cave.food[i]
+    var snapshot=Wire.snapshot(p)
+    # A site update may occur during a swing. Resume puzzle progress but
+    # never replay a projectile or a buffered strike on cold restore.
+    if g.groves and g.groves.inside: snapshot[4]=[]
+    elif g.bolts: return false
+    memory=var_to_bytes([Wire.BUILD,g.world_seed,g.top,Wire.layout(g),snapshot,
+        foes,food,g.rng.state,ids.rooms,ids.doors])
     if not file: return true
     var tmp=file+".next"
     var handle=FileAccess.open(tmp,FileAccess.WRITE)
@@ -41,13 +51,43 @@ func read_slot():
 func restore(cast):
     if memory.is_empty(): return null
     var data=bytes_to_var(memory)
-    if not data is Array or data.size()!=8 or data[0]!=Wire.BUILD: return null
-    var p=Party.new(cast,data[1],data[2])
-    Wire.restore(p,data[4])
+    if not data is Array or data.size() not in [8,10]: return null
+    var old=data[0]==Wire.PREVIOUS and data.size()==8
+    if not old and (data[0]!=Wire.BUILD or data.size()!=10): return null
+    var state=data[4]
+    if not state is Array: return null
+    if old:
+        if state.size()!=6: return null
+        for seat in state[2]: seat[0].append(false)
+        var seat=state[2][0][0]
+        var c=Party.Run.Cavern.new(data[1],seat[0],seat[1])
+        var room=seat[2]
+        if room<0 or room>=c.grid.size(): return null
+        state.append([Party.IDs.EXPANDED,Party.IDs.new(c).rooms[room],false,{},0])
+    if state.size()!=7 or not state[6] is Array or state[6].size()!=5: return null
+    var recipe=state[6][0]
+    if recipe not in Party.RECIPES: return null
+    var p=Party.new(cast,data[1],data[2],recipe)
+    if not Wire.restore(p,state): return null
     var g=p.actors[0]
-    if data[3]!=Wire.layout(g) or g.cave.foes.size()!=data[5].size(): return null
-    g.cave.foes=data[5]
-    g.cave.food=data[6]
+    if data[3]!=Wire.layout(g,old) or g.cave.foes.size()!=data[5].size(): return null
+    if old:
+        g.cave.foes=data[5]
+        g.cave.food=data[6]
+    else:
+        var ids=Party.IDs.new(g.cave)
+        if data[8]!=ids.rooms or data[9]!=ids.doors or data[6].size()!=ids.rooms.size(): return null
+        for i in ids.foes.size():
+            var f=data[5].get(ids.foes[i])
+            if not f is Dictionary or f.slot!=g.cave.foes[i].slot or f.room!=g.cave.foes[i].room: return null
+            g.cave.foes[i]=f
+        for i in ids.rooms.size():
+            if not data[6].has(ids.rooms[i]): return null
+            g.cave.food[i]=data[6][ids.rooms[i]]
     g.rng.state=data[7]
     g.active=g.cave.foes.filter(func(f):return f.room==g.checkpoint)
+    if g.groves and g.groves.inside:
+        for actor in p.actors:
+            actor.strike=-1
+            actor.attack_buffer=0
     return p

@@ -17,7 +17,14 @@ func _initialize():
     var seed_number=4826
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--seed="): seed_number=int(arg.trim_prefix("--seed="))
-    host=Host.new(cast,seed_number,"--top" in OS.get_cmdline_user_args(),OS.get_environment("MOSS_CODE"))
+    var recipe=Host.Party.IDs.GROVES
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--recipe="): recipe=arg.trim_prefix("--recipe=")
+    if recipe not in Host.Party.RECIPES:
+        push_error("Unsupported campaign recipe")
+        quit(1)
+        return
+    host=Host.new(cast,seed_number,"--top" in OS.get_cmdline_user_args(),OS.get_environment("MOSS_CODE"),recipe)
     var slot=Crypto.new().generate_random_bytes(8).hex_encode()
     for arg in OS.get_cmdline_user_args():
         if not arg.begins_with("--resume-party="): continue
@@ -37,7 +44,7 @@ func _initialize():
         quit(1)
         return
     print("Shared checkpoint ",slot)
-    print("Party floor ",host.party.actors[0].depth)
+    print("Party floor ",host.party.actors[0].depth," recipe ",host.party.recipe)
     var port=int(OS.get_environment("MOSS_PORT")) if OS.has_environment("MOSS_PORT") else 8443
     var address=OS.get_environment("MOSS_BIND") if OS.has_environment("MOSS_BIND") else "127.0.0.1"
     var error=host.listen(port,address,key,cert)

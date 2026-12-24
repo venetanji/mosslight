@@ -44,7 +44,8 @@ func _ready():
     start()
 
 func start():
-    party=Party.new(views[0].cast,number,top)
+    var recipe=Party.IDs.EXPANDED if "--expedition" in OS.get_cmdline_user_args() else Party.IDs.GROVES
+    party=Party.new(views[0].cast,number,top,recipe)
     for i in 2:
         views[i].party=party
         views[i].bind_game(party.actors[i])

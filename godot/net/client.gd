@@ -8,6 +8,7 @@ var seat=-1
 var party
 var epoch=-1
 var resuming=false
+var recipes=Party.RECIPES
 var code
 var token=""
 var hello=false
@@ -53,13 +54,19 @@ func apply_state(message):
     if changed: last_state=-1
     epoch=message[5]
     var tick=message[4][0][0]
+    if tick==last_state and message[3] and not running:
+        # Both layout acknowledgments can arrive before another game tick.
+        running=true
+        status=""
     if tick<=last_state: return
     last_state=tick
     var g=party.actors[seat]
     var other=party.actors[1-seat]
     var local=g.pos
     var remote=other.pos
-    Wire.restore(party,message[4])
+    if not Wire.restore(party,message[4]):
+        stop("Invalid campaign state")
+        return
     running=message[3]
     status="" if running else "Waiting for partner"
     if changed:
@@ -89,7 +96,7 @@ func poll():
         return
     if connection!=MultiplayerPeer.CONNECTION_CONNECTED: return
     if not hello:
-        send(("resume " if resuming else "join ")+Wire.BUILD+" "+code)
+        send(("resume " if resuming else "join ")+Wire.BUILD+" "+code+" "+",".join(recipes))
         hello=true
         code=""
     var now=Time.get_ticks_msec()
@@ -102,10 +109,13 @@ func poll():
         if sender!=1 or bytes.size()>131072: continue
         var msg=bytes_to_var(bytes)
         if not msg is Array or msg.is_empty(): continue
-        if msg[0]=="seat" and msg.size()==6 and msg[1]==Wire.BUILD and seat<0:
+        if msg[0]=="seat" and msg.size()==7 and msg[1]==Wire.BUILD and seat<0:
+            if msg[6] not in recipes:
+                stop("Incompatible recipe")
+                return
             seat=msg[2]
             token=msg[3]
-            party=Party.new(cast,msg[4],msg[5])
+            party=Party.new(cast,msg[4],msg[5],msg[6])
         elif msg[0]=="state" and msg.size()==6:
             apply_state(msg)
 
