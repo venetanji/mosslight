@@ -12,6 +12,13 @@ func image(name):
 func options():
     var t=h.title
     var s=t.settings
+    # The shipped renderer remains Art C even if the old shortcut is pressed.
+    var old_shortcut=InputEventKey.new()
+    old_shortcut.keycode=KEY_C
+    old_shortcut.pressed=true
+    assert(h.motion.style_c)
+    h._input(old_shortcut)
+    assert(h.motion.style_c, "C is the only player-facing art style")
     press(JOY_BUTTON_A)
     unlock()
     press(JOY_BUTTON_DPAD_UP)
@@ -56,6 +63,20 @@ func options():
     h.controller_changed(7,true)
     assert(g.mode=="pause" and h.pad.device==7 and not h.pad.held)
     var panel=h.get_children().filter(func(n): return n.get_script()==preload("res://game/mix_panel.gd")).front()
+    # The browser sees the pause menu on a physics tick, before the next
+    # render callback. A queued touch in that interval must open Mix once.
+    t.page="settings"
+    panel._process(0)
+    assert(not panel.visible)
+    t.page=""
+    var old_browser=panel.touch.browser
+    panel.touch.browser=true
+    panel.pointer(Vector2(322,35))
+    panel._process(0)
+    assert(panel.expanded, "Touch mixer press survives visibility transition")
+    panel.pointer(Vector2(322,35))
+    assert(not panel.expanded)
+    panel.touch.browser=old_browser
     for i in h.score.CHANNELS.size():
         panel.selected=i
         for j in i+1: panel.adjust(-1)

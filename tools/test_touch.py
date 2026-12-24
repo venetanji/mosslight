@@ -34,7 +34,7 @@ def fit(width, height):
     assert not clipped, (width, height, clipped)
 
 
-def check_mixer():
+def check_mixer(wait_for_label=True):
     canvas = page.locator("canvas")
 
     def capture():
@@ -42,15 +42,16 @@ def check_mixer():
 
     # The HTML controls switch to pause on the physics tick. Wait for
     # the canvas to paint the mint Mix label before sending a single tap.
-    for _ in range(12):
-        frame = capture()
-        label = frame.crop((round(frame.width * 304 / 400), round(frame.height * 27 / 360),
-                            round(frame.width * 340 / 400), round(frame.height * 43 / 360)))
-        if any(g > 210 and b > 165 and r < 170 for r, g, b in label.get_flattened_data()):
-            break
-        page.wait_for_timeout(150)
-    else:
-        raise AssertionError("Mix button did not appear after closing Settings")
+    if wait_for_label:
+        for _ in range(12):
+            frame = capture()
+            label = frame.crop((round(frame.width * 304 / 400), round(frame.height * 27 / 360),
+                                round(frame.width * 340 / 400), round(frame.height * 43 / 360)))
+            if any(g > 210 and b > 165 and r < 170 for r, g, b in label.get_flattened_data()):
+                break
+            page.wait_for_timeout(150)
+        else:
+            raise AssertionError("Mix button did not appear after closing Settings")
 
     def press(x, y):
         box = canvas.bounding_box()
@@ -67,12 +68,16 @@ def check_mixer():
                 return
         raise AssertionError(f"Unexpected touch mixer bar {(r,g,b)}, full={full}")
 
+    before = page.evaluate("localStorage.getItem('mosslight-settings')")
+    assert before
     press(322, 35)
     check_bar(True)
     press(61, 80)
     check_bar(False)
+    assert page.evaluate("localStorage.getItem('mosslight-settings')") != before
     press(339, 80)
     check_bar(True)
+    assert page.evaluate("localStorage.getItem('mosslight-settings')") == before
     press(322, 35)
     print("PASS touch mixer volume")
 
@@ -131,11 +136,7 @@ with sync_playwright() as p:
     assert first
     for size in [(320, 568), (360, 740), (430, 932), (390, 844)]:
         fit(*size)
-    art = page.locator("#art")
-    art.tap()
-    assert art.text_content() == "Art A"
-    art.tap()
-    assert art.text_content() == "Art C"
+    assert page.locator("#art").count() == 0
     page.screenshot(path=out/"play.png")
     page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)
     tap("pause")
@@ -203,6 +204,13 @@ with sync_playwright() as p:
     tap("back")
     screen("pause")
     check_mixer()
+    # Return from Settings again and press as soon as the touch menu is
+    # ready, without waiting for the next canvas paint.
+    tap("settings")
+    screen("settings")
+    tap("back")
+    page.wait_for_selector('aside[data-page="pause"]')
+    check_mixer(wait_for_label=False)
     tap("checkpoint")
     screen("play")
     page.wait_for_selector('[data-key="door"].hint')

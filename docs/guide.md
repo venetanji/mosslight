@@ -449,7 +449,7 @@ Each of the 20 regional species and all five guardians has a dedicated BFL Studi
 
 The 150 source videos run at 24 fps. Slowing the guide lets each 5-second take capture 120 intervals. The offline process checks the endpoints and character outline, removes the background, aligns the feet and joins nearby loop phases with a few interpolated frames where needed. One palette serves the entire character. The game holds one regional or guardian animation texture at a time. It needs no video decoder or Studio connection.
 
-Press **C** or tap the browser’s art button to switch styles during play. Both sets use 24 columns and 20 rows. [Art C](../godot/game/pixel_c/) starts with 56 × 56 cells and 18 colors for regular creatures. Guardians use 100 × 100 cells and 26 colors. The renderer aligns their outlines to whole world pixels. [Art A](../godot/game/motion/) keeps the original 112 × 112 cells and (56, 88) ground pivot. [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
+The game uses Art C throughout. Both source sets use 24 columns and 20 rows. [Art C](../godot/game/pixel_c/) starts with 56 × 56 cells and 18 colors for regular creatures. Guardians use 100 × 100 cells and 26 colors. The renderer aligns their outlines to whole world pixels. The [original Art A source sheets](../godot/game/motion/) keep the 112 × 112 cells and (56, 88) ground pivot for asset reference. [The renderer](../godot/game/motion.gd) maps the poses to the combat clock.
 
 | Action | Cells | Timing |
 | --- | --- | --- |

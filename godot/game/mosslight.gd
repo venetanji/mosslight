@@ -67,17 +67,7 @@ func sample_frame(alpha):
 func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
-func apply_art(style_c):
-    motion.select_art(style_c)
-    # Sample scenery, sprites, particles and lighting on one common grid.
-    # Art A keeps the original display-resolution canvas for comparison.
-    var win=get_window()
-    win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT if style_c else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    queue_redraw()
-
 func _process(_dt):
-    if art_browser and art_browser.pixelStyleC!=motion.style_c:
-        apply_art(art_browser.pixelStyleC)
     if is_physics_processing() and (title.page or game.mode=="play"):
         queue_redraw()
 
@@ -93,7 +83,8 @@ func _ready():
     win.title="Mosslight"
     if touch.browser: VIEW=touch.SIZE
     win.content_scale_size=Vector2i(VIEW)
-    apply_art(motion.style_c)
+    # Art C samples scenery, creatures and effects on one common pixel grid.
+    win.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
     win.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
     texture_filter=TEXTURE_FILTER_NEAREST
     for id in ["tiles","props","light","icons","weapons","type","swings","pairs","seal","buttons","landmarks","effects","ward","flight","grotto","fragments","relics","fall","worlds","willow"]:
@@ -430,9 +421,6 @@ func _input(event):
             if not title.page and game.mode in ["forge","shop"]: queue_redraw()
             return
     elif event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode==KEY_C and not art_browser:
-            apply_art(not motion.style_c)
-            return
         if event.keycode==KEY_F2:
             pad.preference=pad.FAMILIES[(pad.FAMILIES.find(pad.preference)+1)%pad.FAMILIES.size()]
             title.settings.save(self)

@@ -18,6 +18,9 @@ func _ready():
     visible=false
 
 func _process(_dt):
+    sync_visibility()
+
+func sync_visibility():
     var host=get_parent()
     var paused=not host.title.page and host.game.mode=="pause"
     if paused!=visible:
@@ -36,6 +39,11 @@ func adjust(direction):
     queue_redraw()
 
 func pointer(p):
+    # The browser publishes pause state in a physics tick. Accept the
+    # queued tap against that state even before the next _process frame;
+    # otherwise that frame resets expanded and silently drops the tap.
+    sync_visibility()
+    if not visible: return
     if touch.browser and OPEN.has_point(p):
         expanded=not expanded
         queue_redraw()
@@ -48,6 +56,7 @@ func pointer(p):
     adjust(1 if p.x>(200 if touch.browser else 74) else -1)
 
 func _input(event):
+    sync_visibility()
     if not visible: return
     # Mobile canvas presses already arrive via Touch.read. A second
     # delivery through the engine would immediately close the mixer.
