@@ -25,6 +25,7 @@ var book=preload("res://game/checkpoints.gd").new()
 # Seeded launches, pad diagnostics and simulation fixtures bypass local saves.
 var direct=false
 var rehearsal=""
+var grove_demo=""
 var wall_floor=0
 var loss_action=""
 var input_lock=0.0
@@ -70,7 +71,7 @@ func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
 func _process(_dt):
-    if is_physics_processing() and (title.page or game.mode=="play"):
+    if is_physics_processing() and (title.page or game.mode=="play" or (game.mode=="lost" and loss_time<LOSS_TIME)):
         queue_redraw()
 
 func _ready():
@@ -107,11 +108,17 @@ func _ready():
     var ids=Input.get_connected_joypads()
     if ids: pad.select(ids[0])
     var number=randi_range(1000,9999)
+    var seed_set=false
     var overhead="--top" in OS.get_cmdline_user_args()
+    if art_browser and art_browser.pixelDemo in Run.Groves.KINDS:
+        grove_demo=art_browser.pixelDemo
+        overhead=art_browser.pixelTop
     if art_browser and art_browser.pixelBuild:
         rehearsal=art_browser.pixelBuild
         overhead=art_browser.pixelTop
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--grove=") and arg.trim_prefix("--grove=") in Run.Groves.KINDS:
+            grove_demo=arg.trim_prefix("--grove=")
         if arg.begins_with("--walls="):
             wall_floor=clampi(int(arg.trim_prefix("--walls=")),1,Run.LAST_FLOOR)
             direct=true
@@ -120,6 +127,7 @@ func _ready():
             pad.preference=arg.trim_prefix("--glyphs=")
         if arg.begins_with("--seed="):
             number=int(arg.trim_prefix("--seed="))
+            seed_set=true
             direct=true
     if "--forms" in OS.get_cmdline_user_args():
         direct=true
@@ -130,6 +138,10 @@ func _ready():
     # Practice links use their own file and localStorage slots.
     if rehearsal in Run.Abilities.BUILDS:
         start_rehearsal(rehearsal,overhead)
+    elif grove_demo:
+        direct=true
+        intro=false
+        start(number if seed_set else 1002,overhead)
     elif art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
@@ -208,6 +220,19 @@ func confirm_input(action):
         print("Pad check: ",action)
 
 func start(number,top):
+    if grove_demo:
+        var practice=Run.new(cast,number,top)
+        practice.with_regions(true,true,true)
+        practice.roll_forms()
+        for room in practice.groves.sites:
+            if practice.groves.sites[room].kind!=Run.Groves.KINDS.find(grove_demo): continue
+            if room not in practice.cave.routes: break
+            practice.enter_room(room)
+            for f in practice.active: f.hp=0
+            practice.groves.transfer(practice)
+            practice.timeout=0
+            bind_game(practice)
+            return
     if wall_floor:
         start_walls(number)
         return
@@ -381,7 +406,6 @@ func on_victory():
 func grove_progress():
     score.grove(game)
     if not direct: book.boundary(game)
-    refresh_floor()
 
 func arrive():
     atlas.refresh(game)
@@ -547,7 +571,7 @@ func target_camera():
     var room=game.cave.rooms[game.checkpoint]
     if game.groves and game.groves.inside:
         return Vector2(camera_axis(game.pos.x,room.position.x,room.end.x,VIEW.x),
-            game.groves.origin.y-VIEW.y*.5+(0 if game.top else 42))
+            game.groves.origin.y-VIEW.y*.5-(0 if game.top else 54))
     if game.in_gallery():
         var hall=game.cave.gallery
         return Vector2(camera_axis(game.pos.x,hall.position.x-8,hall.end.x+8,VIEW.x),
@@ -690,10 +714,14 @@ func rock_end(edge,y,side,above,below):
     if above: scenery.end_tile(floor_layer,scenery.LIP,Vector2(edge,y-5),side)
     if below: scenery.end_tile(floor_layer,scenery.UNDERCUT,Vector2(edge,y+10),side)
 
+func floor_cells():
+    if game.groves and game.groves.inside: return game.groves.terrain
+    return game.cave.cells[game.checkpoint]
+
 func draw_bedrock():
     var c=game.cave
     var room=game.checkpoint
-    var air=c.cells[room]
+    var air=floor_cells()
     var start=-floor_layer.position
     var end=start+Vector2(floor_cache.size)
     var tint=Color("829ac5").lerp(hue(),.57)
@@ -916,7 +944,7 @@ func draw_floor():
     if not game.top:
         draw_bedrock()
         return
-    var cells=game.cave.cells[game.checkpoint]
+    var cells=floor_cells()
     var bounds=Rect2(-floor_layer.position,Vector2(floor_cache.size))
     var first=Vector2i((bounds.position/16).floor())
     var last=Vector2i((bounds.end/16).ceil())
@@ -1343,6 +1371,18 @@ func paint_prop(texture,dest,src,base,tint=Color.WHITE):
     draw_texture_rect_region(texture,dest,src,tint)
     if game.top: cover.stamp(texture,dest,src,base)
 
+# Plants share a horizontal strip. The willow wraps onto the next row.
+# Stamp the nearest silhouette for overhead occlusion.
+func sway_prop(texture,dest,src,base,tint,weight):
+    var step=src.size.x
+    var next=src
+    next.position.x+=step
+    if next.end.x>texture.get_width():
+        next.position=Vector2(0,src.position.y+step)
+    var tag=Color(8+step+minf(weight,.99),tint.r,tint.g,tint.b)
+    draw_texture_rect_region(texture,dest,src,tag)
+    if game.top: cover.stamp(texture,dest,next if weight>=.5 else src,base)
+
 func landmark(p,style,variant,span=0):
     if span==0: span=80 if game.top else 112
     var scale_px=span/112.0
@@ -1358,8 +1398,9 @@ func landmark(p,style,variant,span=0):
         var at=p.round()-Vector2(cell.size.x*.5,cell.size.y)
         paint_prop(art.relics,Rect2(at,cell.size),cell,p.y-2,Color("c1c6dd"))
     elif key==3 or (game.checkpoint==0 and style==3 and region_id() in [0,4,9,13,18]):
-        var frame=59-absi(59-posmod(floori(t*15),118))
-        paint_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"))
+        var phase=0.0 if fx.reduced else pingpong(t*15,59.0)
+        var frame=mini(58,floori(phase))
+        sway_prop(art.willow,rect,Rect2(frame%8*112,frame/8*112,112,112),p.y-2,Color("c1c6dd"),phase-frame)
     else:
         paint_prop(texture,rect,src,p.y-2,Color("c1c6dd"))
     var strength=.5+.5*sin(t*2.5)
@@ -1466,10 +1507,14 @@ func shadow(p,r):
     draw_circle(Vector2.ZERO,r,Color("060a1c99"))
     draw_set_transform(Vector2.ZERO)
 
-# Six frames per row, shared by warning poses and their released attacks.
+# Six timing keys, each with 24 subframes. Each strip contains nine effects.
+func effect_cell(row,frame):
+    var pose=posmod(floori(frame*24+.00001),144)
+    return Rect2(32*(pose%48),32*(row+9*floori(pose/48.0)),32,32)
+
 func effect(row,p,frame,ratio=1.0,angle=0.0,tint=Color.WHITE):
     draw_set_transform(p.round(),angle,Vector2.ONE*ratio)
-    draw_texture_rect_region(art.effects,Rect2(-16,-16,32,32),Rect2(32*(int(frame)%6),32*row,32,32),tint)
+    draw_texture_rect_region(art.effects,Rect2(-16,-16,32,32),effect_cell(row,frame),tint)
     draw_set_transform(Vector2.ZERO)
 
 const SHIELD_WIDTH=[1,4,7,7,7,7,7,7,7,6,6,5,4,3,1]
@@ -1538,7 +1583,8 @@ func blast_zone(f,inner,outer):
     var center=(f.mark-origin).round()
     var ring=inner>0
     var charging=f.state=="windup"
-    var progress=f.clock/f.wind if charging else f.clock/.38
+    var t=maxf(0,f.clock-game.elapsed+visual_time)
+    var progress=t/f.wind if charging else t/.38
     var alpha=Combat.warning_alpha(progress) if charging else 1-smoothstep(.4,1,progress)
     var hot=Color(1,.36,.19,.28*alpha)
     if ring:
@@ -1555,7 +1601,7 @@ func blast_zone(f,inner,outer):
         if charging:
             box(q.x-1,q.y-1,3,3,Color(IVORY,alpha))
         else:
-            effect(4,q,f.clock*14,.8,angle+PI/2,Color(1,1,1,alpha))
+            effect(4,q,t*14,.8,angle+PI/2,Color(1,1,1,alpha))
 
 func elite_mark(f,q):
     var color=AQUA if f.stun>0 else GOLD
@@ -1646,11 +1692,11 @@ func monster(f):
                 box(x,p.y-70*t,2,4-3*t,Color(1,.32+.5*t,.12,1-t))
         glow(center,69,(AQUA if f.stun>0 else "da91ff")+"6a")
         if f.stun<=0:
-            effect(7,center,game.elapsed*10,2.2,0,Color("d69cffcf"))
+            effect(7,center,visual_time*10,2.2,0,Color("d69cffcf"))
     if wind: fx.warning(self,game,f,p,origin)
     if f.state=="strike" and f.pattern=="Rush":
         for j in range(1,4):
-            effect(6,p-f.aim*10*j-Vector2(0,10),game.elapsed*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,1-.3*(j-1)))
+            effect(6,p-f.aim*10*j-Vector2(0,10),visual_time*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,1-.3*(j-1)))
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     if f.native>=0:
         var pose=motion.sample(f,visual_time,game.elapsed)
@@ -1776,11 +1822,12 @@ func hero():
         frame=clampf((1-(g.dive+lag)/.29)*6,0,5.999)
         dir=g.dive_dir
     if g.stagger>0:
+        var release=clampf(1.0-(g.stagger+lag)*30,0,1)
         if g.form==0:
-            sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73),cover.tint(true,feet,true))
+            sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73).lerp(Vector2.ONE,release),cover.tint(true,feet,true))
         else:
             var flinch="stagger" if "stagger" in cast[body].actions else "windup"
-            sprite(body,3,dir,p,flinch,2 if g.hit_pause>0 else 3,1,cover.tint(true,feet,true))
+            sprite(body,3,dir,p,flinch,2+release*3,1,cover.tint(true,feet,true))
     elif g.wall and g.form==0 and not attacking:
         var x=p.x+g.wall*7
         box(x-1,p.y-19,3,20,"58e7a5")
@@ -1800,7 +1847,7 @@ func hero():
             box(p.x+x,p.y-2-sin(age*PI)*(9+4*(i%2)),2,2,Color("baf54b",1.0-age))
     if g.impact_time>0:
         var q=(g.impact_point-origin).round()
-        var t=1.0-g.impact_time/.12
+        var t=maxf(0,1.0-(g.impact_time+lag)/.12)
         glow(q,38*(1-t),"80ffdfad")
         for j in range(8):
             var ray=Vector2.from_angle(j*TAU/8)
@@ -1841,10 +1888,9 @@ func hero():
         draw_set_transform(Vector2.ZERO)
 
 func swing_cell(weapon,t,down,rising=false):
-    var count=32 if down else 48
-    var start=320 if rising else (weapon%4)*80+(48 if down else 0)
-    var index=start+clampi(floori(count*t/6.0),0,count-1)
-    return Rect2(index%20*102,floori(index/20.0)*100,102,100)
+    var clip=8 if rising else (weapon%4)*2+int(down)
+    var index=clip*72+clampi(floori(t*12+.00001),0,71)
+    return Rect2(index%27*102,floori(index/27.0)*100,102,100)
 
 func landscape():
     if scenery.kit.inside: return
@@ -1862,9 +1908,12 @@ func landscape():
         else: prop(item[0],item[1]-origin+Vector2.DOWN*2)
     scenery.draw(self,origin,visual_time)
 
+func render_fraction():
+    return Engine.get_physics_interpolation_fraction() if is_physics_processing() else 1.0
+
 func world():
     var g=game
-    sample_frame(Engine.get_physics_interpolation_fraction() if is_physics_processing() else 1.0)
+    sample_frame(render_fraction())
     if g.mode=="play" and g.shake>0 and title.settings.allow_shake:
         origin+=(Vector2(sin(g.shake*141),cos(g.shake*92))*minf(2,g.shake*22)).round()
     fx.update(g,origin,visual_pos,visual_time)
@@ -1879,7 +1928,7 @@ func world():
             var gem=Vector2(x-side*57,y+151)
             var hue=Combat.TINT[g.cave.boss_kind]
             glow(gem,49+sin(g.elapsed*3)*6,hue+"83")
-            effect([0,6,7,8][g.cave.boss_kind],gem,g.elapsed*7,.75)
+            effect([0,6,7,8][g.cave.boss_kind],gem,visual_time*7,.75)
     if g.top:
         for f in g.active:
             if f.hp>0: shadow(display_position(f)-origin,13*f.scale)
@@ -2023,8 +2072,9 @@ func interaction():
     var g=game
     if g.finale: return []
     if g.groves:
-        var portal=g.groves.portal(g)
-        if g.pos.distance_to(portal)<24: return ["door",portal-Vector2(0,38)]
+        var action=g.groves.target(g)
+        if action in ["Enter","Back"]: return ["door",g.groves.portal(g)-Vector2(0,43)]
+        if action: return ["door",g.pos-Vector2(0,52)]
         if g.groves.inside: return []
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
     if g.wall!=0 and g.wall_lessons<2:
@@ -2383,5 +2433,8 @@ func _draw():
         hud()
         if opening>0: fx.reveal(self,center-Vector2(0,10),1-opening/REVEAL_TIME)
     elif game.mode=="lost" and loss_time<LOSS_TIME:
-        fx.dissolve(self,game,center,loss_time)
+        var age=loss_time
+        if is_physics_processing():
+            age+=Engine.get_physics_interpolation_fraction()/Engine.physics_ticks_per_second
+        fx.dissolve(self,game,center,minf(age,LOSS_TIME))
     else: menu()

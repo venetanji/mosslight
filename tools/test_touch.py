@@ -288,6 +288,26 @@ with sync_playwright() as p:
     page.screenshot(path=out/"overhead.png")
     tap("door")
     page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=shifted, timeout=5000)
+    campaign = save()
+    page.goto(url.split("?")[0]+"?demo=stone&top=1&mobile=1", timeout=90000)
+    screen("play")
+    for label in ("Push", "Push", "Push", "Gather"):
+        dispatch("touchStart", point("#stick", 1, .85))
+        action = page.locator('[data-key="door"].hint', has_text=label)
+        # At full speed the bloom is in reach for less than half a second.
+        # Check every animation frame so locator polling cannot skip it.
+        page.wait_for_function("""label => {
+            const button = document.querySelector('[data-key="door"].hint');
+            return button && button.textContent.includes(label);
+        }""", arg=label, polling="raf", timeout=10000)
+        dispatch("touchEnd")
+        if label == "Gather":
+            # Give the current time to settle before tapping the bloom.
+            page.wait_for_timeout(2000)
+        action.tap(timeout=5000)
+        page.wait_for_selector('[data-key="door"]:has-text("Use")', timeout=5000)
+    assert save() == campaign
+    print("PASS touch pushes, bloom and isolated grove practice")
     assert not errors, errors[:10]
     browser.close()
     print("PASS touch menus, small phones, audio, movement, jump, strike, cancellation, pause, rotation, shrine, forge and Continue", url)

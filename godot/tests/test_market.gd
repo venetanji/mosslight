@@ -33,12 +33,12 @@ func check_trades(top):
     g.pos=g.market.position(g)
     g.action(KEY_ENTER)
     assert(g.mode=="shop")
-    g.bag=[0,2,12,3]
+    g.bag=[0,2,19,3]
     g.action(KEY_1)
-    assert(g.bag==[0,2,12,3])
+    assert(g.bag==[0,2,19,3])
     g.hp-=4
     g.action(KEY_1)
-    assert(g.hp==g.max_hp-1 and g.bag==[0,2,10,3])
+    assert(g.hp==g.max_hp-1 and g.bag==[0,2,16,3])
     g.action(KEY_2)
     g.action(KEY_3)
     g.action(KEY_3)
@@ -202,7 +202,7 @@ func check_upgrades(top):
     assert(m.upgrading)
     for slot in 4:
         for rank in 2:
-            var cost=5+3*rank-(2 if slot==m.sale(g) else 0)
+            var cost=7+10*rank-(2 if slot==m.sale(g) else 0)
             g.bag=[0,cost-1,0,0]
             assert(not m.trade(g,slot+1))
             g.bag[2]+=1
@@ -246,7 +246,35 @@ func check_upgrades(top):
     snap.erase("upgrades")
     assert(book.valid_snapshot(snap) and book.restore([]).market.upgrades==[0,0,0,0])
 
+func check_prices():
+    var g=Run.new([],4826,false)
+    var m=g.market
+    for d in 5:
+        g.depth=d+1
+        m.upgrading=false
+        m.charges=[0,0]
+        m.keys=0
+        var basket=0
+        for slot in 4: basket+=m.price(g,slot)
+        assert(basket==16+7*d)
+        var spell=m.price(g,2)
+        var key=m.price(g,1)
+        m.keys=1
+        m.charges=[2,1]
+        assert(m.price(g,1)==key+2+d)
+        assert(m.price(g,2)==spell+2+d and m.price(g,3)==spell)
+        m.charges[0]-=1
+        assert(m.price(g,2)==spell)
+        m.upgrading=true
+        var sale=m.sale(g)
+        m.upgrades[sale]=0
+        assert(m.price(g,sale)==5+3*d)
+        m.upgrades[sale]=1
+        assert(m.price(g,sale)==15+5*d)
+    print("PASS five floors of prices, reserve costs, spending and rotating discounts")
+
 func run():
+    check_prices()
     check_pad()
     for top in [false,true]:
         check_sites(top)

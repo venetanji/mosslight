@@ -145,7 +145,9 @@ static func beast(v,camp,n):
     # space so it also fits the 400px phone viewport.
     var offset=Vector2((v.VIEW.x-640)*.5,0)
     var p=Vector2(207,257)+offset
-    if id>=0: v.motion.draw(v,id,v.motion.idle_frame(v.visual_time),p,1,2.0,Color.WHITE)
+    if id>=0:
+        var light=v.motion.LIGHT.get(id,1.0)
+        v.motion.draw(v,id,v.motion.idle_frame(v.visual_time),p,1,2.0,Color(light,light,light))
     else: v.sprite(-id,0,Vector2.RIGHT,p,"idle",v.idle_frame(-id),2,Color.WHITE)
     v.draw_set_transform(offset)
 

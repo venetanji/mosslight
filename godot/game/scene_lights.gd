@@ -70,12 +70,13 @@ func update(mat,g,view,player,t,reduced):
     # Spells keep their cast position and type after movement or a swap.
     var m=g.market
     if m._remaining>0:
+        var left=m._remaining+maxf(0,g.elapsed-t)
         if m._spell==m.NOVA:
-            var age=1-m._remaining/m.SPELLS[m._spell].recovery
+            var age=maxf(0,1-left/m.SPELLS[m._spell].recovery)
             add(g,view,m._center,62+age*90,NOVA,1.0-age)
         elif not m._slashes.is_empty():
             var cut=m._slashes.back()
-            add(g,view,cut.at,63,FLURRY,1-(cut.time-m._remaining)/.19)
+            add(g,view,cut.at,63,FLURRY,1-maxf(0,cut.time-left)/.19)
     var nearby=g.shrine_index()
     if g.shift_cd>0 and arrival>=0:
         var site=g.cave.shrines[room][arrival]

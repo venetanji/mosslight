@@ -23,9 +23,14 @@ void fragment() {
     vec3 scene=textureLod(screen_tex,SCREEN_UV,0.0).rgb;
     float player=falloff(p,source,92.0+4.0*sin(seconds*2.6)+flash*26.0);
     float edge=smoothstep(.26,.7,length(UV-.5));
-    float intensity=.94-.33*edge;
-    vec3 lit=scene*intensity;
-    lit+=vec3(.19,.35,.25)*player*(scene+.16+flash*.22);
+    // A shared cool bounce ties the darkest inks together. Retain hue
+    // separation in the brighter regional palettes and the player's halo.
+    float value=dot(scene,vec3(.213,.715,.072));
+    float shade=1.0-smoothstep(.05,.42,value);
+    vec3 base=mix(scene,vec3(value),.08*shade);
+    base+=vec3(.010,.017,.024)*shade*smoothstep(.01,.11,value);
+    vec3 lit=base*(.97-.23*edge);
+    lit+=vec3(.22,.29,.26)*player*(base+.13+flash*.18);
     vec3 local = vec3(0.0);
     for (int i=0; i<4; i++) {
         if (i>=light_count) { break; }
@@ -36,7 +41,12 @@ void fragment() {
         float spill=smoothstep(-7.0,2.0,wall);
         local+=colors[i].rgb*falloff(p,lamp.xy,lamp.z)*lamp.w*spill;
     }
-    lit+=min(local,vec3(.64))*(scene+.14);
+    lit+=min(local,vec3(.56))*(base+.12);
+    // Roll off the peak channel and scale all three together. Overlapping
+    // torches and spells keep their color instead of clipping to white.
+    float peak=max(lit.r,max(lit.g,lit.b));
+    float over=max(0.0,peak-.80);
+    lit*=(peak-over+over/(1.0+5.0*over))/max(.0001,peak);
     // Keep the hand-lettered interface and timing cues at full contrast.
     float mask=smoothstep(40.0,70.0,p.y)*(1.0-smoothstep(0.89,1.0,UV.y));
     COLOR=vec4(mix(scene,lit,mask),1.0);

@@ -1,14 +1,16 @@
 # ML-09 · Optional puzzle groves
 
-Select **New Run**, or start `./play.sh --seed=1002 --groves` and optionally add `--top`. Go west. Clear the fork or either spell cache, then look for a green arch with three lights. Use it to visit a grove. The left arch always returns you to the same landing. Use the room’s regular shrine to change views and revisit the grove.
+Select **New Run**, or start `./play.sh --seed=1002 --groves` and optionally add `--top`. Go west. Clear the fork or either spell cache, then look for a mossy arch with three lights. Use it to visit a grove. The left arch always returns you to the same landing. Use the room’s regular shrine to change views and revisit the grove.
+
+For a quick practice run, start `./play.sh --grove=stone`, `./play.sh --grove=seeds` or `./play.sh --grove=ore`. Add `--top` for overhead view. The web equivalents are `?demo=stone`, `?demo=seeds` and `?demo=ore`, with `&top=1` for overhead. These start inside the puzzle on seed 1002 and leave Continue alone.
 
 | Site | What opens the vines |
 | --- | --- |
-| Fork | Approach the weight from the left and press Use to push it. Keep moving forward until the weight rests on the plate. |
+| Fork | Hold right and press Use each time the push prompt appears. Three pushes sink the weight into the brass plate. Overhead, you can push anywhere along the chain. |
 | Northern cache | Press Use beside the numbered bulbs in order. A wrong step resets the sequence. The order depends on seed and floor. |
 | Southern cache | Face the vein and hit it twice with separate swings. Follow the freed glowmoth and use the sprout. |
 
-In platform view, jump onto the new shelf. Overhead, follow the open current. Use the bloom to heal and collect one of each part. A second visit cannot award it again.
+Watch the three lights on the vine gate. Once it opens, jump onto the new shelf in platform view. Overhead, follow the current until it stops at the flower. Use the bloom to heal and collect one of each part. A second visit cannot award it again.
 
 ## Persistence and collision
 
@@ -23,6 +25,7 @@ Each grove temporarily swaps in an isolated collision map. The gate occupies the
 ```sh
 godot --headless --path godot --import
 godot --fixed-fps 60 --headless --path godot --script res://tests/test_groves.gd -- --seed=1002 --groves
+godot --fixed-fps 60 --headless --path godot --script res://tests/test_groves.gd -- --seed=1002 --groves --shuffle-start
 godot --fixed-fps 60 --headless --path godot --script res://tests/test_districts.gd -- --seed=4826 --groves
 ```
 

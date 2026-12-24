@@ -67,7 +67,7 @@ func check_stagger():
             var elapsed=ceilf(t*60)*DT
             actor.clock=elapsed
             actor.stun=duration-elapsed
-            var pose=Motion.sample(actor,t,elapsed)
+            var pose=roundi(Motion.sample(actor,t,elapsed))
             repeated=repeated+1 if pose==last else 1
             assert(repeated<=10 and pose>=Motion.STAGGER and pose<Motion.DEATH)
             seen[pose]=true
@@ -85,7 +85,7 @@ func check_knockdown():
             var elapsed=ceilf(t*60)*DT
             actor.clock=elapsed
             actor.stun=duration-elapsed
-            var pose=Motion.sample(actor,t,elapsed)
+            var pose=floori(Motion.sample(actor,t,elapsed))
             if t<Motion.FALL_TIME:
                 assert(pose>=last)
             elif duration-t>Motion.RISE_TIME:
@@ -111,7 +111,8 @@ func _initialize():
     # A monster caught against a wall idles even when it is far from its spawn.
     actor.home=Vector2(100,0)
     m.track(actor,t,DT,false)
-    assert(m.sample(actor,t,t)<m.RUN)
+    for n in 120:
+        assert(m.sample(actor,t+n/144.0,t+1)==m.IDLE+n)
     actor.pos.y-=1
     m.track(actor,t+DT,DT,false)
     assert(not actor.walking)
@@ -140,7 +141,7 @@ func _initialize():
     for duration in [.25,.57,1.2]:
         actor.wind=duration
         actor.clock=duration*.5+DT*.5
-        assert(m.sample(actor,t-DT*.5,t) in [281,282])
+        assert(floori(m.sample(actor,t-DT*.5,t)) in [281,282])
         actor.clock=duration
         assert(m.sample(actor,t,t)==m.STRIKE-1)
     actor.state="strike"

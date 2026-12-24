@@ -40,7 +40,7 @@ func check_catalog(top):
         assert(restored.weapon==id and restored.gear==hero.gear)
         assert(restored.market.charges==[3,2] and restored.market.selected==id%2)
     for spell in A.SPELLS:
-        assert(spell.stock==2 and spell.price==3 and spell.cost==1 and spell.recovery==.62)
+        assert(spell.stock==2 and spell.price==4 and spell.cost==1 and spell.recovery==.62)
     var flurry=A.SPELLS[A.FLURRY]
     var cuts=flurry.cuts+hero.market.MAX_RANK
     assert(cuts==flurry.angles.size() and (cuts-1)*flurry.interval<flurry.recovery)

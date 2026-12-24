@@ -49,8 +49,8 @@ func stamp(texture,dest,src,base):
 func paint(view):
     # Back to front, so a gap in a nearer prop can reveal a second prop.
     active=not stamps.is_empty()
-    var next=bodies if active else null
-    if view.material!=next: view.material=next
+    # Side views also use the shared atlas interpolation shader.
+    if view.material!=bodies: view.material=bodies
     if not active: return
     # Animated light and moving bodies do not change a static mask.
     if stamps==previous:

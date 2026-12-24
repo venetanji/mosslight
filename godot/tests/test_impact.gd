@@ -174,7 +174,7 @@ func check_dash_contact(top):
 func check_deaths(top):
     view.start(4826,top)
     var g=view.game
-    assert(view.art.fall.get_size()==Vector2(2048,1600))
+    assert(view.art.fall.get_size()==Vector2(3584,3520))
     assert(view.art.grotto.get_size()==Vector2(448,224))
     for room in range(8):
         assert(view.landmark_variant(4826,1,room,false)!=view.landmark_variant(4826,1,room,true))

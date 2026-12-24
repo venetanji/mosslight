@@ -110,7 +110,9 @@ static func restore(p,state):
         if sites[2]:
             if g.checkpoint not in g.groves.sites: return false
             if not g.groves.inside: g.groves.toggle_space(g)
-            elif changed: g.groves.build(g)
+            elif changed:
+                g.groves.changed_at=g.elapsed
+                g.groves.build(g)
     elif sites[2] or sites[3]!={}: return false
     p.revision=sites[4]
     g.active=state[3]

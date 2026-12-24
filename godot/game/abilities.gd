@@ -6,6 +6,7 @@ enum { NOVA, FLURRY }
 const Actions=preload("res://actions.gd")
 const THORNBUD=6
 const DART={angles=[0.0],life=1.05,speed=218,kind=3}
+const MOREL_DART={angles=[0.0],life=1.05,speed=218,kind=3,targets=3}
 const SPREAD={angles=[0.0,-.34,.34],life=.72,speed=218,kind=3}
 const WEAPONS=[
     {name="Gel whip",parts=[],power=2,reach=38,rate=1.0,cooldown=.78,color="72ffc4",kind=-1,cue="whip"},
@@ -17,9 +18,9 @@ const WEAPONS=[
     {name="Thorn fan",parts=[3,3],power=3,reach=34,rate=1.05,cooldown=1.18,color="cdb1ff",kind=3,cue="wand",shot=SPREAD,special="Triple shot"}]
 
 const SPELLS=[
-    {name="Nova",price=3,stock=2,cost=1,recovery=.62,reach=114,bloom_reach=20,power=4,
+    {name="Nova",price=4,stock=2,cost=1,recovery=.62,reach=114,bloom_reach=20,power=4,
         effect="burst",snare={weapon=MAUL,bloom=1,duration=.55}},
-    {name="Flurry",price=3,stock=2,cost=1,recovery=.62,reach=88,power=2,
+    {name="Flurry",price=4,stock=2,cost=1,recovery=.62,reach=88,power=2,
         effect="sequence",cuts=4,interval=.105,angles=[-.88,.81,-.35,.39,-1.18,1.22]}]
 const HASTE_STEP=.08
 const FLIGHT_STEP=.20
@@ -35,7 +36,7 @@ static func contact(animation,frame):
 static func shot(index,body):
     # Explicit weapon patterns still take precedence over innate shots.
     if body==THORNBUD: return WEAPONS[index].get("shot",SPREAD)
-    return WEAPONS[index].get("shot",DART if body==3 else null)
+    return WEAPONS[index].get("shot",MOREL_DART if body==3 else null)
 
 # All darts retain the same ledger as the blade, even after a weapon swap.
 static func launch(g,power):
@@ -43,7 +44,7 @@ static func launch(g,power):
     var speed=projectile.speed*(1.0+FLIGHT_STEP*g.market.upgrades[g.market.FLIGHT])
     for angle in projectile.angles:
         g.bolts.append({pos=g.pos,vel=g.aim.rotated(angle)*speed,ttl=projectile.life,
-            owner=null,kind=projectile.kind,power=power,struck=g.struck})
+            owner=null,kind=projectile.kind,power=power,struck=g.struck,targets=projectile.get("targets",1)})
 
 # Side cuts follow a strip, overhead cuts a half disc. Return a zero vector
 # for a miss or the direction of the push for a connected swing.

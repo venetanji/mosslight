@@ -24,6 +24,7 @@ func page(v):
     return v.title.page if v.title.page else v.game.mode
 
 func use_label(g):
+    if g.groves and g.groves.inside: return g.groves.target(g)
     if g.market.near(g): return "Trade"
     return "Shift" if g.shrine_index()>=0 else "Enter"
 
@@ -82,6 +83,7 @@ func update(v):
             state.zoom=v.atlas.zoom+1
         if g.mode=="play":
             state.top=g.top
+            if g.groves and g.groves.inside: state.grove=true
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared
             state.dive=g.form==1
             var cue=v.interaction()

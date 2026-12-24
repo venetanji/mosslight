@@ -77,7 +77,7 @@
   window.reducedFX = new URLSearchParams(location.search).get("fx")==="reduced" ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   const trial = new URLSearchParams(location.search).get("demo");
-  window.pixelDemo = ["room","boss","jump","market","climb","coast","crown","final"].includes(trial) ? trial : "";
+  window.pixelDemo = ["room","boss","jump","market","climb","coast","crown","final","stone","seeds","ore"].includes(trial) ? trial : "";
   const practice = new URLSearchParams(location.search);
   window.pixelBuild = practice.get("build") || "";
   window.pixelTop = practice.get("top") === "1";

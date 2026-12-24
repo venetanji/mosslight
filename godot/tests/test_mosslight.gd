@@ -1205,30 +1205,29 @@ func scenery_checks():
 
 func animation_checks():
     assert(scene.get_window().content_scale_size==Vector2i(640,360))
-    assert(scene.art.effects.get_size()==Vector2(192,288))
-    var cuts={}
-    for weapon in range(4):
-        for down in [false,true]:
-            var n=32 if down else 48
-            for j in range(n):
-                var cell=scene.swing_cell(weapon,j*6.0/n,down)
-                assert(not cuts.has(cell) and Rect2(Vector2.ZERO,scene.art.swings.get_size()).encloses(cell))
-                cuts[cell]=true
-    for j in range(48):
-        var cell=scene.swing_cell(1,j/8.0,false,true)
-        assert(not cuts.has(cell) and Rect2(Vector2.ZERO,scene.art.swings.get_size()).encloses(cell))
-        cuts[cell]=true
-    assert(cuts.size()==368)
+    var cells={}
+    for row in 9:
+        for j in 144:
+            var cell=scene.effect_cell(row,j/24.0)
+            assert(not cells.has(cell) and Rect2(Vector2.ZERO,scene.art.effects.get_size()).encloses(cell))
+            cells[cell]=true
+    for weapon in 7:
+        if weapon in [0,4]: cells.clear()
+        var texture=scene.art.swings if weapon<4 else scene.art.pairs
+        for clip in (3 if weapon==1 else 2):
+            for j in 72:
+                var cell=scene.swing_cell(weapon,j/12.0,clip==1,clip==2)
+                assert(not cells.has(cell) and Rect2(Vector2.ZERO,texture.get_size()).encloses(cell))
+                cells[cell]=true
     for i in range(scene.cast.size()):
         var actions=scene.cast[i].actions
-        if i!=1:
-            assert(actions.run.frames==72 and actions.idle.frames==144)
-            assert(actions.strike.frames==6 and actions.strike.poses==72 and actions.strike.fps==16)
-            assert(actions.strike.events.hit_start==2 and actions.strike.events.hit_end==4)
+        assert(actions.run.frames==72 and actions.idle.frames==144)
+        assert(actions.strike.frames==6 and actions.strike.poses==72 and actions.strike.fps==16)
+        assert(actions.strike.events.hit_start==2 and actions.strike.events.hit_end==4)
         if i>0: assert(actions.windup.frames==6 and not actions.windup.loop)
         if i>0: assert(actions.stagger.loop)
         if i in [0,2]: assert(actions.guard.frames==6)
-        if i==1: assert(actions.dive.frames==6)
+        if i==1: assert(actions.dive.frames==6 and actions.dive.poses==72)
     for top in [false,true]:
         scene.start(4826,top)
         g=scene.game

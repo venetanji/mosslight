@@ -1,12 +1,13 @@
 extends RefCounted
 
 const Cavern=preload("res://game/cavern.gd")
+const Groves=preload("res://game/groves.gd")
 const Combat=preload("res://game/combat.gd")
 const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel","Moonveil","Reefclaw","Thornbud"]
-const TRAITS=["Springy body","Air jump / Long dash","{parry} Guard / Armor","Spore shot",
+const TRAITS=["{parry} Block to refresh dash","Dive hit / Quick recovery","{parry} Repel nearby foes","Pierce up to three",
     "Air jump / Snaring dive","{parry} Wide reflection / Armor","Short spore volley"]
 const MOONVEIL=4
 const REEFCLAW=5
@@ -233,7 +234,7 @@ func load_floor():
     finale=false
     cave=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
     if composed: cave.compose_routes(world_seed)
-    if interactive: groves=preload("res://game/groves.gd").new(cave,world_seed)
+    if interactive: groves=Groves.new(cave,world_seed)
     other_cave=null
     if districts: Ecology.populate(cave)
     summit_loot.clear()
@@ -880,8 +881,10 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
-        if groves and groves.inside and groves.step_at(checkpoint)>=3 and pos.x>groves.origin.x+320:
-            speed.x+=24
+        if groves and groves.inside and groves.step_at(checkpoint)==groves.OPEN:
+            # A quiet eddy at the flower gives the player time to gather it.
+            if pos.x>groves.origin.x+320 and pos.x<groves.bloom(self).x:
+                speed.x+=24
         pos=cave.slide(checkpoint,pos,(speed+drift)*dt)
         return
     # Adapted from Bellfall Vale's buffered jump and late takeoff.
@@ -1214,6 +1217,7 @@ func damage(n,kind,incoming=Vector2.ZERO,source=""):
     var point=pos-Vector2(0,10)-push*7
     if guard>0:
         blocked_hit=true
+        if source in ["Rush","Slam"]: counter_contact()
         impact(point,-push,"8affe3")
         sound.emit("block")
         return
@@ -1535,10 +1539,24 @@ func monster(f,dt):
     body_contact(f)
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 
+func counter_contact():
+    if body()==0 and recharge>0:
+        recharge=0
+        burst(pos,"8affe3",8)
+    # Only a freshly raised Ironhorn guard pushes the surrounding pack.
+    if body()!=2 or guard<=.34 or guard>.46: return
+    for other in active:
+        if other.boss or other.elite or not targetable(other): continue
+        var delta=other.pos-pos
+        if delta.length_squared()>56*56: continue
+        other.recoil=push_direction(delta)*320/other.scale
+        burst(other.pos,"ffcd74",6)
+
 func block_contact(f,away):
     blocked_hit=true
     f.recoil=-away*144/f.scale
     f.flash=.12
+    counter_contact()
     if Combat.briar_boar(f) and f.state=="strike" and f.pattern=="Rush":
         # Stop the charge before it can finish inside the player and deal
         # contact damage when the short guard expires. Also covers a partner.
@@ -1561,6 +1579,10 @@ func body_contact(f):
         if f not in struck:
             struck.append(f)
             hit(f,2+level_bonus(),1,dive_dir)
+            if body()==1 and (not f.boss or f.stun>0):
+                recharge=0
+                ability_cd=minf(ability_cd,.52)
+                burst(pos,"85ecff",8)
             if body()==MOONVEIL and f.hp>0 and not f.boss and not f.elite:
                 f.snare=maxf(f.get("snare",0.0),1.1)
                 burst(f.pos,"c5adff",8)
@@ -1603,6 +1625,7 @@ func effects(dt,targets=[]):
                 touched=true
                 if actor.guard>0:
                     blocked_hit=true
+                    if actor.body()==0: actor.counter_contact()
                     b.owner=null
                     b.vel=-b.vel
                     actor.impact(b.pos,-b.vel.normalized(),"8affe3")
@@ -1618,9 +1641,13 @@ func effects(dt,targets=[]):
                 if "struck" in b:
                     if f in b.struck: continue
                     b.struck.append(f)
-                bolts.erase(b)
+                var pierce=b.get("targets",1)>1
+                if pierce:
+                    b.targets-=1
+                    burst(b.pos,"e1fc89",5)
+                else: bolts.erase(b)
                 hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER)
-                break
+                if not pierce or bolts.is_empty(): break
     visual_effects(dt)
 
 func visual_effects(dt):

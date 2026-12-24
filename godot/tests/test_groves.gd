@@ -1,5 +1,15 @@
 extends "res://tests/test_composed.gd"
 
+func climb(room,count=99):
+    # Seed 1002's shuffled start has a high island before the fruit shelf.
+    if room==0 and g.cave.entrance==4 and count==2:
+        var x=g.cave.spawn(0).x
+        await walk(g.cave.footing(0,x))
+        await jump_to(g.cave.shrines[0][1])
+        if g.cave.food[0]!=null: await walk(g.cave.food[0])
+        return
+    await super.climb(room,count)
+
 func stroll(x):
     for i in 260:
         var d=g.groves.origin.x+x-g.pos.x
@@ -18,6 +28,38 @@ func frame():
     await process_frame
     await process_frame
 
+func pad_button(button,down):
+    var event=InputEventJoypadButton.new()
+    event.device=0
+    event.button_index=button
+    event.pressed=down
+    scene._input(event)
+
+func push_track(p,room):
+    scene.pad.select(0)
+    if g.top:
+        # The old centre-only reach check stranded the player at either edge.
+        for i in 30: await step(Vector2.UP)
+        assert(g.pos.y-p.origin.y < -30)
+    pad_button(JOY_BUTTON_DPAD_RIGHT,true)
+    for i in 3:
+        for tick in 36: await step(scene.pad.movement())
+        assert(p.target(g)=="Push" and scene.touch.use_label(g)=="Push")
+        assert(scene.interaction()[0]=="door")
+        assert(g.pos.x-p.origin.x<=p.weight(i)-6)
+        pad_button(JOY_BUTTON_Y,true)
+        pad_button(JOY_BUTTON_Y,false)
+        assert(p.step_at(room)==i+1 and p.target(g)=="")
+        if g.top and i==0:
+            for tick in 55: await step(Vector2.DOWN)
+            assert(g.pos.y-p.origin.y>30)
+    pad_button(JOY_BUTTON_DPAD_RIGHT,false)
+    if g.top:
+        for tick in 30:
+            if g.pos.y-p.origin.y<=1: break
+            await step(Vector2.UP)
+    scene.pad.select(-1)
+
 func puzzle():
     var room=g.checkpoint
     var p=g.groves
@@ -30,16 +72,14 @@ func puzzle():
     assert(g.pos.x-p.origin.x<304)
     match site.kind:
         p.STONE:
-            for i in 3:
-                await stroll(130+i*48)
-                press(KEY_ENTER)
-                assert(p.step_at(room)==i+1)
+            await push_track(p,room)
         p.SEEDS:
             await stroll(p.STATIONS[p.pattern[1]])
             press(KEY_ENTER)
             assert(p.step_at(room)==0)
             for i in p.pattern:
                 await stroll(p.STATIONS[i])
+                assert(scene.touch.use_label(g)=="Wake")
                 press(KEY_ENTER)
         p.ORE:
             await stroll(150)
@@ -49,6 +89,7 @@ func puzzle():
                 for i in 60: await step()
                 assert(p.step_at(room)==j+1)
             await stroll(256)
+            assert(scene.touch.use_label(g)=="Water")
             press(KEY_ENTER)
     assert(p.step_at(room)==p.OPEN)
     await frame()
@@ -58,6 +99,9 @@ func puzzle():
         var d=p.origin.x+384-g.pos.x
         await step(Vector2(signf(d) if absf(d)>3 else 0,0))
     assert(g.ground and (g.top or g.pos.y==p.origin.y-48))
+    # Give the current longer than it used to take to sweep past the bloom.
+    for i in 120: await step()
+    assert(p.target(g)=="Gather" and scene.touch.use_label(g)=="Gather")
     var parts=g.bag.duplicate()
     press(KEY_ENTER)
     press(KEY_ENTER)

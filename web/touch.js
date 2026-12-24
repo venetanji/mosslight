@@ -193,7 +193,9 @@
       tips.dash = 'Dash clear of the attack';
       tips.jump = 'Jump over the shockwave';
     }
-    panel.querySelector('#tip').textContent = tips[s.hint] || (s.top ? 'Aim with the stick as you strike' : 'Aim up or down as you strike');
+    const fallback = s.grove ? 'Move close to light up the action button' :
+      (s.top ? 'Aim with the stick as you strike' : 'Aim up or down as you strike');
+    panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
     key('door').querySelector('span').textContent = s.use || 'Use';
     key('cast').querySelector('span').textContent = s.spell ? 'Cast '+s.spell : 'Cast';

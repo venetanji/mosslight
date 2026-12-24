@@ -117,8 +117,10 @@ func variant_checks():
             foe.max_hp=40
             foe.pos=hero.pos
             hero.awake=true
+            hero.recharge=.6
             hero.ability()
             hero.body_contact(foe)
+            assert((hero.recharge==0)==(roll==0) and (hero.ability_cd<.6)==(roll==0))
             assert(foe.hp<40 and (foe.get("snare",0)>0)==bool(roll))
             hero.action(KEY_E)
             assert(hero.body()==(5 if roll else 2))
@@ -129,12 +131,43 @@ func variant_checks():
             hero.effects(1.0/60)
             assert((bolt.owner==null)==bool(roll))
             hero.bolts.clear()
+            var nearby=foe.duplicate(true)
+            nearby.pos+=Vector2.RIGHT*34
+            nearby.recoil=Vector2.ZERO
+            var far=nearby.duplicate(true)
+            far.pos+=Vector2.RIGHT*40
+            hero.active=[foe,nearby,far]
+            hero.block_contact(foe,Vector2.LEFT)
+            assert((nearby.recoil.x>0)==(roll==0) and far.recoil==Vector2.ZERO)
+            nearby.recoil=Vector2.ZERO
+            hero.guard=.25
+            hero.block_contact(foe,Vector2.LEFT)
+            assert(nearby.recoil==Vector2.ZERO)
             hero.action(KEY_E)
             assert(hero.body()==(6 if roll else 3))
+            hero.struck=[]
+            hero.aim=Vector2.RIGHT
             hero.Abilities.launch(hero,2)
             assert(hero.bolts.size()==(3 if roll else 1))
             assert(is_same(hero.bolts.back().struck,hero.struck))
-    print("PASS eight form rolls, dive snare, wide reflection and spore volleys in both views")
+            if not roll:
+                var last=far.duplicate(true)
+                hero.active.append(last)
+                for j in 4:
+                    hero.active[j].pos=hero.pos+Vector2.RIGHT*(6+j*3)
+                    hero.active[j].hp=40
+                hero.effects(1.0/60)
+                assert(hero.bolts.is_empty() and hero.struck.size()==3 and last.hp==40)
+                for j in 3: assert(hero.active[j].hp<40)
+                hero.weapon=hero.Abilities.WAND
+                hero.Abilities.launch(hero,2)
+                assert(hero.bolts.front().targets==1)
+            hero.change_form(0)
+            hero.recharge=.3
+            hero.guard=.12
+            hero.block_contact(foe,Vector2.LEFT)
+            assert(hero.recharge==0)
+    print("PASS eight form rolls, dive recovery, snare, guard timing, reflection, piercing and spread in both views")
 
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()

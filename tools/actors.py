@@ -163,8 +163,19 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False, progress=None):
             wing=(-9,-5,0,3,5,4)[i]
             y=28
             x=25
+        if smooth:
+            wing=-8*math.cos(phase)
+            if charge: wing=2-12*progress
+            if hit: wing=-9*math.cos(phase*1.2)
+            if dazed: wing=7+2*math.sin(phase)
+            if move=="dive":
+                wing=-9+14*math.sin(progress*math.pi*.6)
+                y=31+2*math.sin(phase-.6)
+                x=25+2*math.sin(progress*math.pi)
+        half=wing/2 if smooth else wing//2
         for s in [-1,1]:
             k=21 if face!="e" or s<0 else 16
+            if smooth: k=min(k,19)
             def wingpoly(col,*args):
                 def bone(u,v):
                     if u>=12:
@@ -173,10 +184,10 @@ def sprite(kind, skin, face, move, i, phase=None, camp=False, progress=None):
                         if move=="dive": return -u, v+(-4 if s<0 else 4)
                     return u*s,v
                 poly(col,*[bone(u,v) for u,v in args])
-            wingpoly(INK,(4,-9),(13,-14+wing),(k,-12+wing),(k+1,-6+wing),(k-3,-7+wing),(k-4,1+wing),(k-8,-3+wing//2),(9,3),(4,0))
-            wingpoly(b,(5,-8),(13,-13+wing),(k-1,-11+wing),(k,-9+wing),(k-5,-9+wing),(k-5,-2+wing),(k-9,-5+wing//2),(9,0),(6,-2))
+            wingpoly(INK,(4,-9),(13,-14+wing),(k,-12+wing),(k+1,-6+wing),(k-3,-7+wing),(k-4,1+wing),(k-8,-3+half),(9,3),(4,0))
+            wingpoly(b,(5,-8),(13,-13+wing),(k-1,-11+wing),(k,-9+wing),(k-5,-9+wing),(k-5,-2+wing),(k-9,-5+half),(9,0),(6,-2))
             wingpoly(d,(5,-7),(13,-13+wing),(k-1,-11+wing),(13,-11+wing))
-            wingpoly(a,(7,-6),(k-5,-9+wing),(k-9,-6+wing//2))
+            wingpoly(a,(7,-6),(k-5,-9+wing),(k-9,-6+half))
             wingpoly(INK,(s*s,-12),(9,-20),(8,-8))
             wingpoly(c,(3,-12),(8,-18),(7,-8))
             wingpoly("#ff8b98",(4,-12),(7,-16),(6,-10))
@@ -412,32 +423,41 @@ def hearth():
     sheet.save(OUT/"hearth.png")
 
 def effects():
-    """Each 32px row has six phases. Projectiles face east."""
-    sheet=Image.new("RGBA",(192,288))
-    for i in range(6):
-        x=16+32*i
-        pen=ImageDraw.Draw(sheet)
+    """Sample six timing keys continuously. Projectiles face east."""
+    sheet=Image.new("RGBA",(48*32,27*32))
+    scale=12
+    for pose in range(144):
+        i=pose/24
+        phase=math.tau*pose/144
+        def key(values):
+            j=int(i)
+            return values[j]+(values[(j+1)%6]-values[j])*(i-j)
+        strip=Image.new("RGBA",(32*scale,288*scale))
+        pen=ImageDraw.Draw(strip)
+        def point(u,v):
+            return round((16+u+.5)*scale),round((y+v+.5)*scale)
         def poly(col,*points):
-            pen.polygon([(x+u,y+v) for u,v in points],col)
+            pen.polygon([point(u,v) for u,v in points],col)
         def oval(col,u,v,r,h):
-            pen.ellipse((x+u-r,y+v-h,x+u+r,y+v+h),col)
+            pen.ellipse([point(u-r-.5,v-h-.5),point(u+r+.5,v+h+.5)],col)
         def pixel(col,u,v):
-            pen.point((x+u,y+v),col)
+            pen.rectangle([point(u-.5,v-.5),point(u+.5,v+.5)],col)
         # Sliver of starlight fired by the staff.
         y=16
         for j in range(3):
             k=(i+2*j)%6
-            pixel("#ff89df",-6-k,j*3-3)
+            pixel("#ff89df",-6-k,j*3-3+math.sin(phase+j*2))
         for j,col in enumerate(["#982b85","#ff80db",WHITE]):
-            w=6-j*2
+            w=6-j*2+.8*math.cos(phase)
             poly(col,(-w*2,0),(-1,-1),(0,-w),(2,-1),(w,0),(1,2),(0,w),(-1,1))
         # Wing family spits a small, independently flapping echo.
         y+=32
-        lift=(-7,-3,0,4,1,-4)[i]
+        lift=key((-7,-3,0,4,1,-4))
         for side in [-1,1]:
             v=lift+(4 if side==1 else 0)
-            poly(INK,(-2,1),(-9,v),(-6,v-5),(-2,v-4),(2,0))
-            poly("#6ec6ff",(-2,0),(-7,v-1),(-5,v-4),(1,0))
+            tip=-9+1.6*math.sin(phase+side*.4)
+            poly(INK,(-2,1),(tip,v),(-6,v-5),(-2,v-4),(2,0))
+            poly("#6ec6ff",(-2,0),(tip+2,v-1),(-5,v-4),(1,0))
         poly(INK,(-4,-5),(0,-2),(4,-5),(5,1),(1,4),(-4,2))
         oval("#bf91ff",0,0,3,2)
         oval(INK,1,0,2,1)
@@ -447,11 +467,14 @@ def effects():
         poly(INK,(-8,-4),(1,-5),(7,0),(0,5),(-9,3),(-5,0))
         poly("#ff773a",(-7,2),(0,-3),(5,0),(0,3))
         poly(GOLD,(-5,-3),(1,-3),(5,0),(-2,0))
-        poly(WHITE,(-5+i,-2),(-2+i,-1),(-5+i,0))
+        shine=-2-3*math.cos(phase)
+        poly(WHITE,(shine,-2),(shine+3,-1),(shine,0))
+        pixel(GOLD,-11+2*math.sin(phase),3*math.cos(phase))
         y+=32
         for j in range(4):
-            a=(i+j*3)*math.pi/6
-            u,v=round(5*math.cos(a)),round(5*math.sin(a))
+            a=phase+j*math.pi/2
+            r=5.5+math.sin(phase+j*math.pi)
+            u,v=r*math.cos(a),r*math.sin(a)
             oval(INK,u,v,2,2)
             oval("#ff76a2",u,v,1,1)
         oval(INK,0,0,4,4)
@@ -461,7 +484,7 @@ def effects():
         # Broken shards erupt from a fault. Bottom edge is the anchor.
         y+=32
         for u in [-7,6,0]:
-            h=(4,11,23,28,17,5)[i]-(7 if u else 0)
+            h=key((4,11,23,28,17,5))-(7 if u else 0)
             if h<1: continue
             peak=u+u//2
             poly(INK,(u-6,14),(peak,14-h),(u+6,14))
@@ -469,19 +492,19 @@ def effects():
             poly("#ffa447",(u-4,13),(peak,18-h),(u,11))
             poly(WHITE,(peak-1,20-h),(peak,15-h),(peak+1,22-h))
         for u in [-10,7,11]:
-            oval(GOLD,u,13-(i*5+u)%25,1,1)
+            oval(GOLD,u+math.sin(phase+u),13-(i*25/6+u)%25,1,1)
         # A jawed briar climbs the hanging chain.
         y+=32
         for j in range(8):
             a=j*math.pi/4+i*math.pi/24
             def tooth(r,t):
-                return (round(r*math.cos(a+t)),round(r*math.sin(a+t)))
+                return (r*math.cos(a+t),r*math.sin(a+t))
             poly(INK,tooth(7,-.5),tooth(15,.14),tooth(7,.43))
             poly("#fc8c59",tooth(8,-.25),tooth(14,.14),tooth(9,.21))
         oval(INK,0,0,10,10)
         oval("#ac2344",0,0,9,9)
         oval("#ff6846",-1,-2,7,6)
-        gap=(1,3,6,5,3,1)[i]
+        gap=key((1,3,6,5,3,1))
         oval(INK,0,1,8,gap)
         for u in [-5,0,5]:
             for s in [-1,1]:
@@ -490,25 +513,27 @@ def effects():
         # Wing crest, protective shell plates and a flowering spore.
         y+=32
         for s in [-1,1]:
-            u=s*(10+i)
-            poly(INK,(s,0),(u,-9),(u,-3),(s*6,4),(s*2,2))
-            poly("#db91ff",(s,0),(u-s,-7),(u-s,-4),(s*6,2))
-            poly(WHITE,(s,0),(u-s,-7),(s*7,-1))
+            u=s*(12-2.5*math.cos(phase))
+            tip=-9+3*math.sin(phase)
+            poly(INK,(s,0),(u,tip),(u,tip+6),(s*6,4),(s*2,2))
+            poly("#db91ff",(s,0),(u-s,tip+2),(u-s,tip+5),(s*6,2))
+            poly(WHITE,(s,0),(u-s,tip+2),(s*7,-1))
         poly(INK,(-5,-3),(0,-9),(5,-3),(0,7))
         poly("#af50cf",(-3,-3),(0,-7),(3,-3),(0,4))
         oval(WHITE,0,-2,1,2)
         y+=32
         for s in [-1,1]:
-            u=(7,10,12,13,11,8)[i]*s
+            u=key((7,10,12,13,11,8))*s
             poly(INK,(s*4,-5),(u,-14),(u,6),(s*3,13),(s*6,3))
             poly("#248c89",(s*6,-5),(u-s,-11),(u-s,5),(s*6,9))
             poly(GOLD,(s*6,-5),(u-s,-11),(u-s,3))
-            poly(WHITE,(s*6,-5),(u-s,-11),(u-s,-7))
+            glint=4*math.sin(phase)
+            poly(WHITE,(s*6,-5),(u-s,-10+glint),(u-s,-6+glint))
         y+=32
         for j in range(5):
-            a=j*math.tau/5+i*.25
-            r=(2,4,6,7,6,3)[i]
-            u,v=round(r*math.cos(a)),round(r*math.sin(a))
+            a=j*math.tau/5+i*math.tau/30
+            r=key((2,4,6,7,6,3))
+            u,v=r*math.cos(a),r*math.sin(a)
             oval(INK,u,v,4,4)
             oval("#ff6e96",u,v,3,3)
             oval("#ffbad3",u,v-1,2,1)
@@ -516,6 +541,7 @@ def effects():
         oval(GOLD,0,0,4,4)
         oval(INK,0,0,1,3)
         pixel(WHITE,1,-2)
+        sheet.paste(strip.resize((32,288),Image.Resampling.BOX),(pose%48*32,pose//48*288))
     sheet.save(OUT/"effects.png")
 
 # FLUX 3.1 hover, frames 48..63. Elbow, tip and outer finger relative to
@@ -717,34 +743,37 @@ def monster_fall(parts,kind,t):
     return cell
 
 def falls():
-    sheet=Image.new("RGBA",(2048,1600))
-    for i in range(32):
-        sheet.paste(jelly_fall(i/31),(64*i,0))
+    # 1.2 s for the player, at most .96 / 1.2 s for an enemy.
+    sheet=Image.new("RGBA",(56*64,55*64))
+    def put(i,cell):
+        sheet.paste(cell,(64*(i%56),64*(i//56)))
+    for i in range(180):
+        put(i,jelly_fall(i/179))
     for j,kind in enumerate(SPECIES[1:]):
         for skin in range(4):
             parts=remains(kind,skin)
-            for i in range(32):
-                frame=monster_fall(parts,kind,i/31)
-                sheet.paste(frame,(64*i,(1+j*4+skin)*64))
+            for i in range(120):
+                put(180+(j*4+skin)*120+i,monster_fall(parts,kind,i/119))
     sheet.save(OUT/"fall.png")
 
 
 def swing_pose(weapon,t,down,rising=False):
     """Hand, blade and wake share one pose. t is the combat animation clock."""
-    cell=Image.new("RGBA",(112,112))
+    scale=4
+    cell=Image.new("RGBA",(112*scale,112*scale))
     pen=ImageDraw.Draw(cell)
     def ease(start,end):
         u=max(0,min(1,(t-start)/(end-start)))
         return u*u*(3-2*u)
     def at(p):
-        return (32+round(p.real),56+round(p.imag))
+        return (round((32.5+p.real)*scale),round((56.5+p.imag)*scale))
     def poly(color,*points):
         pen.polygon([at(p) for p in points],color)
     def spark(p,r,color):
         if r<1: return
         poly(color,p-r,p-1-1j,p-1.35j*r,p+1-1j,p+r,p+1+1j,p+1.35j*r,p-1+1j)
     def stroke(color,points,width):
-        pen.line([at(p) for p in points],color,width,joint="curve")
+        pen.line([at(p) for p in points],color,width*scale,joint="curve")
     def ribbon(color,points,widths):
         left,right=[],[]
         for i,p in enumerate(points):
@@ -765,8 +794,13 @@ def swing_pose(weapon,t,down,rising=False):
     if down or weapon==2:
         # A straight thrust with paired barbs and a short forked wake.
         angle=-.36*(1-drive)+.22*recover
+        # The shaft flexes back as the thrust reaches full extension.
+        angle+=.045*math.sin((t-2)*3)*drive*(1-recover)
         if weapon>=4: angle+=.16*drive*(ease(1,3)-.5)
         length=reach*(.62+.38*drive-.5*recover)
+        if not down:
+            length+=7*(1-load)
+            angle+=.19*(1-load)
         strength=drive*(1-ease(3,4.65))
         for side in (-1,1):
             q=side*1j
@@ -906,23 +940,23 @@ def swing_pose(weapon,t,down,rising=False):
                 spark(local(25,0)+complex(math.cos(a),math.sin(a))*(9+10*finish),
                       3*load*(1-recover),WHITE if j%2 else tone)
         spark(hand-unit*4,2,GOLD)
-    return cell
+    return cell.resize((112,112),Image.Resampling.BOX)
+
 
 def swings():
-    # 80 poses per weapon and a second 48-pose rising sword cut.
-    # Reserve 102 x 100 per pose to fit a 20 x 19 grid in a 2048 texture.
-    sheet=Image.new("RGBA",(20*102,19*100))
-    pairs=Image.new("RGBA",(20*102,12*100))
+    # 72 samples cover even a slow pike. The sword has a second rising cut.
+    sheet=Image.new("RGBA",(27*102,24*100))
+    pairs=Image.new("RGBA",(27*102,16*100))
     for weapon in range(7):
         for down,rising in [(False,False),(True,False)]+([(False,True)] if weapon==1 else []):
-            count=32 if down else 48
-            start=320 if rising else (weapon%4)*80+(48 if down else 0)
+            count=72
+            start=(8 if rising else (weapon%4)*2+int(down))*count
             for j in range(count):
                 frame=swing_pose(weapon,6*j/count,down,rising)
                 l,t,r,b=frame.getbbox()
                 assert l>6 and t>5 and r<108 and b<105,(weapon,down,j,frame.getbbox())
                 target=sheet if weapon<4 else pairs
-                target.paste(frame.crop((6,5,108,105)),(102*((start+j)%20),100*((start+j)//20)))
+                target.paste(frame.crop((6,5,108,105)),(102*((start+j)%27),100*((start+j)//27)))
     sheet.save(OUT/"swings.png")
     pairs.save(OUT/"pairs.png")
 
@@ -944,7 +978,7 @@ def build():
 
 # Poses are presentation samples. Combat still reads the original six
 # timing keys, including hit_start and hit_end, from each action.
-POSES={"idle":144,"run":72,"windup":120,"strike":72,"guard":90,"stagger":108}
+POSES={"idle":144,"run":72,"windup":120,"strike":72,"guard":90,"stagger":108,"dive":72}
 
 
 def build_pack(kind):
@@ -956,9 +990,8 @@ def build_pack(kind):
     if kind in ("slime","beetle"): moves.append(("guard",13))
     if kind=="bat": moves.append(("dive",21))
     for move,rate in moves:
-        dense=kind!="bat"
-        count=POSES[move] if dense else 6
-        columns=(36 if count%36==0 else 30) if dense else 6
+        count=POSES[move]
+        columns=36 if count%36==0 else 30
         rows=count//columns
         clips={}
         cells=[]
@@ -969,11 +1002,8 @@ def build_pack(kind):
             for j,face in enumerate("esn"):
                 row=(palette*3+j)*rows
                 for i in range(count):
-                    if dense:
-                        progress=i/(count-1 if move=="windup" else count)
-                        frame=sprite(kind,palette,face,move,0,progress=progress)
-                    else:
-                        frame=sprite(kind,palette,face,move,i)
+                    progress=i/(count-1 if move=="windup" else count)
+                    frame=sprite(kind,palette,face,move,0,progress=progress)
                     left,top,right,bottom=frame.getbbox()
                     if min(left,top)<1 or max(right,bottom)>47:
                         raise ValueError(f"Clipped {kind} {move} {face} frame {i}")
@@ -982,21 +1012,19 @@ def build_pack(kind):
                 clips[f"{face}{palette}"]=dict(row=row,flip=False,offset=0,source="pixel")
                 if face=="e":
                     clips[f"w{palette}"]=dict(row=row,flip=True,offset=0,mirror_of=f"e{palette}")
-        if not dense: l,t,r,b=0,0,48,48
         w,h=r-l,b-t
         sheet=Image.new("RGBA",(columns*w,12*rows*h))
         for i,frame in enumerate(cells):
             sheet.paste(frame.crop((l,t,r,b)),(i%columns*w,i//columns*h))
-        if dense:
-            # One palette across all poses avoids frame-to-frame color drift.
-            sheet=sheet.quantize(256,Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+        # One palette across all poses avoids frame-to-frame color drift.
+        sheet=sheet.quantize(256,Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
         sheet.save(path/(move+".png"))
         events={"hit_start":2,"hit_end":4} if move=="strike" else {}
         loop=move in ("idle","run","stagger")
-        frames=count if loop and dense else 6
+        frames=count if loop else 6
         action=dict(atlas=move+".png",frames=frames,cell=[w,h],pivot=[23-l,40-t],
                     fps=144 if frames>6 else rate,loop=loop,events=events,clips=clips)
-        if dense: action.update(poses=count,columns=columns)
+        action.update(poses=count,columns=columns)
         pack["actions"][move]=action
     (path/"pack.json").write_text(json.dumps(pack,indent=2)+"\n")
 

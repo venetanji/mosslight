@@ -145,7 +145,7 @@ func obstacle(v,g,cam):
     for ball in c.thorns(g.checkpoint,g.hazard_clock):
         var p=ball-cam
         v.glow(p,33,"ff332e8c")
-        v.effect(5,p,g.hazard_clock*12)
+        v.effect(5,p,maxf(0,g.hazard_clock-g.elapsed+v.visual_time)*12)
 
 # Use the same fixed steps as the strike. Rush checks contact before moving,
 # whereas a bolt moves before it checks for walls or contact.
@@ -189,7 +189,7 @@ func chevron(v,p,dir,t,size=4):
 # Telegraphs follow simulation time. They freeze with the actor during hit stop.
 func warning(v,g,f,p,cam):
     var t=f.clock/f.wind
-    var beat=f.clock*14
+    var beat=maxf(0,f.clock-g.elapsed+v.visual_time)*14
     var alpha=Combat.warning_alpha(t)
     var warm=Color(1.4,.88,.68,alpha)
     if f.boss or Combat.crowned_fox(f):
@@ -251,7 +251,7 @@ func warning(v,g,f,p,cam):
 # Keep the direction, timing and counter cues visible in front of the guardian.
 func guardian_cue(v,g,f,p,cam):
     var t=f.clock/f.wind
-    var beat=f.clock*14
+    var beat=maxf(0,f.clock-g.elapsed+v.visual_time)*14
     var alpha=Combat.warning_alpha(t)
     var ink=Color(v.INK,alpha)
     var tint=Color(1,1,1,alpha)
@@ -319,10 +319,11 @@ func guardian_cue(v,g,f,p,cam):
 
 func release(v,g,cam):
     for burst in g.flashes:
-        var t=burst.age/.34
+        var age=maxf(0,burst.age-g.elapsed+v.visual_time)
+        var t=age/.34
         var p=burst.pos-cam
-        var tint=Color(1,1,1,1-smoothstep(.14,.34,burst.age))
-        var frame=mini(5,int(t*6))
+        var tint=Color(1,1,1,1-smoothstep(.14,.34,age))
+        var frame=minf(5.999,t*6)
         if burst.pattern=="Pulse" and not g.top:
             for j in range(16):
                 var q=Vector2(13+j*25,g.Cavern.FLOOR_Y-12)-cam
@@ -387,7 +388,10 @@ func reveal(v,center,t):
             v.box(right,y,2,4,"509785")
 
 func fall_frame(v,p,row,phase,face,ratio,alpha):
-    var src=Rect2(clampi(int(phase*32),0,31)*64,row*64,64,64)
+    var count=180 if row==0 else 120
+    var first=0 if row==0 else 180+(row-1)*120
+    var i=first+clampi(floori(phase*count),0,count-1)
+    var src=Rect2(i%56*64,floori(i/56.0)*64,64,64)
     var pulse=1+maxf(0,1-phase*9)*2.0
     v.draw_set_transform(p.round(),0,Vector2(-1 if face<0 else 1,1)*ratio)
     v.draw_texture_rect_region(v.art.fall,Rect2(-32,-46,64,64),src,Color(pulse,pulse,pulse,alpha))

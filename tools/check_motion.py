@@ -58,9 +58,9 @@ def check_hearth():
 
 
 def check_forms():
-    lengths = dict(idle=144, run=72, strike=72, windup=120, guard=90, stagger=108)
+    lengths = dict(idle=144, run=72, strike=72, windup=120, guard=90, stagger=108, dive=72)
     total = 0
-    for kind in ("slime", "beetle", "cap", "moth", "crab", "bud"):
+    for kind in ("slime", "bat", "beetle", "cap", "moth", "crab", "bud"):
         folder = ROOT / kind
         actions = json.loads((folder / "pack.json").read_text())["actions"]
         for move, clip in actions.items():
@@ -79,7 +79,7 @@ def check_forms():
                     box = pose.getbbox()
                     tag = (kind, move, name, i)
                     assert box and min(box[:2]) > 0 and box[2] < w and box[3] < h, tag
-                    if kind != "moth":
+                    if kind not in ("bat","moth"):
                         assert box[3] == clip["pivot"][1], tag
                     assert pose.tobytes() not in seen, tag
                     seen.add(pose.tobytes())
@@ -87,9 +87,38 @@ def check_forms():
     print(f"PASS {total} distinct form poses across all clips, directions and palettes")
 
 
+def check_combat():
+    # Count actual drawings. Some downstrokes and settled falls hold a pose.
+    def check_strip(atlas, size, start, count, minimum, rows=1):
+        w,h=size
+        columns=atlas.width//w
+        poses=set()
+        for n in range(count):
+            i=start+n+(n//columns)*(rows-1)*columns
+            x,y=i%columns*w,i//columns*h
+            tile=atlas.crop((x,y,x+w,y+h))
+            assert tile.getbbox(), (atlas.filename, start, n)
+            poses.add(tile.tobytes())
+        assert len(poses)>=minimum, (atlas.filename, start, len(poses))
+
+    with Image.open(ROOT/"effects.png") as atlas:
+        for row in range(9):
+            check_strip(atlas,(32,32),row*48,144,138,9)
+    for name,clips in [("swings",9),("pairs",6)]:
+        with Image.open(ROOT/(name+".png")) as atlas:
+            for clip in range(clips):
+                check_strip(atlas,(102,100),clip*72,72,70)
+    with Image.open(ROOT/"fall.png") as atlas:
+        check_strip(atlas,(64,64),0,180,120)
+        for clip in range(24):
+            check_strip(atlas,(64,64),180+120*clip,120,100)
+    print("PASS nine effects, 15 weapon arcs and 25 defeat clips")
+
+
 def main():
     check_hearth()
     check_forms()
+    check_combat()
     for library in ("motion", "pixel_c"):
         folder = ROOT / library
         files = [folder / f"{i}.png" for i in range(25)]

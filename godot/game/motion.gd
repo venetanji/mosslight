@@ -21,11 +21,12 @@ const KNEEL=DEATH+40
 const PRONE=DEATH+50
 const Regions=preload("res://game/regions.gd")
 const Travel=preload("res://game/travel.gd")
-# Keep the darker shells and membranes legible against unlit stone. This
-# also applies during defeat, but never to the silhouette behind scenery.
+# Match the upper midtones across opaque pixels in each 480-pose sheet.
+# Leave room for naturally pale fur and luminous wing tips.
 const LIGHT={
-    0:1.21,2:1.23,4:1.56,7:1.14,8:1.2,9:1.7,
-    21:1.22,22:1.57,23:1.24,24:1.32}
+    0:1.15,1:1.10,2:1.28,3:.85,4:1.52,5:1.10,6:.89,7:1.10,8:1.13,9:1.75,
+    10:1.08,12:.91,13:1.28,15:1.06,19:1.18,
+    20:.94,21:1.74,22:1.89,23:1.27,24:1.84}
 
 var style_c=true
 var resident=-1
@@ -65,7 +66,7 @@ func cell(frame):
     return Rect2((frame%COLUMNS)*side,floori(float(frame)/COLUMNS)*side,side,side)
 
 static func once(first,after,progress):
-    return first+clampi(floori(progress*(after-first)),0,after-first-1)
+    return clampf(first+progress*(after-first),first,after-1)
 
 static func death(t,first=DEATH):
     return once(first,END,t/.86)
@@ -102,21 +103,20 @@ static func stagger(age,left):
     if left<recovery: return once(STAGGER+18,DEATH,1-left/recovery)
     var passes=1+2*floori((span+.001)/.8)
     var sway=pingpong((age-recoil)*passes/span,1.0)
-    return STAGGER+8+roundi(sway*10)
+    return STAGGER+8+sway*10
 
 static func knockdown(age,left,hit=INF):
     # The shield timer owns the fall and rise. A hit only jars the body
     # against the ground, even when several Flurry cuts land in succession.
     if age<FALL_TIME:
-        return roundi(lerpf(FALL_START,PRONE,age/FALL_TIME))
+        return lerpf(FALL_START,PRONE,age/FALL_TIME)
     var breath=.5+.5*cos((age-FALL_TIME)*TAU/.84)
     var jolt=1-smoothstep(.02,.18,hit)
     var low=lerpf(KNEEL,PRONE,maxf(breath,jolt))
-    return roundi(lerpf(FALL_START,low,clampf(left/RISE_TIME,0,1)))
+    return lerpf(FALL_START,low,clampf(left/RISE_TIME,0,1))
 
 static func idle_frame(t,slot=0):
-    # Give breathing and blinking a little more room than a sprint.
-    return IDLE+(floori(t*72.0)+slot*37)%(RUN-IDLE)
+    return IDLE+(floori(t*RUN_HZ+.00001)+slot*37)%(RUN-IDLE)
 
 static func sample(f,t,elapsed):
     var lag=maxf(0,elapsed-t)
@@ -138,7 +138,13 @@ static func sample(f,t,elapsed):
 
 func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     use(id)
-    var src=cell(frame)
+    var src=cell(floori(frame))
+    # Fractional one-shots use adjacent samples in the same clip. Red 5
+    # keeps the scenery test. Red 6 carries brightness without a depth tag.
+    var fraction=frame-floorf(frame)
+    if fraction>0 and view.material:
+        if tint.r==5: tint.r+=minf(.99,fraction)
+        else: tint=Color(6+minf(.99,fraction),0,tint.r,tint.a)
     if style_c:
         # Snap the art to world pixels while leaving simulation coordinates intact.
         var side=src.size.x

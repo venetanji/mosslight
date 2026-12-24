@@ -53,7 +53,8 @@ func source_rect(size,frame,variant):
 
 func draw(v,base,size,t):
     var slot=posmod(hash(Vector3i(roundi(base.x),roundi(base.y),seed_id)),29)
-    var frame=1 if v.fx.reduced else 1+roundi(sin(t*1.7+slot))
+    var phase=1.0 if v.fx.reduced else 1+sin(t*1.7+slot)
+    var frame=mini(1,floori(phase))
     var variant=slot%2
     if overhead and size==80 and outcrops.size()==2: variant=int(base.x>outcrops[0].x)
     var source=source_rect(size,frame,variant)
@@ -63,7 +64,7 @@ func draw(v,base,size,t):
     if overhead:
         v.draw_texture_rect(v.art.light,Rect2(p.x-size*.5,p.y-size*.15,size,size*.28),false,Color("06091ca0"))
     var tint=Color.WHITE if plant_row()>=0 else Color("afbfd6" if variant else "c4cde0")
-    v.paint_prop(frames(),dest,source,p.y,tint)
+    v.sway_prop(frames(),dest,source,p.y,tint,phase-frame)
 
 # The upper seam stays untouched. Hang tiny roots inside the stone face,
 # also on the reverse (overhead) bank. No extra walkable-looking lip.

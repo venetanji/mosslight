@@ -5,7 +5,7 @@ const Abilities=preload("res://game/abilities.gd")
 const SPELLS=Abilities.SPELLS
 const NOVA=Abilities.NOVA
 const FLURRY=Abilities.FLURRY
-const COST=[2,4,SPELLS[NOVA].price,SPELLS[FLURRY].price]
+const COST=[3,5,SPELLS[NOVA].price,SPELLS[FLURRY].price]
 const NAMES=["Nectar","Vault key",SPELLS[NOVA].name,SPELLS[FLURRY].name]
 const HUES=["ff8e9c","ffd680","8efde7","ffaeeb"]
 enum { HASTE, FLIGHT, BLOOM, ECHO }
@@ -97,8 +97,14 @@ func sale(g):
     return posmod(hash(g.world_seed)+g.depth,UPGRADES.size())
 
 func price(g,slot):
-    if not upgrading: return COST[slot]
-    return 5+3*upgrades[slot]-(2 if slot==sale(g) else 0)
+    var descent=g.depth-1
+    if upgrading:
+        var base=7+3*descent if upgrades[slot]==0 else 17+5*descent
+        return base-(2 if slot==sale(g) else 0)
+    if slot==0: return COST[0]+descent
+    # Price reserves from visible inventory. Spending charges lowers the next quote.
+    var reserve=keys if slot==1 else floori(charges[slot-2]/2.0)
+    return COST[slot]+2*descent+reserve*(2+descent)
 
 func full(g,slot):
     if upgrading: return upgrades[slot]>=MAX_RANK
@@ -262,7 +268,8 @@ func draw(v):
 
 func draw_spells(v):
     if _remaining<=0: return
-    var t=1.0-_remaining/SPELLS[_spell].recovery
+    var left=_remaining+maxf(0,v.game.elapsed-v.visual_time)
+    var t=maxf(0,1.0-left/SPELLS[_spell].recovery)
     if _spell==NOVA:
         var p=_center-v.origin
         v.glow(p,_radius,Color(.31,1,.81,.54*(1-t)))
@@ -273,7 +280,7 @@ func draw_spells(v):
             v.effect(7,p.lerp(tip,.86),t*6+1,1.1,angle+PI*.5,Color(.64,1,.9,1-t))
     else:
         for slash in _slashes:
-            var age=(slash.time-_remaining)/.19
+            var age=maxf(0,slash.time-left)/.19
             if age>=1: continue
             v.draw_set_transform((slash.at-v.origin).round(),slash.angle,Vector2.ONE*1.25)
             v.draw_texture_rect_region(v.art.swings,Rect2(-51,-50,102,100),v.swing_cell(1,1+age*4,false,slash.angle>0),Color(1,.75,.94,1-age*age))
@@ -332,6 +339,7 @@ func menu(v):
     v.label_at(351,64,"Any parts",v.DIM,1,true)
     var owned=["%d/%d"%[g.hp,g.max_hp],str(keys),str(charges[0]),str(charges[1])]
     var details=["+3 HP","Open vault","2 casts / Area","2 casts / %d hits"%(4+upgrades[ECHO])]
+    if not upgrading: v.label_at(66,64,"Extra stock costs more",v.DIM)
     if upgrading:
         details=["-8% recovery","+20% shot speed","Nova +1 / +20 range","Flurry +1 cut"]
         v.label_at(66,64,"Ranks last the whole run",v.DIM)

@@ -38,9 +38,9 @@ Every new solo campaign starts as Slime. Its seed determines one reward from eac
 
 | Guardian | Family | Original form | Alternate form |
 | --- | --- | --- | --- |
-| Vesper | Wing | Duskwing can air jump, glide and dive. | Moonveil also snares ordinary enemies hit by a dive for 1.1 seconds. |
-| Cairn | Horn | Ironhorn wears armor and braces. | Reefclaw also reflects incoming bolts within 32 pixels while guarding. |
-| Queen Morella | Spore | Morel fires a long-range dart. | Thornbud fires a shorter three-way volley. The projectiles share one hit per target. |
+| Vesper | Wing | Duskwing refreshes dash and cuts the remaining ability cooldown to at most 0.52 seconds on a damaging dive. | Moonveil snares ordinary enemies hit by a dive for 1.1 seconds. |
+| Cairn | Horn | Ironhorn pushes ordinary foes within 56 pixels away when blocking contact, Rush or Slam in the first 0.12 seconds of a normal guard. | Reefclaw reflects incoming bolts within 32 pixels while guarding. |
+| Queen Morella | Spore | Morel fires a long-range dart through up to three enemies in a line. | Thornbud fires a shorter three-way volley. The projectiles share one hit per target. |
 
 Both members of each family open the same routes, use the same guardian counters and share the same movement skills. The Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle the forms earned this run.
 
@@ -147,6 +147,14 @@ Look for a violet crystal floating over a glowing pool. Stand beside it and pres
 
 A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks and dodges, during enemy windups and strikes, during a burrow and while projectiles are in flight. There is one shrine in a boss arena. Shifting carries over the encounter, including enemy health, attack order, recovery, shield openings, collected items and hazard timing. Enemies keep their horizontal displacement from their starting point where the destination geometry permits.
 
+## Puzzle groves
+
+Clear the west fork or either spell cache and look for a mossy arch with three lights. Press △, Y or Enter to visit a [puzzle grove](groves.md). On touch, look for the highlighted button.
+
+In the Weight Garden, keep moving right and push each time the prompt appears. The chain slides along a brass track. The third push sinks the weight into the plate and lifts the vines. The other groves ask you to wake numbered seeds in order or break a crystal and follow a glowmoth.
+
+Jump onto the shelf or follow the current overhead. Gather the gold bloom for a full heal and one of each part. The left arch takes you back, even if you leave a puzzle unfinished.
+
 ## Amber passages
 
 On every floor one exit requires a platform ascent. In overhead view, follow the amber marker to a shrine, shift and climb to the summit door. After you use it, the overhead exit unlocks too.
@@ -183,7 +191,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 
 Touching a regular enemy costs one heart. Running into a crowned enemy or hitting either at dash or sprint speed costs two before armor. A hit interrupts your attack, knocks you back and staggers you for about 83 milliseconds. Release dash to sprint again. Jump over enemies, parry, or use Duskwing’s dive to cut through them. Guardians only hurt you with their attacks.
 
-Every form can parry. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn holds its guard for 0.46 seconds and needs 1.2 seconds between guards.
+Every form can parry. Slime refreshes its dash when it blocks contact, Rush, Slam or a projectile. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn and Reefclaw hold their guard for 0.46 seconds and need 1.2 seconds between guards.
 
 As Duskwing or Moonveil, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
 
@@ -209,18 +217,20 @@ Look through the rock openings for the lighthouse and waves in [Saltwind](https:
 
 Mint brackets mark your current room on both maps. When they surround a gold key, you're in the market. The corner map says **Market closed** until you defeat the last enemy there. Approach the merchant's lantern and use the door button. Purchases spend the most plentiful part first. Keys and charges carry across rooms and floors.
 
-| Item | Parts | Use |
+| Item | Floor 1 base price | Use |
 | --- | ---: | --- |
-| Nectar | 2 | Restore three hearts. |
-| Vault key | 4 | Open a spring vault before earning its form. The key is spent on entry only if the form is missing. |
-| Nova | 3 | Two casts. Hit all enemies within 114 pixels. |
-| Flurry | 3 | Two casts. Each cut targets the nearest living foe within 88 pixels, up to four hits. |
+| Nectar | 3 | Restore three hearts. |
+| Vault key | 5 | Open a spring vault before earning its form. The key is spent on entry only if the form is missing. |
+| Nova | 4 | Two casts. Hit all enemies within 114 pixels. |
+| Flurry | 4 | Two casts. Each cut targets the nearest living foe within 88 pixels, up to four hits. |
+
+Nectar goes up by one part each floor. Keys and spell packs go up by two. Each spare key or full pair of casts of the same spell adds another two parts on floor one, rising by one per floor. Using them brings the price back down. The Market shows the exact cost of the next purchase.
 
 Buying a spell equips it. Pull **L2** or **LT** once to cast. Release it before casting again. An empty cast with no nearby enemy costs nothing. When you have both spells, the HUD shows the selected spell next to the trigger and the reserve next to the right stick. Click the right stick to swap without spending a charge or interrupting a spell in progress. When one spell runs out, the other equips automatically.
 
 On the keyboard, use **F** to cast and **V** to swap spells. The previous **F** menu shortcut also works inside the Forge and Market.
 
-Press **E** or either shoulder button in the Market to buy upgrades for this run. A first rank costs five parts and a second costs eight. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
+Press **E** or either shoulder button in the Market to buy upgrades for this run. Rank one costs seven parts plus three per floor after the first. Rank two costs 17 plus five per floor after the first. One upgrade costs two fewer parts per rank each floor. The sale rotates as you descend.
 
 | Upgrade | Benefit per rank |
 | --- | --- |
@@ -336,7 +346,7 @@ Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox,
 
 ![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
 
-**Hit** shows power at your current level before matchups. The mint and coral arrows compare each weapon with the nearest enemy. More blue bars mean longer melee reach. More gold bars mean faster attacks. A pink arrow means each swing also fires a projectile. Morel adds this effect to every weapon.
+**Hit** shows power at your current level before matchups. The mint and coral arrows compare each weapon with the nearest enemy. More blue bars mean longer melee reach. More gold bars mean faster attacks. A pink arrow means each swing also fires a projectile. Morel and Thornbud add shots to melee weapons. The Star wand and Thorn fan keep their own shot patterns.
 
 | Weapon | Parts | Level 1 hit | Recovery | Attack type |
 | --- | --- | ---: | ---: | --- |
@@ -382,7 +392,7 @@ Winning gives three XP and heals the slime. The first three victories transform 
 
 ## Source and limits
 
-BFL Studio generated the backgrounds in `worlds.png`, the six action clips for each regional monster and all five guardians, and the willow motion. The willow plays 60 keyed frames forward and back. The game loads finished art locally and animates the opening cave water with a shader. See [creature animation](#creature-animation) for the timing and texture layout.
+BFL Studio generated the backgrounds in `worlds.png`, the six action clips for each regional monster and all five guardians, and the willow motion. The willow plays 60 keyed frames forward and back. The shader blends adjacent drawings for the willow and regional foliage, keeping roots planted. The game loads finished art locally and animates the opening cave water with a shader. See [creature animation](#creature-animation) for the timing and texture layout.
 
 - `godot/game/cavern.gd` generates a branching room tree before placing foes or drawing either projection. A distant leaf becomes the boss arena. The two views share room identities and encounters. Side chambers start as solid rock. The generator digs the rooms, shafts and gaps on a 16-pixel grid. Collision and the cached rock artwork use those same cells. The starting rooms have their own layouts, and boss arenas fit a single screen. A separate seeded stream assigns boss order, form locks and thorn rails before either view is generated.
 - `godot/game/pad.gd` translates Godot joypad events and handles the stick dead zone, trigger threshold and single-press interactions. Launch with `./play.sh --pad-check` to log the first occurrence of each mapped game action for testing.
@@ -398,7 +408,7 @@ python -m tools.sound
 python -m tools.foley
 ```
 
-Slime, Ironhorn, Morel, Moonveil, Reefclaw and Thornbud have 144 idle poses per second and 72 poses per half-second stride. The bestiary uses the same idle drawings. These original characters have four palettes, east, north and south rows and a mirrored west view. The six forms each draw from 72 strike poses. Six timing keys still control the strike, with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 48 poses and each downward strike has 32. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
+All seven form packs have 144 idle poses per second and 72 poses per half-second stride. The bestiary uses the same idle drawings. These original characters have four palettes, east, north and south rows and a mirrored west view. Each pack has 72 strike poses. Duskwing normally uses its independent wing rig and switches to its own 72-pose dive and 108-pose stagger. Six timing keys still control the strike, with the hit window stored in the pack manifest. Weapon poses sample that clock independently. Each attack has 72 samples, including downward strikes. The nine combat effects each have 144 samples. Defeat animations use 120 samples for ordinary forms and 180 for Slime. The Wingblade alternates a sweeping cut and a low rising cut. The flexible whip, thrusting pike and casting wand have their own paths.
 
 The 16 pieces in `fragments.png` came from a BFL Studio FLUX 3.1 Image pass using `grotto.png` as a reference. Each tile measures 64 × 64 pixels. The room generator combines rocks, plants and ruins into clusters, hangs lamps beneath platforms and reflects distant arches in the water. The game reserves room for doors, pickups, torches and landmarks before placing plants. Each cluster must fit on its support. If both edges are crowded, the generator tries a smaller cluster or leaves the ledge bare. Roots and swinging hooks sit behind the opaque part of the tile. Both Studio sheets ship as finished art and are independent of the sprite generators.
 
@@ -459,7 +469,7 @@ The game uses Art C throughout. Both source sets use 24 columns and 20 rows. [Ar
 
 | Action | Cells | Timing |
 | --- | --- | --- |
-| Idle | 0–119 | Breathes and blinks at 72 poses per second. |
+| Idle | 0–119 | Breathes and blinks at 144 poses per second. |
 | Travel | 120–239 | Loops at 144 poses per second while the creature moves. |
 | Windup | 240–323 | Follows the actual warning window, including faster variants. |
 | Strike | 324–377 | Covers the 380 ms attack window. |
@@ -467,7 +477,7 @@ The game uses Art C throughout. Both source sets use 24 columns and 20 rows. [Ar
 | Guardian knockdown | 422–458 | Fall for 320 ms, breathe on the ground, then rise over the final 380 ms of the opening. |
 | Defeat | 408–479 | A guardian already on the ground continues from its fallen pose and fades as you absorb the reward. |
 
-The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
+Timed actions blend neighboring poses on each display frame. A held pose or hit pause can still repeat a drawing. The camera, physics and combat timers stay fixed when you change resolution. The browser remembers your choice on devices with local storage. Smaller screens start at 720p and larger ones at 1080p. The 4K option increases the display buffer. The source clips use the same Full HD preset for every display. Slower screens skip intermediate poses.
 
 The [frame scan](../tools/check_motion.py) checks every cell. The [timing test](../godot/tests/test_motion.gd) covers action boundaries, movement and room changes. The [render test](../godot/tests/verify_motion.gd) checks a full travel loop at 144 Hz, pause, mirrored pixels and defeat animations in both views.
 
