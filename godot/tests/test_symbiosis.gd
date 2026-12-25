@@ -69,6 +69,8 @@ func wing():
 func _initialize():
     wing()
     simulation()
+    travel()
+    wipes()
     quit()
 
 func simulation():
@@ -91,3 +93,75 @@ func simulation():
         for i in count:
             assert((p.actors[i].xp>0 or p.actors[i].level>1)==p.present[i])
     print("PASS one clock, stable targets and shared credit")
+
+func clear_at(p,r,point):
+    for g in p.actors:
+        g.enter_room(r)
+        for f in g.active: f.hp=0
+        g.pos=point
+        g.safe_ground=point
+        g.bank=point
+        g.door_cooldown=0
+
+func travel():
+    for count in range(2,5):
+        var p=Party.new([],4826,false,count)
+        var g=p.actors[0]
+        var c=g.cave
+        var fallen=p.actors.back()
+        var all=[]
+        var idle=[]
+        for i in count:
+            all.append(USE)
+            idle.append({})
+        clear_at(p,0,c.shrines[0][0])
+        fallen.hp=0
+        p.step(all)
+        assert(not p.transitions and fallen.mode=="down")
+        var frames=idle.duplicate()
+        frames[0]={carry=true}
+        p.step(frames)
+        for i in range(1,count-1):
+            frames=idle.duplicate()
+            frames[i]={carry=true}
+            p.step(frames)
+        assert(g.top and p.transitions==1 and fallen.hp==0 and fallen.pos==g.pos)
+        frames.fill({use=true})
+        for i in 119: p.step(frames)
+        assert(p.rescue[0]==119 and fallen.hp==0)
+        if count>2: assert(p.rescue[1]==0)
+        p.step(frames)
+        assert(fallen.hp==2 and fallen.invincible==1.4)
+        var w=c.west
+        var r=w.fork
+        var graph=g.cave.routes[r]
+        clear_at(p,r,graph.overhead[graph.reward])
+        p.step(all)
+        assert(g.groves.inside and p.transitions==2)
+        p.step(all)
+        assert(not g.groves.inside and p.transitions==3)
+        var vault=c.vault
+        var parent=c.links[vault][0]
+        clear_at(p,parent,g.cave.doors[parent][vault])
+        g.market.keys=1
+        frames=idle.duplicate()
+        frames[0]=USE
+        p.step(frames)
+        assert(p.proposal.cost==1)
+        p.step(frames)
+        assert(not p.proposal and g.market.keys==1)
+        p.step(all)
+        assert(p.transitions==4 and g.market.keys==0 and g.checkpoint==vault)
+        clear_at(p,c.BOSS,g.cave.gate)
+        g.cleared=true
+        p.step(all)
+        assert(p.ended and p.outcome=="victory")
+    print("PASS typed travel, manual carry, single rescue and pooled debit")
+
+func wipes():
+    for level in ["easy","normal","hard"]:
+        var p=Party.new([],4826,false,4,level)
+        for a in p.actors: a.hp=0
+        p.step([{},{},{},{}])
+        assert(p.ended and p.outcome=={"easy":"checkpoint","normal":"floor","hard":"defeat"}[level])
+    print("PASS all down precedes healing")
