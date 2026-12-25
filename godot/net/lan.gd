@@ -4,14 +4,17 @@ extends RefCounted
 const BUILD=preload("res://net/symbiosis_wire.gd").BUILD
 const PORT=38443
 const TTL=4200
-const HOST="Host on "
-const MANUAL="Enter address"
+const MANUAL="Advanced"
 var udp=PacketPeerUDP.new()
 var next_send=0
 var game_port=0
 var rooms={}
 var saved=""
 var title=""
+var manager=""
+var can_host=false
+var access="wait"
+var next_read=0
 var folder=""
 
 static func private_ip(ip):
@@ -43,9 +46,12 @@ func browse(directory):
     var path=folder.path_join("server")
     if FileAccess.file_exists(path):
         var fields=FileAccess.get_file_as_string(path).strip_edges().split(" ")
-        if fields.size()==2 and valid_address(fields[0]) and fields[1].is_valid_identifier():
+        if fields.size() in [2,3] and valid_address(fields[0]) and fields[1].is_valid_identifier():
             saved=fields[0]
             title=fields[1].left(14)
+            if fields.size()==3 and fields[2].is_valid_identifier(): manager=fields[2].left(12)
+    can_host=OS.get_environment("MOSS_LAN_HOST")=="1"
+    refresh_access()
     return udp.bind(PORT,"0.0.0.0")==OK
 
 func receive(ip,bytes,now):
@@ -65,30 +71,82 @@ func poll(now):
             receive(udp.get_packet_ip(),bytes,now)
     for key in rooms.keys():
         if now-rooms[key].seen>TTL: rooms.erase(key)
+    if now>=next_read:
+        next_read=now+350
+        refresh_access()
 
 func entries():
     var items=rooms.keys()
     items.erase(saved)
-    if saved:
-        items.push_front(saved)
-        if OS.get_environment("MOSS_LAN_HOST")=="1" and not has_invite():
-            items.insert(1,HOST+title)
+    if saved: items.push_front(saved)
     items.append(MANUAL)
     return items
 
-func has_invite():
-    var path=folder.path_join("invite")
-    return FileAccess.file_exists(path) and absf(Time.get_unix_time_from_system()-FileAccess.get_modified_time(path))<295
+func fields_for(name):
+    var path=folder.path_join(name)
+    if not FileAccess.file_exists(path): return []
+    var fields=FileAccess.get_file_as_string(path).strip_edges().split(" ")
+    if fields.size()!=2 or fields[0]!=saved: return []
+    return fields
+
+func invitation():
+    var fields=fields_for("invite")
+    if not fields or fields[1].length()!=10 or not fields[1].is_valid_hex_number(false): return ""
+    if absf(Time.get_unix_time_from_system()-FileAccess.get_modified_time(folder.path_join("invite")))>=295: return ""
+    return fields[1]
+
+# Only the paired wrapper supplies a local session ID. UDP announcements
+# cannot select the certificate, the seat file or the destination.
+func session_id():
+    var fields=fields_for("session")
+    if fields and fields[1].length()==32 and fields[1].is_valid_hex_number(false): return fields[1]
+    return ""
+
+func refresh_access():
+    if not saved: return
+    var t=target(saved)
+    if t.has("invite"):
+        access="rejoin" if t.invite.length()==48 else "join"
+    elif rooms.has(saved) or session_id():
+        access="active"
+    else:
+        access="host" if can_host else "wait"
 
 func target(address):
-    if address==MANUAL: return {url=""}
+    if address==MANUAL:
+        if saved: return {url="wss://"+saved,ca=folder.path_join("host.crt")}
+        return {url=""}
     if not valid_address(address): return {}
     var result={url="wss://"+address}
-    if address==saved:
-        result.ca=folder.path_join("host.crt")
-        var path=folder.path_join("invite")
-        if has_invite():
-            var fields=FileAccess.get_file_as_string(path).strip_edges().split(" ")
-            if fields.size()==2 and fields[0]==address and fields[1].length()==10 and fields[1].is_valid_hex_number():
-                result.invite=fields[1]
+    if address!=saved: return result
+    result.ca=folder.path_join("host.crt")
+    result.title=title
+    var session=session_id()
+    if session:
+        result.session=session
+        result.folder=folder
+        var seat=fields_for("seat")
+        if seat and seat[1].length()==80 and seat[1].begins_with(session) and seat[1].is_valid_hex_number(false):
+            result.invite=seat[1].right(48)
+            return result
+    var code=invitation()
+    if code: result.invite=code
     return result
+
+static func save_seat(t,proof):
+    if not t.has("session") or proof.length()!=48 or not proof.is_valid_hex_number(false): return false
+    var path=t.folder.path_join("seat")
+    var tmp=path+".tmp"
+    var f=FileAccess.open(tmp,FileAccess.WRITE)
+    if not f: return false
+    if FileAccess.set_unix_permissions(tmp,0b110_000_000)!=OK:
+        f.close()
+        DirAccess.remove_absolute(tmp)
+        return false
+    f.store_line(t.url.trim_prefix("wss://")+" "+t.session+proof)
+    f.flush()
+    var ok=f.get_error()==OK
+    f.close()
+    if ok and DirAccess.rename_absolute(tmp,path)==OK: return true
+    DirAccess.remove_absolute(tmp)
+    return false

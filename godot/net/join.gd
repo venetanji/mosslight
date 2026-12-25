@@ -16,6 +16,9 @@ var recovery_code=LineEdit.new()
 var extra={}
 var browser_pause
 var launcher_target={}
+var paired=false
+var saved_seat=false
+var foliage=preload("res://native/lan_art.gd").new()
 var samples=preload("res://net/replica_motion.gd").new()
 
 var correction=Vector2.ZERO
@@ -54,6 +57,8 @@ func _ready():
         launcher_target=get_tree().get_meta("lan_target")
         get_tree().remove_meta("lan_target")
         symbiosis=true
+        paired=launcher_target.has("invite")
+        saved_seat=paired and launcher_target.has("session") and launcher_target.invite.length()==48
     super._ready()
     lobby.position=Vector2(VIEW.x/2-153,64)
     lobby.custom_minimum_size.x=306
@@ -86,6 +91,8 @@ func _ready():
     if launcher_target:
         set_process_input(true)
         endpoint.text=launcher_target.url
+        message.text="Manual connection"
+        lobby.position.y=72
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         var back=Button.new()
         back.text="Back to LAN"
@@ -111,13 +118,17 @@ func _ready():
         art_browser.document.addEventListener("visibilitychange",browser_pause)
         art_browser.document.addEventListener("freeze",browser_pause)
 
-func return_lan():
-    if party or not launcher_target: return
+func return_lan(feedback=""):
+    if not launcher_target: return
     if client: client.stop("Cancelled")
-    get_tree().set_meta("lan_return",true)
+    get_tree().set_meta("lan_return",feedback)
     get_tree().change_scene_to_file("res://native/launcher.tscn")
 
 func _input(event):
+    if saved_seat and party and client and not client.running and event.is_action_pressed("ui_cancel"):
+        get_viewport().set_input_as_handled()
+        return_lan()
+        return
     if launcher_target and not party:
         if event.is_action_pressed("ui_cancel"):
             get_viewport().set_input_as_handled()
@@ -154,10 +165,15 @@ func suspend_connection():
 
 func connect_party(returning=false):
     var ca=null
-    var cert=launcher_target.get("ca",OS.get_environment("MOSS_CA"))
+    var cert=OS.get_environment("MOSS_CA")
+    if launcher_target and endpoint.text.strip_edges()==launcher_target.url:
+        cert=launcher_target.get("ca",cert)
     if cert:
         ca=X509Certificate.new()
         if ca.load(cert)!=OK:
+            if paired:
+                return_lan.call_deferred("Check the saved host certificate.")
+                return
             message.text="Cannot read trusted certificate"
             return
     client=Client.new(cast)
@@ -168,6 +184,9 @@ func connect_party(returning=false):
     endpoint.text=url
     code.clear()
     if result!=OK:
+        if paired:
+            return_lan.call_deferred("Host unavailable. Try again.")
+            return
         message.text="Enter a secure URL and invite"
         client=null
         return
@@ -190,6 +209,9 @@ func _physics_process(dt):
     if party: remember_tick()
     if client.status!="Connection paused": client.poll()
     if client.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
+        if paired and (saved_seat or credential.is_empty()):
+            return_lan("Connection lost. Try Rejoin." if saved_seat else "Could not join. Check the host.")
+            return
         message.text=client.status
         retry.visible=not credential.is_empty()
         release_controls()
@@ -210,8 +232,10 @@ func _physics_process(dt):
         if symbiosis: get_window().title="Mosslight / Symbiosis P%d"%(seat+1)
         credential=client.token
         if symbiosis and client.proof:
-            recovery_code.text=client.proof
-            recovery_code.show()
+            saved_seat=preload("res://net/lan.gd").save_seat(launcher_target,client.proof)
+            if not saved_seat:
+                recovery_code.text=client.proof
+                recovery_code.show()
             client.proof=""
         return_to=endpoint.text
         release_controls()
@@ -252,8 +276,14 @@ func _physics_process(dt):
 
 func _draw():
     if party: super._draw()
+    elif launcher_target and lobby.visible:
+        foliage.frame(self,139,38,362,270)
     if client and symbiosis and party and not client.running and not party.ended:
         draw_roster()
+    elif paired and client and not party:
+        foliage.frame(self,157,139,326,80)
+        label_at(320,160,"Joining "+launcher_target.title,IVORY,2,true)
+        label_at(320,193,"{back} Cancel",AQUA,1,true)
     elif client and client.status and not (party and party.ended):
         box(0,70,VIEW.x,24,"0b1324dd")
         label_at(VIEW.x/2,78,client.status,GOLD,1,true)
@@ -261,7 +291,7 @@ func _draw():
 func expedition_command(k):
     if not client or not party or not client.lobby: return false
     if not client.running:
-        if k==KEY_ENTER:
+        if k==KEY_ENTER or (saved_seat and k==KEY_SPACE):
             if client.lobby[4]: client.send("continue "+str(client.epoch))
             elif not client.lobby[3]:
                 client.send("launch "+str(client.epoch))
@@ -284,6 +314,9 @@ func draw_roster():
     if not client.lobby: return
     var meta=client.lobby
     var center=VIEW.x/2
+    if saved_seat:
+        draw_paired_roster(meta)
+        return
     var message_text="Waiting for layout checks or reconnect"
     if not meta[3]:
         message_text="Save your private recovery code / Enter when ready"
@@ -298,3 +331,26 @@ func draw_roster():
     label_at(center,108,"Symbiosis / "+party.difficulty+" / You are P%d"%(seat+1),GOLD,1,true)
     label_at(center,131,"   ".join(seats_text),"99e7df",1,true)
     label_at(center,154,message_text,"ffffff",1,true)
+
+func draw_paired_roster(meta):
+    var mid=VIEW.x/2
+    var total=party.actors.size()
+    var width=maxi(336,94*total+36)
+    box(0,0,VIEW.x,VIEW.y,"040e1b90")
+    foliage.frame(self,mid-width/2,92,width,176)
+    label_at(mid,111,launcher_target.title+"  /  "+party.difficulty,IVORY,2,true)
+    var step=mini(110,(width-32)/total)
+    for i in total:
+        var x=mid+(i-(total-1)*.5)*step
+        var here=meta[0][i]
+        var ready=meta[1][i]
+        var tint=COLORS[i] if here else DIM
+        box(x-step/2+2,140,step-4,53,"16443e" if here else "091924")
+        label_at(x,149,"P%d"%(i+1)+(" / You" if i==seat else ""),tint,1,true)
+        label_at(x,170,"Away" if not here else "Ready" if ready else "Joined",AQUA if here and ready else IVORY if here else DIM,2,true)
+    var prompt="Waiting for your party..."
+    if not meta[3] and not meta[1][seat]: prompt="{confirm} Ready up"
+    elif meta[4]: prompt="{confirm} Continue with current players"
+    elif not party.present[seat]: prompt="Rejoining at the next safe crossing"
+    label_at(mid,210,prompt,GOLD,1,true)
+    label_at(mid,240,"Seat saved    {back} Leave lobby",DIM,1,true)

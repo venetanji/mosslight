@@ -27,8 +27,9 @@ var installed_ok=true
 const Lan=preload("res://net/lan.gd")
 var lan
 var room=""
-var first=0
 var listening=false
+var waiting=false
+var foliage=preload("res://native/lan_art.gd").new()
 
 func _ready():
     get_window().title="Mosslight"
@@ -62,11 +63,14 @@ func _ready():
     refresh()
     if OS.has_environment("MOSS_LAN_RESULT"):
         toggle_lan()
-        message=OS.get_environment("MOSS_LAN_RESULT")
+        if lan.access not in ["join","rejoin"]:
+            message=OS.get_environment("MOSS_LAN_RESULT")
         OS.unset_environment("MOSS_LAN_RESULT")
     elif get_tree().has_meta("lan_return"):
+        var feedback=get_tree().get_meta("lan_return")
         get_tree().remove_meta("lan_return")
         toggle_lan()
+        if feedback is String: message=feedback
     print("Mosslight launcher | ",library.tags," | ",pad.layout())
 
 func select_pad(_id=-1,_connected=false):
@@ -127,6 +131,7 @@ func toggle_lan():
     if busy or downloading: return
     held_dir=0
     actions.clear()
+    waiting=false
     message=""
     tone.play()
     if lan:
@@ -135,17 +140,15 @@ func toggle_lan():
     lan=Lan.new()
     var folder=OS.get_environment("MOSS_LAN_DIR")
     listening=lan.browse(folder if folder else library.root.path_join("lan"))
-    first=0
     room=lan.entries().front()
 
 func align_rooms():
     var items=lan.entries()
     if not items.has(room): room=items.front()
-    var i=items.find(room)
-    first=clampi(first,maxi(0,i-VISIBLE_ROWS+1),mini(i,maxi(0,items.size()-VISIBLE_ROWS)))
 
 func move_cursor(direction):
     if lan:
+        waiting=false
         message=""
         var items=lan.entries()
         var i=items.find(room)
@@ -165,12 +168,23 @@ func move_cursor(direction):
 func choose():
     if lan:
         if busy: return
-        if room==Lan.HOST+lan.title and OS.get_environment("MOSS_LAN_HOST")=="1":
-            # The local wrapper owns server startup. No command from the network.
-            get_tree().quit(12)
-            return
+        if room==lan.saved:
+            var shown=lan.access
+            lan.refresh_access()
+            if lan.access=="host":
+                if shown!="host": return
+                busy="Starting "+lan.title
+                queue_redraw()
+                await RenderingServer.frame_post_draw
+                get_tree().quit(12)
+                return
+            if lan.access not in ["join","rejoin"]:
+                waiting=not waiting
+                message=""
+                tone.play()
+                return
         var target=lan.target(room)
-        if not target: return
+        if not target or (room==lan.saved and not target.has("invite")): return
         busy="Joining"
         get_tree().set_meta("lan_target",target)
         Engine.max_fps=0
@@ -236,7 +250,8 @@ func downloaded(result,code,_headers,_body):
 
 func back():
     if busy: return
-    if lan: toggle_lan()
+    if waiting: waiting=false
+    elif lan: toggle_lan()
     elif downloading: cancel()
     else: get_tree().quit()
 
@@ -295,8 +310,14 @@ func _process(delta):
     age+=delta
     if lan:
         var empty=lan.rooms.is_empty()
+        var old=lan.access
         lan.poll(Time.get_ticks_msec())
-        if empty and lan.rooms and room==Lan.MANUAL: room=lan.entries().front()
+        if old!=lan.access: message=""
+        if waiting and room==lan.saved and lan.access in ["join","rejoin"]:
+            waiting=false
+            choose()
+            return
+        if not lan.saved and empty and lan.rooms and room==Lan.MANUAL: room=lan.entries().front()
         align_rooms()
     if held_dir:
         repeat_time-=delta
@@ -392,11 +413,11 @@ func _draw():
         label_at(44,289,"Downloading   %d / %d MB"%[floori(received/1000000.0),ceili(total/1000000.0)],IVORY)
         hint(44,"back","Cancel",back)
     else:
-        panel(362,104,218,53)
+        foliage.frame(self,362,99,226,60)
         var key="door" if pad.layout()!="keyboard" else "N"
-        label_at(377,116,"{"+key+"} LAN co-op",AQUA,2)
-        label_at(378,141,"Find a local expedition",IVORY)
-        actions.append([Rect2(362,104,218,53),toggle_lan])
+        label_at(384,116,"{"+key+"} LAN co-op",AQUA,2)
+        label_at(384,140,"Find a local expedition",IVORY)
+        actions.append([Rect2(362,99,226,60),toggle_lan])
         if message: label_at(44,280,message,GOLD)
         elif library.available.has(selected):
             label_at(44,280,library.available[selected].headline,DIM)
@@ -407,39 +428,66 @@ func _draw():
 
 func pick_room(address):
     if not lan or not lan.entries().has(address): return
+    if address!=room: waiting=false
     room=address
     choose()
 
+func lan_card():
+    if not lan.saved:
+        return ["Find a party","Searching for nearby hosts..." if listening else "Discovery unavailable","Choose a server or use Advanced.",""]
+    var live=lan.rooms.get(lan.saved)
+    match lan.access:
+        "host":
+            return ["Host on "+lan.title,"Start a private expedition.","Your party can join from LAN co-op.","Host"]
+        "join":
+            var detail="Your private invite is ready."
+            if live and live.free: detail="%d of %d seats open"%[live.free,live.total]
+            return ["Join "+lan.title,detail,"No code needed.","Join"]
+        "rejoin":
+            return ["Rejoin "+lan.title,"Your seat is saved.","Return to the current expedition.","Rejoin"]
+        "active":
+            if live and live.free==0:
+                return [lan.title+" in use","This party is already underway.","Use Advanced for manual recovery.",""]
+            return [lan.title,"Waiting for an invitation...","This screen updates automatically.",""]
+    var guide="Start the server on the host device."
+    if lan.manager: guide="On "+lan.manager+", choose Host on "+lan.title+"."
+    return [lan.title,"Waiting for host...",guide,""]
+
 func draw_lan():
-    label_at(44,117,"LAN co-op",IVORY,2)
-    var count=lan.rooms.size()
-    var state="Searching..." if listening else "Manual join"
-    if count: state="%d found"%count
-    label_at(313-state.length()*6,121,state,AQUA if count else GOLD)
+    label_at(44,112,"LAN co-op",IVORY,2)
     var items=lan.entries()
-    for i in range(first,mini(items.size(),first+VISIBLE_ROWS)):
-        var address=items[i]
-        var active=room==address
-        var y=140+(i-first)*44
-        var live=lan.rooms.get(address)
-        var name=lan.title if address==lan.saved else address
-        box(42,y+2,274,35,"46b599" if active else "1f374f")
-        box(44,y,270,39,"67ebc4" if active else "1f374f")
-        box(44,y+1,270,37,"103740" if active else "0b162a")
-        if active: label_at(51,y+15,">",GOLD)
-        label_at(65,y+15,name,IVORY if active else DIM)
-        if Lan.valid_address(address):
-            var info="Invited" if address==lan.saved and lan.has_invite() else "Saved"
-            if live: info="%d / %d open"%[live.free,live.total] if live.free else "Recovery"
-            label_at(302-info.length()*6,y+15,info,AQUA if live and live.free else GOLD)
-        actions.append([Rect2(42,y,274,39),pick_room.bind(address)])
-    if first>0: label_at(326,147,"+",AQUA)
-    if first+VISIBLE_ROWS<items.size(): label_at(326,251,"+",AQUA)
-    var info="Enter a secure address and invite."
-    if Lan.valid_address(room): info=room+"   /   Private party"
-    elif room.begins_with(Lan.HOST): info="Start a new private expedition."
-    if message: info=message
-    label_at(44,280,info,DIM)
-    box(44,300,270,1,"3b6772")
-    hint(44,"confirm","Connect" if room!=Lan.MANUAL else "Enter",choose)
-    hint(218,"back","Versions",back)
+    var card=lan_card()
+    var active=room==lan.saved
+    var ready=lan.access in ["join","rejoin"]
+    foliage.frame(self,38,144,304,78,active)
+    var x=61
+    if active:
+        label_at(49,162,">",GOLD)
+        actions.append([Rect2(38,144,304,78),choose])
+    elif lan.saved: actions.append([Rect2(38,144,304,78),pick_room.bind(lan.saved)])
+    label_at(x,159,card[0],AQUA if ready else IVORY,2 if card[0].length()<=20 else 1)
+    foliage.signal_bars(self,304,160,ready or lan.rooms.has(lan.saved),age)
+    label_at(x,184,busy if busy else message if message else card[1],AQUA if ready else GOLD)
+    label_at(x,199,"Joining automatically when ready." if waiting else card[2],"c2ddd4")
+    var skip=int(not lan.saved.is_empty())
+    var start=clampi(items.find(room)-1,skip,maxi(skip,items.size()-2))
+    for i in range(start,mini(start+2,items.size())):
+        var id=items[i]
+        var y=231+32*(i-start)
+        var selected_here=room==id
+        var live=lan.rooms.get(id)
+        box(42,y+1,296,28,"5ca98b" if selected_here else "264444")
+        box(44,y+2,292,26,"123d39" if selected_here else "0a1926")
+        if selected_here: label_at(50,y+11,">",GOLD)
+        label_at(x,y+11,id,IVORY if selected_here else DIM)
+        var detail="Manual entry"
+        if live: detail="%d / %d open"%[live.free,live.total] if live.free else "In use"
+        label_at(323-6*detail.length(),y+11,detail,AQUA if live else DIM)
+        actions.append([Rect2(42,y,296,30),pick_room.bind(id)])
+    if start>skip: label_at(346,239,"+",AQUA)
+    if start+2<items.size(): label_at(346,273,"+",AQUA)
+    var action=card[3] if active else "Open" if room==Lan.MANUAL else "Connect"
+    if active and not action: action="Join when ready"
+    if not busy:
+        if not waiting: hint(44,"confirm",action,choose)
+        hint(44 if waiting else 224,"back","Cancel auto-join" if waiting else "Versions",back)

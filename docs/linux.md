@@ -35,11 +35,15 @@ You can continue a v0.2.1 game. After you save with this version, older builds c
 
 ## LAN co-op
 
-Open **LAN co-op** from the version picker. Choose a server and press A or Enter to connect. Use **Enter address** for a private WSS URL and invite or recovery code. B or Esc returns to the browser before joining. The launcher runs the multiplayer client from the picker build. Choosing an older solo release leaves LAN co-op unchanged.
+Open **LAN co-op** from the version picker with Y or N. On a paired setup, choose **Host on Studio** on the G14, then **Join Studio** on both devices. If the Ally is first, select **Join when ready** and leave the browser open. B or Esc cancels automatic joining. Once connected, press A or Enter to ready up.
+
+The launcher remembers a paired seat for the current session. Choose **Rejoin** to reclaim it after leaving. For a different address or a manual invite or recovery code, choose **Advanced**. B or Esc returns to the browser before joining. The launcher runs the multiplayer client from the picker build. Choosing an older solo release leaves LAN co-op unchanged.
 
 Symbiosis servers using `--lan` on a private IPv4 address advertise the game port, protocol and available seats once per second on UDP 38443. No invitation or recovery code is broadcast. The browser discards stale announcements after about four seconds. The existing encrypted join still verifies the host certificate.
 
 To save a host on a network that blocks broadcasts, put a line like `192.168.1.20:8443 Studio` in `lan/server` next to the launcher. Install its verified public certificate as `lan/host.crt`. A private launcher can set `MOSS_LAN_DIR` to use a separate folder. A trusted local helper may deliver a short-lived, owner-only `invite` file there containing the same address and a ten-character hex invite separated by a space. An invite only applies to that exact saved address. A local wrapper that supports starting its configured host can set `MOSS_LAN_HOST=1`, handle exit code 12 and pass a status message back via `MOSS_LAN_RESULT`. The standard launcher only browses and joins.
+
+For paired play, the optional third word of `server` names the computer that starts the lobby (for example, `G14`). The trusted helper writes a private `session` file with the address and a fresh 32-character hex session ID before installing the invite. Keep it for the life of the server, even after removing the invite. The Linux client stores its private recovery proof in an owner-only `seat` file bound to that address and session. The helper removes both files when the host stops. Never distribute a seat file or include it in a release.
 
 ## Two players
 
