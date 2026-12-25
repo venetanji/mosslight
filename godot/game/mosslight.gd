@@ -567,21 +567,25 @@ func camera_axis(focus,lo,hi,span):
     if hi-lo<=span: return (lo+hi-span)*.5
     return clampf(focus-span*.5,lo,hi-span)
 
+func camera_focus():
+    return game.pos
+
 func target_camera():
+    var focus=camera_focus()
     var room=game.cave.rooms[game.checkpoint]
     if game.groves and game.groves.inside:
-        return Vector2(camera_axis(game.pos.x,room.position.x,room.end.x,VIEW.x),
+        return Vector2(camera_axis(focus.x,room.position.x,room.end.x,VIEW.x),
             game.groves.origin.y-VIEW.y*.5-(0 if game.top else 54))
     if game.in_gallery():
         var hall=game.cave.gallery
-        return Vector2(camera_axis(game.pos.x,hall.position.x-8,hall.end.x+8,VIEW.x),
+        return Vector2(camera_axis(focus.x,hall.position.x-8,hall.end.x+8,VIEW.x),
             hall.get_center().y-VIEW.y*.5)
     if game.top:
         if game.checkpoint==game.cave.passage: room.end.y=game.cave.gallery.position.y-64
-        return Vector2(camera_axis(game.pos.x,room.position.x-10,room.end.x+10,VIEW.x),
-            camera_axis(game.pos.y-14,room.position.y-48,room.end.y+20,VIEW.y))
-    var x=camera_axis(game.pos.x,0,room.end.x,VIEW.x)
-    return Vector2(x,clampf(game.pos.y-VIEW.y*.48,room.position.y,room.end.y-VIEW.y+80))
+        return Vector2(camera_axis(focus.x,room.position.x-10,room.end.x+10,VIEW.x),
+            camera_axis(focus.y-14,room.position.y-48,room.end.y+20,VIEW.y))
+    var x=camera_axis(focus.x,0,room.end.x,VIEW.x)
+    return Vector2(x,clampf(focus.y-VIEW.y*.48,room.position.y,room.end.y-VIEW.y+80))
 
 func advance(move,attack,dt,jump_held=false,dash_held=false):
     score.update(game,dt)

@@ -1,7 +1,7 @@
 extends "res://net/server.gd"
 
 # Recorded inputs use a barrier here only. The clocked loss and reconnect
-# test in test_symbiosis_host runs the normal neutral-on-missing clock.
+# test in test_symbiosis_host runs the normal clock with bounded input holds.
 var finished=0
 
 func _initialize():

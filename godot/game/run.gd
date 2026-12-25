@@ -1664,12 +1664,15 @@ func effects(dt,targets=[]):
                 if not pierce or bolts.is_empty(): break
     visual_effects(dt)
 
-func visual_effects(dt):
+func age_particles(dt):
     for p in particles.duplicate():
         p.pos+=p.vel*dt
         p.vel.y+=dt*120
         p.ttl-=dt
         if p.ttl<=0: particles.erase(p)
+
+func visual_effects(dt):
+    age_particles(dt)
     for item in drops.duplicate():
         item.ttl-=dt
         item.pos=item.pos.lerp(pos-Vector2(0,12),dt*7)

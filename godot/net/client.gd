@@ -95,7 +95,10 @@ func apply_state(message):
             if i!=seat: party.actors[i].pos=remote[i]
         remaining=interval
         while waiting and waiting[0].seq<=message[2]: waiting.pop_front()
+        # Replaying a jump must not spawn another particle burst per packet.
+        var count=g.particles.size()
         for frame in waiting: predict(frame)
+        g.particles.resize(count)
         corrections.append(local.distance_to(g.pos))
         if corrections.size()>600: corrections.pop_front()
 
@@ -149,12 +152,21 @@ func predict(frame):
     # Preview locomotion only. The next server state replaces all local fields.
     for action in frame.actions:
         if action in [KEY_SHIFT,KEY_SPACE]: g.action(action)
-    for key in ["dash","hop","recharge","guard","dive"]:
+    for key in ["dash","recharge","guard","dive"]:
         g.set(key,maxf(0,g.get(key)-party.DT))
-    g.move(frame.move,party.DT,frame.jump,frame.dash)
+    if g.districts: g.skills.tick(g,party.DT)
+    g.hop=maxf(0,g.hop-party.DT)
+    if not frame.dash: g.release_dash=false
+    if g.held_direction!=Vector2.ZERO and frame.move.normalized().dot(g.held_direction)<.9:
+        g.held_direction=Vector2.ZERO
+    var direction=frame.move if g.held_direction==Vector2.ZERO else Vector2.ZERO
+    g.move(direction,party.DT,frame.jump,frame.dash and not g.release_dash)
+    g.buffer=maxf(0,g.buffer-party.DT)
+    g.dash_buffer=maxf(0,g.dash_buffer-party.DT)
 
 func submit(data):
     if not running or party.ended: return
+    party.actors[seat].age_particles(party.DT)
     if remaining>0:
         for i in party.actors.size():
             if i==seat: continue

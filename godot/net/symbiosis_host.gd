@@ -9,6 +9,10 @@ var peaks=0
 var late=0
 var max_packet=0
 var snapshot_interval=3
+# Bridge short packet gaps without repeating presses, attacks or votes.
+const HOLD_TICKS=3
+var held=[]
+var gaps=[]
 
 func _init(cast,number,top,code,count,level):
     super(cast,number,top,code)
@@ -27,6 +31,9 @@ func configure():
     continuing.fill(false)
     last_seen.fill(0)
     ack.fill(0)
+    held.resize(count)
+    gaps.resize(count)
+    clear_held()
     for i in count: queued[i]=[]
     recovery=boundary.launched
     if recovery: suspended=true
@@ -37,7 +44,12 @@ func checkpoint():
     elif not recovery:
         failed=not boundary.capture(party)
 
+func clear_held():
+    held.fill(null)
+    gaps.fill(0)
+
 func freeze():
+    clear_held()
     epoch+=1
     ready.fill(false)
     continuing.fill(false)
@@ -159,18 +171,29 @@ func snapshot(i):
         return
     send(ids[i],msg)
 
+func next_input(i):
+    if queued[i]:
+        var f=queued[i].pop_front()
+        ack[i]=f.seq
+        held[i]={move=f.move,jump=f.jump,dash=f.dash}
+        gaps[i]=0
+        return f
+    if held[i] and gaps[i]<HOLD_TICKS:
+        gaps[i]+=1
+        return held[i]
+    return {}
+
 func advance():
     if party.ended or not running(): return
     var inputs=[]
-    for i in ids.size():
-        var f={} if not queued[i] else queued[i].pop_front()
-        if f: ack[i]=f.seq
-        inputs.append(f)
+    for i in ids.size(): inputs.append(next_input(i))
     var transitions=party.transitions
     var revision=party.revision
     var was_paused=party.paused
     party.step(inputs)
-    if was_paused!=party.paused: sync_pending=true
+    if was_paused!=party.paused:
+        clear_held()
+        sync_pending=true
     if party.ended:
         var next=boundary.resolve(party)
         if not next:

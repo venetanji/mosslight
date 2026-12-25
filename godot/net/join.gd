@@ -17,12 +17,32 @@ var extra={}
 var browser_pause
 var samples=preload("res://net/replica_motion.gd").new()
 
+var correction=Vector2.ZERO
+var previous_correction=Vector2.ZERO
+
+func camera_focus():
+    return game.pos+correction
+
+# Only smooth the difference introduced by server reconciliation. The input
+# for this tick moves the hero immediately, including at jump takeoff.
+func reconcile(before):
+    previous_correction=correction
+    var delta=before-game.pos
+    if client.updated or not client.running or party.paused or game.mode!="play" or game.hurt>0 or game.recovery_time>0 or delta.length()>28:
+        correction=Vector2.ZERO
+        previous_correction=Vector2.ZERO
+        return
+    correction=(correction+delta).limit_length(18)*.72
+    if not game.top and game.ground: correction.y=0
+    if correction.length_squared()<.01: correction=Vector2.ZERO
+
 func track_foes(_dt):
     samples.update(game,client.last_state,client.epoch,client.updated)
 
 func sample_frame(alpha):
     super.sample_frame(alpha)
     visual_time=samples.time_at(blend)
+    visual_pos+=previous_correction.lerp(correction,blend)
 
 func display_position(item):
     if item.has("net_from"): return samples.position_at(item,blend)
@@ -130,6 +150,7 @@ func command(k):
 
 func _physics_process(dt):
     if not client: return
+    var before=game.pos if party else Vector2.ZERO
     if party: remember_tick()
     if client.status!="Connection paused": client.poll()
     if client.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
@@ -167,6 +188,7 @@ func _physics_process(dt):
     if not party:
         queue_redraw()
         return
+    reconcile(before)
     if touch.browser:
         touch.read(self)
         touch.update(self)
