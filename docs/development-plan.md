@@ -1,6 +1,6 @@
 # Mosslight development plan
 
-[Play the prototype](https://venetanji.github.io/mosslight/) · [Current mechanics](guide.md) · [Automated checks](../.github/workflows/pages.yml)
+[Play the prototype](https://venetanji.github.io/mosslight/) · [Current mechanics](guide.md) · [Symbiosis co-op plan](symbiosis.md) · [Automated checks](../.github/workflows/pages.yml)
 
 ## Design goal
 
