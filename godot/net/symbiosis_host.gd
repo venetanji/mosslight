@@ -9,6 +9,7 @@ var peaks=0
 var late=0
 var max_packet=0
 var snapshot_interval=3
+var lan
 # Bridge short packet gaps without repeating presses, attacks or votes.
 const HOLD_TICKS=3
 var held=[]

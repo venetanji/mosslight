@@ -67,6 +67,9 @@ static func open_party():
     if error!=OK:
         push_error(error_string(error))
         return null
+    if private_mode and "--lan" in OS.get_cmdline_user_args():
+        host.lan=preload("res://net/lan.gd").new()
+        host.lan.advertise(address,port)
     print("Private party listening on ",address," port ",port," seed ",seed_number)
     return host
 
@@ -76,6 +79,7 @@ func _physics_process(_dt):
 static func step_party(host,started):
     if not host: return true
     host.tick()
+    if host is Expedition and host.lan: host.lan.announce(host,Time.get_ticks_msec())
     if Engine.get_physics_frames()%600==0:
         print("Host ms ",Time.get_ticks_msec()-started," static bytes ",OS.get_static_memory_usage(),
             " state bytes ",host.payload_bytes," packets ",host.sent," rejected frames ",host.dropped)

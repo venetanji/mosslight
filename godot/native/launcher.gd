@@ -24,9 +24,15 @@ var held_dir=0
 var actions=[]
 var offline=false
 var installed_ok=true
+const Lan=preload("res://net/lan.gd")
+var lan
+var room=""
+var first=0
+var listening=false
 
 func _ready():
     get_window().title="Mosslight"
+    get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     Engine.max_fps=60
     texture_filter=TEXTURE_FILTER_NEAREST
     for id in ["buttons","type","light"]:
@@ -53,8 +59,15 @@ func _ready():
     align_selection()
     library.discard_partial()
     offline=offline or OS.get_environment("MOSSLIGHT_OFFLINE")=="1"
-    print("Mosslight launcher | ",library.tags," | ",pad.layout())
     refresh()
+    if OS.has_environment("MOSS_LAN_RESULT"):
+        toggle_lan()
+        message=OS.get_environment("MOSS_LAN_RESULT")
+        OS.unset_environment("MOSS_LAN_RESULT")
+    elif get_tree().has_meta("lan_return"):
+        get_tree().remove_meta("lan_return")
+        toggle_lan()
+    print("Mosslight launcher | ",library.tags," | ",pad.layout())
 
 func select_pad(_id=-1,_connected=false):
     var ids=Input.get_connected_joypads()
@@ -110,7 +123,36 @@ func align_selection():
     offset=clampi(offset,maxi(0,index-VISIBLE_ROWS+1),index)
     offset=mini(offset,maxi(0,library.tags.size()-VISIBLE_ROWS))
 
+func toggle_lan():
+    if busy or downloading: return
+    held_dir=0
+    actions.clear()
+    message=""
+    tone.play()
+    if lan:
+        lan=null
+        return
+    lan=Lan.new()
+    var folder=OS.get_environment("MOSS_LAN_DIR")
+    listening=lan.browse(folder if folder else library.root.path_join("lan"))
+    first=0
+    room=lan.entries().front()
+
+func align_rooms():
+    var items=lan.entries()
+    if not items.has(room): room=items.front()
+    var i=items.find(room)
+    first=clampi(first,maxi(0,i-VISIBLE_ROWS+1),mini(i,maxi(0,items.size()-VISIBLE_ROWS)))
+
 func move_cursor(direction):
+    if lan:
+        message=""
+        var items=lan.entries()
+        var i=items.find(room)
+        room=items[clampi(i+direction,0,items.size()-1)]
+        align_rooms()
+        tone.play()
+        return
     if downloading or busy or not selected: return
     var index=library.tags.find(selected)
     var next=clampi(index+direction,0,library.tags.size()-1)
@@ -121,6 +163,19 @@ func move_cursor(direction):
         align_selection()
 
 func choose():
+    if lan:
+        if busy: return
+        if room==Lan.HOST+lan.title and OS.get_environment("MOSS_LAN_HOST")=="1":
+            # The local wrapper owns server startup. No command from the network.
+            get_tree().quit(12)
+            return
+        var target=lan.target(room)
+        if not target: return
+        busy="Joining"
+        get_tree().set_meta("lan_target",target)
+        Engine.max_fps=0
+        get_tree().change_scene_to_file("res://net/join.tscn")
+        return
     if not selected or busy or downloading: return
     message=""
     if not library.installed.has(selected):
@@ -181,7 +236,8 @@ func downloaded(result,code,_headers,_body):
 
 func back():
     if busy: return
-    if downloading: cancel()
+    if lan: toggle_lan()
+    elif downloading: cancel()
     else: get_tree().quit()
 
 func _exit_tree():
@@ -195,6 +251,8 @@ func _input(event):
         key=pad.handle(event,"title")
         if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_X:
             key=KEY_R
+        if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
+            key=KEY_N
         var direction=int(pad.held.get(JOY_BUTTON_DPAD_DOWN,false))-int(pad.held.get(JOY_BUTTON_DPAD_UP,false))
         if not direction and pad.nav: direction=pad.nav
         if direction!=held_dir:
@@ -215,6 +273,7 @@ func _input(event):
                     action[1].call()
                     return
             if downloading: return
+            if lan: return
             for i in range(offset,mini(offset+VISIBLE_ROWS,library.tags.size())):
                 if row_rect(i).has_point(event.position):
                     selected=library.tags[i]
@@ -228,10 +287,17 @@ func _input(event):
         KEY_UP,KEY_W: move_cursor(-1)
         KEY_ENTER,KEY_SPACE,KEY_KP_ENTER: choose()
         KEY_ESCAPE,KEY_X: back()
-        KEY_R: refresh()
+        KEY_N: toggle_lan()
+        KEY_R:
+            if not lan: refresh()
 
 func _process(delta):
     age+=delta
+    if lan:
+        var empty=lan.rooms.is_empty()
+        lan.poll(Time.get_ticks_msec())
+        if empty and lan.rooms and room==Lan.MANUAL: room=lan.entries().front()
+        align_rooms()
     if held_dir:
         repeat_time-=delta
         if repeat_time<=0:
@@ -299,6 +365,9 @@ func _draw():
     backdrop()
     actions=[]
     if not library: return
+    if lan:
+        draw_lan()
+        return
     label_at(44,117,"Versions",IVORY,2)
     var state=status
     if state=="Online" and library.tags and not library.installed.has(library.tags.front()):
@@ -323,6 +392,11 @@ func _draw():
         label_at(44,289,"Downloading   %d / %d MB"%[floori(received/1000000.0),ceili(total/1000000.0)],IVORY)
         hint(44,"back","Cancel",back)
     else:
+        panel(362,104,218,53)
+        var key="door" if pad.layout()!="keyboard" else "N"
+        label_at(377,116,"{"+key+"} LAN co-op",AQUA,2)
+        label_at(378,141,"Find a local expedition",IVORY)
+        actions.append([Rect2(362,104,218,53),toggle_lan])
         if message: label_at(44,280,message,GOLD)
         elif library.available.has(selected):
             label_at(44,280,library.available[selected].headline,DIM)
@@ -330,3 +404,42 @@ func _draw():
         if selected: hint(44,"confirm","Play" if library.installed.has(selected) else "Get + play",choose)
         if not offline: hint(171,"attack" if pad.layout()!="keyboard" else "R","Refresh",refresh)
         hint(261,"back","Exit",back)
+
+func pick_room(address):
+    if not lan or not lan.entries().has(address): return
+    room=address
+    choose()
+
+func draw_lan():
+    label_at(44,117,"LAN co-op",IVORY,2)
+    var count=lan.rooms.size()
+    var state="Searching..." if listening else "Manual join"
+    if count: state="%d found"%count
+    label_at(313-state.length()*6,121,state,AQUA if count else GOLD)
+    var items=lan.entries()
+    for i in range(first,mini(items.size(),first+VISIBLE_ROWS)):
+        var address=items[i]
+        var active=room==address
+        var y=140+(i-first)*44
+        var live=lan.rooms.get(address)
+        var name=lan.title if address==lan.saved else address
+        box(42,y+2,274,35,"46b599" if active else "1f374f")
+        box(44,y,270,39,"67ebc4" if active else "1f374f")
+        box(44,y+1,270,37,"103740" if active else "0b162a")
+        if active: label_at(51,y+15,">",GOLD)
+        label_at(65,y+15,name,IVORY if active else DIM)
+        if Lan.valid_address(address):
+            var info="Invited" if address==lan.saved and lan.has_invite() else "Saved"
+            if live: info="%d / %d open"%[live.free,live.total] if live.free else "Recovery"
+            label_at(302-info.length()*6,y+15,info,AQUA if live and live.free else GOLD)
+        actions.append([Rect2(42,y,274,39),pick_room.bind(address)])
+    if first>0: label_at(326,147,"+",AQUA)
+    if first+VISIBLE_ROWS<items.size(): label_at(326,251,"+",AQUA)
+    var info="Enter a secure address and invite."
+    if Lan.valid_address(room): info=room+"   /   Private party"
+    elif room.begins_with(Lan.HOST): info="Start a new private expedition."
+    if message: info=message
+    label_at(44,280,info,DIM)
+    box(44,300,270,1,"3b6772")
+    hint(44,"confirm","Connect" if room!=Lan.MANUAL else "Enter",choose)
+    hint(218,"back","Versions",back)

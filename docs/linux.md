@@ -20,6 +20,7 @@ The launcher shows local versions immediately and checks [published GitHub relea
 | --- | --- | --- | --- |
 | Choose a version | Left stick or D-pad | Left stick or D-pad | Up / Down |
 | Play or download and play | A | ✕ | Enter |
+| Open LAN co-op | Y | △ | N |
 | Refresh releases | X | □ | R |
 | Cancel download or exit picker | B | ○ | Esc |
 | Return from the title menu to versions | B | ○ | Esc |
@@ -31,6 +32,14 @@ The title screen shows the active version in the bottom left starting with v0.1.
 The game stores its checkpoint and journal under `~/.local/share/godot/app_userdata/Mosslight/` by default, shared across Linux builds. Browser saves live in the browser. When you switch versions, the picker saves the previous checkpoint and journal under `backups/<version>/` in that folder. The current picker also backs up camp notes and settings when present. To restore a backup, close the game, keep a copy of your current files, then copy the saved `mosslight-*` files back into the save folder.
 
 You can continue a v0.2.1 game. After you save with this version, older builds cannot read the new format. Use the same picker when switching versions so it can back up your progress.
+
+## LAN co-op
+
+Open **LAN co-op** from the version picker. Choose a server and press A or Enter to connect. Use **Enter address** for a private WSS URL and invite or recovery code. B or Esc returns to the browser before joining. The launcher runs the multiplayer client from the picker build. Choosing an older solo release leaves LAN co-op unchanged.
+
+Symbiosis servers using `--lan` on a private IPv4 address advertise the game port, protocol and available seats once per second on UDP 38443. No invitation or recovery code is broadcast. The browser discards stale announcements after about four seconds. The existing encrypted join still verifies the host certificate.
+
+To save a host on a network that blocks broadcasts, put a line like `192.168.1.20:8443 Studio` in `lan/server` next to the launcher. Install its verified public certificate as `lan/host.crt`. A private launcher can set `MOSS_LAN_DIR` to use a separate folder. A trusted local helper may deliver a short-lived, owner-only `invite` file there containing the same address and a ten-character hex invite separated by a space. An invite only applies to that exact saved address. A local wrapper that supports starting its configured host can set `MOSS_LAN_HOST=1`, handle exit code 12 and pass a status message back via `MOSS_LAN_RESULT`. The standard launcher only browses and joins.
 
 ## Two players
 

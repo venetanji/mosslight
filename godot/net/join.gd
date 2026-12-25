@@ -15,6 +15,7 @@ var symbiosis="--symbiosis" in OS.get_cmdline_user_args()
 var recovery_code=LineEdit.new()
 var extra={}
 var browser_pause
+var launcher_target={}
 var samples=preload("res://net/replica_motion.gd").new()
 
 var correction=Vector2.ZERO
@@ -49,6 +50,10 @@ func display_position(item):
     return super.display_position(item)
 
 func _ready():
+    if get_tree().has_meta("lan_target"):
+        launcher_target=get_tree().get_meta("lan_target")
+        get_tree().remove_meta("lan_target")
+        symbiosis=true
     super._ready()
     lobby.position=Vector2(VIEW.x/2-153,64)
     lobby.custom_minimum_size.x=306
@@ -78,7 +83,22 @@ func _ready():
     if ids: pad.select(ids[0])
     Input.joy_connection_changed.connect(controller_changed)
     set_physics_process(true)
-    if "--local-invite" in OS.get_cmdline_user_args() and OS.has_environment("MOSS_LOCAL_INVITE"):
+    if launcher_target:
+        set_process_input(true)
+        endpoint.text=launcher_target.url
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        var back=Button.new()
+        back.text="Back to LAN"
+        back.pressed.connect(return_lan)
+        lobby.add_child(back)
+        code.text_submitted.connect(func(_text): connect_party())
+        if launcher_target.has("invite"):
+            code.text=launcher_target.invite
+            launcher_target.erase("invite")
+            connect_party()
+        elif endpoint.text: code.grab_focus()
+        else: endpoint.grab_focus()
+    elif "--local-invite" in OS.get_cmdline_user_args() and OS.has_environment("MOSS_LOCAL_INVITE"):
         endpoint.text="wss://127.0.0.1:8443"
         code.text=OS.get_environment("MOSS_LOCAL_INVITE")
         OS.unset_environment("MOSS_LOCAL_INVITE")
@@ -90,6 +110,20 @@ func _ready():
         art_browser.addEventListener("blur",browser_pause)
         art_browser.document.addEventListener("visibilitychange",browser_pause)
         art_browser.document.addEventListener("freeze",browser_pause)
+
+func return_lan():
+    if party or not launcher_target: return
+    if client: client.stop("Cancelled")
+    get_tree().set_meta("lan_return",true)
+    get_tree().change_scene_to_file("res://native/launcher.tscn")
+
+func _input(event):
+    if launcher_target and not party:
+        if event.is_action_pressed("ui_cancel"):
+            get_viewport().set_input_as_handled()
+            return_lan()
+        return
+    super._input(event)
 
 func _exit_tree():
     if browser_pause:
@@ -120,9 +154,10 @@ func suspend_connection():
 
 func connect_party(returning=false):
     var ca=null
-    if OS.has_environment("MOSS_CA"):
+    var cert=launcher_target.get("ca",OS.get_environment("MOSS_CA"))
+    if cert:
         ca=X509Certificate.new()
-        if ca.load(OS.get_environment("MOSS_CA"))!=OK:
+        if ca.load(cert)!=OK:
             message.text="Cannot read trusted certificate"
             return
     client=Client.new(cast)
@@ -137,6 +172,7 @@ func connect_party(returning=false):
         client=null
         return
     lobby.hide()
+    if launcher_target: Input.mouse_mode=Input.MOUSE_MODE_HIDDEN
     set_process_input(true)
 
 func command(k):
@@ -159,7 +195,8 @@ func _physics_process(dt):
         release_controls()
         recovery_code.hide()
         lobby.show()
-        set_process_input(false)
+        if launcher_target: Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        set_process_input(not launcher_target.is_empty())
         party=null
         client=null
         edges.clear()
