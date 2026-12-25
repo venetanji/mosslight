@@ -135,6 +135,7 @@ func _physics_process(dt):
     if client.updated:
         client.updated=false
         seat=client.seat
+        if symbiosis: get_window().title="Mosslight / Symbiosis P%d"%(seat+1)
         credential=client.token
         if symbiosis and client.proof:
             recovery_code.text=client.proof

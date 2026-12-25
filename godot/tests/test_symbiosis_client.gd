@@ -5,6 +5,7 @@ var cold=false
 var interrupted=false
 var reconnect_at=0
 var confirmed=false
+var joined=false
 var seat=-1
 var done=0
 
@@ -36,12 +37,18 @@ func _physics_process(_dt):
         f.store_string(view.recovery_code.text)
         f.close()
     assert(view.seat==seat)
+    if p.ended:
+        assert(p.outcome=="victory" and g.mode=="won")
+        print("PASS owned seat ",seat," won tick ",p.tick)
+        done=Time.get_ticks_msec()
+        return false
     if not view.client.running:
         if not cold and not confirmed:
             view.command(KEY_ENTER)
             confirmed=true
         return false
     if view.wait_release: return false
+    if "--arena" in OS.get_cmdline_user_args(): return combat(p,g)
     if p.bonds[seat]==0:
         if not p.previews[seat]: view.command(KEY_1+seat)
         else: view.command(KEY_B)
@@ -59,4 +66,32 @@ func _physics_process(_dt):
         interrupted=true
         view._notification(NOTIFICATION_APPLICATION_PAUSED)
         reconnect_at=Time.get_ticks_msec()+500
+    return false
+
+func combat(p,g):
+    if not g.top:
+        if not joined:
+            view.command(KEY_ENTER)
+            joined=true
+        return false
+    var f=g.active[0]
+    if not interrupted and view.seat==0 and f.state=="open" and f.stun>1.5:
+        interrupted=true
+        view._notification(NOTIFICATION_APPLICATION_PAUSED)
+        reconnect_at=Time.get_ticks_msec()+600
+        return false
+    var delta=(f.pos if f.hp>0 else g.cave.gate)-g.pos
+    view.pad.stick=Vector2.ZERO
+    view.pad.held.clear()
+    if f.hp<=0:
+        if delta.length()>15: view.pad.stick=delta.normalized()
+        elif p.ready[seat]<0 and p.tick%12<3: view.command(KEY_ENTER)
+        return false
+    var near=delta.length()<28
+    if not near or delta.dot(g.face)<0: view.pad.stick=delta.normalized()
+    if near and (f.stun>.15 or (f.state=="windup" and f.pattern=="Fault")):
+        view.pad.held[JOY_BUTTON_X]=true
+    if f.state=="windup" and f.wind-f.clock<.18 and g.ability_cd<=0:
+        if f.pattern=="Pulse": view.command(KEY_SHIFT)
+        elif f.pattern!="Fault": view.command(KEY_L)
     return false

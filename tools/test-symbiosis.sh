@@ -16,17 +16,23 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
 run() {
     local script="$1" log="$2"
     shift 2
-    timeout 32 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis "$@" >"$log" 2>&1
+    timeout 60 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis "$@" >"$log" 2>&1
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then cat "$log"; return 1; fi
 }
-for phase in live cold; do
+for phase in live cold arena; do
+    if [[ ${1:-} == --arena && $phase != arena ]]; then continue; fi
+    script=_host
     out="work/sym-$phase"
     flags=()
     if [[ $phase == cold ]]; then
         slot=$(awk '/^Shared checkpoint / {print $3}' work/sym-live-host.log)
         flags=(--cold "--resume-party=$slot")
     fi
-    run _host "$out-host.log" "${flags[@]}" &
+    if [[ $phase == arena ]]; then
+        script=_arena
+        flags=(--arena)
+    fi
+    run "$script" "$out-host.log" "${flags[@]}" &
     server=$!
     for i in {1..150}; do
         if grep -q '^READY expedition' "$out-host.log"; then break; fi
@@ -41,7 +47,7 @@ for phase in live cold; do
     done
     for pid in "$server" "${children[@]}"; do wait "$pid"; done
     cat "$out"*.log
-    grep -q 'PASS four WSS seats' "$out-host.log"
+    grep -Eq 'PASS four WSS seats|PASS clocked guardian' "$out-host.log"
     for seat in 0 1 2 3; do grep -q "PASS owned seat $seat" "$out"-[0-3].log; done
 done
 

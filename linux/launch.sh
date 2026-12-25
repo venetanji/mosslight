@@ -14,10 +14,17 @@ case ${1:-} in
         count=2
         expected='Both party seats ready'
         rules=()
+        local_access=(--local-invite)
         if [[ $mode == --symbiosis ]]; then
             count=4
             expected='Symbiosis seats ready'
             rules=(--symbiosis)
+            for arg in "$@"; do
+                case $arg in
+                    --resume-party=*) local_access=() ;;
+                    --seats=[234]) count=${arg#--seats=} ;;
+                esac
+            done
         fi
         client_flags=()
         if [[ ${1:-} == --check ]]; then
@@ -53,12 +60,12 @@ case ${1:-} in
         cat "$private/host.log"
         grep -q '^Private party listening' "$private/host.log" || exit 1
         for ((seat=0; seat<count; seat++)); do
-            MOSS_LOCAL_INVITE="$invite" "$root" "${client_flags[@]}" -- --join --local-invite "${rules[@]}" &
+            MOSS_LOCAL_INVITE="$invite" "$root" "${client_flags[@]}" -- --join "${local_access[@]}" "${rules[@]}" &
             children+=("$!")
         done
         if [[ $mode == --symbiosis && -z ${MOSS_LOCAL_CHECK:-} ]]; then
             # Give everyone time to copy a code and confirm the seat.
-            wait -n
+            for pid in "${children[@]:1}"; do wait "$pid" || true; done
             exit 0
         fi
         for i in {1..300}; do

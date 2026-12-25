@@ -94,7 +94,10 @@ func expedition_hud():
         var tint=COLORS[i]
         var state="Away" if not party.present[i] else "Down" if not a.hp else "Ready" if party.ready[i]>=0 else str(a.hp)+" HP"
         box(x,2,122,16,"0b1324e8")
-        label_at(x+4,6,"P%d %s %s"%[i+1,a.form_name(),state],tint)
+        var body=a.form_name()
+        if party.previews[i] and not party.bonds[i] and party.at_crystal(a):
+            body="?"+a.FORMS[party.previews[i]]
+        label_at(x+4,6,"P%d %s %s"%[i+1,body,state],tint)
         x+=124
         if not party.present[i] or i==seat or g.mode not in ["play","down"]: continue
         var p=(a.pos-origin).round()
@@ -143,6 +146,10 @@ func expedition_hud():
             text=["","Wing / Double jump then Use","Horn / Brace at arch","Spore / Fire at arch"][w.seal]+" or take either bank"
         if party.BLOOM not in party.gates:
             info="Bonus / "+("Spore fire at shrine 2" if party.POD in party.gates else "Wing air jump near shrine 1")
+    if g.checkpoint==g.cave.west.fork and g.room_clear() and not g.groves.inside:
+        for i in mini(2,g.cave.shrines[g.checkpoint].size()):
+            var at=g.cave.shrines[g.checkpoint][i]-origin
+            label_at(at.x,at.y-44,"Shrine %d"%(i+1),"b8ffdc",1,true)
     if text or info:
         box(VIEW.x/2-195,VIEW.y-60,390,30,"0b1324eb")
         label_at(VIEW.x/2,VIEW.y-55,text,GOLD,1,true)

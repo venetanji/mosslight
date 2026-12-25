@@ -3,10 +3,9 @@ extends RefCounted
 # A single atomic file per run. Proofs and the attempt journal live outside
 # the rewindable anchors. Session credentials never cross this boundary.
 const Party=preload("res://game/symbiosis.gd")
-const Wire=preload("res://net/wire.gd")
+const Protocol=preload("res://net/symbiosis_wire.gd")
 const Boundary=preload("res://net/boundary.gd")
 const FORMAT="symbiosis-slot-1"
-const FACTS=["gates","present","encounter"]
 var slot=""
 var file=""
 var memory=PackedByteArray()
@@ -77,6 +76,12 @@ func read_slot():
     if not data[2] is Dictionary or not data[3] is Dictionary or not data[4] is bool: return false
     if data[3].get("outcome")!="active" or data[3].get("run")!=slot: return false
     if data[3].get("level") not in ["easy","normal","hard"]: return false
+    if not data[3].get("seed") is int or data[3].get("recipe")!=Party.RECIPE: return false
+    if not data[3].get("retry") is bool or not data[3].get("attempts") is int: return false
+    if not data[3].get("offer") is int or not data[3].get("receipts") is Array: return false
+    if data[3].receipts.size()!=data[1].size(): return false
+    for receipt in data[3].receipts:
+        if not receipt is Array or receipt.size()!=2 or not receipt[0] is int: return false
     owners=data[1]
     anchors=data[2]
     journal=data[3]
@@ -91,9 +96,9 @@ func capture(p):
     journal.offer=p.offer
     journal.receipts=p.receipts.duplicate(true)
     var ids=Party.IDs.new(g.cave)
-    var state=Wire.snapshot(p)
+    var state=Protocol.snapshot(p)
     state[4]=[]
-    var bytes=var_to_bytes([g.top,Wire.layout(g),state,Wire.fields(p,FACTS),
+    var bytes=var_to_bytes([g.top,Protocol.layout(p),state,g.checkpoint,
         ids.rooms,ids.doors,ids.foes,g.cave.foes,g.cave.food,g.rng.state])
     if not anchors: anchors.floor=bytes
     if g.checkpoint==g.Cavern.BOSS and not g.awake and not g.cleared and not anchors.has("guardian"):
@@ -107,21 +112,18 @@ func restore(cast,which="checkpoint"):
     var data=bytes_to_var(anchors[which])
     if not data is Array or data.size()!=10 or not data[0] is bool: return null
     var p=Party.new(cast,journal.seed,data[0],owners.size(),journal.level)
-    if journal.recipe!=p.recipe or not data[3] is Array or data[3].size()!=FACTS.size(): return null
-    Wire.apply_fields(p,FACTS,data[3])
-    if p.present.size()!=owners.size() or not p.gates is Dictionary: return null
+    if journal.recipe!=p.recipe: return null
     var g=p.actors[0]
     var ids=Party.IDs.new(g.cave)
     if ids.rooms!=data[4] or ids.doors!=data[5] or ids.foes!=data[6]: return null
-    if not data[7] is Array or data[7].size()!=ids.foes.size() or data[8].size()!=ids.rooms.size(): return null
+    if not data[7] is Array or data[7].size()!=ids.foes.size() or not data[8] is Array or data[8].size()!=ids.rooms.size(): return null
     for i in ids.foes.size():
         var f=data[7][i]
         var base=g.cave.foes[i]
         if not f is Dictionary or f.get("room")!=base.room or f.get("slot")!=base.slot: return null
         if f.has("seat") and f.seat not in range(owners.size()): return null
-    if not Wire.restore(p,data[2]): return null
-    p.rebuild(g.cave)
-    if Wire.layout(g)!=data[1]: return null
+    if not Protocol.restore(p,data[2]) or g.checkpoint!=data[3]: return null
+    if Protocol.layout(p)!=data[1]: return null
     g.cave.foes=data[7]
     g.cave.food=data[8]
     g.active=g.cave.foes.filter(func(f):return f.room==g.checkpoint)

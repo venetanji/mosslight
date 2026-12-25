@@ -35,12 +35,24 @@ static func restore(p,state):
     for i in [2,3,4]:
         if not state[0][i] is Array or state[0][i].size()!=n: return false
     var bonds=extra[1][1]
-    var top=state[2][0][0][1]
+    var top=null
+    for i in n:
+        if not extra[1][0][i] is bool or extra[1][4][i] not in range(7): return false
+        var receipt=extra[1][3][i]
+        if not receipt is Array or receipt.size()!=2 or not receipt[0] is int: return false
+    for id in extra[1][5]:
+        if id not in [p.WEST,p.POD,p.BLOOM,p.PRESS] or extra[1][5][id] not in range(n): return false
+    if not extra[1][6] is Array: return false
+    for i in extra[1][6]:
+        if i not in range(n): return false
     for i in n:
         var seat=state[2][i]
         if not seat is Array or seat.size()!=3: return false
         if not seat[0] is Array or seat[0].size()!=Wire.ACTOR.size(): return false
         if not seat[1] is Array or seat[1].size()!=Wire.MARKET.size()-1: return false
+        if not seat[2] is Array or seat[2].size()!=Wire.SKILLS.size(): return false
+        if not seat[0][1] is bool or seat[0][2] not in range(p.actors[0].cave.grid.size()): return false
+        if i==0: top=seat[0][1]
         var body=bonds[i]
         if body not in range(7) or (body and bonds.count(body)!=1): return false
         var forms=[0,(body-1)%3+1] if body else [0]
@@ -55,6 +67,7 @@ static func restore(p,state):
     var g=p.actors[0]
     # A rewind can remove steps even when room and projection are unchanged.
     if p.gates!=extra[1][5] and p.gates.has(p.WEST) and not extra[1][5].has(p.WEST):
+        if g.groves.inside: g.groves.toggle_space(g)
         g.cave=Party.Run.Cavern.new(g.world_seed,1,not top,false,true,true)
     Wire.apply_fields(p,PUBLIC,extra[1])
     if not Wire.restore(p,state): return false

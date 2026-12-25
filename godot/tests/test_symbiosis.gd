@@ -75,6 +75,10 @@ func _initialize():
     bonding()
     floor_routes()
     codec()
+    durable_gate()
+    retry()
+    parking()
+    devices()
     quit()
 
 func simulation():
@@ -263,3 +267,123 @@ func codec():
     assert(wire.decode(parts,3,4).bond==[4,2,6])
     assert(not wire.decode(parts,3,5) and not wire.decode(parts,4,4))
     print("PASS four-seat codec, paired digests, stale inputs")
+
+func durable_gate():
+    var p=Party.new([],4833,false,4)
+    var g=p.actors[0]
+    var c=g.cave
+    var w=c.west
+    var store=Slot.new()
+    assert(store.begin(p))
+    clear_at(p,w.fork,c.routes[w.fork].wing_launch)
+    p.open_gate(p.WEST,1)
+    var reward=g.bag[1]
+    p.open_gate(p.WEST,2)
+    assert(g.bag[1]==reward)
+    p.present[1]=false
+    assert(store.capture(p))
+    var next=store.restore([])
+    assert(next and next.gates[p.WEST]==1 and not next.present[1])
+    var to=w.shortcut.front()
+    assert(next.destination(next.actors[3])==to)
+    next.step([USE,{},USE,USE])
+    assert(next.actors[0].checkpoint==to and next.actors[0].bag[1]==reward)
+    var base=store.restore([],"floor")
+    assert(not base.gates and to in base.actors[0].cave.locks)
+    var corrupt=bytes_to_var(store.anchors.checkpoint)
+    corrupt[4][0]="bad"
+    store.anchors.checkpoint=var_to_bytes(corrupt)
+    assert(not store.restore([]))
+    print("PASS durable steps, no double reward, absent opener, corrupt ID rejection")
+
+func retry():
+    var p=Party.new([],4826,false,4)
+    var store=Slot.new()
+    assert(store.begin(p))
+    for a in p.actors:
+        a.enter_room(a.Cavern.BOSS)
+        a.bag[1]=7
+    assert(store.capture(p))
+    var size=store.memory.size()
+    for attempt in 2:
+        for a in p.actors: a.hp=0
+        p.after_damage()
+        p=store.resolve(p)
+        assert(p and p.retry_used==(attempt==0) and store.journal.attempts==attempt+1)
+        assert(p.actors[0].bag[1]==(7 if attempt==0 else 0))
+        assert(p.actors.all(func(a):return a.hp==a.max_hp))
+    print("PASS guardian then floor retry / three anchors ",size," bytes")
+
+func parking():
+    var server=preload("res://net/symbiosis_host.gd").new([],4826,false,"test-only-code",4,"normal")
+    server.checkpoint()
+    server.boundary.launched=true
+    server.ids=[1,2,3,4]
+    server.ready.fill(true)
+    server.disconnected(1)
+    var until=server.until
+    server.disconnected(2)
+    assert(until==server.until and not server.running())
+    server.expire(until)
+    assert(server.suspended)
+    var epoch=str(server.epoch)
+    for i in [3,2]:
+        assert(not server.receive(i,["ok","wrong",epoch]))
+        assert(server.receive(i,["ok",server.layout,epoch]))
+        assert(server.receive(i,["continue",epoch]))
+    assert(not server.suspended and server.party.seats()==[2,3])
+    assert(not server.receive(2,["ok",server.layout,epoch]))
+    for i in [2,3]:
+        assert(server.receive(i,["ok",server.layout,str(server.epoch)]))
+    for t in 240:
+        for i in [2,3]:
+            if (t+i)%37==0: continue
+            var packet=server.Protocol.encode(server.epoch,t+1,{move=Vector2.RIGHT if i==3 else Vector2.LEFT}).split(" ")
+            assert(server.receive(i,packet) and not server.receive(i,packet))
+        server.advance()
+    assert(server.party.tick==240 and server.dropped>400)
+    print("PASS grace, unanimous parking, stale ACK, missing and duplicate frames")
+
+func devices():
+    var cast=[]
+    for kind in Party.Run.KINDS:
+        cast.append(JSON.parse_string(FileAccess.get_file_as_string("res://game/"+kind+"/pack.json")))
+    for top in [false,true]:
+        for n in [4826,4832]:
+            var p=Party.new(cast,n,top)
+            var g=p.actors[0]
+            var c=g.cave
+            var w=c.west
+            p.bonds=[w.seal,1]
+            for i in 2:
+                p.equip(i)
+                p.actors[i].action(KEY_E)
+            clear_at(p,w.fork,c.doors[w.fork][w.shortcut.front()])
+            p.step([{actions=[KEY_L if w.seal==2 else KEY_J]},{}])
+            var flying=false
+            for t in 110:
+                if g.bolts:
+                    flying=true
+                    assert(p.WEST not in p.gates)
+                p.step(IDLE)
+            assert(p.WEST in p.gates and (w.seal==2 or flying))
+            for room in w.shortcut: assert(room not in c.locks)
+            if w.seal!=3: continue
+            clear_at(p,w.fork,c.shrines[w.fork][0])
+            for t in 90:
+                p.step([{}, {jump=true,actions=[KEY_SPACE] if t in [0,14] else []}])
+            assert(p.POD in p.gates)
+            clear_at(p,w.fork,c.shrines[w.fork][1])
+            var before=g.bag[3]
+            p.step([{actions=[KEY_J]},{}])
+            for t in 100: p.step(IDLE)
+            assert(p.BLOOM in p.gates and g.bag[3]==before)
+            assert(g.groves.step_at(w.fork)==g.groves.OPEN)
+            clear_at(p,w.fork,g.groves.portal(g))
+            p.step([USE,USE])
+            assert(g.groves.inside)
+            for a in p.actors: a.pos=g.groves.bloom(a)
+            p.step([USE,USE])
+            p.step([USE,USE])
+            assert(g.groves.step_at(w.fork)==g.groves.CLAIMED and g.bag[3]==before+1)
+    print("PASS Horn brace, Spore bolt drain and Wing + Spore bloom in both views")
