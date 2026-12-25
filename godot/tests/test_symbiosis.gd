@@ -74,6 +74,7 @@ func _initialize():
     recovery()
     bonding()
     floor_routes()
+    codec()
     quit()
 
 func simulation():
@@ -242,3 +243,23 @@ func floor_routes():
         if orders.size()==6: break
     assert(orders.size()==6)
     print("PASS six orders in both views with one remaining Slime")
+
+func codec():
+    var wire=preload("res://net/symbiosis_wire.gd")
+    var p=Party.new([],4833,false,4)
+    var copy=Party.new([],4833,true,4)
+    p.bonds=[1,4,5,6]
+    for i in 4: p.equip(i)
+    for top in [false,true]:
+        if top:
+            p=Party.new([],4833,true,4)
+            p.open_gate(p.WEST,0)
+        var packet=var_to_bytes(wire.snapshot(p))
+        assert(packet.size()<wire.MAX_BYTES)
+        assert(wire.restore(copy,bytes_to_var(packet)))
+        assert(copy.bonds==p.bonds and wire.layout(copy)==wire.layout(p))
+        for a in copy.actors: assert(a.groves==copy.actors[0].groves)
+    var parts=wire.encode(3,5,{bond=[4,2,6]}).split(" ")
+    assert(wire.decode(parts,3,4).bond==[4,2,6])
+    assert(not wire.decode(parts,3,5) and not wire.decode(parts,4,4))
+    print("PASS four-seat codec, paired digests, stale inputs")
