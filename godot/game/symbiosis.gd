@@ -314,7 +314,7 @@ func gather():
             g.enter_room(t.to)
             encounter=[]
             for a in actors:
-                if a!=g: a.enter_room(t.to,false)
+                if a!=g: a.position_in_room(t.to,false)
     for a in actors:
         # Actors are non-solid. Keep an exact shared landing on narrow
         # shelves and amber islands where lateral offsets can hit rock.

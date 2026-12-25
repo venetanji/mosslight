@@ -349,7 +349,10 @@ func finish_shift():
     burst(pos-Vector2(0,14),"ad94ff",22)
     sound.emit("shift")
 
-func enter_room(room,setup=true):
+func enter_room(room):
+    position_in_room(room,true)
+
+func position_in_room(room,setup):
     crossing_ready=false
     last_hit=""
     hit_caption_time=0
