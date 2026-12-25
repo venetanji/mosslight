@@ -33,13 +33,16 @@ var hazard_clock=0.0
 var crumbling={}
 var cleared=false
 var party=false
+var symbiosis=false
 
 # This is a room-local simulation seam. Party travel, target selection and
 # reward sharing belong to the co-op rules. Solo uses the same phase order.
-func tick(actors,frames,dt):
-    assert(actors.size()==frames.size() and actors.size() in [1,2])
+func tick(actors,frames,dt,participating=[]):
+    assert(actors.size()==frames.size() and actors.size() in [1,2,3,4])
+    var lead_index=participating.find(true) if participating else 0
+    if lead_index<0: return
     # Expire slabs before resolving feet, once per room tick.
-    if crumbling and actors[0].hit_pause<=0:
+    if crumbling and actors[lead_index].hit_pause<=0:
         for shelf in crumbling.keys():
             crumbling[shelf]+=dt
             if crumbling[shelf]+.000001>=Cavern.CRUMBLE_TIME+Cavern.REFORM_TIME:
@@ -47,6 +50,7 @@ func tick(actors,frames,dt):
     var ready=[]
     var recovering=[]
     for i in actors.size():
+        if participating and not participating[i]: continue
         var actor=actors[i]
         assert(actor.world==self and actor.checkpoint==actors[0].checkpoint)
         assert(i==0 or actor!=actors[0])
@@ -73,7 +77,7 @@ func tick(actors,frames,dt):
     for f in active:
         var target=lead
         if party:
-            if f.state=="idle" or not f.has("seat") or actors[f.seat] not in live:
+            if f.state=="idle" or not f.has("seat") or f.seat not in range(actors.size()) or actors[f.seat] not in live:
                 for candidate in live:
                     if f.pos.distance_squared_to(candidate.pos)<f.pos.distance_squared_to(target.pos):
                         target=candidate

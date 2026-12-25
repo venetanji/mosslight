@@ -7,8 +7,76 @@ var gates={}
 var airborne={}
 var landed={}
 
-func _init(cast,number,top):
-    super(cast,number,top,IDs.GROVES)
+var present=[]
+var helping=[]
+var difficulty="normal"
+var proposal={}
+var deadline=0
+var outcome=""
+var encounter=[]
+var retry_used=false
+
+func _init(cast,number,top,count=2,level="normal"):
+    assert(count in [1,2,3,4] and level in ["easy","normal","hard"])
+    super(cast,number,top,IDs.GROVES,count)
+    actors[0].world.symbiosis=true
+    difficulty=level
+    for a in [present,ready,votes,rescue,helping]: a.resize(count)
+    present.fill(true)
+    reset_inputs()
+
+func reset_inputs():
+    cancel()
+    votes.fill(false)
+    paused=false
+    rescue.fill(0)
+    helping.fill(-1)
+    for g in actors:
+        g.buffer=0
+        g.attack_buffer=0
+        g.dash_buffer=0
+        g.cut_buffer=0
+        g.sprinting=false
+
+func cancel():
+    proposal={}
+    ready.fill(-1)
+
+func seats(living=false):
+    var result=[]
+    for i in actors.size():
+        if present[i] and (not living or actors[i].hp>0): result.append(i)
+    return result
+
+func credit_others(foe,scorer):
+    for i in seats():
+        if i!=scorer: actors[i].grant_credit(foe)
+
+func site_changed(seat):
+    revision+=1
+    var g=actors[seat]
+    for i in seats():
+        if seat==i: continue
+        var a=actors[i]
+        if g.groves.step_at(g.checkpoint)==g.groves.CLAIMED:
+            for part in [1,2,3]: a.bag[part]+=1
+            if a.hp>0: a.hp=a.max_hp
+        a.room_entered.emit()
+
+func simulate(frames):
+    var living=seats(true)
+    if not living: return
+    var g=actors[living[0]]
+    if not encounter and not g.room_clear():
+        encounter=seats()
+        for f in g.active:
+            if f.boss and not f.has("scaled"):
+                f.scaled=encounter.size()
+                f.max_hp=roundi(f.max_hp*(1+.7*(f.scaled-1)))
+                f.hp=f.max_hp
+    var mask=present.duplicate()
+    for i in seats(): mask[i]=actors[i].hp>0
+    g.world.tick(actors,frames,DT,mask)
 
 func pad(c):
     var w=c.west

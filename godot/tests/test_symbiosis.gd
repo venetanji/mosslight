@@ -68,4 +68,26 @@ func wing():
 
 func _initialize():
     wing()
+    simulation()
     quit()
+
+func simulation():
+    for count in range(1,5):
+        var p=Party.new([],4826,false,count)
+        if count>1: p.present[0]=false
+        var g=p.actors.back()
+        var frames=[]
+        var start=g.pos
+        for i in count: frames.append(Party.Run.Frame.new(Vector2.RIGHT))
+        g.awake=true
+        g.trial=g.Cavern.RUSH
+        p.simulate(frames)
+        assert(is_equal_approx(g.trial_time,p.DT) and g.pos.x>start.x)
+        if count>1: assert(p.actors[0].pos==start)
+        for f in g.active:
+            assert(f.seat in p.seats())
+            f.hp=1
+            g.hit(f,100,0)
+        for i in count:
+            assert((p.actors[i].xp>0 or p.actors[i].level>1)==p.present[i])
+    print("PASS one clock, stable targets and shared credit")
