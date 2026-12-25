@@ -46,6 +46,35 @@ func check_hold():
     h.freeze()
     assert(h.next_input(0).is_empty())
 
+func check_arena():
+    var h=fixture(false)
+    var client=Client.new([])
+    client.seat=0
+    client.party=fixture(false).party
+    for team in [h.party,client.party]:
+        for a in team.actors: a.enter_room(a.Cavern.BOSS)
+        team.actors[0].active[0].cool=10
+    var g=h.party.actors[0]
+    var local=client.party.actors[0]
+    var kicked=false
+    for tick in range(1,56):
+        var kick=g.wall==-1 and g.speed.y>=0
+        var frame={move=Vector2.RIGHT if kicked or kick else Vector2.LEFT,
+            dash=false,jump=true,actions=[KEY_SPACE] if tick==1 or kick else []}
+        input(h,tick,frame)
+        client.predict(frame)
+        h.advance()
+        assert(local.pos.is_equal_approx(g.pos) and local.wall==g.wall)
+        if kick:
+            assert(g.kick>0 and g.speed.x>0 and g.speed.y<0)
+            kicked=true
+        if tick%3==0:
+            var snapshot=bytes_to_var(var_to_bytes(h.Protocol.snapshot(h.party)))
+            assert(h.Protocol.restore(client.party,snapshot))
+            assert(local.last_wall==g.last_wall and is_equal_approx(local.wall_grace,g.wall_grace))
+    assert(kicked and g.pos.x>40)
+    print("PASS predicted and authoritative arena kick across snapshots")
+
 func check_view():
     var h=fixture()
     var view=Join.new()
@@ -118,6 +147,7 @@ func _initialize():
 func run():
     check_downed()
     check_hold()
+    check_arena()
     check_view()
     var full=jump(0,24)
     var late=jump(3,24)

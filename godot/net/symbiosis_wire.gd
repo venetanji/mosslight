@@ -2,9 +2,8 @@ extends RefCounted
 
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
-# Clients must render Nightheart and the shared Eclipse lanes. The layout
-# and saved actor fields stay compatible with earlier expeditions.
-const BUILD="ml-symbiosis-3"
+# Clients predict the same arena wall kicks. Keep saved expeditions compatible.
+const BUILD="ml-symbiosis-4"
 const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]

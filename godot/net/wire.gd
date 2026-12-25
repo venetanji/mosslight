@@ -2,9 +2,8 @@ extends RefCounted
 
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
-# Require the finale renderer and the same seeded form draw. Keep the
-# existing checkpoint format for saves made before the final encounter.
-const PROTOCOL="ml-duo-6"
+# Both ends predict the same arena wall kicks. Saved layouts are unchanged.
+const PROTOCOL="ml-duo-7"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
 const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time"]

@@ -39,6 +39,7 @@ var terraces=[]
 var shrines=[]
 var pools=[]
 var shafts={}
+var arena_vines=Rect2()
 var rails={}
 var fragile={}
 const CRUMBLE_TIME=1.0
@@ -47,6 +48,7 @@ var ridges={}
 # A cell is solid unless the generator excavated it. Rows start at FLOOR_Y.
 const CELL=16
 const BODY=Vector2(6,16)
+const SIDE_MARGIN=12
 const BASE=FLOOR_Y-112
 const PIT=0
 const POISON=1
@@ -635,6 +637,10 @@ func make_ledge(i,depth,number):
         for col in range(x,mini(x+32,width),CELL):
             dig(i,col,ceiling,col+CELL,ground_y(i,col))
     if i==BOSS:
+        # At an outer boundary the player stops before the first solid cell.
+        # Put the vine faces at the sides of the body, clear of the floor.
+        var inset=SIDE_MARGIN-BODY.x
+        arena_vines=Rect2(inset,-CELL/2,width-2*inset,FLOOR_Y-CELL/2)
         # Keep the approach and the guardian's windup clear of flare.
         props[i]=[[2,Vector2(29,FLOOR_Y)],[2,Vector2(width-29,FLOOR_Y)]]
         food.append(null)

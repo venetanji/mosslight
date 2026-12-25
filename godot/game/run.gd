@@ -976,14 +976,22 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     var prev=pos
     # Resolve the sides before the head and feet. Even a dive moves less
     # than one 16 px cell per tick, so an entire tile cannot be skipped.
-    pos.x=clampf(pos.x+(speed.x+drift.x)*dt,12,cave.rooms[checkpoint].end.x-12)
+    var right=cave.rooms[checkpoint].end.x-Cavern.SIDE_MARGIN
+    pos.x=clampf(pos.x+(speed.x+drift.x)*dt,Cavern.SIDE_MARGIN,right)
     wall=0
     if not cave.clear_body(checkpoint,pos):
         var side=signf(pos.x-prev.x)
         var col=floorf((pos.x+side*Cavern.BODY.x)/16)
         pos.x=(col+(1 if side<0 else 0))*16-side*Cavern.BODY.x
         speed.x=0
-        if checkpoint in cave.shafts: climb_wall(side,dir)
+        for shaft in cave.shafts.get(checkpoint,[]):
+            if shaft.has_point(pos):
+                climb_wall(side,dir)
+                break
+    elif checkpoint==Cavern.BOSS and cave.arena_vines.has_point(pos):
+        # The arena is bounded by the movement clamp, not interior rock.
+        if pos.x==Cavern.SIDE_MARGIN: climb_wall(-1,dir)
+        elif pos.x==right: climb_wall(1,dir)
     pos.y+=(speed.y+drift.y)*dt
     if pos.y<prev.y and not cave.clear_body(checkpoint,pos):
         var head=cave.cell_at(pos-Vector2(0,Cavern.BODY.y))
@@ -1004,11 +1012,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
 
 func climb_wall(side,dir):
     if dir.x!=side or hurt>0 or dive>0: return
-    for shaft in cave.shafts[checkpoint]:
-        if shaft.has_point(pos):
-            wall=side
-            break
-    if wall==0: return
+    wall=side
     last_wall=side
     wall_grace=.1
     speed.y=minf(speed.y,32)

@@ -177,6 +177,46 @@ func crossing(depth,weapon):
     g.step(Vector2.ZERO,false,DT)
     assert(g.bag==[0,1,1,1])
 
+func arena_walls():
+    for depth in range(1,scene.Run.LAST_FLOOR+1):
+        fresh(depth)
+        for side in [-1,1]:
+            g.enter_room(Cavern.BOSS)
+            var boss=g.active[0]
+            boss.cool=10
+            var camera=scene.target_camera()
+            var toward=Vector2(side,0)
+            var edge=Cavern.SIDE_MARGIN if side<0 else g.cave.rooms[Cavern.BOSS].end.x-Cavern.SIDE_MARGIN
+            g.pos.x=edge-48*side
+            g.action(KEY_SPACE)
+            for tick in 42:
+                g.step(toward,false,DT,true)
+                if g.wall and g.speed.y>=0: break
+            assert(g.wall==side and not g.ground and g.pos.x==edge)
+            for tick in 8: g.step(toward,false,DT)
+            assert(g.speed.y==32 and g.wall==side)
+            var first=g.pos.y
+            # Steer back to the same vine. The other wall is a room away.
+            g.action(KEY_SPACE)
+            for tick in 52:
+                g.step(toward,false,DT,true)
+                if tick==0: assert(g.kick>0 and g.speed.x*side<0)
+                if g.wall: break
+            assert(g.wall==side and g.pos.y<first-40 and scene.target_camera()==camera)
+            g.step(-toward,false,DT)
+            assert(not g.wall and g.wall_grace>0)
+            g.action(KEY_SPACE)
+            g.step(-toward,false,DT,true)
+            assert(g.kick>0 and g.speed.y<0)
+            for tick in 80:
+                g.step(Vector2.ZERO,false,DT,true)
+                if g.ground: break
+            assert(g.ground and not g.wall and not g.wall_grace and not g.kick)
+        g.pos=g.cave.shrines[Cavern.BOSS][0]
+        g.action(KEY_ENTER)
+        assert(g.top and not g.cave.arena_vines.has_area())
+    print("PASS both guardian walls, same-wall climbs, late kicks and overhead shifts")
+
 func traversal():
     var kinds={}
     for depth in range(1,4):
@@ -431,6 +471,7 @@ func run():
         DirAccess.make_dir_recursive_absolute(out)
     check_jumps()
     held_dash()
+    arena_walls()
     traversal()
     liquid_crossings()
     hop_landing()

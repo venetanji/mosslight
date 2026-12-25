@@ -614,6 +614,9 @@ func target_camera():
         return Vector2(camera_axis(focus.x,room.position.x-10,room.end.x+10,VIEW.x),
             camera_axis(focus.y-14,room.position.y-48,room.end.y+20,VIEW.y))
     var x=camera_axis(focus.x,0,room.end.x,VIEW.x)
+    # The arena fits in one shot. Keep the floor and enemy tells in frame
+    # even when a player chains kicks up to the roof.
+    if game.checkpoint==Cavern.BOSS: return Vector2(x,room.end.y-VIEW.y+80)
     return Vector2(x,clampf(focus.y-VIEW.y*.48,room.position.y,room.end.y-VIEW.y+80))
 
 func advance(move,attack,dt,jump_held=false,dash_held=false):
@@ -808,6 +811,7 @@ func draw_bedrock():
                 for k in range(5): stone_rect(x+2*k,y+9-k,2,2,"354465")
 
     scenery.moss(floor_layer,game)
+    if room==Cavern.BOSS: root_wall(c.arena_vines)
     for shaft in c.shafts.get(room,[]): root_wall(shaft)
 
 # The thick roots and leaf shadows are part of the room texture. Only the
@@ -1117,6 +1121,7 @@ func shrine_art(p,ready,amber=false):
 func shaft_art():
     var c=game.cave
     var room=game.checkpoint
+    if room==Cavern.BOSS: shaft_glow(c.arena_vines)
     for shaft in c.shafts.get(room,[]): shaft_glow(shaft)
 
 func shaft_glow(r):

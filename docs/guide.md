@@ -171,6 +171,8 @@ In shuffled solo runs, the summit door and the amber shrine each have a wall cli
 
 On the approach, cracked amber platforms give you one second from the first landing. The strip drains as the stone breaks up. Jumping back onto it won’t restart the timer. If you fall, wait two seconds for it to return. The launch shelf, turn and shrine stay solid.
 
+In side-view guardian fights, the braided roots on both outer walls let you jump above a charge. Hold toward a wall to slide, then press Jump to kick away. Keep steering back toward the same vine to gain height, or steer into the arena to dive back into the fight. The walls stay climbable during Nightheart.
+
 From floor two, start on the wall without red spikes. From floor three, watch the spiked ball above you. Jump as it crosses the middle toward the clear wall. Your first kick should take you underneath it and up the other side.
 
 To practice on Linux, run `./play.sh --walls=4 --seed=4826`. You start on the launch shelf in a cleared room. Choose a floor from 1 to 5 or omit the seed for a random climb. Pause and press **R** to restart. Practice leaves the campaign checkpoint alone.
