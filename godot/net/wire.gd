@@ -2,6 +2,9 @@ extends RefCounted
 
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
+# Client and host must agree on the seeded form draw. Snapshot fields
+# and terrain remain unchanged for the existing duo checkpoint reader.
+const PROTOCOL="ml-duo-5"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
 const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time"]

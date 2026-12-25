@@ -161,6 +161,7 @@ func pointer(event):
 # The regional pilot supplies labels for discovered locations. Older
 # generators and floors without the optional region need no adapter.
 func landmark(c,room):
+    if room in c.rivals: return c.rivals[room]
     var west=c.get("west")
     return west.landmark(room) if west else ""
 

@@ -324,7 +324,13 @@ func release(v,g,cam):
         var p=burst.pos-cam
         var tint=Color(1,1,1,1-smoothstep(.14,.34,age))
         var frame=minf(5.999,t*6)
-        if burst.pattern=="Pulse" and not g.top:
+        if burst.pattern=="Spores":
+            var radius=g.Abilities.SPORE_RADIUS*sqrt(clampf(t,0,1))
+            v.draw_arc(p,radius,0,TAU,40,Color("b0f779",tint.a),1)
+            for j in 9:
+                var dir=Vector2.from_angle(j*TAU/9)
+                v.effect(8,p+dir*radius,frame,.65,dir.angle(),Color("a1f562",tint.a))
+        elif burst.pattern=="Pulse" and not g.top:
             for j in range(16):
                 var q=Vector2(13+j*25,g.Cavern.FLOOR_Y-12)-cam
                 v.effect(1,q+Vector2(0,sin(j+t*7)*4),frame+j,1.6,0,tint)
@@ -415,7 +421,7 @@ func absorb(v,d):
         var light=v.motion.LIGHT.get(d.native,1.0)
         # A defeated guardian should never stand up to fall a second time.
         var first=v.motion.knockdown(d.fallen.age,d.fallen.left) if "fallen" in d else v.motion.DEATH
-        v.motion.draw(v,d.native,v.motion.death(t,first),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
+        v.sheet_for(d.native).draw(v,d.native,v.motion.death(t,first),p,d.face,scale,Color(light,light,light,1-smoothstep(.69,.98,t)))
     else: fall_frame(v,p,1+(d.sprite-1)*4+d.skin,t*1.2,d.face,d.scale,1-smoothstep(.5,.86,t))
     # Siphon the last motes home along separate arcs. No gameplay hitboxes.
     var target=v.visual_pos-v.origin-Vector2(0,10)
@@ -434,7 +440,10 @@ func absorb(v,d):
 func dissolve(v,g,p,t):
     v.box(0,0,VIEW.x,VIEW.y,Color(.016,.025,.085,.67*smoothstep(0,.73,t)))
     if g.form!=0 and t<.46:
-        fall_frame(v,p,1+(g.body()-1)*4+3,t/.46,g.face.x,1,1-smoothstep(.14,.46,t))
+        var fade=1-smoothstep(.14,.46,t)
+        if g.body() in g.NATIVE_FORMS:
+            v.sprite(g.body(),3,g.face,p,"death",6*t/.46,1,Color(1,1,1,fade))
+        else: fall_frame(v,p,1+(g.body()-1)*4+3,t/.46,g.face.x,1,fade)
     var u=clampf((t-(.11 if g.form else 0))/(v.LOSS_TIME-(.11 if g.form else 0)),0,1)
     if u==0 and g.form!=0: return
     var fade=1-smoothstep(.78,1,u)

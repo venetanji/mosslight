@@ -43,7 +43,8 @@ func _physics_process(dt):
         return true
     var cold="--cold" in OS.get_cmdline_user_args()
     if (p.transitions>=2 and cold) or (not cold and p.transitions==1 and frames>=8 and p.tick>=156):
-        assert(p.bonds==[1,2,3,4])
+        assert(p.bonds==[7,8,9,4])
+        assert(p.actors.map(func(a):return a.body())==p.bonds)
         assert(p.actors.all(func(g):return g.top!=cold))
         finish=Time.get_ticks_msec()
         print("PASS four WSS seats / cold ",cold," ticks ",p.tick," ms ",finish-began,

@@ -116,6 +116,15 @@ static func guardian_sequence(f,depth,rng):
 
 static func sequence(f,depth,rng):
     if f.boss: return guardian_sequence(f,depth,rng)
+    if f.has("rival"):
+        var wounded=f.hp*2<=f.max_hp
+        match f.kind:
+            1: # Sweep the player into the safe eye of a ring.
+                return ["Fan","Rush","Crown"] if wounded else ["Rush","Crown"]
+            2: # Each charge can be parried to cancel the entire chain.
+                return ["Rush","Rush","Slam"] if wounded else ["Rush","Slam"]
+            3: # Leave a marked patch, then thread the gap between two blasts.
+                return ["Volley","Flare"] if wounded else ["Fan","Brand"]
     if briar_boar(f):
         # A wounded champion turns for a separately aimed and warned charge.
         return ["Rush","Rush"] if f.elite and f.hp*2<=f.max_hp else ["Rush"]
@@ -178,6 +187,7 @@ static func windup(f,depth):
     if f.boss:
         var base=.98 if f.pattern=="Slam" else .88
         return base-.035*(depth-1)-.03*(phase(f)-1)
+    if f.has("rival"): return .82 if f.pattern=="Slam" else .68
     if crowned_fox(f): return .74 if f.pattern=="Slam" else .62
     var duration=.82 if f.pattern=="Slam" else .66
     return maxf(.42,(duration-.055*(depth-1))*[1.0,.88,.76][f.rank])

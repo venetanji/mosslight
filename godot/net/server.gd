@@ -21,7 +21,7 @@ static func open_party():
     var cert=X509Certificate.new()
     if key.load(OS.get_environment("MOSS_KEY"))!=OK or cert.load(OS.get_environment("MOSS_CERT"))!=OK:
         return null
-    var seed_number=4826
+    var seed_number=randi_range(1000,9999)
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--seed="): seed_number=int(arg.trim_prefix("--seed="))
     var private_mode="--symbiosis" in OS.get_cmdline_user_args()

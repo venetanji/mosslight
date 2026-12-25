@@ -5,6 +5,9 @@ enum { WHIP, BLADE, PIKE, WAND, TWINS, MAUL, FAN }
 enum { NOVA, FLURRY }
 const Actions=preload("res://actions.gd")
 const THORNBUD=6
+const SPORE_TOAD=9
+const SPORE_RADIUS=54
+const POD={angles=[0.0],life=.88,speed=172,kind=3,spores=true}
 const DART={angles=[0.0],life=1.05,speed=218,kind=3}
 const MOREL_DART={angles=[0.0],life=1.05,speed=218,kind=3,targets=3}
 const SPREAD={angles=[0.0,-.34,.34],life=.72,speed=218,kind=3}
@@ -35,6 +38,7 @@ static func contact(animation,frame):
 
 static func shot(index,body):
     # Explicit weapon patterns still take precedence over innate shots.
+    if body==SPORE_TOAD: return WEAPONS[index].get("shot",POD)
     if body==THORNBUD: return WEAPONS[index].get("shot",SPREAD)
     return WEAPONS[index].get("shot",MOREL_DART if body==3 else null)
 
@@ -45,6 +49,23 @@ static func launch(g,power):
     for angle in projectile.angles:
         g.bolts.append({pos=g.pos,vel=g.aim.rotated(angle)*speed,ttl=projectile.life,
             owner=null,kind=projectile.kind,power=power,struck=g.struck,targets=projectile.get("targets",1)})
+        if projectile.get("spores",false): g.bolts.back().spores=true
+
+static func gusts(g):
+    # Separate from the dive itself, but the twin gusts share one hit.
+    var targets=[]
+    for side in [-1,1]:
+        g.bolts.append({pos=g.pos,vel=g.dive_dir*side*300,ttl=.5,owner=null,kind=1,
+            power=1+g.level_bonus(),struck=targets,gust=true})
+
+static func spore_burst(g,b):
+    g.flashes.append({pattern="Spores",pos=b.pos,age=0.0})
+    for f in g.active:
+        if not g.targetable(f) or f.pos.distance_to(b.pos)>SPORE_RADIUS: continue
+        if not f.boss and not f.elite: f.snare=maxf(f.get("snare",0.0),.85)
+        if f in b.struck: continue
+        b.struck.append(f)
+        g.hit(f,maxi(1,b.power/2),3,f.pos-b.pos,g.Hit.SHOT)
 
 # Side cuts follow a strip, overhead cuts a half disc. Return a zero vector
 # for a miss or the direction of the push for a connected swing.

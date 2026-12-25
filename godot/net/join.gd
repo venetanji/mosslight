@@ -134,6 +134,24 @@ func _input(event):
             get_viewport().set_input_as_handled()
             return_lan()
         return
+    if event is InputEventJoypadButton and event.pressed and event.device==pad.device \
+            and symbiosis and party and client and client.running and not party.paused \
+            and not party.bonds[seat] and party.at_crystal(game):
+        var body=extra.get("preview",party.previews[seat])
+        var button=event.button_index
+        if button==JOY_BUTTON_RIGHT_SHOULDER or (body and button==JOY_BUTTON_LEFT_SHOULDER):
+            var step=1 if button==JOY_BUTTON_RIGHT_SHOULDER else -1
+            extra.preview=1+posmod(body-1+step,Run.FORMS.size()-1)
+        elif body and button==JOY_BUTTON_A:
+            extra.bond=[party.receipts[seat][0]+1,party.offer,body]
+        elif body and button==JOY_BUTTON_B:
+            extra.preview=0
+        else:
+            super._input(event)
+            return
+        pad.showing=true
+        get_viewport().set_input_as_handled()
+        return
     super._input(event)
 
 func _exit_tree():
@@ -302,7 +320,7 @@ func expedition_command(k):
         extra.carry=true
         return true
     if party.at_crystal(game) and not party.bonds[seat]:
-        if k>=KEY_0 and k<=KEY_6:
+        if k>=KEY_0 and k<=KEY_9:
             extra.preview=k-KEY_0
             return true
         if k==KEY_B and party.previews[seat]:

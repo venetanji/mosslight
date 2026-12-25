@@ -134,7 +134,7 @@ func restore(cast,which="checkpoint"):
     p.receipts=journal.receipts.duplicate(true)
     for i in owners.size():
         var body=p.bonds[i]
-        if body not in range(7) or (body and p.bonds.count(body)!=1): return null
+        if body not in range(Party.Run.FORMS.size()) or (body and p.bonds.count(body)!=1): return null
         p.equip(i)
     p.retry_used=journal.retry
     for a in p.actors:

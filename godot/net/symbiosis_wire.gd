@@ -2,7 +2,10 @@ extends RefCounted
 
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
-const BUILD="ml-symbiosis-1"
+# Old clients cannot decode the three new bond IDs. Keep the checkpoint
+# digest stable, since the layout and saved actor fields have not changed.
+const BUILD="ml-symbiosis-2"
+const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]
 const MAX_BYTES=131072
@@ -11,8 +14,8 @@ static func layout(p):
     var g=p.actors[0]
     var c=g.cave
     var w=c.west
-    var manifest=[BUILD,p.recipe,p.actors.size(),p.difficulty,c.path[1],w.fork,w.shortcut,w.seal,
-        p.gates,Wire.layout(g,false,BUILD)]
+    var manifest=[LAYOUT,p.recipe,p.actors.size(),p.difficulty,c.path[1],w.fork,w.shortcut,w.seal,
+        p.gates,Wire.layout(g,false,LAYOUT)]
     return var_to_bytes(manifest).hex_encode().sha256_text()
 
 static func snapshot(p):
@@ -37,7 +40,7 @@ static func restore(p,state):
     var bonds=extra[1][1]
     var top=null
     for i in n:
-        if not extra[1][0][i] is bool or extra[1][4][i] not in range(7): return false
+        if not extra[1][0][i] is bool or extra[1][4][i] not in range(Party.Run.FORMS.size()): return false
         var receipt=extra[1][3][i]
         if not receipt is Array or receipt.size()!=2 or not receipt[0] is int: return false
     for id in extra[1][5]:
@@ -54,7 +57,7 @@ static func restore(p,state):
         if not seat[0][1] is bool or seat[0][2] not in range(p.actors[0].cave.grid.size()): return false
         if i==0: top=seat[0][1]
         var body=bonds[i]
-        if body not in range(7) or (body and bonds.count(body)!=1): return false
+        if body not in range(Party.Run.FORMS.size()) or (body and bonds.count(body)!=1): return false
         var forms=[0,(body-1)%3+1] if body else [0]
         if seat[0][13]!=forms or seat[0][14] not in forms: return false
         if seat[0][0]!=1 or seat[0][1]!=top or seat[0][2]!=state[2][0][0][2]: return false
@@ -92,7 +95,7 @@ static func decode(parts,epoch,prev):
     var id=int(parts[9])
     var revision=int(parts[10])
     var body=int(parts[11])
-    if preview not in range(-1,7) or id<0 or revision<0 or body not in range(7): return {}
+    if preview not in range(-1,Party.Run.FORMS.size()) or id<0 or revision<0 or body not in range(Party.Run.FORMS.size()): return {}
     frame.carry=parts[7]=="1"
     if preview>=0: frame.preview=preview
     if id and body: frame.bond=[id,revision,body]

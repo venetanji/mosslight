@@ -30,6 +30,14 @@ func draw_teammate(i,p,tint):
     elif action=="run":
         frame=maxf(0,a.phase-12*(game.elapsed-visual_time))
     if a.hop>0: p.y-=roundf(3+20*sin(PI*a.hop/Run.HOP_TIME))
+    hero_trails(p,a)
+    if a.dive>0:
+        action="strike" if a.body()==Run.MOONVEIL else "dive"
+        facing=a.dive_dir
+        frame=clampf(6*(1-a.dive/.29),0,5.999)
+    elif a.guard>0 and a.form in [0,2]:
+        action="windup" if a.body()==Run.REEFCLAW else "guard"
+        frame=clampf(6*(1-a.guard/(.46 if a.form else .18)),0,5.999)
     sprite(a.body(),3,facing,p,action,frame,1.0,tint)
     if attacking: draw_weapon_swing(a,p,frame)
 
@@ -73,6 +81,7 @@ func fallen(i,p):
 
 func party_member(i):
     var p=teammate_position(i)
+    if i!=seat: fx.release(self,party.actors[i],origin)
     if party.actors[i].mode=="down":
         fallen(i,p)
         return
@@ -85,7 +94,8 @@ func party_member(i):
         draw_line(marker,marker+d*10,Color(tint),2)
         for side in [-1,1]:
             draw_line(marker+d*10,marker+d*5+d.orthogonal()*4*side,Color(tint),2)
-    label_at(marker.x,marker.y-32,"P%d"%(i+1),tint,1,true)
+    var height=42 if party.actors[i].body() in Run.NATIVE_FORMS else 32
+    label_at(marker.x,marker.y-height,"P%d"%(i+1),tint,1,true)
 
 func down_hint():
     var ticks=rescue_ticks(seat)
@@ -135,7 +145,7 @@ func _draw():
         for foe in game.active:
             if foe.hp>0 and foe.state=="windup" and foe.has("seat"):
                 var pos_on_screen=display_position(foe)-origin
-                label_at(pos_on_screen.x,pos_on_screen.y-48,"P%d"%(foe.seat+1),COLORS[foe.seat],1,true)
+                target_marker(foe,pos_on_screen)
     var center_x=VIEW.x/2
     box(center_x-98,3,196,16,"0b1324e0")
     label_at(center_x-89,7,"P%d  %d HP"%[seat+1,game.hp],COLORS[seat])
@@ -153,10 +163,14 @@ func _draw():
         box(center_x-138,VIEW.y-47,276,19,"0b1324ef")
         label_at(center_x,VIEW.y-42,status,GOLD,1,true)
 
+func target_marker(f,q):
+    if f.has("rival"): q+=Vector2(-44 if q.x>VIEW.x-55 else 39,-6)
+    label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
+
 func expedition_hud():
     var g=game
     var live=party.seats(true)
-    var x=VIEW.x/2-party.actors.size()*62
+    var x=maxf(16+10*g.max_hp,VIEW.x/2-party.actors.size()*62)
     for i in party.actors.size():
         var a=party.actors[i]
         var tint=COLORS[i]
@@ -174,9 +188,10 @@ func expedition_hud():
     for f in g.active:
         if f.hp>0 and f.state=="windup" and f.has("seat"):
             var q=display_position(f)-origin
-            label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
+            target_marker(f,q)
     var text=""
     var info=""
+    var preview=0
     if party.ended: text="Expedition won" if party.outcome=="victory" else "Expedition ended"
     elif party.paused: text="Paused / P to resume"
     elif not g.hp:
@@ -197,9 +212,14 @@ func expedition_hud():
     elif party.at_press(g): text="Brace as Horn or hold Use as Slime / %d%%"%int(100*party.ratchet[seat]/90)
     elif party.at_crystal(g) and not party.bonds[seat]:
         var body=party.previews[seat]
-        text="1-6 Preview / B Bond / 0 Cancel / Use Shift"
+        text="1-9 Preview / B Bond / 0 Cancel / {door} Shift"
+        if pad.layout()!="keyboard":
+            text="{form} Browse / {door} Shift"
+            if body: text="{weapon} {form} Browse / {confirm} Bond / {back} Cancel"
         if body:
-            info=g.FORMS[body]+" / "+g.TRAITS[body]
+            var hint="{skill} " if body==Run.STORM_GULL else "{attack} " if body==Run.SPORE_TOAD else ""
+            info=g.FORMS[body]+" / "+hint+g.TRAITS[body]
+            preview=body
             if body in party.bonds: info+=" / Reserved"
     elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players"
     elif party.votes.has(true): text="P / Vote to pause"
@@ -228,6 +248,12 @@ func expedition_hud():
             if absf(p.x-VIEW.x/2)<220 and p.y>=y-8:
                 y=42
                 break
-        box(VIEW.x/2-195,y,390,30,"0b1324eb")
+        if preview:
+            var at=Vector2(VIEW.x/2-207,y+29)
+            box(at.x-25,y-10,50,44,"0b1324eb")
+            glow(at-Vector2(0,14),33,"91ffc75c")
+            shadow(at,16)
+            sprite(preview,3,Vector2.RIGHT,at,"idle",idle_frame(preview),1,Color.WHITE)
+        box(VIEW.x/2-(182 if preview else 195),y,377 if preview else 390,30,"0b1324eb")
         label_at(VIEW.x/2,y+5,text,GOLD,1,true)
         label_at(VIEW.x/2,y+18,info,"99e7df",1,true)

@@ -23,6 +23,9 @@ var order=[]
 var boss_kind:int
 var vault:int
 var champions=[]
+var rivals={}
+const RIVALS=["","Squallwing","Brambletusk","Mirebell"]
+const RIVAL_SPECIES=[-1,8,13,11]
 var locks={} # Destination room -> form needed on first entry.
 var traps={}
 enum { CLEAN, RUSH, PARRY }
@@ -170,6 +173,7 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
             add_foe(room,family,depth,slot,count,elite)
     if west: rng.state=original_state
     add_foe(BOSS,boss_kind,depth,0,1)
+    if not legacy: deal_rivals(world_seed)
     # Deal all four scenery densities independently of terrain.
     profile.resize(grid.size())
     profile.fill(CASCADE)
@@ -447,6 +451,33 @@ func connect_branches(number):
         var pair=options.pop_at(pick.randi_range(0,options.size()-1))
         links[pair[0]].append(pair[1])
         links[pair[1]].append(pair[0])
+
+# Promote existing slots so neither the terrain RNG nor saved kill IDs move.
+# Prefer detours directly off the route, especially ones without a form seal.
+func deal_rivals(number):
+    var pick=RandomNumberGenerator.new()
+    pick.seed=number*1013+stage*17
+    var choices=[]
+    for room in range(1,room_count(stage)):
+        if room in path or room==vault: continue
+        var direct=links[room].any(func(other): return other in path)
+        var priority=int(direct)*4+int(room not in locks)*2+int(room not in trials)
+        choices.append([room,priority+pick.randf()*.9])
+    choices.sort_custom(func(a,b): return a[1]>b[1])
+    var first=posmod(number+stage,3)
+    for i in 2:
+        var room=choices[i][0]
+        var kind=1+(first+i)%3
+        for f in foes:
+            if f.room!=room or f.kind!=kind: continue
+            f.rival=RIVALS[kind]
+            f.native=RIVAL_SPECIES[kind]
+            f.elite=true
+            f.scale=1.4
+            f.hp=[14,20,28,39,50][stage-1]
+            f.max_hp=f.hp
+            rivals[room]=f.rival
+            break
 
 func add_foe(room,kind,depth,slot,count,elite=false):
     var boss=room==BOSS

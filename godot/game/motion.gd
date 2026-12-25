@@ -140,15 +140,17 @@ func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     use(id)
     var src=cell(floori(frame))
     # Fractional one-shots use adjacent samples in the same clip. Red 5
-    # keeps the scenery test. Red 6 carries brightness without a depth tag.
+    # masks enemies, 4 masks players, and 6 carries unmasked brightness.
     var fraction=frame-floorf(frame)
     if fraction>0 and view.material:
-        if tint.r==5: tint.r+=minf(.99,fraction)
-        else: tint=Color(6+minf(.99,fraction),0,tint.r,tint.a)
+        if tint.r in [4.0,5.0]: tint.r+=minf(.99,fraction)
+        elif tint.r==tint.g and tint.g==tint.b: tint=Color(6+minf(.99,fraction),0,tint.r,tint.a)
     if style_c:
         # Snap the art to world pixels while leaving simulation coordinates intact.
         var side=src.size.x
         var pivot=roundf(side*88.0/CELL)
+        var stretch=ratio if ratio is Vector2 else Vector2.ONE
+        if ratio is Vector2: ratio=1.0
         var size=roundf(56*ratio)
         var foot=roundf(44*ratio)
         var height=side
@@ -156,7 +158,7 @@ func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
         var top=foot if sink<=0 else roundf(height*size/side)
         var target=Rect2(-roundf(size/2),-top,size,size if sink<=0 else top)
         src.size.y=height
-        view.draw_set_transform(p.round(),0,Vector2(-1 if direction<0 else 1,1))
+        view.draw_set_transform(p.round(),0,Vector2(-1 if direction<0 else 1,1)*stretch)
         view.draw_texture_rect_region(sheet,target,src,tint)
         view.draw_set_transform(Vector2.ZERO)
         return

@@ -22,7 +22,7 @@ export MOSS_KEY=/absolute/path/host.key MOSS_CERT=/absolute/path/host.crt
 tools/party-host.sh --symbiosis --lan --seats=4 --difficulty=normal --seed=4826
 ```
 
-Replace the example address and paths. On a fast private LAN, `--lan` sends a snapshot on every simulation tick (60 Hz). Omit it for 20 Hz and lower bandwidth. Both clients interpolate monster movement between updates. Use 2–4 seats, easy, normal or hard, and optionally `--top`. On each client, launch the matching Linux build or the project source.
+Replace the example address and paths. Omit `--seed` to roll a new cave each session. On a fast private LAN, `--lan` sends a snapshot on every simulation tick (60 Hz). Omit it for 20 Hz and lower bandwidth. Both clients interpolate monster movement between updates. Use 2–4 seats, easy, normal or hard, and optionally `--top`. On each client, launch the matching Linux build or the project source.
 
 ```sh
 MOSS_CA=/absolute/path/host.crt ./launch.sh --join --symbiosis
@@ -37,8 +37,9 @@ To restart after a host failure, rerun the host command with `--resume-party=YOU
 
 ## First expedition
 
-- Clear the entrance and stand at a crystal. Press 1–6 to preview a body, 0 to cancel, B to commit once for this expedition. E toggles that body and Slime. Different bodies in one family can coexist. Simultaneous claims of one body go to the lowest seat. Try another choice if yours was taken.
+- Clear the entrance and stand at a crystal. Press RB to browse, LB or RB to cycle, A to bond and B to cancel. After bonding, RB toggles your body and Slime. On keyboard, preview with 1–9, cancel with 0, commit with B and switch with E. Keys 7, 8 and 9 preview Storm Gull, Briar Boar and Spore Toad. Each player can bond once per expedition. Different bodies in one family can coexist. Simultaneous claims of one body go to the lowest seat. Try another choice if yours was taken.
 - At the main exit, brace as a Horn with L or hold Enter for 90 ticks as Slime. Release and press Enter again to vote. Gather at the same exit, crystal, grove or final gate and press Enter individually. Press again to withdraw. Votes expire after 15 seconds. The amber gallery still requires the climb and shared shift.
+- Look for two gold-crowned side doors on the first floor. [Rival minibosses](guide.md#crowned-enemies) can hit anyone standing inside the warning, even if another player is targeted. Parrying Brambletusk stops the charge for the entire group.
 - A fallen teammate stays under a pulsing cross with their player number. Follow the edge arrow when they are offscreen. Tap Y or Enter while down to call for help. Stand beside them and hold Y or Enter for two seconds to revive. Both screens show progress. Midair deaths and dangerous terrain use nearby stable footing. At a cleared exit, press C to include downed seats. Living players can confirm with Enter or C. Normal keeps carried players down. Easy revives after clear. A wipe heals at the last checkpoint on Easy. Normal retries the first guardian wipe once and otherwise restarts the floor. Hard closes the slot. P votes for pause.
 - At the optional west fork use the matching family or follow a longer bank. Seed 4833 has the Wing roost. Jump twice onto it and press Enter. Drop through shelves with Down and Jump, then gather at the lower door. Overhead, extend a hop at the arch before using it. Seed 4826 uses Horn brace and 4832 uses Spore fire. Let all shots finish. Open steps and drained approaches survive a form change or disconnect.
 - For an alternate solution to the fork grove, air-jump near shrine 1 as Wing, then fire at shrine 2 as Spore. The same bloom can be reached with the ordinary stone puzzle. Only its first collection pays. Clear the guardian and gather at the final gate to finish.

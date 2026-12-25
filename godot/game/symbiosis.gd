@@ -85,7 +85,7 @@ func equip(i):
     var body=bonds[i]
     var family=(body-1)%3+1 if body else 0
     g.forms=[0,family] if body else [0]
-    g.variants=1<<(family-1) if body>3 else 0
+    g.variants=Run.variant_for(body)
     if g.form not in g.forms: g.form=0
 
 func allocate(inputs):
@@ -102,14 +102,14 @@ func allocate(inputs):
         var result="Offer changed"
         if not at_crystal(g): result="Return to a clear crystal"
         elif bonds[i]: result="Already bonded"
-        elif request[1]==offer and body in range(1,7):
+        elif request[1]==offer and body in range(1,Run.FORMS.size()):
             if body in bonds: result="Reserved / Choose again"
             else:
                 bonds[i]=body
                 equip(i)
                 g.skills.reset()
                 previews[i]=0
-                result="Bonded / E to equip"
+                result="Bonded / {form} to equip"
                 changed=true
         receipts[i]=[id,result]
         g.tell(result,2.0)
@@ -129,6 +129,7 @@ func _init(cast,number,top,count=2,level="normal"):
     for i in count:
         ratchet.append(0)
         bonds.append(0)
+        equip(i)
         previews.append(0)
         receipts.append([0,""])
     present.fill(true)
@@ -180,7 +181,7 @@ func simulate(frames):
     if not encounter and not g.room_clear():
         encounter=seats()
         for f in g.active:
-            if f.boss and not f.has("scaled"):
+            if (f.boss or f.has("rival")) and not f.has("scaled"):
                 f.scaled=encounter.size()
                 f.max_hp=roundi(f.max_hp*(1+.7*(f.scaled-1)))
                 f.hp=f.max_hp

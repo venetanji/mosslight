@@ -128,7 +128,7 @@ func join(id,fields,now):
     if now-limit[0]>=60000: limit=[now,0]
     limit[1]+=1
     limits[addr]=limit
-    if limit[1]>8 or fields.size()!=4 or fields[0] not in ["join","resume"] or fields[1]!=Wire.BUILD:
+    if limit[1]>8 or fields.size()!=4 or fields[0] not in ["join","resume"] or fields[1]!=Wire.PROTOCOL:
         reject(id)
         return
     if party.recipe not in fields[3].split(","):
@@ -150,7 +150,7 @@ func join(id,fields,now):
     last_seen[seat]=now
     pending.erase(id)
     var g=party.actors[0]
-    send(id,["seat",Wire.BUILD,seat,tokens[seat],g.world_seed,g.top,party.recipe])
+    send(id,["seat",Wire.PROTOCOL,seat,tokens[seat],g.world_seed,g.top,party.recipe])
     snapshot(seat)
 
 func receive(i,fields):

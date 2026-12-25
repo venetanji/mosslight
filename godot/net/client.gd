@@ -113,7 +113,7 @@ func poll():
         if symbiosis:
             var op="resume" if resuming else "recover" if code.length()==48 else "join"
             send(op+" "+Protocol.BUILD+" "+code+" "+Protocol.Party.RECIPE)
-        else: send(("resume " if resuming else "join ")+Wire.BUILD+" "+code+" "+",".join(recipes))
+        else: send(("resume " if resuming else "join ")+Wire.PROTOCOL+" "+code+" "+",".join(recipes))
         hello=true
         code=""
     var now=Time.get_ticks_msec()
@@ -136,7 +136,7 @@ func poll():
                 proof=msg[9]
                 party=Protocol.Party.new(cast,msg[4],msg[5],msg[7],msg[8])
             elif msg[0]=="state" and msg.size()==7: apply_state(msg)
-        elif msg[0]=="seat" and msg.size()==7 and msg[1]==Wire.BUILD and seat<0:
+        elif msg[0]=="seat" and msg.size()==7 and msg[1]==Wire.PROTOCOL and seat<0:
             if msg[6] not in recipes:
                 stop("Incompatible recipe")
                 return

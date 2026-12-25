@@ -9,7 +9,10 @@ var floor_cache=SubViewport.new()
 var floor_layer=Node2D.new()
 var cover=preload("res://game/cover.gd").new()
 var scenery=preload("res://game/scenery.gd").new()
-var motion=preload("res://game/motion.gd").new()
+const Motion=preload("res://game/motion.gd")
+var motion=Motion.new()
+var body_sheets={}
+
 var cast=[]
 var form_textures={}
 var guard_span=0.0
@@ -1239,6 +1242,8 @@ func doors():
                 if to in c.west.south: hint=c.west.prize(c.west.south)
                 if to in c.west.shortcut: hint=g.form_name(c.west.seal)
             if hint: label_at(crest.x,crest.y-17,hint,GOLD,1,true)
+        if to in c.rivals and to not in g.visited:
+            crown(crest-Vector2(13,0),GOLD)
         if to==Cavern.BOSS: icon(5,crest+Vector2(7,0))
         if not g.room_clear(): box(q.x-12,q.y+9,25,2,"ce5b54")
         elif g.required_form(to)>0:
@@ -1482,12 +1487,35 @@ func flight(skin,dir,p,action,frame,ratio,color,offset):
     draw_texture_rect_region(art.flight,Rect2(-16,-16,32,32),head,color)
     draw_set_transform(Vector2.ZERO)
 
+# A regional ally, rival and the local pack can all be on screen together.
+func sheet_for(native):
+    if native not in Cavern.RIVAL_SPECIES: return motion
+    if not body_sheets.has(native): body_sheets[native]=Motion.new()
+    var sheet=body_sheets[native]
+    sheet.select_art(motion.style_c)
+    return sheet
+
 # Sprite actions use a six-frame timeline, even for denser idle sheets.
 func idle_frame(kind):
+    if kind in Run.NATIVE_FORMS: return Motion.idle_frame(visual_time,kind)
     var idle=cast[kind].actions.idle
     return visual_time*idle.fps*6.0/idle.frames
 
 func sprite(kind,skin,dir,p,action,frame,ratio,tint,offset=0.0,sink=0.0):
+    if kind in Run.NATIVE_FORMS:
+        var native=Run.NATIVE_FORMS[kind]
+        var pose=frame
+        match action:
+            "run": pose=Motion.RUN+posmod(floori(frame*Motion.RUN_HZ/12),Motion.WINDUP-Motion.RUN)
+            "guard","windup": pose=Motion.once(Motion.WINDUP,Motion.STRIKE,frame/6)
+            "strike","dive": pose=Motion.once(Motion.STRIKE,Motion.STAGGER,frame/6)
+            "stagger": pose=Motion.once(Motion.STAGGER,Motion.DEATH,frame/6)
+            "death": pose=Motion.once(Motion.DEATH,Motion.END,frame/6)
+        var light=Motion.LIGHT.get(native,1.0)
+        if tint.r==4: tint.b*=light
+        else: tint*=Color(light,light,light)
+        sheet_for(native).draw(self,native,pose,p,dir.x,ratio,tint,sink)
+        return
     if kind==1 and action in ["idle","run","windup","strike"] and not (ratio is Vector2):
         flight(skin,dir,p,action,frame,ratio,tint,offset)
         return
@@ -1613,7 +1641,12 @@ func elite_mark(f,q):
     box(left-1,q.y,40,5,INK)
     box(left,q.y+1,38.0*f.hp/f.max_hp,3,color)
     for i in range(1,4): box(left+roundi(i*9.5),q.y+1,1,3,INK)
-    var x=left-8
+    crown(Vector2(left-8,q.y),color)
+    if f.has("rival"):
+        label_at(clampf(q.x,40,VIEW.x-40),q.y-18,f.rival,color,1,true)
+
+func crown(q,color):
+    var x=q.x
     glow(Vector2(x,q.y),13,"ff9b4269")
     box(x-6,q.y-5,13,10,INK)
     for side in [-1,0,1]:
@@ -1715,7 +1748,7 @@ func monster(f):
         elif game.top and f.native in Cavern.Regions.FLYING:
             at.y-=4+sin(visual_time*4+f.slot)*2
             h+=4
-        motion.draw(self,f.native,pose,at,motion.face(f),f.scale,tint)
+        sheet_for(f.native).draw(self,f.native,pose,at,motion.face(f),f.scale,tint)
     else:
         sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var q=p-Vector2(0,h)
@@ -1781,8 +1814,7 @@ func damage_mark(f,anchor):
         left+=9
     plain(left,y,f.feedback,tint,1)
 
-func hero_trails(p):
-    var g=game
+func hero_trails(p,g=game):
     if g.sprinting:
         for i in range(5):
             var u=fposmod(visual_time*3.7+i*.39,1.0)
@@ -1830,7 +1862,7 @@ func hero():
         if g.form==0:
             sprite(0,3,dir,p,"idle",0,Vector2(1.22,.73).lerp(Vector2.ONE,release),cover.tint(true,feet,true))
         else:
-            var flinch="stagger" if "stagger" in cast[body].actions else "windup"
+            var flinch="stagger" if "stagger" in cast[Run.animation_pack(body)].actions else "windup"
             sprite(body,3,dir,p,flinch,2+release*3,1,cover.tint(true,feet,true))
     elif g.wall and g.form==0 and not attacking:
         var x=p.x+g.wall*7
@@ -1978,6 +2010,13 @@ func world():
         icon(0,p)
     for b in g.bolts:
         var p=display_position(b)-origin-Vector2(0,10)
+        if b.get("gust",false):
+            effect(6,p,visual_time*18,1.15,b.vel.angle(),Color("96ecff"))
+            continue
+        if b.get("spores",false):
+            glow(p,25,"99ff6099")
+            effect(8,p,visual_time*16,1,b.vel.angle(),Color("b6ff77"))
+            continue
         glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
         effect(0 if b.owner==null else b.kind,p,visual_time*16,1,b.vel.angle())
         if b.owner!=null and b.owner.boss:
@@ -2140,7 +2179,7 @@ func hud():
         var text="Bonus  "+task
         var half=ceili(label_width(label_parts(text))*.5)+7
         var center=VIEW.x/2
-        var line=VIEW.y-24 if touch.browser else 7
+        var line=VIEW.y-24 if touch.browser else 22 if g.world.party else 7
         box(center-half,line,half*2,16,"071024da")
         label_at(center,line+4,text,tint,1,true)
     var spacing=9 if touch.browser else 10

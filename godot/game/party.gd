@@ -26,10 +26,12 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
     recipe=version
     var a=Run.new(cast,number,top)
     if recipe==IDs.GROVES: a.with_regions(true,true)
+    a.roll_forms()
     actors=[a]
     a.world.party=true
     for i in range(1,count):
         var b=a.room_partner()
+        b.variants=a.variants
         actors.append(b)
         b.regional=a.regional
         b.composed=a.composed

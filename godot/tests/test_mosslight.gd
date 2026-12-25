@@ -770,8 +770,14 @@ func geometry():
             var residents={}
             assert(side.champions==top.champions and side.champions.size()==depth)
             var crowned=[]
+            assert(side.rivals==top.rivals and side.rivals.size()==2)
+            assert(side.rivals.values()[0]!=side.rivals.values()[1])
             for f in side.foes:
                 if f.boss: continue
+                if f.has("rival"):
+                    assert(f.room not in side.path and f.room!=side.vault and f.elite)
+                    assert(f.native==side.RIVAL_SPECIES[f.kind] and f.rival==side.rivals[f.room])
+                    continue
                 var biome=side.region(f.room)
                 var member=Cavern.Regions.ROSTERS[biome][f.kind-1]
                 if member==0:

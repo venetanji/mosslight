@@ -99,11 +99,13 @@ func order_checks():
 func variant_checks():
     var draws={}
     var hero=scene.Run.new(scene.cast,1000,false)
-    for number in range(1000,1100):
+    for number in range(1000,1500):
         hero.world_seed=number
         hero.roll_forms()
         draws[hero.variants]=number
-    assert(draws.size()==8)
+    assert(draws.size()==27)
+    for roll in range(64): assert(hero.valid_variants(roll)==draws.has(roll))
+    for roll in [0,7,56]: print("Practice roll ",roll," seed ",draws[roll])
     for top in [false,true]:
         for roll in [0,7]:
             hero=scene.Run.new(scene.cast,draws[roll],top).with_regions(true,true)
@@ -167,7 +169,7 @@ func variant_checks():
             hero.guard=.12
             hero.block_contact(foe,Vector2.LEFT)
             assert(hero.recharge==0)
-    print("PASS eight form rolls, dive recovery, snare, guard timing, reflection, piercing and spread in both views")
+    print("PASS 27 form rolls, dive recovery, snare, guard timing, reflection, piercing and spread in both views")
 
 func run():
     scene=load("res://game/mosslight.tscn").instantiate()

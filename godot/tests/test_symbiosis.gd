@@ -75,6 +75,7 @@ func _initialize():
     wipes()
     recovery()
     bonding()
+    rivals()
     floor_routes()
     codec()
     durable_gate()
@@ -226,6 +227,75 @@ func bonding():
         assert(a.body()==0)
     print("PASS contested offer, duplicate request and four bonds across rewind")
 
+func rivals():
+    var wire=preload("res://net/symbiosis_wire.gd")
+    var seen={}
+    for top in [false,true]:
+        for number in [4826,4827,4828]:
+            var p=Party.new([],number,top,4)
+            var g=p.actors[0]
+            clear_at(p,0,g.cave.shrines[0][0])
+            p.step([{bond=[1,0,7]},{bond=[1,0,8]},{bond=[1,0,9]},{}])
+            assert(p.bonds==[7,8,9,0])
+            var boar=p.actors[1]
+            var toad=p.actors[2]
+            var copy=Party.new([],number,top,4)
+            for r in g.cave.rivals:
+                g.enter_room(r)
+                for a in p.actors.slice(1): a.position_in_room(r,false)
+                for a in p.actors: a.change_form(a.forms.back())
+                assert(g.body()==7 and boar.body()==8 and toad.body()==9)
+                var f=g.active.filter(func(enemy): return enemy.has("rival")).front()
+                var pack=g.active.filter(func(enemy): return not enemy.elite)
+                assert(pack.size()==2 and f.rival==g.cave.rivals[r])
+                var hp=f.hp
+                p.encounter=[]
+                p.step([{},{},{},{}])
+                assert(f.hp==roundi(hp*3.1) and f.scaled==4)
+                var first=g.Combat.sequence(f,1,g.rng)
+                f.hp=hp
+                var second=g.Combat.sequence(f,1,g.rng)
+                assert(first!=second)
+                seen[f.rival]=[first,second]
+                g.awake=true
+                g.ability_cd=0
+                g.action(KEY_K)
+                assert(g.bolts.size()==2 and g.bolts[0].vel==-g.bolts[1].vel)
+                boar.pos=f.pos
+                boar.action(KEY_SHIFT)
+                boar.advance_actor(Vector2.RIGHT,false,p.DT,false,false)
+                boar.body_contact(f)
+                var damaged=f.hp
+                boar.body_contact(f)
+                assert(boar.dash>0 and damaged<hp and f.hp==damaged)
+                g.bolts.clear()
+                toad.pos=g.cave.shrines[r][0]
+                toad.aim=Vector2.RIGHT
+                toad.struck=[]
+                toad.Abilities.launch(toad,2)
+                assert(toad.bolts.front().spores)
+                pack[0].pos=toad.pos
+                pack[1].pos=toad.pos+Vector2(30,0)
+                g.effects(0,p.actors)
+                for enemy in pack: assert(enemy.hp<enemy.max_hp and enemy.snare>0)
+                assert(g.flashes.back().pattern=="Spores" and not f.has("snare"))
+                f.state="windup"
+                f.pattern=second.front()
+                assert(wire.restore(copy,bytes_to_var(var_to_bytes(wire.snapshot(p)))))
+                assert(copy.actors.map(func(a):return a.body())==[7,8,9,0])
+                var replica=copy.actors[3]
+                assert(replica.active[f.slot].rival==f.rival and replica.active[f.slot].hp==damaged)
+                assert(copy.actors[0].flashes.back().pattern=="Spores")
+                f.pattern="Brand"
+                f.mark=replica.pos
+                f.clock=0
+                var ally=p.actors[3]
+                var before=ally.hp
+                ally.rival_contact(f,3)
+                assert(ally.hp<before)
+    assert(seen.size()==3 and seen.values()[0]!=seen.values()[1] and seen.values()[1]!=seen.values()[2])
+    print("PASS three rival phases, party damage, ram, gusts and rooting spores in both projections")
+
 func floor_routes():
     var orders={}
     for n in range(1000,1400):
@@ -267,6 +337,11 @@ func codec():
         for a in copy.actors: assert(a.groves==copy.actors[0].groves)
     var parts=wire.encode(3,5,{bond=[4,2,6]}).split(" ")
     assert(wire.decode(parts,3,4).bond==[4,2,6])
+    for id in [7,8,9,10]:
+        var request=wire.encode(3,5,{preview=id,bond=[4,2,id]}).split(" ")
+        var decoded=wire.decode(request,3,4)
+        if id==10: assert(decoded.is_empty())
+        else: assert(decoded.preview==id and decoded.bond.back()==id)
     assert(not wire.decode(parts,3,5) and not wire.decode(parts,4,4))
     print("PASS four-seat codec, paired digests, stale inputs")
 

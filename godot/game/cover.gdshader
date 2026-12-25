@@ -41,7 +41,7 @@ void fragment() {
             if (pose.r < 6.0) {
                 vec2 depth = round(texture(scenery_depth, SCREEN_UV).rg * 255.0);
                 if (depth.x * 256.0 + depth.y > pose.g) {
-                    vec3 ink = pose.r == 4.0 ? vec3(0.12, 0.64, 0.50) : vec3(0.87, 0.35, 0.28);
+                    vec3 ink = pose.r < 5.0 ? vec3(0.12, 0.64, 0.50) : vec3(0.87, 0.35, 0.28);
                     COLOR = vec4(ink, step(0.5, COLOR.a) * 0.58);
                 }
             }

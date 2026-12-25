@@ -8,6 +8,17 @@ var confirmed=false
 var joined=false
 var seat=-1
 var done=0
+var requested=false
+var switched=false
+
+func press(button):
+    var event=InputEventJoypadButton.new()
+    event.device=view.pad.device
+    event.button_index=button
+    event.pressed=true
+    view._input(event)
+    event.pressed=false
+    view._input(event)
 
 func _initialize(): call_deferred("begin")
 
@@ -50,15 +61,33 @@ func _physics_process(_dt):
     if view.wait_release: return false
     if "--arena" in OS.get_cmdline_user_args(): return combat(p,g)
     if p.bonds[seat]==0:
-        if not p.previews[seat]: view.command(KEY_1+seat)
+        if seat==2:
+            if not requested:
+                view.pad.select(99)
+                press(JOY_BUTTON_RIGHT_SHOULDER)
+                press(JOY_BUTTON_B)
+                assert(view.extra.preview==0)
+                press(JOY_BUTTON_RIGHT_SHOULDER)
+                press(JOY_BUTTON_LEFT_SHOULDER)
+                assert(view.extra.preview==9)
+                requested=true
+            elif p.previews[seat]==9: press(JOY_BUTTON_A)
+        elif not p.previews[seat]: view.command([KEY_7,KEY_8,KEY_9,KEY_4][seat])
         else: view.command(KEY_B)
         return false
     if 0 in p.bonds: return false
+    if not g.form and not switched:
+        if seat==2: press(JOY_BUTTON_RIGHT_SHOULDER)
+        else: view.command(KEY_E)
+        switched=true
+        return false
+    if not p.actors.all(func(a):return a.form!=0): return false
+    assert(p.actors.map(func(a):return a.body())==[7,8,9,4])
     if not cold and p.transitions==0 or cold and p.transitions==1:
         if g.shift_cd<=0 and p.ready[seat]<0 and p.tick%12<3: view.command(KEY_ENTER)
         return false
     if cold or p.tick>=156:
-        assert(p.bonds==[1,2,3,4] and g.top!=cold)
+        assert(p.bonds==[7,8,9,4] and g.top!=cold)
         print("PASS owned seat ",seat," transitions ",p.transitions," tick ",p.tick)
         done=Time.get_ticks_msec()
         return false

@@ -34,17 +34,17 @@ Even a Hard defeat leaves these notes in camp. New runs still start with the usu
 
 ## Forms at camp
 
-Every new solo campaign starts as Slime. Its seed determines one reward from each pair. This gives eight possible lineups, with four playable forms in any one run. Continue, retry and save transfers preserve the draw. Older checkpoints and co-op keep Duskwing, Ironhorn and Morel. All earned forms gather at the title camp across runs, including after a Hard defeat. Practice echoes stay at the spring.
+Start as Slime. Each of the first three guardians grants one body from its family. Solo and duo campaigns draw three bodies from the seed, for **27 lineups**. Continue, retry and save transfers preserve a solo draw. Earned bodies gather at the title camp, even after a Hard defeat. Practice echoes stay at the spring.
 
-| Guardian | Family | Original form | Alternate form |
-| --- | --- | --- | --- |
-| Vesper | Wing | Duskwing refreshes dash and cuts the remaining ability cooldown to at most 0.52 seconds on a damaging dive. | Moonveil snares ordinary enemies hit by a dive for 1.1 seconds. |
-| Cairn | Horn | Ironhorn pushes ordinary foes within 56 pixels away when blocking contact, Rush or Slam in the first 0.12 seconds of a normal guard. | Reefclaw reflects incoming bolts within 32 pixels while guarding. |
-| Queen Morella | Spore | Morel fires a long-range dart through up to three enemies in a line. | Thornbud fires a shorter three-way volley. The projectiles share one hit per target. |
+| Guardian | Family | First form | Second form | Third form |
+| --- | --- | --- | --- | --- |
+| Vesper | Wing | Duskwing refreshes dash and cuts remaining ability cooldown to 0.52 seconds or less on a damaging dive. | Moonveil snares ordinary enemies hit by a dive for 1.1 seconds. | Storm Gull shoots gusts ahead and behind on every dive. A gust and the dive can both hit. |
+| Cairn | Horn | Ironhorn repels ordinary foes within 56 pixels on a contact, Rush or Slam block in the first 0.12 seconds of normal guard. | Reefclaw reflects bolts within 32 pixels while guarding. | Briar Boar rams and shoves each enemy once per dash. Holding sprint after the dash ends leaves you vulnerable. |
+| Queen Morella | Spore | Morel fires a long dart through up to three enemies in a line. | Thornbud fires a short three-way volley with one hit per target. | Spore Toad fires a pod that bursts on impact, damages nearby enemies and roots ordinary foes within 54 pixels for 0.85 seconds. |
 
-Both members of each family open the same routes, use the same guardian counters and share the same movement skills. The Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle the forms earned this run.
+Each family shares its traversal skills and guardian counters. Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle forms. In [Symbiosis](symbiosis-playtest.md), each player chooses a distinct body at a cleared crystal.
 
-To try both lineups locally without changing Continue or the journal, launch a practice run with the forms already earned. Use `./play.sh --forms --seed=4828` for Duskwing, Ironhorn and Morel, or `./play.sh --forms --seed=4827` for Moonveil, Reefclaw and Thornbud. Add `--top` to start in the overhead view. Both runs start as Slime.
+Practice with all three rewards unlocked using `./play.sh --forms --seed=1466` for Storm Gull, Briar Boar and Spore Toad. Seeds 1451 and 1490 give the first and second columns respectively. Add `--top` for the overhead view. Practice leaves Continue and the journal untouched.
 
 ## Settings and backups
 
@@ -297,7 +297,13 @@ In side view, hold Up as you attack to strike above your head. You can do this w
 
 ## Crowned enemies
 
-Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and thorn buds drop Wing, Horn and Spore parts. The fox lives only in Cinderwood. The crowned miniboss is always the region's own species. Defeat one for two XP and three matching parts.
+Each region has a fixed trio. In Cinderwood, for example, bats, Cinder foxes and thorn buds drop Wing, Horn and Spore parts. The fox lives only in Cinderwood. The route and vault crowns belong to the region's own species. Defeat a crowned enemy for two XP and three matching parts.
+
+**Two additional rivals** roam different side rooms on each floor. Look for a gold crown beside an unexplored arch. A form seal can still apply. In Symbiosis the rival's health scales once with the party size on entry.
+
+- **Squallwing** dives, then strikes a ring around itself. Stay inside the eye or move beyond the ring. Below half health it opens with a fan of bolts.
+- **Brambletusk** charges into a slam. Parry a charge to cancel the whole combo. At half health it turns for a second charge before the slam.
+- **Mirebell** fires a spread and marks your position. At half health it fires five shots and marks both a center and an outer ring. Stand in the gap between them.
 
 | Floor | Main route crowns | Vault crowns | Guardian HP | Phases |
 | --- | ---: | ---: | ---: | ---: |

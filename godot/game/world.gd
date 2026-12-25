@@ -86,7 +86,10 @@ func tick(actors,frames,dt,participating=[]):
         if f.hp>0: target.monster(f,dt)
         if target.mode=="lost" and not party: return
         for actor in live:
-            if actor!=target and actor.mode=="play": actor.body_contact(f)
+            if actor==target or actor.mode!="play": continue
+            if f.has("rival") and f.state=="strike":
+                actor.rival_contact(f,actors.find(actor))
+            actor.body_contact(f)
     for actor in live:
         if actor.mode=="play": actor.collect(dt)
     lead.effects(dt,live if party else [])

@@ -18,6 +18,10 @@ static func camp_cell(kind,t):
     return Rect2(pose%COLUMNS*64,row*64,64,64)
 
 static func companion(v,kind,side,p,t,zoom=1):
+    if kind in v.Run.NATIVE_FORMS:
+        v.glow(p-Vector2(0,15),28,"7ac49d55")
+        v.sprite(kind,3,Vector2(side,0),p,"idle",v.motion.idle_frame(t,kind),zoom,Color.WHITE)
+        return
     if kind==1:
         v.flight(3,Vector2(side,0),p,"idle",0,1.5,Color.WHITE,0)
         return
@@ -59,22 +63,27 @@ static func hearth(v,t,companions):
     var slime=Vector2(49,GROUND)
     v.shadow(slime,18)
     companion(v,0,1,slime,t)
-    var ground=companions.filter(func(id): return id not in [1,4])
+    var ground=companions.filter(func(id): return id not in [1,4,v.Run.STORM_GULL])
     # The second pair settles on a shelf above the fire.
     if ground.size()>2:
         for i in 7:
             v.draw_texture_rect_region(v.art.tiles,Rect2(i*16,214,16,32),Rect2(i%4*16,64,16,32))
+    if ground.size()>4:
+        for i in 7:
+            v.draw_texture_rect_region(v.art.tiles,Rect2(528+i*16,214,16,32),Rect2(i%4*16,64,16,32))
     for i in ground.size():
-        var left=i>=2
-        var pair=ground.slice(2 if left else 0,4 if left else 2)
-        var x=(57 if left else 573)+(i%2-(pair.size()-1)*.5)*50
-        var p=Vector2(x,219 if left else GROUND)
+        var left=i in [2,3]
+        var pair=mini(2,ground.size()-i+i%2)
+        var x=(57 if left else 573)+(i%2-(pair-1)*.5)*50
+        var p=Vector2(x,219 if i>=2 else GROUND)
         v.shadow(p,16)
         companion(v,ground[i],1 if left else -1,p,t)
-    for id in [1,4]:
+    for id in [1,4,v.Run.STORM_GULL]:
         if id not in companions: continue
         var left=id==4
         var p=Vector2(76 if left else 570, (155 if ground.size()>2 else 246) if left else 237)
+        if ground.size()>4 and id==1: p.y=155
+        if id==v.Run.STORM_GULL: p=Vector2(580,(99 if ground.size()>4 else 158)+sin(t*3)*5)
         if id==1: p+=Vector2(sin(t+id)*7,sin(t*2+id)*5)
         companion(v,id,1 if left else -1,p,t)
 
@@ -85,13 +94,15 @@ static func touch_hearth(v,t,companions):
         v.draw_texture_rect_region(v.art.tiles,Rect2(56+i*48,245,48,96),Rect2(i%4*16,64,16,32))
     var count=0
     for id in companions:
-        if id in [1,4]:
+        if id==v.Run.STORM_GULL:
+            companion(v,id,-1,p+Vector2(0,-92+sin(t*3)*4),t)
+        elif id in [1,4]:
             var side=1 if id==1 else -1
             var at=p+Vector2(100*side,-68+(sin(t*2+id)*5 if id==1 else 0))
             companion(v,id,-side,at,t)
         else:
             var side=1 if count%2 else -1
-            var at=p+Vector2((77 if count<2 else 121)*side,0)
+            var at=p+Vector2([65,102,137][count/2]*side,0)
             v.shadow(at,17)
             companion(v,id,-side,at,t)
             count+=1

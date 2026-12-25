@@ -6,7 +6,7 @@ const Travel=preload("res://game/travel.gd")
 const Bank=preload("res://sound/field/cuts.gd")
 const RELEASE={"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}
 const GROVE=["stone","seed","ore"]
-const FORMS=[31,25,26,27,28,29,30] # slime and the six body sprites
+const FORMS=[31,25,26,27,28,29,30,8,13,11]
 const RANGE=340.0
 const WARNING_FLOOR=-4.0
 # Trim only the louder weather recordings towards -25 LUFS before the

@@ -16,7 +16,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
 run() {
     local script="$1" log="$2"
     shift 2
-    timeout 60 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis "$@" >"$log" 2>&1
+    timeout 60 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis --seed=4826 "$@" >"$log" 2>&1
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then cat "$log"; return 1; fi
 }
 for phase in live cold arena; do
@@ -53,7 +53,7 @@ done
 
 if [[ ${1:-} == --floor ]]; then
     replay() {
-        timeout 360 godot --fixed-fps 60 --headless --path godot --script "res://tests/test_symbiosis_$1.gd" -- --symbiosis --record >"work/replay-$2.log" 2>&1
+        timeout 360 godot --fixed-fps 60 --headless --path godot --script "res://tests/test_symbiosis_$1.gd" -- --symbiosis --seed=4826 --record >"work/replay-$2.log" 2>&1
     }
     replay floor record
     grep -q '^PASS four Slimes' work/replay-record.log

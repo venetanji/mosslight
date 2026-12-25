@@ -6,9 +6,16 @@ const Combat=preload("res://game/combat.gd")
 const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
-const FORMS=["Slime","Duskwing","Ironhorn","Morel","Moonveil","Reefclaw","Thornbud"]
+const FORMS=["Slime","Duskwing","Ironhorn","Morel","Moonveil","Reefclaw","Thornbud",
+    "Storm Gull","Briar Boar","Spore Toad"]
 const TRAITS=["{parry} Block to refresh dash","Dive hit / Quick recovery","{parry} Repel nearby foes","Pierce up to three",
-    "Air jump / Snaring dive","{parry} Wide reflection / Armor","Short spore volley"]
+    "Air jump / Snaring dive","{parry} Wide reflection / Armor","Short spore volley",
+    "Dive fires twin gusts","{dash} Ram through enemies","Spore burst roots packs"]
+const STORM_GULL=7
+const BRIAR_BOAR=8
+const SPORE_TOAD=Abilities.SPORE_TOAD
+const NATIVE_FORMS={STORM_GULL:Cavern.RIVAL_SPECIES[1],BRIAR_BOAR:Cavern.RIVAL_SPECIES[2],
+    SPORE_TOAD:Cavern.RIVAL_SPECIES[3]}
 const MOONVEIL=4
 const REEFCLAW=5
 const THORNBUD=Abilities.THORNBUD
@@ -115,6 +122,7 @@ var pool_grace=0.0
 var pool_edge=Vector2.ZERO
 const DASH_SPEED=293.0
 var dash=0.0
+var rammed=[]
 var sprinting=false
 var dash_dir=Vector2.ZERO
 var recharge=0.0
@@ -213,8 +221,22 @@ func _init(packs,number,overhead,classic=false,host=null):
         return
     load_floor()
 
+# Original saves use the low three bits. The upper three select the
+# regional body instead. A family can only occupy one of the two banks.
+static func valid_variants(roll):
+    return roll is int and roll>=0 and roll<64 and (roll & (roll>>3))==0
+
+static func variant_for(id):
+    return 1<<(id-4) if id>3 else 0
+
 static func body_id(family,roll):
-    return family+3 if family>0 and (roll & (1 << (family-1))) else family
+    if not family: return 0
+    if roll & variant_for(family+6): return family+6
+    return family+3 if roll & variant_for(family+3) else family
+
+static func animation_pack(id):
+    # Regional sheets follow their family's weapon contact timeline.
+    return id-6 if id in NATIVE_FORMS else id
 
 func body(family=form):
     return body_id(family,variants)
@@ -225,7 +247,9 @@ func form_name(family=form):
 func roll_forms():
     var draw=RandomNumberGenerator.new()
     draw.seed=world_seed*617+97
-    variants=draw.randi_range(0,7)
+    variants=0
+    for family in [1,2,3]:
+        variants|=variant_for(family+3*draw.randi_range(0,2))
 
 func room_partner():
     return get_script().new(cast,world_seed,top,legacy,self)
@@ -429,7 +453,9 @@ func position_in_room(room,setup):
     if setup: bolts.clear()
     drops.clear()
     timeout=0
-    if room in cave.champions and active.back().hp>0:
+    if room in cave.rivals and active.any(func(f): return f.has("rival") and f.hp>0):
+        tell("Rival / "+cave.rivals[room],2.0)
+    elif room in cave.champions and active.back().hp>0:
         tell("Crowned "+Cavern.Regions.SPECIES[cave.region(room)],1.75)
     elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
@@ -675,6 +701,7 @@ func ability():
     dive=.29
     ability_cd=1.05
     dive_dir=face
+    if body()==STORM_GULL: Abilities.gusts(self)
     invincible=maxf(invincible,dive)
     sound.emit("dive")
 
@@ -864,6 +891,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         phase+=dt*12
     if diving: ability()
     if dash_buffer>0 and stagger<=0 and recharge<=0 and dive<=0 and guard<=0:
+        rammed.clear()
         dash=.19 if form==1 else .13
         dash_window=Combat.PULSE_DASH if checkpoint==Cavern.BOSS and active[0].pattern=="Pulse" else .40
         dash_dir=face
@@ -1179,7 +1207,7 @@ func swing(dt):
         down_cut(dt)
         return
     var w=WEAPONS[weapon]
-    var anim=cast[body()].actions.strike
+    var anim=cast[animation_pack(body())].actions.strike
     strike+=anim.fps*w.rate*dt
     if strike>=anim.frames:
         strike=-1
@@ -1526,6 +1554,7 @@ func monster(f,dt):
             lip=cave.next_lip(checkpoint,rear,pos.x)
             if not rooted and not flying and (ready or not Travel.digs(f)) and Travel.pursue(self,f,lip): return
         var reach=[0,74,74,128,115,84,148][f.sprite]
+        if f.has("rival"): reach=[0,125,90,160][f.kind]
         if Combat.crowned_fox(f): reach=154
         var lined_up=lip==INF and (not flying or absf(delta.y)<24)
         if ready and f.cool<=0 and lined_up and (f.boss or f.combo or target.length()<=reach):
@@ -1584,6 +1613,23 @@ func block_contact(f,away):
     impact(pos-Vector2(0,10),-away,"8affe3")
     sound.emit("block")
 
+# A rival aims at one seat, but everyone in the telegraphed zone must
+# dodge. Keep per-seat contacts separate from enemy indices in the ledger.
+func rival_contact(f,seat):
+    if f.hp<=0: return
+    if f.pattern in Combat.BLASTS:
+        if f.clock==0 and Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
+            damage(Combat.strike_power(f),f.kind,pos-f.mark,f.pattern)
+        return
+    if f.pattern not in ["Rush","Slam"]: return
+    var rush=f.pattern=="Rush"
+    var key=-2-seat
+    if key in f.contacts or f.clock>=(Combat.RUSH_DURATION if rush else .14): return
+    if pos.distance_to(f.pos)>=(Combat.rush_radius(f) if rush else Combat.SLAM_RADIUS): return
+    f.contacts.append(key)
+    if guard>0 and rush and Combat.briar_boar(f): block_contact(f,f.aim)
+    else: damage(Combat.strike_power(f),f.kind,f.aim if rush else pos-f.pos,f.pattern)
+
 func body_contact(f):
     # Active blades and successful counters resolve first. A stunned guardian
     # is safe to approach. The player's existing hurt timer handles overlaps.
@@ -1603,6 +1649,12 @@ func body_contact(f):
             if body()==MOONVEIL and f.hp>0 and not f.boss and not f.elite:
                 f.snare=maxf(f.get("snare",0.0),1.1)
                 burst(f.pos,"c5adff",8)
+        return
+    if dash>0 and body()==BRIAR_BOAR:
+        if f not in rammed:
+            rammed.append(f)
+            hit(f,3+level_bonus(),2,dash_dir)
+            if not f.boss: f.recoil=dash_dir*320/f.scale
         return
     # Guardians deal damage through their signalled attacks alone.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
@@ -1664,6 +1716,7 @@ func effects(dt,targets=[]):
                     burst(b.pos,"e1fc89",5)
                 else: bolts.erase(b)
                 hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER)
+                if b.get("spores",false): Abilities.spore_burst(self,b)
                 if not pierce or bolts.is_empty(): break
     visual_effects(dt)
 

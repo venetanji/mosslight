@@ -48,6 +48,20 @@ func run():
             var rect=Rect2i(230,115,160,150)
             assert(before.get_region(rect).get_data()!=after.get_region(rect).get_data())
         assert(view.draws>=actor.WEAPONS.size())
+        var poses=[]
+        for body in [7,8,9]:
+            server.bonds[1]=body
+            server.equip(1)
+            actor.change_form(actor.forms.back())
+            actor.strike=2.75
+            assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+            assert(replica.actors[1].body()==body)
+            var pic=await capture(view,true)
+            var pixels=pic.get_region(Rect2i(282,158,56,56)).get_data()
+            assert(pixels not in poses)
+            poses.append(pixels)
+        assert(view.body_sheets.size()==3)
+        print("PASS distinct regional forms on observer, overhead ",top)
         view.draws=0
         print("PASS seven visible remote weapons, overhead ",top)
     view.queue_free()

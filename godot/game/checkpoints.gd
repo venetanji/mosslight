@@ -69,7 +69,7 @@ func write_file(name,data):
 
 func valid_record(r):
     return r is Dictionary and r.get("id") is String and r.get("mode") in MODES \
-        and r.get("variants",0) is int and r.get("variants",0) in range(8) \
+        and Run.valid_variants(r.get("variants",0)) \
         and r.get("seed") is int and r.get("depth") is int and r.depth in range(1,6) \
         and r.get("guardians") is int and r.guardians in range(6)
 

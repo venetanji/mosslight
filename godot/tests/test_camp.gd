@@ -85,12 +85,12 @@ func run():
         assert(b.read_file("camp",{}).schema==99 and FileAccess.get_file_as_bytes(b.prefix+"run")==old)
         assert(b.journal==prior)
         var next=h.Run.new(h.cast,4826,false).with_regions(true,true)
-        next.variants=7
+        next.variants=56
         b.begin(next,"Hard")
         h.bind_game(next)
         win_guardian(next)
         var earned=next.body()
-        assert(earned>=4 and camp.unlocked_forms(b).has(earned))
+        assert(earned>=7 and camp.unlocked_forms(b).has(earned))
         assert(reload_slot().body()==earned)
         die(h.game)
         b.load_files()
@@ -98,6 +98,9 @@ func run():
         b.journal=[{seed=4826,guardians=3},{seed=4826,guardians=5,variants=7}]
         h.title.home(b)
         assert(h.title.companions==[1,2,3,4,5,6])
+        b.journal.append({seed=4826,guardians=3,variants=56})
+        h.title.home(b)
+        assert(h.title.companions==range(1,10))
         await image("camp-forms")
     assert(not b.write_failed)
     print("PASS camp ",phase)

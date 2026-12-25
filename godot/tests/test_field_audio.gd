@@ -63,11 +63,11 @@ func roster():
         for i in int(call.mix_rate*.03):
             peak=maxi(peak,absi(pcm.decode_s16(i*2)))
         assert(peak>2600,"late onset for call %d"%id)
-    for roll in [0,7]:
+    for roll in [0,7,56]:
         h.game.variants=roll
         for form in 4:
             h.game.form=form
-            var body=form+3 if roll and form else form
+            var body=h.game.body()
             score.cue("bounce")
             assert(last().stream==score.samples["call%d"%Field.FORMS[body]])
     print("PASS 31 encounter identities, slime, 77 distinct cuts, 13 releases, hit and death in both views")

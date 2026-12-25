@@ -15,7 +15,7 @@ var views=[]
 var held=[{},{}]
 var edges=[[],[]]
 var party
-var number=4826
+var number=randi_range(1000,9999)
 var top=false
 
 func _ready():
