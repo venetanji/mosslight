@@ -63,6 +63,7 @@ func share(foe,seat):
     var down=ally.hp==0
     # The scorer resolves the shared trial once after both payouts.
     var trial=ally.trial
+    if foe.has("heart"): ally.share_shatter(actors[1-seat])
     ally.grant_credit(foe)
     ally.trial=trial
     if down: ally.hp=0

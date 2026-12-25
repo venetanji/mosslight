@@ -161,7 +161,9 @@ func seats(living=false):
 
 func credit_others(foe,scorer):
     for i in seats():
-        if i!=scorer: actors[i].grant_credit(foe)
+        if i==scorer: continue
+        if foe.has("heart"): actors[i].share_shatter(actors[scorer])
+        actors[i].grant_credit(foe)
 
 func site_changed(seat):
     revision+=1

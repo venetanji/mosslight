@@ -110,6 +110,7 @@ func valid_snapshot(s):
         var groves=preload("res://game/groves.gd").new(cave,slot.seed)
         if not groves.valid(s.get("groves")): return false
     elif "groves" in s: return false
+    if "heart" in s and (not s.heart is bool or slot.depth!=Run.LAST_FLOOR or s.anchor[1]!=Run.Cavern.BOSS): return false
     if "trial" in s:
         if not s.trial is int or s.trial not in [-1,cave.trials.get(s.anchor[1],-1)]: return false
         if not s.get("blocked_hit") is bool or not s.get("trial_time") is float or not is_finite(s.trial_time) or s.trial_time<0: return false
@@ -129,6 +130,7 @@ func snapshot(g,anchor,heal=false):
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
     if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
+        if g.checkpoint==Run.Cavern.BOSS and g.active[0].has("heart") and not g.cleared: s.heart=true
         s.trial=g.trial
         s.trial_time=g.trial_time
         s.blocked_hit=g.blocked_hit
@@ -163,6 +165,7 @@ func restore(cast):
         var f=g.cave.foes[i]
         f.rank=s.rank[i]
         if s.dead[i]: f.hp=0
+    if s.get("heart",false): Run.Combat.awaken(g.cave.foes.back(),false)
     g.checkpoint=s.anchor[1]
     g.enter_room(g.checkpoint)
     if "trial" in s:

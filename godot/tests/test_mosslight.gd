@@ -362,12 +362,18 @@ func boss_fight(prefix,attack_range=0):
     var lesson=false
     var phases={}
     var hits=0
-    for i in range(1800*f.stages):
+    var heart=false
+    for i in range(1800*(f.stages+3)):
         if f.hp<=0: break
         var delta=f.pos-g.pos
         var near=delta.length()<g.WEAPONS[g.weapon].reach-4
         if attack_range>0: near=delta.length()<attack_range
-        if f.guardian==5: near=delta.length()<110
+        if f.has("heart") and not heart:
+            assert(phases.size()==[2,2,3,3,4][g.depth-1] and not g.cleared)
+            phases.clear()
+            heart=true
+        if f.guardian==5 and not heart: near=delta.length()<110
+        if heart and g.fires_shot(): near=delta.length()<95
         var dir=delta.normalized() if not near or delta.dot(g.face)<0 else Vector2.ZERO
         if not g.top: dir.y=0
         if f.state=="windup":
@@ -382,9 +388,13 @@ func boss_fight(prefix,attack_range=0):
                     if g.pos.distance_to(f.mark)<72: dir=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
                     else: dir=Vector2.ZERO
                     if g.pos.distance_to(f.mark)<15 and g.recharge==0: press(KEY_SHIFT)
+                if f.pattern=="Eclipse":
+                    var side=1 if g.pos.x>=f.pos.x else -1
+                    var gap=f.pos.x+side*g.Combat.BEAM_OFFSET-g.pos.x
+                    dir=Vector2.RIGHT*signf(gap) if absf(gap)>6 else Vector2.ZERO
                 if f.pattern=="Kiln" and near and g.market.has_stock(): press(KEY_F)
                 if f.pattern=="Pulse" and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
-                if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
+                if not heart and dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
                     press(KEY_SHIFT)
                     press(KEY_J)
                 if f.pattern=="Bloom" and left<.24 and g.ability_cd==0: press(KEY_K)
@@ -415,10 +425,11 @@ func boss_fight(prefix,attack_range=0):
         if f.stun>0 and hits==0:
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
-        var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and not dive
+        var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and (not dive or heart)
         if f.guardian==5 and not fault and f.stun<=0: defend()
         await step(dir,near and (f.stun>.15 or fault))
         if g.mode=="lost": break
+    assert(heart==(g.depth==5 or g.world.symbiosis))
     if f.hp>0 or not lesson or phases.size()!=f.stages or hits==0 or g.hp<=0: await fail("boss")
     for i in range(20): await step()
 
@@ -496,6 +507,9 @@ func full_run(top):
     assert(g.mode=="won")
     await snap(prefix+"-won")
     for i in range(36): await step()
+    scene._process(.6)
+    press(KEY_ENTER)
+    assert(g.mode=="won" and scene.ending.time>=scene.ending.DAWN)
     press(KEY_ENTER)
     assert(g.mode=="play" and g.depth==1 and g.forms.size()==4 and g.gear.size()==4)
     var next_form=g.forms[(g.forms.find(g.form)+1)%g.forms.size()]

@@ -20,6 +20,7 @@ const REVEAL_TIME=.26
 const LOSS_TIME=1.2
 var opening=0.0
 var loss_time=0.0
+var ending=preload("res://game/nightheart.gd").new()
 var score=preload("res://game/score.gd").new()
 var atlas=preload("res://game/atlas.gd").new()
 var game
@@ -74,6 +75,10 @@ func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
 func _process(_dt):
+    if game and game.mode=="won" and not title.page:
+        ending.tick(self,_dt)
+        queue_redraw()
+        return
     if is_physics_processing() and (title.page or game.mode=="play" or (game.mode=="lost" and loss_time<LOSS_TIME)):
         queue_redraw()
 
@@ -132,7 +137,7 @@ func _ready():
             number=int(arg.trim_prefix("--seed="))
             seed_set=true
             direct=true
-    if "--forms" in OS.get_cmdline_user_args():
+    if "--forms" in OS.get_cmdline_user_args() or "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
         direct=true
         intro_file=""
     pad_check="--pad-check" in OS.get_cmdline_user_args()
@@ -240,7 +245,22 @@ func start(number,top):
         start_walls(number)
         return
     var next=Run.new(cast,number,top)
-    if "--forms" in OS.get_cmdline_user_args():
+    if "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
+        # Rehearse the last battle without reading or retiring a campaign.
+        next.with_regions(true,true,true)
+        next.roll_forms()
+        next.forms=[0,1,2,3]
+        next.gear=range(Run.WEAPONS.size())
+        next.weapon=Run.Abilities.WAND
+        next.level=12
+        next.max_hp=12
+        next.depth=Run.LAST_FLOOR
+        next.load_floor()
+        next.enter_room(Cavern.BOSS)
+        next.awake=true
+        Run.Combat.awaken(next.active[0],false)
+        if "--ending" in OS.get_cmdline_user_args(): next.mode="won"
+    elif "--forms" in OS.get_cmdline_user_args():
         # A direct launch never attaches the campaign save callbacks.
         next.with_regions(true,true,true)
         next.roll_forms()
@@ -327,6 +347,7 @@ func resume_run():
     if book.slot: bind_game(book.restore(cast))
 
 func bind_game(next):
+    ending.time=0
     title.settings.reconnect=""
     title.page=""
     if not direct: input_lock=.25
@@ -483,6 +504,11 @@ func command(k):
         title.choose(self,k)
         queue_redraw()
         return
+    if game.mode=="won" and k==KEY_ENTER:
+        if not direct and input_lock>0: return
+        if ending.skip(): return
+        ending.time=0
+        score.silence()
     if game.mode=="play" and k==KEY_H:
         title.settings.minimap=not title.settings.minimap
         title.settings.save(self)
@@ -1718,7 +1744,9 @@ func monster(f):
             move="stagger"
             frame=clock*8
     if game.top and f.native<0 and f.sprite==4: p.y+=roundf(sin(f.phase*.65)*3)
-    if f.boss:
+    if f.has("heart"):
+        ending.boss(self,f,p)
+    elif f.boss:
         var center=p-Vector2(0,24)
         if f.guardian==5 and f.stun<=0:
             var heat=Combat.phase(f)
@@ -1735,7 +1763,9 @@ func monster(f):
         for j in range(1,4):
             effect(6,p-f.aim*10*j-Vector2(0,10),visual_time*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,1-.3*(j-1)))
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
-    if f.native>=0:
+    if f.has("heart"):
+        h=92
+    elif f.native>=0:
         var pose=motion.sample(f,visual_time,game.elapsed)
         h=36*f.scale
         var at=display_position(f)-origin
@@ -1767,7 +1797,7 @@ func monster(f):
             mark("speed",left,y,IVORY if wind else rank_color)
     if f.boss:
         if wind: fx.guardian_cue(self,game,f,p,origin)
-        if f.state=="open": dazed_stars(f,p)
+        if f.state=="open" and not f.has("heart"): dazed_stars(f,p)
     elif f.elite:
         elite_mark(f,q)
         if Combat.crowned_fox(f):
@@ -1977,13 +2007,17 @@ func world():
         landscape()
         for pool in g.cave.pools[g.checkpoint]: pool_art(pool)
     fx.weather.draw(self,g,origin,visual_time,fx.reduced)
+    if g.checkpoint==Cavern.BOSS and g.active and g.active[0].has("heart") and not g.cleared:
+        ending.sky(self,g.active[0])
     var sites=g.cave.shrines[g.checkpoint]
     for i in range(sites.size()):
         var shift_here=g.top and i==0 and (g.sealed(g.cave.beyond) or g.sealed(g.cave.summit_exit))
         shrine_art(sites[i]-origin,g.shift_ready(i),i==2 or shift_here)
     doors()
     fx.release(self,g,origin)
-    for death in g.deaths: fx.absorb(self,death)
+    for death in g.deaths:
+        if death.has("heart"): ending.shatter(self,death)
+        else: fx.absorb(self,death)
     for item in g.cave.props[g.checkpoint]:
         if item[0]<4: prop(item[0],item[1]-origin)
     if g.checkpoint==Cavern.BOSS: prop(3,g.cave.gate-origin)
@@ -2054,6 +2088,7 @@ func boss_button(boss):
 func boss_hint(f,button):
     var key="{"+button+"} " if button else ""
     match f.pattern:
+        "Eclipse": return "Hold the light" if Combat.in_light(game.pos.x,f.pos.x) else "Enter either beam"
         "Rush": return "Dodge the charge"
         "Bolt": return "Dodge the shot"
         "Fan","Volley": return "Weave between shots"
@@ -2081,11 +2116,18 @@ func boss_hint(f,button):
 
 func boss_hud(f):
     var center=VIEW.x/2
+    if f.state=="awakening":
+        if f.clock>.52:
+            box(center-92,42,184,32,"080c20e6")
+            label_at(center,46,"Nightheart",GOLD,2,true)
+            label_at(center,64,"The last seed of night",IVORY,1,true)
+        return
+    if game.world.party: draw_set_transform(Vector2(0,19))
     var x=maxf(center-92,152)
     var broken=f.stun>0
     var tint=AQUA if broken else "d4afff"
     box(x,5,184,20,"070e20ed")
-    label_at(x+49,8,Run.BOSSES[f.guardian],IVORY,1,true)
+    label_at(x+49,8,"Nightheart" if f.has("heart") else Run.BOSSES[f.guardian],IVORY,1,true)
     box(x+5,18,88,4,"461f42")
     var phase=Combat.phase(f)
     box(x+5,18,88.0*f.hp/f.max_hp,4,["ff6275","ff9456","ffd05e","fff1ac"][phase-1])
@@ -2099,6 +2141,7 @@ func boss_hud(f):
     if broken:
         box(x+130,21,48,2,"264658")
         box(x+130,21,48*f.stun/(f.stun+f.clock),2,AQUA)
+    if game.world.party: draw_set_transform(Vector2.ZERO)
     if f.state!="windup": return
     var button=boss_button(f)
     var hint=boss_hint(f,button)
@@ -2130,7 +2173,7 @@ func interaction():
         return ["door",g.cave.shrines[g.checkpoint][index]-Vector2(0,63)]
     if g.checkpoint==Cavern.BOSS:
         if not g.cleared:
-            var boss=g.cave.foes.back()
+            var boss=g.active[0]
             var button=boss_button(boss)
             if button!="": return [button,null]
             return []
@@ -2214,7 +2257,7 @@ func hud():
         box(7,line,label_width(label_parts(g.last_hit))+8,13,"270e19ee")
         label_at(11,line+3,g.last_hit,"ffab8d")
     if g.checkpoint==Cavern.BOSS and not g.cleared:
-        boss_hud(g.cave.foes.back())
+        boss_hud(g.active[0])
     elif g.visited.size()>1 or g.room_clear(): minimap()
     # A single edge pip points to the next fight in a long chamber.
     if not intro and g.checkpoint!=Cavern.BOSS:
@@ -2329,7 +2372,7 @@ func equipment():
         if "special" in w: label_at(100,y+5,w.special,DIM)
         label_at(100,y-5 if "special" in w else y,w.name,w.color if ready else DIM)
         weapon_stats(i,176,y)
-        if foe:
+        if foe and foe.kind:
             var kind=g.attack_type(i)
             if kind==Combat.WEAK[foe.kind]: mark("up",220,y,AQUA)
             if kind==Combat.RESISTS[foe.kind]: mark("down",220,y,"ff997b")
@@ -2363,11 +2406,13 @@ func equipped_line():
     var foe=nearest_foe()
     if foe:
         icon(6,Vector2(118,156))
-        label_at(132,156,Run.BOSSES[foe.guardian] if foe.boss else (Cavern.Regions.SPECIES[foe.native] if foe.native>=0 else Run.KINDS[foe.sprite]),DIM)
-        mark("up",224,156,AQUA)
-        part_icon(Combat.WEAK[foe.kind],236,156)
-        mark("down",258,156,"ff997b")
-        part_icon(Combat.RESISTS[foe.kind],270,156)
+        label_at(132,156,"Nightheart" if foe.has("heart") else Run.BOSSES[foe.guardian] if foe.boss else (Cavern.Regions.SPECIES[foe.native] if foe.native>=0 else Run.KINDS[foe.sprite]),DIM)
+        if foe.kind:
+            mark("up",224,156,AQUA)
+            part_icon(Combat.WEAK[foe.kind],236,156)
+            mark("down",258,156,"ff997b")
+            part_icon(Combat.RESISTS[foe.kind],270,156)
+        else: label_at(224,156,"Neutral",AQUA)
 
 func menu():
     var g=game
@@ -2420,17 +2465,15 @@ func menu():
             label_at(275,208,"{mute} Sound "+("off" if score.muted else "on"),DIM)
     else:
         panel(42,26,316,188)
-        var won=g.mode=="won"
-        label_at(200,53,"Dawn breaks" if won else "Dissolved",GOLD,2,true)
-        label_at(200,85,"Five guardians defeated" if won else "Lost in "+g.region_name(),IVORY,1,true)
+        label_at(200,53,"Dissolved",GOLD,2,true)
+        label_at(200,85,"Lost in "+g.region_name(),IVORY,1,true)
         label_at(200,107,"Level %d   /   %d weapons fused"%[g.level,g.gear.size()-1],AQUA,1,true)
-        if not won and g.last_hit:
+        if g.last_hit:
             label_at(200,124,"Last hit   "+g.last_hit,"ffab8d",1,true)
         label_at(200,141,"Seed "+str(g.world_seed),DIM,1,true)
-        if not direct and not won:
+        if not direct:
             label_at(200,159,"{confirm} "+(loss_action if book.slot else "Run ended / Title"),AQUA,1,true)
-        elif not won and g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)
-        if won: label_at(200,159,"{confirm} Keep forms and gear",AQUA,1,true)
+        elif g.checkpoint==Cavern.BOSS: label_at(200,159,"{confirm} Retry boss",AQUA,1,true)
         label_at(200,182,"{restart} Replay     {new} New cave" if direct else "{new} Title",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
@@ -2472,6 +2515,11 @@ func _draw():
         draw_set_transform(Vector2.ZERO)
         if touch.browser and title.page not in ["journal","settings","restore","pool"]:
             title.CampView.touch_hearth(self,visual_time,title.companions)
+        return
+    if game.mode=="won":
+        fx.light.hide()
+        fx.backdrop.hide()
+        ending.draw(self)
         return
     world()
     var center=(visual_pos-origin).round()

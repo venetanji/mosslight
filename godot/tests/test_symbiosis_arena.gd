@@ -43,7 +43,7 @@ func _physics_process(dt):
     elif p.tick%180==0:
         print("Fight ",p.tick," HP ",f.hp," team ",p.actors.map(func(a):return a.hp)," ",p.ready)
     if p.ended:
-        assert(p.outcome=="victory" and f.scaled==4 and interruptions>=8)
+        assert(f.has("heart") and p.outcome=="victory" and f.scaled==4 and interruptions>=8)
         assert(p.actors.all(func(a):return a.mode=="won" and a.forms==[0]))
         finish=Time.get_ticks_msec()
         print("PASS clocked guardian / ticks ",p.tick," ms ",finish-began,

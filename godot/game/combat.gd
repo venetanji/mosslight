@@ -4,7 +4,36 @@ extends RefCounted
 const TYPES=["Gel","Wing","Horn","Spore"]
 const RESISTS=[0,3,1,2]
 const WEAK=[0,2,3,1]
-const TRIAL=["","Pulse","Fault","Bloom","Rime","Kiln"]
+const TRIAL=["","Pulse","Fault","Bloom","Rime","Kiln","Eclipse"]
+const UNFURL=2.45
+const BEAM_OFFSET=78
+const BEAM_WIDTH=34
+const HEART_MOVES=[["Fan","Pulse"],["Crown","Eclipse"],["Volley","Flare","Kiln"]]
+
+static func in_light(x,center):
+    return absf(absf(x-center)-BEAM_OFFSET)<=BEAM_WIDTH
+
+# Keep the encounter slot and target identity across the shell break.
+# The arena, rewards and party boundary all belong to the same fight.
+static func awaken(f,expedition):
+    f.heart=true
+    f.shell=f.pos
+    f.state="awakening"
+    f.stages=HEART_MOVES.size()
+    var segment=8 if expedition else 12
+    f.max_hp=f.stages*roundi(segment*(1+.7*(f.get("scaled",1)-1)))
+    f.hp=f.max_hp
+    f.kind=0
+    f.clock=0
+    f.pattern=""
+    f.combo.clear()
+    f.contacts.clear()
+    f.turn=0
+    f.stun=0
+    f.flash=0
+    f.feedback_time=0
+    f.recoil=Vector2.ZERO
+    f.cool=.18
 const TINT=["72ffc4","a8ecff","ffbd64","ffa2f5"]
 const BRAND_RADIUS=36
 const CROWN_INNER=48
@@ -91,6 +120,7 @@ const FINISHERS=[[],["Volley","Brand"],["Crown","Brand"],["Volley","Crown"],
     ["Brand","Volley"],["Crown","Brand","Volley"]]
 
 static func guardian_sequence(f,depth,rng):
+    if f.has("heart"): return HEART_MOVES[phase(f)-1].duplicate()
     var counter=TRIAL[f.guardian]
     if f.turn==0: return [counter]
     var stage=phase(f)
@@ -180,6 +210,7 @@ static func windup(f,depth):
     if f.pattern=="Flare": return 1.2
     if f.pattern=="Volley": return .86 if f.boss else .78
     if f.pattern in ["Brand","Crown"]: return 1.13-.08*f.rank
+    if f.pattern=="Eclipse": return 2.15
     if f.pattern=="Kiln": return 2.7
     if f.pattern=="Rime": return 1.4
     if f.pattern in TRIAL:

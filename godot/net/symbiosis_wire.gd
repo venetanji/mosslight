@@ -2,9 +2,9 @@ extends RefCounted
 
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
-# Old clients cannot decode the three new bond IDs. Keep the checkpoint
-# digest stable, since the layout and saved actor fields have not changed.
-const BUILD="ml-symbiosis-2"
+# Clients must render Nightheart and the shared Eclipse lanes. The layout
+# and saved actor fields stay compatible with earlier expeditions.
+const BUILD="ml-symbiosis-3"
 const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]

@@ -281,7 +281,7 @@ The entrance teaches wall jumps. The seed carves 10–18 chambers between it and
 
 Vesper, Cairn and Queen Morella appear in a shuffled order. Absorbing one of these three grants a smaller playable form. Rimeheart and Kilnhorn follow. Main routes can require forms from earlier floors. Every floor has a spring vault on a side branch. The first three vaults normally require the current guardian’s form. The last two reuse an earned form. Clear the vault for a full heal and an extra maximum heart for the run.
 
-After the first four guardians, take the left arch to return to the maze or use the glowing gate to leave the floor. Descending leaves unclaimed vaults behind. Visit the fifth vault before fighting Kilnhorn. His defeat ends the run.
+After the first four guardians, take the left arch to return to the maze or use the glowing gate to leave the floor. Descending leaves unclaimed vaults behind. Visit the fifth vault before fighting Kilnhorn. Breaking his shell starts the final battle immediately. The gate stays closed until Nightheart falls.
 
 In side view, look for exits at ground level and at the summit. There are solid floors under every room. Glowing thorn wheels follow dotted tracks. Wait for an opening, jump, dash or guard. A hit costs one heart.
 
@@ -392,7 +392,10 @@ Each phase shortens the opening and changes the attack sequence. Starting in pha
 | Cairn | Face Cairn and dive into Fault in Wing form. If you haven't earned a Wing form yet, land a close strike during Fault. Retreat outside the circle to avoid the blast if you miss. | Ironhorn or Reefclaw halves damage after resistances and extends the parry window. |
 | Queen Morella | Guard against Bloom in Horn form. If the Horn form is still locked, parry as Slime. Both forms get a 0.58-second guard during Bloom. | Morel or Thornbud adds Spore shots to melee attacks. |
 | Rimeheart | Escape the ring of ice before it bursts. Dash toward open space. | Two Flurry charges. |
-| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Victory and the choice to start again with your forms and gear. |
+| Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Nightheart emerges from the broken shell. |
+| Nightheart | Jump over Pulse or dash through it overhead. Stand in either beam during Eclipse. Hit twice during the Kiln windup. Each counter opens one segment of the eye. | Dawn returns to the spawning pool. |
+
+The first confirm during the closing scene skips to the final view. Confirm there to carry your forms and gear into a new cave, or choose Title. A boss retry earned after the shell breaks starts at Nightheart. The normal difficulty limits on retries still apply.
 
 Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. The last two grant Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 

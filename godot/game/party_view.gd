@@ -106,6 +106,13 @@ func render_fraction():
     return Engine.get_physics_interpolation_fraction()
 
 func _process(_dt):
+    if party and game.mode=="won":
+        # One music player per device. Split screen shares the first view.
+        if ending.time==0 and (seat==0 or has_method("return_lan")):
+            score.muted=false
+            title.settings.read(self)
+        super._process(_dt)
+        return
     if party and not party.paused and not party.ended: queue_redraw()
 
 const COLORS=["76ebd7","ffc073","ef9fe6","a5c6ff"]
@@ -120,6 +127,10 @@ func _ready():
     pad.select(-1)
     score.muted=true
 
+func bind_game(next):
+    score.muted=true
+    super.bind_game(next)
+
 func track_foes(dt):
     if sampled:
         for f in game.active: motion.track(f,game.elapsed,dt,game.top)
@@ -132,6 +143,11 @@ func refresh(dt):
 
 func _draw():
     if not party: return
+    if game.mode=="won":
+        fx.light.hide()
+        fx.backdrop.hide()
+        ending.draw(self,party)
+        return
     if game.mode=="down": world()
     else: super._draw()
     if game.world.symbiosis:
@@ -164,6 +180,7 @@ func _draw():
         label_at(center_x,VIEW.y-42,status,GOLD,1,true)
 
 func target_marker(f,q):
+    if f.has("heart"): q.y-=51
     if f.has("rival"): q+=Vector2(-44 if q.x>VIEW.x-55 else 39,-6)
     label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
 

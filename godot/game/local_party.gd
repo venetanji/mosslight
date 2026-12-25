@@ -43,6 +43,12 @@ func _ready():
     Input.joy_connection_changed.connect(func(_id,_connected): clear_inputs())
     start()
 
+func confirm_win():
+    if views[0].ending.time>=views[0].ending.DAWN:
+        start()
+    else:
+        for view in views: view.ending.skip()
+
 func start():
     var recipe=Party.IDs.EXPANDED if "--expedition" in OS.get_cmdline_user_args() else Party.IDs.GROVES
     party=Party.new(views[0].cast,number,top,recipe)
@@ -65,6 +71,9 @@ func _input(event):
         if event.keycode==KEY_H and event.pressed:
             for view in views: view.command(KEY_H)
             return
+        if party.ended and party.actors[0].mode=="won" and event.pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+            confirm_win()
+            return
         if event.keycode==KEY_R and event.pressed and party.ended:
             start()
             return
@@ -84,6 +93,9 @@ func _input(event):
         var action=pad.handle(event,party.actors[seat].mode)
         if action==KEY_H:
             views[seat].command(KEY_H)
+            return
+        if action==KEY_ENTER and party.ended and party.actors[0].mode=="won":
+            confirm_win()
             return
         if action==KEY_ENTER: pad.choice=1
         if action: edges[seat].append(action)

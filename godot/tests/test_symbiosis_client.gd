@@ -34,7 +34,16 @@ func begin():
     view.connect_party()
 
 func _physics_process(_dt):
-    if done: return Time.get_ticks_msec()-done>400
+    if done:
+        var elapsed=Time.get_ticks_msec()-done
+        if not view.party or view.game.mode!="won": return elapsed>400
+        if view.ending.time>=.55 and view.ending.time<view.ending.DAWN:
+            view.command(KEY_ENTER)
+            assert(view.ending.time>=view.ending.DAWN and view.game.mode=="won")
+            view.score.silence()
+        if elapsed<980: return false
+        assert(view.ending.time>=view.ending.DAWN)
+        return true
     if reconnect_at and Time.get_ticks_msec()>=reconnect_at:
         reconnect_at=0
         view.retry.pressed.emit()
@@ -116,9 +125,14 @@ func combat(p,g):
         if delta.length()>15: view.pad.stick=delta.normalized()
         elif p.ready[seat]<0 and p.tick%12<3: view.command(KEY_ENTER)
         return false
+    if f.pattern=="Eclipse" and f.state=="windup":
+        var side=1 if g.pos.x>=f.pos.x else -1
+        var gap=f.pos.x+side*g.Combat.BEAM_OFFSET-g.pos.x
+        if absf(gap)>7: view.pad.stick=Vector2.RIGHT*signf(gap)
+        return false
     var near=delta.length()<28
     if not near or delta.dot(g.face)<0: view.pad.stick=delta.normalized()
-    if near and (f.stun>.15 or (f.state=="windup" and f.pattern=="Fault")):
+    if near and (f.stun>.15 or (f.state=="windup" and f.pattern in ["Fault","Kiln"])):
         view.pad.held[JOY_BUTTON_X]=true
     if f.state=="windup" and f.wind-f.clock<.18 and g.ability_cd<=0:
         if f.pattern=="Pulse": view.command(KEY_SHIFT)

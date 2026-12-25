@@ -4,7 +4,7 @@ extends RefCounted
 const Regions=preload("res://game/regions.gd")
 const Travel=preload("res://game/travel.gd")
 const Bank=preload("res://sound/field/cuts.gd")
-const RELEASE={"Rime":"pulse","Kiln":"slam","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}
+const RELEASE={"Rime":"pulse","Kiln":"slam","Eclipse":"bloom","Brand":"slam","Crown":"pulse","Volley":"fan","Flare":"slam"}
 const GROVE=["stone","seed","ore"]
 const FORMS=[31,25,26,27,28,29,30,8,13,11]
 const RANGE=340.0

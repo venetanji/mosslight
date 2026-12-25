@@ -17,6 +17,7 @@ const CHANNELS=["Music","Ambience","Effects","Warnings"]
 const FADE_SECONDS=.55
 const FULL_LIMIT=8
 const LOW_LIMIT=5
+var dawn
 var effects={}
 var themes={}
 var scene=Landscape.new()
@@ -59,6 +60,9 @@ func player_for(bus):
 
 func attach(host):
     view=host
+    dawn=player_for("Music")
+    dawn.stream=load("res://sound/dawn.ogg")
+    dawn.volume_db=-11
     for bus in CHANNELS: set_level(bus,100)
     for name in LEVELS:
         var player=player_for(scene.bus_for(name))
@@ -95,6 +99,7 @@ func stop_cues():
     active.clear()
 
 func silence():
+    if dawn: dawn.stop()
     pause_world(false)
     field.stop_beds()
     field.reset_room()
@@ -150,6 +155,7 @@ func cue(name):
 
 func theme_for(game):
     if game.checkpoint==game.Cavern.BOSS and not game.cleared:
+        if game.active and game.active[0].has("heart"): return "morella" if game.cave.boss_kind!=3 else "vesper"
         return GUARDIANS[game.cave.boss_kind-1]
     return FLOORS[(game.depth-1)%FLOORS.size()]
 

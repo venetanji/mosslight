@@ -361,7 +361,20 @@ func expedition():
     assert(not g.top and g.trial_time==9.5 and g.trial_seconds()==13)
     g.depth=g.LAST_FLOOR
     g.load_floor()
-    win_guardian(g)
+    g.enter_room(g.Cavern.BOSS)
+    var shell=g.active[0]
+    for phase in shell.stages:
+        g.expose(shell)
+        g.hit(shell,200,0)
+    assert(shell.has("heart") and not g.cleared)
+    die(g)
+    g=reload_slot()
+    var heart=g.active[0]
+    assert(heart.state=="awakening" and heart.has("heart") and heart.hp==heart.max_hp)
+    for i in 160: g.step(Vector2.ZERO,false,1.0/60)
+    for phase in heart.stages:
+        g.expose(heart)
+        g.hit(heart,200,0)
     h.book.load_files()
     assert(h.book.slot.is_empty() and h.book.journal[0].guardians==5)
     assert(g.finale and g.deaths.size()==1)

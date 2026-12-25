@@ -299,7 +299,7 @@ func shift_ready(index=-1):
     if shift_cd>0 or hit_pause>0 or hurt>0 or strike>=0 or dive>0 or guard>0 or dash>0: return false
     if not bolts.is_empty(): return false
     for f in active:
-        if f.hp>0 and f.state in ["windup","strike","burrow"]: return false
+        if f.hp>0 and f.state in ["windup","strike","burrow","awakening"]: return false
     return true
 
 func shift_at(index):
@@ -342,6 +342,7 @@ func shift_at(index):
             f.pos=Vector2(x,cave.lane_y(f.room,x)) if top else cave.footing(f.room,x)
         # A branched channel has no unique y for a given horizontal offset.
         if f.room in cave.routes: f.pos=dest.home
+        if f.has("heart"): f.pos=Vector2(Cavern.CENTER.x,Cavern.CENTER.y if top else Cavern.FLOOR_Y)
         from.foes[i]=dest
         cave.foes[i]=f
         var home=f.home
@@ -467,7 +468,7 @@ func position_in_room(room,setup):
     room_entered.emit()
 
 func targetable(f):
-    return f.hp>0 and (f.state!="burrow" or f.clock>=Travel.RISE)
+    return f.hp>0 and f.state!="awakening" and (f.state!="burrow" or f.clock>=Travel.RISE)
 
 func room_clear():
     for f in active:
@@ -529,6 +530,8 @@ func next_exit():
     return first.get(Cavern.BOSS,-1) if cleared else -1
 
 func lesson():
+    if checkpoint==Cavern.BOSS and active and active[0].has("heart"):
+        return "Pulse / Dash   Eclipse / Light   Kiln / Hit twice" if top else "Pulse / Jump   Eclipse / Light   Kiln / Hit twice"
     if depth==4: return "{dash} Escape the ice before it breaks"
     if depth==5: return "{attack} Hit twice while the horns flare"
     if cave.boss_kind==2 and 1 not in forms: return "Fault / {attack} Strike Cairn up close"
@@ -615,6 +618,7 @@ func action(key):
         cooldown=0
         ability_cd=0
         var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
+        if active[0].has("heart"): Combat.awaken(fresh.foes.back(),false)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
@@ -1307,7 +1311,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
         if source==Hit.MELEE:
             hit_pause=maxf(hit_pause,2.0/60)
             if hurt<=0: recoil=-push*(99 if shield else 64)
-        if not shield: f.recoil=push*(32 if f.boss else 170/f.scale)
+        if not shield and not f.has("heart"): f.recoil=push*(32 if f.boss else 170/f.scale)
     if shield:
         if f.pattern=="Kiln" and f.state=="windup":
             f.hits+=1
@@ -1351,11 +1355,17 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     creature.emit(f,"hit" if f.hp>0 else "death")
     sound.emit("smack" if typed==power else "weak" if typed>power else "resist")
     if f.hp>0: return
+    if f.boss and not f.has("heart") and (depth==LAST_FLOOR or world.symbiosis):
+        Combat.awaken(f,world.symbiosis)
+        bolts.clear()
+        sound.emit("shatter")
+        return
     # Capture only presentation data. Rewards and exits unlock on the hit.
     deaths.append({native=f.native,pos=f.pos,sprite=f.sprite,skin=f.skin,scale=f.scale,
         face=f.get("facing",f.aim.x),
         push=f.recoil.normalized(),start=elapsed,duration=.96 if f.boss else .58,boss=f.boss})
-    if f.boss and f.state=="open":
+    if f.has("heart"): deaths.back().heart=true
+    elif f.boss and f.state=="open":
         deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
     if world.symbiosis and trial>=0 and room_clear():
@@ -1363,6 +1373,11 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
         trial=-1
     credited.emit(f)
     grant_credit(f)
+
+func share_shatter(scorer):
+    var death=scorer.deaths.back().duplicate()
+    death.start=elapsed
+    deaths.append(death)
 
 func grant_credit(f):
     var fallen=world.symbiosis and hp<=0
@@ -1384,7 +1399,7 @@ func grant_credit(f):
     if f.boss:
         cleared=true
         if world.symbiosis:
-            tell("Guardian defeated / Gather at the gate")
+            tell("Nightheart released / Gather at the gate")
         elif depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
@@ -1399,7 +1414,7 @@ func grant_credit(f):
         if depth==LAST_FLOOR:
             finale=true
             completed.emit()
-            tell("Kilnhorn defeated")
+            tell("Nightheart released")
     else:
         var parts=3 if f.elite else 1
         bag[f.kind]+=parts
@@ -1445,7 +1460,7 @@ func start_tell(f):
 func expose(f):
     f.state="open"
     f.clock=0
-    f.stun=3.05-.3*(Combat.phase(f)-1)
+    f.stun=3.2 if f.has("heart") else 3.05-.3*(Combat.phase(f)-1)
     f.combo.clear()
     f.feedback=""
     f.feedback_time=0
@@ -1453,10 +1468,18 @@ func expose(f):
     burst(f.pos-Vector2(0,18),"75ffe8",26)
     sound.emit("shatter")
 
-func release(f):
+func release(f,players=[]):
     f.state="strike"
     f.clock=0
     creature.emit(f,"attack")
+    if f.pattern=="Eclipse":
+        var opened=false
+        for a in players if players else [self]:
+            if a.mode!="play": continue
+            if Combat.in_light(a.pos.x,f.pos.x): opened=true
+            else: a.damage(Combat.strike_power(f),0,a.pos-f.pos,"Eclipse")
+        if opened: expose(f)
+        return
     if f.pattern in Combat.BLASTS:
         if not f.boss: f.stun=Combat.PUNISH
         if Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
@@ -1485,7 +1508,16 @@ func release(f):
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
-func monster(f,dt):
+func monster(f,dt,players=[]):
+    if f.state=="awakening":
+        f.clock+=dt
+        var center=Vector2(Cavern.CENTER.x,Cavern.CENTER.y if top else Cavern.FLOOR_Y)
+        f.pos=f.shell.lerp(center,smoothstep(.55,1.65,f.clock))
+        if f.clock>=Combat.UNFURL:
+            f.state="idle"
+            f.clock=0
+            sound.emit("bell")
+        return
     f.flash=maxf(0,f.flash-dt)
     f.feedback_time=maxf(0,f.feedback_time-dt)
     if not awake or practicing: return
@@ -1517,7 +1549,7 @@ func monster(f,dt):
             dive=0
             speed=Vector2.ZERO
             expose(f)
-        elif f.clock>=f.wind: release(f)
+        elif f.clock>=f.wind: release(f,players)
     elif f.state=="strike":
         if f.stun>0: f.stun=maxf(0,f.stun-dt)
         if f.pattern=="Rush" and f.clock<Combat.RUSH_DURATION: velocity=f.aim*Combat.rush_speed(depth)
@@ -1561,7 +1593,7 @@ func monster(f,dt):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
             velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
-    if f.sprite==4 and top and f.state=="idle":
+    if f.sprite==4 and top and f.state=="idle" and not f.has("heart"):
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":
         velocity=-f.aim*94

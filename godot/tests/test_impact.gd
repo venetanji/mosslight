@@ -393,6 +393,9 @@ func check_phases():
                 assert(seen.size()>1)
                 g.expose(boss)
                 g.hit(boss,999,0)
+                if phase==4:
+                    assert(boss.has("heart") and boss.state=="awakening" and not g.cleared)
+                    break
                 assert(boss.hp==boss.max_hp*(boss.stages-phase)/boss.stages)
                 if boss.hp>0:
                     assert(boss.stun==0 and boss.combo.is_empty())
@@ -410,7 +413,7 @@ func check_phases():
             g.start_tell(boss)
             g.pos.x+=distance
             g.release(boss)
-            assert(boss.stun==0 and g.hp==(6 if distance in [0,36,88,136] else 10))
+            assert(boss.stun==0 and g.hp==(7 if distance in [0,36,88,136] else 10))
     print("PASS phase gates, randomized heavy attacks and final Flare safe zones")
 
 func check_dive():

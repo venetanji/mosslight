@@ -213,6 +213,11 @@ func connect_party(returning=false):
     set_process_input(true)
 
 func command(k):
+    if party and game.mode=="won":
+        if k==KEY_ENTER and not ending.skip():
+            if launcher_target: return_lan()
+            else: get_tree().reload_current_scene()
+        return
     if symbiosis and expedition_command(k): return
     if k==KEY_H and party:
         super.command(k)
@@ -222,6 +227,11 @@ func command(k):
         if k not in edges: edges.append(k)
 
 func _physics_process(dt):
+    if party and game.mode=="won":
+        if touch.browser:
+            touch.read(self)
+            touch.update(self)
+        return
     if not client: return
     var before=game.pos if party else Vector2.ZERO
     if party: remember_tick()

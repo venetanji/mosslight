@@ -45,6 +45,7 @@ for view in side top; do
         --script res://tests/route_lab.gd -- --seed=4826 --verify-lab "--$view"
 done
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
+run_test nightheart "PASS Nightheart" godot --fixed-fps 60 --headless --path godot --script res://tests/test_nightheart.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test atlas 'PASS atlas boss guidance' godot --headless --path godot --script res://tests/test_atlas.gd
 run_test abilities "PASS ability recipes" godot --fixed-fps 60 --headless --path godot --script res://tests/test_abilities.gd

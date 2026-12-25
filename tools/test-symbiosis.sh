@@ -16,7 +16,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
 run() {
     local script="$1" log="$2"
     shift 2
-    timeout 60 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis --seed=4826 "$@" >"$log" 2>&1
+    timeout 105 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis --seed=4826 "$@" >"$log" 2>&1
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then cat "$log"; return 1; fi
 }
 for phase in live cold arena; do

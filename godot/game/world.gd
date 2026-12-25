@@ -83,11 +83,11 @@ func tick(actors,frames,dt,participating=[]):
                         target=candidate
                 f.seat=actors.find(target)
             else: target=actors[f.seat]
-        if f.hp>0: target.monster(f,dt)
+        if f.hp>0: target.monster(f,dt,live)
         if target.mode=="lost" and not party: return
         for actor in live:
             if actor==target or actor.mode!="play": continue
-            if f.has("rival") and f.state=="strike":
+            if (f.has("rival") or f.has("heart")) and f.state=="strike":
                 actor.rival_contact(f,actors.find(actor))
             actor.body_contact(f)
     for actor in live:

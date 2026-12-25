@@ -42,7 +42,9 @@ Two routes on each floor require a particular view. Climb to a summit door in pl
 
 Each biome has three familiar enemies. One species lives only there, and two others share the habitat. Three rooms per floor offer a bonus for clearing quickly, blocking a hit or taking no damage. Earn a Wing, Horn and Spore together if you succeed.
 
-Each floor adds another crowned miniboss, from one on the first floor to five on the last. Guardians regain their shields at each mark on the health bar and mix stronger attacks into their next phase. Defeat Kilnhorn in all four phases to finish the run. Practice against the [Crowned Cinder Fox](https://venetanji.github.io/mosslight/?demo=crown) or [Kilnhorn](https://venetanji.github.io/mosslight/?demo=final) with a late-game loadout.
+Each floor adds another crowned miniboss, from one on the first floor to five on the last. Guardians regain their shields at each mark on the health bar and mix stronger attacks into their next phase. Breaking Kilnhorn’s last shield reveals Nightheart. Survive three final trials to bring daylight back to the spawning pool. Practice against the [Crowned Cinder Fox](https://venetanji.github.io/mosslight/?demo=crown) or [Kilnhorn](https://venetanji.github.io/mosslight/?demo=final) with a late-game loadout.
+
+Run `./play.sh --finale` to practice Nightheart or `./play.sh --ending` to watch the closing scene. Add `--top` for overhead combat. These shortcuts leave campaign progress alone.
 
 Clear the third room along the main route to meet the merchant. Trade spare parts for healing, vault keys, a Nova blast or four fast Flurry strikes. Look for the gold key on the map when you want to return. Press **E** or either shoulder button in the Market to see four upgrades. Use the same button in the Forge to make Gale twins, a Sun maul or a Thorn fan from two matching parts.
 
