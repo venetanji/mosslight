@@ -2,6 +2,10 @@ extends RefCounted
 
 const Party=preload("res://game/party.gd")
 const Wire=preload("res://net/wire.gd")
+const Protocol=preload("res://net/symbiosis_wire.gd")
+var symbiosis=false
+var proof=""
+var lobby=[]
 var socket=WebSocketMultiplayerPeer.new()
 var cast
 var seat=-1
@@ -54,6 +58,11 @@ func apply_state(message):
     if changed: last_state=-1
     epoch=message[5]
     var tick=message[4][0][0]
+    if symbiosis:
+        lobby=message[6]
+        running=message[3]
+        status="" if running else "Waiting for party"
+    if symbiosis and tick==last_state: party.paused=message[4][0][5]
     if tick==last_state and message[3] and not running:
         # Both layout acknowledgments can arrive before another game tick.
         running=true
@@ -61,16 +70,16 @@ func apply_state(message):
     if tick<=last_state: return
     last_state=tick
     var g=party.actors[seat]
-    var other=party.actors[1-seat]
     var local=g.pos
-    var remote=other.pos
-    if not Wire.restore(party,message[4]):
+    var remote=party.actors.map(func(a):return a.pos)
+    var valid=Protocol.restore(party,message[4]) if symbiosis else Wire.restore(party,message[4])
+    if not valid:
         stop("Invalid campaign state")
         return
     running=message[3]
     status="" if running else "Waiting for partner"
     if changed:
-        layout=Wire.layout(g)
+        layout=Protocol.layout(party) if symbiosis else Wire.layout(g)
         if layout!=message[1]:
             stop("Room mismatch")
             return
@@ -80,8 +89,9 @@ func apply_state(message):
         updated=true
         send("ok "+layout+" "+str(epoch))
     else:
-        remote_pos=other.pos
-        other.pos=remote
+        remote_pos=party.actors.map(func(a):return a.pos)
+        for i in remote.size():
+            if i!=seat: party.actors[i].pos=remote[i]
         remaining=3
         while waiting and waiting[0].seq<=message[2]: waiting.pop_front()
         for frame in waiting: predict(frame)
@@ -96,7 +106,10 @@ func poll():
         return
     if connection!=MultiplayerPeer.CONNECTION_CONNECTED: return
     if not hello:
-        send(("resume " if resuming else "join ")+Wire.BUILD+" "+code+" "+",".join(recipes))
+        if symbiosis:
+            var op="resume" if resuming else "recover" if code.length()==48 else "join"
+            send(op+" "+Protocol.BUILD+" "+code+" "+Protocol.Party.RECIPE)
+        else: send(("resume " if resuming else "join ")+Wire.BUILD+" "+code+" "+",".join(recipes))
         hello=true
         code=""
     var now=Time.get_ticks_msec()
@@ -109,7 +122,17 @@ func poll():
         if sender!=1 or bytes.size()>131072: continue
         var msg=bytes_to_var(bytes)
         if not msg is Array or msg.is_empty(): continue
-        if msg[0]=="seat" and msg.size()==7 and msg[1]==Wire.BUILD and seat<0:
+        if symbiosis:
+            if msg[0]=="seat" and msg.size()==10 and seat<0 and msg[1]==Protocol.BUILD:
+                if msg[6]!=Protocol.Party.RECIPE or msg[7] not in [2,3,4] or msg[2] not in range(msg[7]) or msg[8] not in ["easy","normal","hard"]:
+                    stop("Incompatible expedition")
+                    return
+                seat=msg[2]
+                token=msg[3]
+                proof=msg[9]
+                party=Protocol.Party.new(cast,msg[4],msg[5],msg[7],msg[8])
+            elif msg[0]=="state" and msg.size()==7: apply_state(msg)
+        elif msg[0]=="seat" and msg.size()==7 and msg[1]==Wire.BUILD and seat<0:
             if msg[6] not in recipes:
                 stop("Incompatible recipe")
                 return
@@ -132,13 +155,15 @@ func predict(frame):
 func submit(data):
     if not running or party.ended: return
     if remaining>0:
-        var remote=party.actors[1-seat]
-        remote.pos=remote.pos.lerp(remote_pos,1.0/remaining)
+        for i in party.actors.size():
+            if i==seat: continue
+            var remote=party.actors[i]
+            remote.pos=remote.pos.lerp(remote_pos[i],1.0/remaining)
         remaining-=1
     if waiting.size()>=90: return
-    var packet=Wire.encode(epoch,seq+1,data)
+    var packet=Protocol.encode(epoch,seq+1,data) if symbiosis else Wire.encode(epoch,seq+1,data)
     if not send(packet): return
-    var frame=Wire.decode(packet.split(" "),epoch,seq)
+    var frame=Protocol.decode(packet.split(" "),epoch,seq) if symbiosis else Wire.decode(packet.split(" "),epoch,seq)
     seq+=1
     waiting.append(frame)
     predict(frame)

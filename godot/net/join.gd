@@ -11,6 +11,9 @@ var lobby=VBoxContainer.new()
 var endpoint=LineEdit.new()
 var code=LineEdit.new()
 var message=Label.new()
+var symbiosis="--symbiosis" in OS.get_cmdline_user_args()
+var recovery_code=LineEdit.new()
+var extra={}
 var browser_pause
 
 func _ready():
@@ -22,6 +25,14 @@ func _ready():
     if not OS.has_feature("web") and OS.has_environment("MOSS_CA"):
         endpoint.text="wss://127.0.0.1:8443"
     code.placeholder_text="Invite code"
+    if symbiosis:
+        message.text="Symbiosis / Private expedition"
+        code.placeholder_text="Invite or private recovery code"
+        recovery_code.editable=false
+        recovery_code.position=Vector2(VIEW.x/2-230,182)
+        recovery_code.size.x=460
+    recovery_code.hide()
+    add_child(recovery_code)
     code.secret=true
     var join=Button.new()
     join.text="Join party"
@@ -59,6 +70,7 @@ func browser_interrupted(args):
     if client and party: suspend_connection()
 
 func release_controls():
+    extra={}
     edges.clear()
     pad.select(pad.device)
     touch.held.clear()
@@ -82,6 +94,7 @@ func connect_party(returning=false):
             message.text="Cannot read trusted certificate"
             return
     client=Client.new(cast)
+    client.symbiosis=symbiosis
     # A saved credential may only be sent to the original verified URL.
     var url=return_to if returning else endpoint.text.strip_edges()
     var result=client.dial(url,credential if returning else code.text.strip_edges(),ca,returning)
@@ -95,6 +108,7 @@ func connect_party(returning=false):
     set_process_input(true)
 
 func command(k):
+    if symbiosis and expedition_command(k): return
     if k==KEY_H and party:
         super.command(k)
         return
@@ -110,6 +124,7 @@ func _physics_process(dt):
         message.text=client.status
         retry.visible=not credential.is_empty()
         release_controls()
+        recovery_code.hide()
         lobby.show()
         set_process_input(false)
         party=null
@@ -121,6 +136,10 @@ func _physics_process(dt):
         client.updated=false
         seat=client.seat
         credential=client.token
+        if symbiosis and client.proof:
+            recovery_code.text=client.proof
+            recovery_code.show()
+            client.proof=""
         return_to=endpoint.text
         release_controls()
         if party!=client.party:
@@ -128,6 +147,8 @@ func _physics_process(dt):
             bind_game(party.actors[seat])
         else: arrive()
         edges.clear()
+        if symbiosis and "--local-invite" in OS.get_cmdline_user_args() and OS.get_environment("MOSS_LOCAL_CHECK")=="1" and DisplayServer.get_name()=="headless":
+            command(KEY_ENTER)
     if not party:
         queue_redraw()
         return
@@ -144,16 +165,62 @@ func _physics_process(dt):
         client.submit({})
         refresh(dt)
         return
-    client.submit({move=move,attack=Input.is_key_pressed(KEY_J) or pad.attacking() or touch.held.has("attack"),
+    var data={move=move,attack=Input.is_key_pressed(KEY_J) or pad.attacking() or touch.held.has("attack"),
         jump=Input.is_key_pressed(KEY_SPACE) or pad.jumping() or touch.held.has("jump"),
         dash=Input.is_key_pressed(KEY_SHIFT) or pad.dash_held or touch.held.has("dash"),
         use=Input.is_key_pressed(KEY_ENTER) or pad.held.get(JOY_BUTTON_Y,false) or touch.held.has("door"),
-        actions=edges})
+        actions=edges}
+    data.merge(extra)
+    extra={}
+    client.submit(data)
     edges=[]
     refresh(dt)
 
 func _draw():
     if party: super._draw()
-    if client and client.status:
+    if client and symbiosis and party and not client.running and not party.ended:
+        draw_roster()
+    elif client and client.status and not (party and party.ended):
         box(0,70,VIEW.x,24,"0b1324dd")
         label_at(VIEW.x/2,78,client.status,GOLD,1,true)
+
+func expedition_command(k):
+    if not client or not party or not client.lobby: return false
+    if not client.running:
+        if k==KEY_ENTER:
+            if client.lobby[4]: client.send("continue "+str(client.epoch))
+            elif not client.lobby[3]:
+                client.send("launch "+str(client.epoch))
+                recovery_code.hide()
+        return true
+    if game.mode!="play": return false
+    if k==KEY_C:
+        extra.carry=true
+        return true
+    if party.at_crystal(game) and not party.bonds[seat]:
+        if k>=KEY_0 and k<=KEY_6:
+            extra.preview=k-KEY_0
+            return true
+        if k==KEY_B and party.previews[seat]:
+            extra.bond=[party.receipts[seat][0]+1,party.offer,party.previews[seat]]
+            return true
+    return false
+
+func draw_roster():
+    if not client.lobby: return
+    var meta=client.lobby
+    var center=VIEW.x/2
+    var message_text="Waiting for layout checks or reconnect"
+    if not meta[3]:
+        message_text="Save your private recovery code / Enter when ready"
+        if meta[1][seat]: message_text="Waiting for the other players"
+    elif meta[4]: message_text="Wait for owners or Enter to continue without them"
+    elif not party.present[seat]: message_text="Rejoining at the next safe crossing"
+    var seats_text=[]
+    for i in party.actors.size():
+        var state="away" if not meta[0][i] else "ready" if meta[1][i] else "joined"
+        seats_text.append("P%d %s"%[i+1,state])
+    box(center-240,96,480,148,"0b1324f7")
+    label_at(center,108,"Symbiosis / "+party.difficulty+" / You are P%d"%(seat+1),GOLD,1,true)
+    label_at(center,131,"   ".join(seats_text),"99e7df",1,true)
+    label_at(center,154,message_text,"ffffff",1,true)

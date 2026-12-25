@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Host=preload("res://net/host.gd")
+const Expedition=preload("res://net/symbiosis_host.gd")
 const Run=preload("res://game/run.gd")
 var host
 var started=0
@@ -23,13 +24,24 @@ static func open_party():
     var seed_number=4826
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--seed="): seed_number=int(arg.trim_prefix("--seed="))
+    var private_mode="--symbiosis" in OS.get_cmdline_user_args()
+    var count=4
+    var level="normal"
     var recipe=Host.Party.IDs.GROVES
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--seats="): count=int(arg.trim_prefix("--seats="))
+        if arg.begins_with("--difficulty="): level=arg.trim_prefix("--difficulty=")
         if arg.begins_with("--recipe="): recipe=arg.trim_prefix("--recipe=")
     if recipe not in Host.Party.RECIPES:
         push_error("Unsupported campaign recipe")
         return null
-    var host=Host.new(cast,seed_number,"--top" in OS.get_cmdline_user_args(),OS.get_environment("MOSS_CODE"),recipe)
+    var top="--top" in OS.get_cmdline_user_args()
+    var code=OS.get_environment("MOSS_CODE")
+    var host
+    if private_mode:
+        if count not in [2,3,4] or level not in ["easy","normal","hard"]: return null
+        host=Expedition.new(cast,seed_number,top,code,count,level)
+    else: host=Host.new(cast,seed_number,top,code,recipe)
     var slot=Crypto.new().generate_random_bytes(8).hex_encode()
     for arg in OS.get_cmdline_user_args():
         if not arg.begins_with("--resume-party="): continue
@@ -41,7 +53,8 @@ static func open_party():
         if not host.party:
             push_error("Party checkpoint incompatible")
             return null
-        host.layout=Host.Wire.layout(host.party.actors[0])
+        if private_mode: host.configure()
+        else: host.layout=Host.Wire.layout(host.party.actors[0])
         seed_number=host.party.actors[0].world_seed
     if not host.boundary.use_slot(slot):
         return null
@@ -65,7 +78,8 @@ static func step_party(host,started):
     if Engine.get_physics_frames()%600==0:
         print("Host ms ",Time.get_ticks_msec()-started," static bytes ",OS.get_static_memory_usage(),
             " state bytes ",host.payload_bytes," packets ",host.sent," rejected frames ",host.dropped)
-    if host.failed or (host.tokens.has("") and Time.get_ticks_msec()>host.expires):
+    var vacant=not host.boundary.launched if host is Expedition else host.tokens.has("")
+    if host.failed or (vacant and Time.get_ticks_msec()>host.expires):
         host.socket.close()
         return true
     return false

@@ -7,6 +7,7 @@ var partner_swing=-1.0
 
 func remember_tick():
     super.remember_tick()
+    if game.world.symbiosis: return
     var partner=party.actors[1-seat]
     partner_pos=partner.pos
     partner_swing=partner.strike
@@ -17,7 +18,7 @@ func render_fraction():
 func _process(_dt):
     if party and not party.paused and not party.ended: queue_redraw()
 
-const COLORS=["76ebd7","ffc073"]
+const COLORS=["76ebd7","ffc073","ef9fe6","a5c6ff"]
 
 func _ready():
     direct=true
@@ -40,6 +41,9 @@ func _draw():
     if not party: return
     if game.mode=="down": world()
     else: super._draw()
+    if game.world.symbiosis:
+        expedition_hud()
+        return
     var other=party.actors[1-seat]
     var tint=COLORS[1-seat]
     var p=(partner_pos.lerp(other.pos,blend)-origin).round()
@@ -80,3 +84,66 @@ func _draw():
     if status:
         box(center_x-138,VIEW.y-47,276,19,"0b1324ef")
         label_at(center_x,VIEW.y-42,status,GOLD,1,true)
+
+func expedition_hud():
+    var g=game
+    var live=party.seats(true)
+    var x=VIEW.x/2-party.actors.size()*62
+    for i in party.actors.size():
+        var a=party.actors[i]
+        var tint=COLORS[i]
+        var state="Away" if not party.present[i] else "Down" if not a.hp else "Ready" if party.ready[i]>=0 else str(a.hp)+" HP"
+        box(x,2,122,16,"0b1324e8")
+        label_at(x+4,6,"P%d %s %s"%[i+1,a.form_name(),state],tint)
+        x+=124
+        if not party.present[i] or i==seat or g.mode not in ["play","down"]: continue
+        var p=(a.pos-origin).round()
+        var marker=p.clamp(Vector2(18,65),VIEW-Vector2(18,42))
+        if marker==p:
+            var anim="strike" if a.strike>=0 else "run" if a.moving else "idle"
+            var frame=a.strike if a.strike>=0 else a.phase if a.moving else idle_frame(a.body())
+            sprite(a.body(),3,a.face,p-Vector2(0,a.hop*36),anim,frame,Vector2(1,.48) if not a.hp else 1.0,Color(tint,.86))
+        else:
+            var d=(p-marker).normalized()
+            draw_line(marker,marker+d*10,Color(tint),2)
+            for sign_y in [-1,1]: draw_line(marker+d*10,marker+d*5+d.orthogonal()*4*sign_y,Color(tint),2)
+        label_at(marker.x+(i-seat)*9,marker.y-32,"P%d"%(i+1),tint,1,true)
+    for f in g.active:
+        if f.hp>0 and f.state=="windup" and f.has("seat"):
+            var q=f.pos-origin
+            label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
+    var text=""
+    var info=""
+    if party.ended: text="Expedition won" if party.outcome=="victory" else "Expedition ended"
+    elif party.paused: text="Paused / P to resume"
+    elif not g.hp: text="Down / Ask for rescue"
+    elif party.proposal:
+        var t=party.proposal
+        var missing=[]
+        for i in live:
+            if party.ready[i]<0: missing.append("P%d"%(i+1))
+        text="%s %d / %d of %d / Waiting %s"%[t.kind,t.site,live.size()-missing.size(),live.size(),",".join(missing)]
+        if t.cost: text+=" / 1 key"
+        if t.carry: info="Carry "+",".join(t.carry.map(func(i):return "P%d"%(i+1)))
+    elif party.nearby(seat)>=0: text="Hold Use / Rescue %d%%   C / Carry at exit"%int(100*party.rescue[seat]/120)
+    elif party.at_press(g): text="Brace as Horn or hold Use as Slime / %d%%"%int(100*party.ratchet[seat]/90)
+    elif party.at_crystal(g) and not party.bonds[seat]:
+        var body=party.previews[seat]
+        text="1-6 Preview / B Bond / 0 Cancel / Use Shift"
+        if body:
+            info=g.FORMS[body]+" / "+g.TRAITS[body]
+            if body in party.bonds: info+=" / Reserved"
+    elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players"
+    elif party.votes.has(true): text="P / Vote to pause"
+    elif g.room_clear() and g.checkpoint==0 and party.PRESS not in party.gates:
+        text="Crystal / Bond here     Main exit / Horn brace or Slime hold"
+    elif g.room_clear() and g.checkpoint==g.cave.west.fork and not g.groves.inside:
+        var w=g.cave.west
+        if party.WEST not in party.gates:
+            text=["","Wing / Double jump then Use","Horn / Brace at arch","Spore / Fire at arch"][w.seal]+" or take either bank"
+        if party.BLOOM not in party.gates:
+            info="Bonus / "+("Spore fire at shrine 2" if party.POD in party.gates else "Wing air jump near shrine 1")
+    if text or info:
+        box(VIEW.x/2-195,VIEW.y-60,390,30,"0b1324eb")
+        label_at(VIEW.x/2,VIEW.y-55,text,GOLD,1,true)
+        label_at(VIEW.x/2,VIEW.y-42,info,"99e7df",1,true)

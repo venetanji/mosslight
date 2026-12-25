@@ -1,0 +1,208 @@
+extends "res://net/host.gd"
+
+const Protocol=preload("res://net/symbiosis_wire.gd")
+const Slot=preload("res://net/expedition_slot.gd")
+var confirmed=[]
+var continuing=[]
+var recovery=false
+var peaks=0
+var late=0
+var max_packet=0
+
+func _init(cast,number,top,code,count,level):
+    super(cast,number,top,code)
+    party=Protocol.Party.new(cast,number,top,count,level)
+    boundary=Slot.new()
+    configure()
+
+func configure():
+    layout=Protocol.layout(party)
+    var count=party.actors.size()
+    for a in [ids,tokens,ready,queued,last_seen,ack,confirmed,continuing]: a.resize(count)
+    ids.fill(0)
+    tokens.fill("")
+    ready.fill(false)
+    confirmed.fill(false)
+    continuing.fill(false)
+    last_seen.fill(0)
+    ack.fill(0)
+    for i in count: queued[i]=[]
+    recovery=boundary.launched
+    if recovery: suspended=true
+
+func checkpoint():
+    if not boundary.memory:
+        failed=not boundary.begin(party)
+    elif not recovery:
+        failed=not boundary.capture(party)
+
+func freeze():
+    epoch+=1
+    ready.fill(false)
+    continuing.fill(false)
+    for q in queued: q.clear()
+    party.reset_inputs()
+    sync_pending=true
+
+func disconnected(id):
+    pending.erase(id)
+    var i=ids.find(id)
+    if i<0: return
+    ids[i]=0
+    confirmed[i]=false
+    if not party.present[i] or party.ended: return
+    if boundary.launched and not until and not suspended: until=Time.get_ticks_msec()+GRACE
+    freeze()
+
+func expire(now):
+    if not until or now<until: return
+    var prev=party
+    var restored=boundary.restore(prev.actors[0].cast)
+    if not restored:
+        failed=true
+        return
+    party=restored
+    party.tick=prev.tick
+    party.present=prev.present.duplicate()
+    layout=Protocol.layout(party)
+    until=0
+    suspended=true
+    freeze()
+
+func join(id,fields,now):
+    var address=socket.get_peer_address(id)
+    var limit=limits.get(address,[now,0])
+    if now-limit[0]>=60000: limit=[now,0]
+    limit[1]+=1
+    limits[address]=limit
+    if failed or party.ended or limit[1]>24 or fields.size()!=4 or fields[1]!=Protocol.BUILD or fields[3]!=party.recipe:
+        reject(id)
+        return
+    var i=-1
+    var proof=""
+    if fields[0]=="resume" and fields[2].length()==48:
+        i=tokens.find(fields[2])
+    elif fields[0]=="recover":
+        i=boundary.reclaim(fields[2])
+    elif fields[0]=="join" and not boundary.launched and now<expires and fields[2]==invite:
+        i=boundary.owners.find("")
+        if i>=0:
+            proof=boundary.reserve(i)
+            if not proof:
+                failed=true
+                reject(id)
+                return
+    if i<0 or ids[i]:
+        reject(id)
+        return
+    pending.erase(id)
+    ids[i]=id
+    last_seen[i]=now
+    tokens[i]=Crypto.new().generate_random_bytes(24).hex_encode()
+    confirmed[i]=boundary.launched
+    ready[i]=false
+    continuing.fill(false)
+    var g=party.actors[0]
+    send(id,["seat",Protocol.BUILD,i,tokens[i],g.world_seed,g.top,party.recipe,ids.size(),party.difficulty,proof])
+    if party.seats().all(func(j): return ids[j]!=0):
+        until=0
+        suspended=false
+        recovery=false
+    sync_pending=true
+
+func running():
+    return boundary.launched and not suspended and not until and not failed and party.seats().size()>0 and party.seats().all(func(i): return ids[i] and ready[i])
+
+func receive(i,fields):
+    if fields.size()==3 and fields[0]=="ok" and fields[1]==layout and fields[2]==str(epoch):
+        ready[i]=true
+        sync_pending=true
+        return true
+    if not ready[i]: return false
+    if fields.size()==2 and fields[1]==str(epoch):
+        if fields[0]=="launch" and not boundary.launched:
+            confirmed[i]=true
+            sync_pending=true
+            if confirmed.all(func(b):return b) and 0 not in ids:
+                boundary.launched=true
+                failed=not boundary.write()
+                if not failed: print("Symbiosis seats ready / ",ids.size())
+            return true
+        if fields[0]=="continue" and suspended and party.present[i]:
+            continuing[i]=true
+            var remaining=party.seats().filter(func(j):return ids[j]!=0)
+            if remaining and remaining.all(func(j):return continuing[j]):
+                for j in party.seats(): party.present[j]=ids[j]!=0
+                suspended=false
+                recovery=false
+                freeze()
+                checkpoint()
+            sync_pending=true
+            return true
+    if not running() or not party.present[i]: return false
+    var q=queued[i]
+    var f=Protocol.decode(fields,epoch,ack[i] if not q else q.back().seq)
+    if not f or q.size()>=12:
+        dropped+=1
+        return false
+    q.append(f)
+    return true
+
+func snapshot(i):
+    if not ids[i] or failed: return
+    var meta=[ids.map(func(id):return id!=0),confirmed,continuing,boundary.launched,suspended]
+    var msg=["state",layout,ack[i],running() and party.present[i],Protocol.snapshot(party),epoch,meta]
+    max_packet=maxi(max_packet,var_to_bytes(msg).size())
+    if max_packet>Protocol.MAX_BYTES:
+        failed=true
+        return
+    send(ids[i],msg)
+
+func advance():
+    if party.ended or not running(): return
+    var inputs=[]
+    for i in ids.size():
+        var f={} if not queued[i] else queued[i].pop_front()
+        if f: ack[i]=f.seq
+        inputs.append(f)
+    var transitions=party.transitions
+    var revision=party.revision
+    var was_paused=party.paused
+    party.step(inputs)
+    if was_paused!=party.paused: sync_pending=true
+    if party.ended:
+        var next=boundary.resolve(party)
+        if not next:
+            failed=true
+            return
+        party=next
+        layout=Protocol.layout(party)
+        freeze()
+        return
+    var g=party.actors[0]
+    var changed=transitions!=party.transitions or revision!=party.revision
+    if changed:
+        # A returning parked owner waits for a cleared, bolt-free boundary.
+        for i in ids.size():
+            if ids[i] and not party.present[i] and g.room_clear() and not g.bolts:
+                party.present[i]=true
+                var a=party.actors[i]
+                a.pos=party.actors[party.seats(true).front()].bank
+                a.bank=a.pos
+                a.safe_ground=a.pos
+        checkpoint()
+        if failed: return
+        layout=Protocol.layout(party)
+        freeze()
+
+func tick():
+    var start=Time.get_ticks_usec()
+    poll()
+    var before=party.tick
+    advance()
+    if not failed and (sync_pending or (before!=party.tick and party.tick%3==0)):
+        sync_pending=false
+        for i in ids.size(): snapshot(i)
+    var elapsed=Time.get_ticks_usec()-start
+    peaks=maxi(peaks,elapsed)
+    if elapsed>16667: late+=1
