@@ -350,6 +350,9 @@ func finish_shift():
     sound.emit("shift")
 
 func enter_room(room):
+    position_in_room(room,true)
+
+func position_in_room(room,setup):
     crossing_ready=false
     last_hit=""
     hit_caption_time=0
@@ -359,24 +362,26 @@ func enter_room(room):
     checkpoint=room
     door_cooldown=DOOR_COOLDOWN if top and room!=previous else 0.0
     if room!=0 or depth!=1: practicing=false
-    active=[]
-    hazard_clock=0.0
-    world.crumbling.clear()
-    trial=cave.trials.get(room,-1)
-    trial_time=0.0
-    blocked_hit=false
+    if setup:
+        active=[]
+        hazard_clock=0.0
+        world.crumbling.clear()
+        trial=cave.trials.get(room,-1)
+        trial_time=0.0
+        blocked_hit=false
     wall=0
     last_wall=0
     wall_grace=0
     kick=0
     poison=0
     shift_cd=0
-    for f in cave.foes:
-        if f.room!=room: continue
-        f.erase("snare")
-        if room not in visited: f.rank=Combat.rank_for(f,level,world_seed)
-        active.append(f)
-    if room not in visited: visited.append(room)
+    if setup:
+        for f in cave.foes:
+            if f.room!=room: continue
+            f.erase("snare")
+            if room not in visited: f.rank=Combat.rank_for(f,level,world_seed)
+            active.append(f)
+        if room not in visited: visited.append(room)
     pos=cave.spawn(room)
     if room!=previous and previous in cave.doors[room]:
         # Enter from above when descending a shaft. Empty rooms also remember
@@ -412,7 +417,7 @@ func enter_room(room):
     guard=0
     dive=0
     recharge=0
-    awake=false
+    if setup: awake=false
     invincible=0
     dodge_time=0
     stagger=0
@@ -421,7 +426,7 @@ func enter_room(room):
     strike=-1
     attack_buffer=0
     particles.clear()
-    bolts.clear()
+    if setup: bolts.clear()
     drops.clear()
     timeout=0
     if room in cave.champions and active.back().hp>0:
@@ -1322,10 +1327,14 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     if f.boss and f.state=="open":
         deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
+    if world.symbiosis and trial>=0 and room_clear():
+        f.trial_bonus=trial_met()
+        trial=-1
     credited.emit(f)
     grant_credit(f)
 
 func grant_credit(f):
+    var fallen=world.symbiosis and hp<=0
     if room_clear():
         bolts.clear()
         if checkpoint==cave.vault:
@@ -1343,7 +1352,9 @@ func grant_credit(f):
         tell("Level %d"%level)
     if f.boss:
         cleared=true
-        if depth<=3:
+        if world.symbiosis:
+            tell("Guardian defeated / Gather at the gate")
+        elif depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
             tell(form_name()+" absorbed",1.6)
@@ -1372,7 +1383,10 @@ func grant_credit(f):
             sound.emit("bell")
             tell("Bonus  +1 of each part",2.0)
         trial=-1
+    if f.get("trial_bonus",false):
+        for part in [1,2,3]: bag[part]+=1
     if cave.west and room_clear(): cave.west.reward(self)
+    if fallen: hp=0
 
 func start_tell(f):
     var habitat=Ecology.applies(self)

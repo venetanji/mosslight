@@ -20,22 +20,27 @@ var ended=false
 var tick=0
 var transitions=0
 
-func _init(cast,number,top,version=IDs.EXPANDED):
+func _init(cast,number,top,version=IDs.EXPANDED,count=2):
     assert(version in RECIPES)
     recipe=version
     var a=Run.new(cast,number,top)
     if recipe==IDs.GROVES: a.with_regions(true,true)
-    actors=[a,a.room_partner()]
-    var b=actors[1]
-    b.regional=a.regional
-    b.composed=a.composed
-    b.districts=a.districts
-    b.interactive=a.interactive
-    b.groves=a.groves
+    actors=[a]
     a.world.party=true
-    for i in 2:
-        actors[i].credited.connect(share.bind(1-i))
+    for i in range(1,count):
+        var b=a.room_partner()
+        actors.append(b)
+        b.regional=a.regional
+        b.composed=a.composed
+        b.districts=a.districts
+        b.interactive=a.interactive
+        b.groves=a.groves
+    for i in count:
+        actors[i].credited.connect(credit_others.bind(i))
         actors[i].mechanism_changed.connect(site_changed.bind(i))
+
+func credit_others(foe,scorer):
+    share(foe,1-scorer)
 
 func site_changed(seat):
     revision+=1

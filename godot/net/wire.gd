@@ -87,7 +87,8 @@ static func restore(p,state):
     if was_inside and not sites[2]: g.groves.toggle_space(g)
     apply_fields(p,PARTY,state[0])
     apply_fields(g.world,SHARED,state[1])
-    for i in 2:
+    if not state[2] is Array or state[2].size()!=p.actors.size(): return false
+    for i in p.actors.size():
         var actor=p.actors[i]
         if state[2][i].size()!=3 or state[2][i][2].size()!=SKILLS.size(): return false
         apply_fields(actor.skills,SKILLS,state[2][i][2])
@@ -100,7 +101,7 @@ static func restore(p,state):
         if g.districts: g.Ecology.populate(g.cave)
         if g.interactive:
             g.groves=Groves.new(g.cave,g.world_seed)
-            p.actors[1].groves=g.groves
+            for actor in p.actors: actor.groves=g.groves
         g.market.stall.spot=null
     if g.checkpoint<0 or g.checkpoint>=g.cave.grid.size() or room_id(g)!=sites[1]: return false
     if g.groves:

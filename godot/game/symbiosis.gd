@@ -7,8 +7,180 @@ var gates={}
 var airborne={}
 var landed={}
 
-func _init(cast,number,top):
-    super(cast,number,top,IDs.GROVES)
+var present=[]
+var helping=[]
+var difficulty="normal"
+var proposal={}
+var deadline=0
+var outcome=""
+var encounter=[]
+var retry_used=false
+
+const RECIPE="symbiosis-1"
+const PRESS="entrance/press"
+const POD="fork/pod"
+const BLOOM="fork/bloom"
+var ratchet=[]
+var pending_gate={}
+var flapped={}
+
+func at_press(g):
+    return PRESS not in gates and g.checkpoint==0 and g.near_door()==g.cave.path[1] and g.room_clear()
+
+func open_gate(id,i):
+    if id in gates: return
+    gates[id]=i
+    revision+=1
+    cancel()
+    var g=actors[i]
+    rebuild(g.cave)
+    rebuild(g.other_cave)
+    for j in seats():
+        var a=actors[j]
+        if id==WEST: a.bag[g.cave.west.seal]+=1
+        if id==BLOOM:
+            for part in [1,2,3]: a.bag[part]+=1
+        var hint={WEST:"opened west / Gather",PRESS:"raised press / Gather",POD:"released pod / Spore fire at second shrine",BLOOM:"grew bloom / +1 each"}
+        a.tell("P%d "%(i+1)+hint[id],2)
+
+func devices(inputs):
+    for i in seats(true):
+        var g=actors[i]
+        var w=g.cave.west
+        var genuine=g.mode=="play" and g.hurt<=0 and g.room_clear() and not g.groves.inside and not g.skills.echo
+        if genuine and at_press(g) and g.ground and nearby(i)<0:
+            if g.form==0 and inputs[i].get("use",false): ratchet[i]+=1
+            else: ratchet[i]=0
+            if ratchet[i]>=90 or (g.form==2 and g.guard>0): pending_gate[PRESS]=i
+        else: ratchet[i]=0
+        if not genuine or g.checkpoint not in [w.fork,w.spring]: continue
+        if g.form==1 and g.top and g.skills.lifted: flapped[i]=true
+        if g.form==1 and g.checkpoint==w.fork and (g.jumped==2 or g.skills.lifted):
+            if g.pos.distance_to(g.cave.shrines[w.fork][0])<96: pending_gate[POD]=i
+        if g.form==3 and g.checkpoint==w.fork and POD in gates and g.shrine_index()==1 and "cast" in g.struck and g.strike>=0:
+            pending_gate[BLOOM]=i
+        if g.crossing_ready and g.form==w.seal and g.form in [2,3]:
+            pending_gate[WEST]=i
+            g.crossing_ready=false
+    if actors[0].bolts: return
+    for id in pending_gate: open_gate(id,pending_gate[id])
+    pending_gate.clear()
+
+var bonds=[]
+var offer=0
+var receipts=[]
+var previews=[]
+
+func at_crystal(g):
+    return g.hp>0 and g.mode=="play" and not g.groves.inside and g.room_clear() and g.shrine_index()>=0 and not g.bolts
+
+func equip(i):
+    var g=actors[i]
+    var body=bonds[i]
+    var family=(body-1)%3+1 if body else 0
+    g.forms=[0,family] if body else [0]
+    g.variants=1<<(family-1) if body>3 else 0
+    if g.form not in g.forms: g.form=0
+
+func allocate(inputs):
+    # All requests observe one offer. Iterate stable seats rather than
+    # packets, so unrelated choices can win in the same revision.
+    var changed=false
+    for i in seats():
+        var request=inputs[i].get("bond",[])
+        if request.size()!=3: continue
+        var id=request[0]
+        if id<=receipts[i][0]: continue
+        var body=request[2]
+        var g=actors[i]
+        var result="Offer changed"
+        if not at_crystal(g): result="Return to a clear crystal"
+        elif bonds[i]: result="Already bonded"
+        elif request[1]==offer and body in range(1,7):
+            if body in bonds: result="Reserved / Choose again"
+            else:
+                bonds[i]=body
+                equip(i)
+                g.skills.reset()
+                previews[i]=0
+                result="Bonded / E to equip"
+                changed=true
+        receipts[i]=[id,result]
+        g.tell(result,2.0)
+    if changed:
+        offer+=1
+        revision+=1
+        cancel()
+    return changed
+
+func _init(cast,number,top,count=2,level="normal"):
+    assert(count in [1,2,3,4] and level in ["easy","normal","hard"])
+    super(cast,number,top,IDs.GROVES,count)
+    recipe=RECIPE
+    actors[0].world.symbiosis=true
+    difficulty=level
+    for a in [present,ready,votes,rescue,helping]: a.resize(count)
+    for i in count:
+        ratchet.append(0)
+        bonds.append(0)
+        previews.append(0)
+        receipts.append([0,""])
+    present.fill(true)
+    reset_inputs()
+
+func reset_inputs():
+    cancel()
+    votes.fill(false)
+    paused=false
+    ratchet.fill(0)
+    rescue.fill(0)
+    helping.fill(-1)
+    for g in actors:
+        g.buffer=0
+        g.attack_buffer=0
+        g.dash_buffer=0
+        g.cut_buffer=0
+        g.sprinting=false
+
+func cancel():
+    proposal={}
+    ready.fill(-1)
+
+func seats(living=false):
+    var result=[]
+    for i in actors.size():
+        if present[i] and (not living or actors[i].hp>0): result.append(i)
+    return result
+
+func credit_others(foe,scorer):
+    for i in seats():
+        if i!=scorer: actors[i].grant_credit(foe)
+
+func site_changed(seat):
+    revision+=1
+    var g=actors[seat]
+    for i in seats():
+        if seat==i: continue
+        var a=actors[i]
+        if g.groves.step_at(g.checkpoint)==g.groves.CLAIMED:
+            for part in [1,2,3]: a.bag[part]+=1
+            if a.hp>0: a.hp=a.max_hp
+        a.room_entered.emit()
+
+func simulate(frames):
+    var living=seats(true)
+    if not living: return
+    var g=actors[living[0]]
+    if not encounter and not g.room_clear():
+        encounter=seats()
+        for f in g.active:
+            if f.boss and not f.has("scaled"):
+                f.scaled=encounter.size()
+                f.max_hp=roundi(f.max_hp*(1+.7*(f.scaled-1)))
+                f.hp=f.max_hp
+    var mask=present.duplicate()
+    for i in seats(): mask[i]=actors[i].hp>0
+    g.world.tick(actors,frames,DT,mask)
 
 func pad(c):
     var w=c.west
@@ -18,7 +190,7 @@ func pad(c):
     # case restore the unused lower portal from before compose_routes.
     var point=graph.wing_launch
     for other in c.shrines[r]+c.doors[r].values()+[graph.side[graph.reward]]:
-        if point.distance_to(other)<54:
+        if point.distance_to(other)<54 and other!=c.doors[r][w.shortcut.front()]:
             return graph.side[graph.portals[c.links[r].find(w.shortcut.front())]]
     return point
 
@@ -26,7 +198,11 @@ func rebuild(c):
     if not c or WEST not in gates: return
     var w=c.west
     for room in w.shortcut: c.locks.erase(room)
-    if w.seal!=1 or c.top: return
+    if c.top:
+        # Drain the approach on both banks, including the return route.
+        for r in [w.fork,w.spring]: c.pools[r]=[]
+        return
+    if w.seal!=1 or w.fork not in c.routes: return
     var r=w.fork
     var start=c.routes[r].wing_launch
     var end=c.ridges[r].roost.position+Vector2(48,0)
@@ -50,23 +226,225 @@ func watch_flight(i):
 
 func pull(i):
     var g=actors[i]
-    if i not in landed or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
-    gates[WEST]=i
-    revision+=1
-    rebuild(g.cave)
-    rebuild(g.other_cave)
-    for actor in actors:
-        actor.bag[1]+=1
-        actor.tell("P%d lowered the steps / Gather below"%(i+1),2)
+    if WEST in gates or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
+    if g.form!=1 or g.skills.echo or not g.ground or g.cave.west.seal!=1: return false
+    if g.near_door() not in g.cave.west.shortcut: return false
+    if g.top:
+        if i not in flapped: return false
+    elif i not in landed: return false
+    open_gate(WEST,i)
     return true
 
 func destination(g):
     var to=super.destination(g)
-    if to in g.cave.west.shortcut and g.cave.west.seal==1 and WEST not in gates: return -1
+    if to in g.cave.west.shortcut and WEST not in gates: return -1
+    if at_press(g): return -1
     return to
 
+func target(g):
+    var at=destination(g)
+    if at<0 or g.hurt>0: return {}
+    var kind="door"
+    var site=at
+    var cost=0
+    var down=seats().filter(func(i): return actors[i].hp<=0)
+    if down and not g.room_clear(): return {}
+    if at==GROVE: kind="return" if g.groves.inside else "grove"
+    elif at>=CRYSTAL:
+        kind="shrine"
+        site=at-CRYSTAL
+        if not g.shift_ready(site): return {}
+    elif at==FLOOR_EXIT: kind="finish"
+    else:
+        if g.sealed(at): return {}
+        var need=g.cave.locks.get(at,-1)
+        if at not in g.visited and need>0 and not seats(true).any(func(i):
+                return actors[i].form==need and actors[i].near_door()==at):
+            if at!=g.cave.vault or not g.market.keys: return {}
+            cost=1
+    return {room=g.checkpoint,top=g.top,inside=g.groves.inside,kind=kind,site=site,
+        to=at,epoch=transitions,revision=revision,cost=cost,carry=down,roster=seats()}
+
+func consent(i,carry):
+    var t=target(actors[i])
+    if not t: return
+    if not proposal:
+        if t.carry and not carry:
+            actors[i].tell("C / Propose carrying fallen players")
+            return
+        proposal=t
+        deadline=tick+900
+    if proposal!=t: return
+    ready[i]=-1 if ready[i]>=0 else t.to
+    if ready.max()<0: cancel()
+
+func gather():
+    if not proposal: return false
+    var live=seats(true)
+    if not live or tick>=deadline or proposal.roster!=seats() or revision!=proposal.revision:
+        cancel()
+        return false
+    for i in live:
+        if ready[i]>=0 and target(actors[i])!=proposal: ready[i]=-1
+    if ready.max()<0:
+        cancel()
+        return false
+    if not live.all(func(i):return ready[i]>=0): return false
+    var g=actors[live.front()]
+    if g.bolts: return false
+    var t=proposal
+    match t.kind:
+        "finish":
+            ended=true
+            outcome="victory"
+            for a in actors: a.mode="won"
+        "grove","return":
+            g.groves.toggle_space(g)
+            for a in actors: g.groves.arrive(a)
+        "shrine":
+            g.shift_at(t.site)
+            rebuild(g.cave)
+            for a in actors:
+                if a==g: continue
+                a.top=g.top
+                a.pos=g.pos
+                a.finish_shift()
+        "door":
+            if t.cost: g.market.keys-=1
+            g.enter_room(t.to)
+            encounter=[]
+            for a in actors:
+                if a!=g: a.position_in_room(t.to,false)
+    for a in actors:
+        # Actors are non-solid. Keep an exact shared landing on narrow
+        # shelves and amber islands where lateral offsets can hit rock.
+        a.pos=g.pos
+        a.bank=g.pos
+        a.safe_ground=g.pos
+        a.skills.reset()
+        a.market.reset_room()
+        a.crossing_ready=false
+        a.door_cooldown=Run.DOOR_COOLDOWN
+        neutralize(a)
+    transitions+=1
+    reset_inputs()
+    flapped.clear()
+    airborne.clear()
+    landed.clear()
+    return true
+
+func neutralize(g):
+    g.speed=Vector2.ZERO
+    g.recoil=Vector2.ZERO
+    g.ground=true
+    g.jump_time=-1
+    g.strike=-1
+    for k in ["guard","hop","dash","dive","recovery_time","jumped","attack_buffer","buffer","dash_buffer","cut_buffer","hit_pause","hurt","stagger"]:
+        g.set(k,0)
+
+func after_damage():
+    for i in seats():
+        var g=actors[i]
+        if g.hp<=0 and g.mode!="down":
+            g.mode="down"
+            g.pos=g.safe_ground if g.top else g.bank
+            neutralize(g)
+            cancel()
+            votes[i]=false
+    if not seats(): return
+    if not seats(true):
+        reset_inputs()
+        ended=true
+        outcome="defeat" if difficulty=="hard" else "checkpoint" if difficulty=="easy" else "floor"
+        if difficulty=="normal" and not retry_used and actors[0].checkpoint==Run.Cavern.BOSS:
+            outcome="guardian"
+        return
+    if difficulty=="easy" and actors[0].room_clear():
+        for i in seats():
+            if actors[i].hp<=0: revive(i)
+
+func revive(i):
+    var g=actors[i]
+    g.mode="play"
+    g.hp=2
+    g.invincible=1.4
+    g.tell("Back up")
+    cancel()
+
+func nearby(i):
+    var best=-1
+    var distance=RANGE
+    for j in seats():
+        if actors[j].mode!="down": continue
+        var d=actors[j].pos.distance_to(actors[i].pos)
+        if d<distance or (best<0 and d==distance):
+            best=j
+            distance=d
+    return best
+
 func step(inputs):
+    if ended or not seats(): return
+    after_damage()
+    if ended: return
+    for i in seats(true):
+        if KEY_P in inputs[i].get("actions",[]):
+            if paused:
+                reset_inputs()
+                return
+            votes[i]=not votes[i]
+    paused=seats(true).all(func(i):return votes[i])
+    if paused: return
+    tick+=1
+    if allocate(inputs): return
+    var frames=[]
+    var start=revision
+    var aided=[]
     for i in actors.size():
+        var g=actors[i]
+        frames.append(Run.Frame.new())
+        if not present[i] or g.hp<=0: continue
         watch_flight(i)
-        if KEY_ENTER in inputs[i].get("actions",[]) and pull(i): return
-    super.step(inputs)
+        var data=inputs[i]
+        if data.has("preview") and not bonds[i] and at_crystal(g):
+            previews[i]=data.preview
+            if data.preview: g.skills.echo=(data.preview-1)%3+1
+            else: g.skills.reset()
+        var aid=nearby(i)
+        var held=data.get("use",false) and g.mode=="play" and g.hurt<=0
+        if not held or aid!=helping[i] or aid in aided:
+            rescue[i]=0
+            helping[i]=-1
+        if held and aid>=0 and aid not in aided:
+            aided.append(aid)
+            helping[i]=aid
+            ready[i]=-1
+            continue
+        for key in data.get("actions",[]):
+            if key==KEY_P: continue
+            if key==KEY_ENTER and g.mode=="play":
+                if aid>=0 or revision!=start: continue
+                if pull(i): continue
+                if g.groves.inside and destination(g)!=GROVE: g.groves.use(g)
+                elif g.market.near(g): g.mode="shop"
+                else: consent(i,false)
+            elif key!=KEY_X or g.room_clear(): g.action(key)
+        if data.get("carry",false): consent(i,true)
+        frames[i]=Run.Frame.new(data.get("move",Vector2.ZERO),data.get("attack",false),
+            data.get("jump",false),data.get("dash",false))
+    simulate(frames)
+    after_damage()
+    if ended: return
+    for i in seats():
+        if helping[i]<0: continue
+        var g=actors[i]
+        if g.hp<=0 or g.hurt>0 or nearby(i)!=helping[i]:
+            helping[i]=-1
+            rescue[i]=0
+            continue
+        rescue[i]+=1
+        if rescue[i]==REVIVE:
+            revive(helping[i])
+            helping[i]=-1
+            rescue[i]=0
+    devices(inputs)
+    gather()

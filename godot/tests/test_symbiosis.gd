@@ -68,4 +68,177 @@ func wing():
 
 func _initialize():
     wing()
+    simulation()
+    travel()
+    wipes()
+    recovery()
+    bonding()
+    floor_routes()
     quit()
+
+func simulation():
+    for count in range(1,5):
+        var p=Party.new([],4826,false,count)
+        if count>1: p.present[0]=false
+        var g=p.actors.back()
+        var frames=[]
+        var start=g.pos
+        for i in count: frames.append(Party.Run.Frame.new(Vector2.RIGHT))
+        g.awake=true
+        g.trial=g.Cavern.RUSH
+        p.simulate(frames)
+        assert(is_equal_approx(g.trial_time,p.DT) and g.pos.x>start.x)
+        if count>1: assert(p.actors[0].pos==start)
+        for f in g.active:
+            assert(f.seat in p.seats())
+            f.hp=1
+            g.hit(f,100,0)
+        for i in count:
+            assert((p.actors[i].xp>0 or p.actors[i].level>1)==p.present[i])
+    print("PASS one clock, stable targets and shared credit")
+
+func clear_at(p,r,point):
+    for g in p.actors:
+        g.enter_room(r)
+        for f in g.active: f.hp=0
+        g.pos=point
+        g.safe_ground=point
+        g.bank=point
+        g.door_cooldown=0
+
+func travel():
+    for count in range(2,5):
+        var p=Party.new([],4826,false,count)
+        var g=p.actors[0]
+        var c=g.cave
+        var fallen=p.actors.back()
+        var all=[]
+        var idle=[]
+        for i in count:
+            all.append(USE)
+            idle.append({})
+        clear_at(p,0,c.shrines[0][0])
+        fallen.hp=0
+        p.step(all)
+        assert(not p.transitions and fallen.mode=="down")
+        var frames=idle.duplicate()
+        frames[0]={carry=true}
+        p.step(frames)
+        for i in range(1,count-1):
+            frames=idle.duplicate()
+            frames[i]={carry=true}
+            p.step(frames)
+        assert(g.top and p.transitions==1 and fallen.hp==0 and fallen.pos==g.pos)
+        frames.fill({use=true})
+        for i in 119: p.step(frames)
+        assert(p.rescue[0]==119 and fallen.hp==0)
+        if count>2: assert(p.rescue[1]==0)
+        p.step(frames)
+        assert(fallen.hp==2 and fallen.invincible==1.4)
+        var w=c.west
+        var r=w.fork
+        var graph=g.cave.routes[r]
+        clear_at(p,r,graph.overhead[graph.reward])
+        p.step(all)
+        assert(g.groves.inside and p.transitions==2)
+        p.step(all)
+        assert(not g.groves.inside and p.transitions==3)
+        var vault=c.vault
+        var parent=c.links[vault][0]
+        clear_at(p,parent,g.cave.doors[parent][vault])
+        g.market.keys=1
+        frames=idle.duplicate()
+        frames[0]=USE
+        p.step(frames)
+        assert(p.proposal.cost==1)
+        p.step(frames)
+        assert(not p.proposal and g.market.keys==1)
+        p.step(all)
+        assert(p.transitions==4 and g.market.keys==0 and g.checkpoint==vault)
+        clear_at(p,c.BOSS,g.cave.gate)
+        g.cleared=true
+        p.step(all)
+        assert(p.ended and p.outcome=="victory")
+    print("PASS typed travel, manual carry, single rescue and pooled debit")
+
+func wipes():
+    for level in ["easy","normal","hard"]:
+        var p=Party.new([],4826,false,4,level)
+        for a in p.actors: a.hp=0
+        p.step([{},{},{},{}])
+        assert(p.ended and p.outcome=={"easy":"checkpoint","normal":"floor","hard":"defeat"}[level])
+    print("PASS all down precedes healing")
+
+const Slot=preload("res://net/expedition_slot.gd")
+func recovery():
+    var p=Party.new([],4833,false,4,"hard")
+    var store=Slot.new()
+    assert(store.use_slot(Crypto.new().generate_random_bytes(8).hex_encode()))
+    assert(store.begin(p))
+    var codes=[]
+    for i in 4:
+        codes.append(store.reserve(i))
+        p.actors[i].bag[1]=i+1
+    store.launched=true
+    assert(store.capture(p))
+    var cold=Slot.new()
+    assert(cold.use_slot(store.slot) and cold.read_slot())
+    var next=cold.restore([])
+    assert(next and cold.reclaim("0".repeat(48))==-1)
+    for i in [3,2,1,0]:
+        assert(cold.reclaim(codes[i])==i and next.actors[i].bag[1]==i+1)
+    var before=store.memory
+    store.file="user://missing-directory/fixture"
+    assert(not store.write() and store.memory==before)
+    for a in next.actors: a.hp=0
+    next.after_damage()
+    assert(cold.resolve(next) and not cold.read_slot() and not cold.restore([]))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(cold.file))
+    print("PASS reverse proof recovery, failed write and terminal closure")
+
+func bonding():
+    var p=Party.new([],4826,false,4)
+    var store=Slot.new()
+    assert(store.begin(p))
+    clear_at(p,0,p.actors[0].cave.shrines[0][0])
+    var race=[]
+    race.resize(4)
+    for i in [3,2,1,0]: race[i]={bond=[1,0,4]}
+    p.step(race)
+    p.step(race)
+    assert(p.offer==1 and p.bonds==[4,0,0,0])
+    p.step([{},{bond=[2,1,1]},{bond=[2,1,5]},{bond=[2,1,6]}])
+    assert(p.offer==2 and p.bonds==[4,1,5,6])
+    assert(store.capture(p))
+    var next=store.restore([],"floor")
+    for i in 4:
+        var a=next.actors[i]
+        a.action(KEY_E)
+        assert(a.body()==p.bonds[i])
+        a.action(KEY_E)
+        assert(a.body()==0)
+    print("PASS contested offer, duplicate request and four bonds across rewind")
+
+func floor_routes():
+    var orders={}
+    for n in range(1000,1400):
+        var order=str(Party.Run.Cavern.guardian_order(n))
+        if order in orders: continue
+        orders[order]=n
+        for top in [true,false]:
+            var p=Party.new([],n,top,4)
+            var g=p.actors[3]
+            var c=g.cave
+            var to=c.path[1]
+            clear_at(p,0,c.doors[0][to])
+            p.present=[false,false,false,true]
+            for i in 89: p.step([{},{},{},{use=true}])
+            assert(not p.gates and not p.transitions)
+            p.step([{},{},{},{use=true}])
+            assert(p.gates.has(p.PRESS) and not p.transitions)
+            p.step([{},{},{},USE])
+            assert(g.checkpoint==to and g.forms==[0])
+            for room in c.path: assert(room not in c.locks)
+        if orders.size()==6: break
+    assert(orders.size()==6)
+    print("PASS six orders in both views with one remaining Slime")
