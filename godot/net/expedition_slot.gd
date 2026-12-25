@@ -25,7 +25,7 @@ func begin(p):
     owners.resize(p.actors.size())
     owners.fill("")
     journal={run=slot,seed=p.actors[0].world_seed,recipe=p.recipe,level=p.difficulty,
-        attempts=0,retry=false,outcome="active",guardians=0}
+        bonds=p.bonds.duplicate(),offer=0,receipts=p.receipts.duplicate(true),attempts=0,retry=false,outcome="active",guardians=0}
     return capture(p)
 
 func verifier(i,proof):
@@ -87,6 +87,9 @@ func read_slot():
 func capture(p):
     var g=p.actors[0]
     if p.ended or (g.bolts and not g.groves.inside): return false
+    journal.bonds=p.bonds.duplicate()
+    journal.offer=p.offer
+    journal.receipts=p.receipts.duplicate(true)
     var ids=Party.IDs.new(g.cave)
     var state=Wire.snapshot(p)
     state[4]=[]
@@ -123,6 +126,14 @@ func restore(cast,which="checkpoint"):
     g.cave.food=data[8]
     g.active=g.cave.foes.filter(func(f):return f.room==g.checkpoint)
     g.rng.state=data[9]
+    if not journal.get("bonds") is Array or journal.bonds.size()!=owners.size(): return null
+    p.bonds=journal.bonds.duplicate()
+    p.offer=journal.offer
+    p.receipts=journal.receipts.duplicate(true)
+    for i in owners.size():
+        var body=p.bonds[i]
+        if body not in range(7) or (body and p.bonds.count(body)!=1): return null
+        p.equip(i)
     p.retry_used=journal.retry
     for a in p.actors:
         if a.checkpoint!=g.checkpoint or a.top!=g.top or a.depth!=1: return null

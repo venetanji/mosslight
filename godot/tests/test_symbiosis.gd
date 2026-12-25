@@ -72,6 +72,7 @@ func _initialize():
     travel()
     wipes()
     recovery()
+    bonding()
     quit()
 
 func simulation():
@@ -193,3 +194,26 @@ func recovery():
     assert(cold.resolve(next) and not cold.read_slot() and not cold.restore([]))
     DirAccess.remove_absolute(ProjectSettings.globalize_path(cold.file))
     print("PASS reverse proof recovery, failed write and terminal closure")
+
+func bonding():
+    var p=Party.new([],4826,false,4)
+    var store=Slot.new()
+    assert(store.begin(p))
+    clear_at(p,0,p.actors[0].cave.shrines[0][0])
+    var race=[]
+    race.resize(4)
+    for i in [3,2,1,0]: race[i]={bond=[1,0,4]}
+    p.step(race)
+    p.step(race)
+    assert(p.offer==1 and p.bonds==[4,0,0,0])
+    p.step([{},{bond=[2,1,1]},{bond=[2,1,5]},{bond=[2,1,6]}])
+    assert(p.offer==2 and p.bonds==[4,1,5,6])
+    assert(store.capture(p))
+    var next=store.restore([],"floor")
+    for i in 4:
+        var a=next.actors[i]
+        a.action(KEY_E)
+        assert(a.body()==p.bonds[i])
+        a.action(KEY_E)
+        assert(a.body()==0)
+    print("PASS contested offer, duplicate request and four bonds across rewind")

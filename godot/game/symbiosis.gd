@@ -16,12 +16,63 @@ var outcome=""
 var encounter=[]
 var retry_used=false
 
+var bonds=[]
+var offer=0
+var receipts=[]
+var previews=[]
+
+func at_crystal(g):
+    return g.hp>0 and g.mode=="play" and not g.groves.inside and g.room_clear() and g.shrine_index()>=0 and not g.bolts
+
+func equip(i):
+    var g=actors[i]
+    var body=bonds[i]
+    var family=(body-1)%3+1 if body else 0
+    g.forms=[0,family] if body else [0]
+    g.variants=1<<(family-1) if body>3 else 0
+    if g.form not in g.forms: g.form=0
+
+func allocate(inputs):
+    # All requests observe one offer. Iterate stable seats rather than
+    # packets, so unrelated choices can win in the same revision.
+    var changed=false
+    for i in seats():
+        var request=inputs[i].get("bond",[])
+        if request.size()!=3: continue
+        var id=request[0]
+        if id<=receipts[i][0]: continue
+        var body=request[2]
+        var g=actors[i]
+        var result="Offer changed"
+        if not at_crystal(g): result="Return to a clear crystal"
+        elif bonds[i]: result="Already bonded"
+        elif request[1]==offer and body in range(1,7):
+            if body in bonds: result="Reserved / Choose again"
+            else:
+                bonds[i]=body
+                equip(i)
+                g.skills.reset()
+                previews[i]=0
+                result="Bonded / E to equip"
+                changed=true
+        receipts[i]=[id,result]
+        g.tell(result,2.0)
+    if changed:
+        offer+=1
+        revision+=1
+        cancel()
+    return changed
+
 func _init(cast,number,top,count=2,level="normal"):
     assert(count in [1,2,3,4] and level in ["easy","normal","hard"])
     super(cast,number,top,IDs.GROVES,count)
     actors[0].world.symbiosis=true
     difficulty=level
     for a in [present,ready,votes,rescue,helping]: a.resize(count)
+    for i in count:
+        bonds.append(0)
+        previews.append(0)
+        receipts.append([0,""])
     present.fill(true)
     reset_inputs()
 
@@ -287,6 +338,7 @@ func step(inputs):
     paused=seats(true).all(func(i):return votes[i])
     if paused: return
     tick+=1
+    if allocate(inputs): return
     var frames=[]
     var start=revision
     var aided=[]
@@ -296,6 +348,10 @@ func step(inputs):
         if not present[i] or g.hp<=0: continue
         watch_flight(i)
         var data=inputs[i]
+        if data.has("preview") and not bonds[i] and at_crystal(g):
+            previews[i]=data.preview
+            if data.preview: g.skills.echo=(data.preview-1)%3+1
+            else: g.skills.reset()
         var aid=nearby(i)
         var held=data.get("use",false) and g.mode=="play" and g.hurt<=0
         if not held or aid!=helping[i] or aid in aided:
