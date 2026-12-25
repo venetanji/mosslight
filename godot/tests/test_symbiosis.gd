@@ -71,6 +71,7 @@ func _initialize():
     simulation()
     travel()
     wipes()
+    recovery()
     quit()
 
 func simulation():
@@ -165,3 +166,30 @@ func wipes():
         p.step([{},{},{},{}])
         assert(p.ended and p.outcome=={"easy":"checkpoint","normal":"floor","hard":"defeat"}[level])
     print("PASS all down precedes healing")
+
+const Slot=preload("res://net/expedition_slot.gd")
+func recovery():
+    var p=Party.new([],4833,false,4,"hard")
+    var store=Slot.new()
+    assert(store.use_slot(Crypto.new().generate_random_bytes(8).hex_encode()))
+    assert(store.begin(p))
+    var codes=[]
+    for i in 4:
+        codes.append(store.reserve(i))
+        p.actors[i].bag[1]=i+1
+    store.launched=true
+    assert(store.capture(p))
+    var cold=Slot.new()
+    assert(cold.use_slot(store.slot) and cold.read_slot())
+    var next=cold.restore([])
+    assert(next and cold.reclaim("0".repeat(48))==-1)
+    for i in [3,2,1,0]:
+        assert(cold.reclaim(codes[i])==i and next.actors[i].bag[1]==i+1)
+    var before=store.memory
+    store.file="user://missing-directory/fixture"
+    assert(not store.write() and store.memory==before)
+    for a in next.actors: a.hp=0
+    next.after_damage()
+    assert(cold.resolve(next) and not cold.read_slot() and not cold.restore([]))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(cold.file))
+    print("PASS reverse proof recovery, failed write and terminal closure")

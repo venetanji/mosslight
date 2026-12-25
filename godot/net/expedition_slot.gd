@@ -1,0 +1,155 @@
+extends RefCounted
+
+# A single atomic file per run. Proofs and the attempt journal live outside
+# the rewindable anchors. Session credentials never cross this boundary.
+const Party=preload("res://game/symbiosis.gd")
+const Wire=preload("res://net/wire.gd")
+const Boundary=preload("res://net/boundary.gd")
+const FORMAT="symbiosis-slot-1"
+const FACTS=["gates","present","encounter"]
+var slot=""
+var file=""
+var memory=PackedByteArray()
+var owners=[]
+var anchors={}
+var journal={}
+var launched=false
+
+func use_slot(id):
+    if id.length()!=16 or not id.is_valid_hex_number(false): return false
+    slot=id
+    file="user://symbiosis-"+id+".bin"
+    return true
+
+func begin(p):
+    owners.resize(p.actors.size())
+    owners.fill("")
+    journal={run=slot,seed=p.actors[0].world_seed,recipe=p.recipe,level=p.difficulty,
+        attempts=0,retry=false,outcome="active",guardians=0}
+    return capture(p)
+
+func verifier(i,proof):
+    return ("%s/%d/"%[slot,i]+proof).sha256_text()
+
+func reclaim(proof):
+    if proof.length()!=48: return -1
+    for i in owners.size():
+        if owners[i]==verifier(i,proof): return i
+    return -1
+
+func reserve(i):
+    if launched or owners[i]: return ""
+    var proof=Crypto.new().generate_random_bytes(24).hex_encode()
+    owners[i]=verifier(i,proof)
+    if not write():
+        owners[i]=""
+        return ""
+    return proof
+
+func write():
+    var data=var_to_bytes([FORMAT,owners,anchors,journal,launched])
+    if data.size()+64>Boundary.MAX_SIZE: return false
+    if file:
+        var tmp=file+".next"
+        var handle=FileAccess.open(tmp,FileAccess.WRITE)
+        if not handle: return false
+        handle.store_buffer(data.hex_encode().sha256_text().to_ascii_buffer())
+        handle.store_buffer(data)
+        handle.flush()
+        var ok=handle.get_error()==OK
+        handle.close()
+        if not ok or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(file))!=OK:
+            return false
+    memory=data
+    return true
+
+func read_slot():
+    var reader=Boundary.new()
+    reader.file=file
+    if not reader.read_slot(): return false
+    var data=bytes_to_var(reader.memory)
+    if not data is Array or data.size()!=5 or data[0]!=FORMAT: return false
+    if not data[1] is Array or data[1].size() not in [2,3,4]: return false
+    for owner in data[1]:
+        if not owner is String: return false
+        if not owner and not data[4]: continue
+        if owner.length()!=64 or data[1].count(owner)!=1: return false
+    if not data[2] is Dictionary or not data[3] is Dictionary or not data[4] is bool: return false
+    if data[3].get("outcome")!="active" or data[3].get("run")!=slot: return false
+    if data[3].get("level") not in ["easy","normal","hard"]: return false
+    owners=data[1]
+    anchors=data[2]
+    journal=data[3]
+    launched=data[4]
+    memory=reader.memory
+    return true
+
+func capture(p):
+    var g=p.actors[0]
+    if p.ended or (g.bolts and not g.groves.inside): return false
+    var ids=Party.IDs.new(g.cave)
+    var state=Wire.snapshot(p)
+    state[4]=[]
+    var bytes=var_to_bytes([g.top,Wire.layout(g),state,Wire.fields(p,FACTS),
+        ids.rooms,ids.doors,ids.foes,g.cave.foes,g.cave.food,g.rng.state])
+    if not anchors: anchors.floor=bytes
+    if g.checkpoint==g.Cavern.BOSS and not g.awake and not g.cleared and not anchors.has("guardian"):
+        anchors.guardian=bytes
+    if g.cleared: journal.guardians=1
+    anchors.checkpoint=bytes
+    return write()
+
+func restore(cast,which="checkpoint"):
+    if journal.get("outcome")!="active" or not anchors.get(which) is PackedByteArray: return null
+    var data=bytes_to_var(anchors[which])
+    if not data is Array or data.size()!=10 or not data[0] is bool: return null
+    var p=Party.new(cast,journal.seed,data[0],owners.size(),journal.level)
+    if journal.recipe!=p.recipe or not data[3] is Array or data[3].size()!=FACTS.size(): return null
+    Wire.apply_fields(p,FACTS,data[3])
+    if p.present.size()!=owners.size() or not p.gates is Dictionary: return null
+    var g=p.actors[0]
+    var ids=Party.IDs.new(g.cave)
+    if ids.rooms!=data[4] or ids.doors!=data[5] or ids.foes!=data[6]: return null
+    if not data[7] is Array or data[7].size()!=ids.foes.size() or data[8].size()!=ids.rooms.size(): return null
+    for i in ids.foes.size():
+        var f=data[7][i]
+        var base=g.cave.foes[i]
+        if not f is Dictionary or f.get("room")!=base.room or f.get("slot")!=base.slot: return null
+        if f.has("seat") and f.seat not in range(owners.size()): return null
+    if not Wire.restore(p,data[2]): return null
+    p.rebuild(g.cave)
+    if Wire.layout(g)!=data[1]: return null
+    g.cave.foes=data[7]
+    g.cave.food=data[8]
+    g.active=g.cave.foes.filter(func(f):return f.room==g.checkpoint)
+    g.rng.state=data[9]
+    p.retry_used=journal.retry
+    for a in p.actors:
+        if a.checkpoint!=g.checkpoint or a.top!=g.top or a.depth!=1: return null
+        a.mode="play" if a.hp else "down"
+        a.skills.reset()
+        a.market.reset_room()
+        p.neutralize(a)
+    p.reset_inputs()
+    return p
+
+func resolve(p):
+    if journal.outcome!="active" or not p.ended: return null
+    if p.outcome in ["victory","defeat"]:
+        journal.outcome=p.outcome
+        if p.outcome=="victory": journal.guardians=1
+        anchors.clear()
+        return p if write() else null
+    var next=restore(p.actors[0].cast,p.outcome)
+    if not next: return null
+    journal.attempts+=1
+    journal.retry=p.outcome=="guardian"
+    if p.outcome=="floor": anchors.erase("guardian")
+    next.retry_used=journal.retry
+    next.present=p.present.duplicate()
+    next.tick=p.tick
+    for i in next.seats():
+        var a=next.actors[i]
+        a.hp=a.max_hp
+        a.mode="play"
+    return next if capture(next) else null
