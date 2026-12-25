@@ -2,18 +2,36 @@ extends "res://game/mosslight.gd"
 
 var party
 var seat=0
-var partner_pos=Vector2.ZERO
-var partner_swing=-1.0
 var previous_team=[]
+var previous_strikes=[]
 
 func remember_tick():
     super.remember_tick()
-    if game.world.symbiosis:
-        previous_team=party.actors.map(func(a): return a.pos)
-        return
-    var partner=party.actors[1-seat]
-    partner_pos=partner.pos
-    partner_swing=partner.strike
+    previous_team=party.actors.map(func(a): return a.pos)
+    previous_strikes=party.actors.map(func(a): return a.strike)
+
+func teammate_position(i):
+    var at=party.actors[i].pos
+    if i<previous_team.size() and previous_team[i].distance_to(at)<64:
+        at=previous_team[i].lerp(at,blend)
+    return (at-origin).round()
+
+func draw_teammate(i,p,tint):
+    var a=party.actors[i]
+    var attacking=a.hp>0 and a.strike>=0
+    var action="strike" if attacking else "run" if a.moving and a.ground else "idle"
+    var frame=idle_frame(a.body())
+    var facing=a.face
+    if attacking:
+        frame=a.strike
+        if i<previous_strikes.size() and previous_strikes[i]>=0 and previous_strikes[i]<=frame:
+            frame=lerpf(previous_strikes[i],frame,blend)
+        if a.top or a.aim.y==0: facing=a.aim
+    elif action=="run":
+        frame=maxf(0,a.phase-12*(game.elapsed-visual_time))
+    if a.hop>0: p.y-=roundf(3+20*sin(PI*a.hop/Run.HOP_TIME))
+    sprite(a.body(),3,facing,p,action,frame,Vector2(1,.48) if not a.hp else 1.0,tint)
+    if attacking: draw_weapon_swing(a,p,frame)
 
 func render_fraction():
     return Engine.get_physics_interpolation_fraction()
@@ -52,18 +70,11 @@ func _draw():
         return
     var other=party.actors[1-seat]
     var tint=COLORS[1-seat]
-    var p=(partner_pos.lerp(other.pos,blend)-origin).round()
+    var p=teammate_position(1-seat)
     var marker=p.clamp(Vector2(18,64),VIEW-Vector2(18,28))
     if game.mode in ["play","down"]:
         if p==marker:
-            var scale_px=Vector2(1,.48) if other.mode=="down" else 1.0
-            var action="run" if other.moving and other.ground else "idle"
-            if other.strike>=0: action="strike"
-            var frame=other.strike if action=="strike" else other.phase if action=="run" else idle_frame(other.body())
-            if action=="run": frame=maxf(0,frame-12*(game.elapsed-visual_time))
-            if action=="strike" and partner_swing>=0 and partner_swing<=frame:
-                frame=lerpf(partner_swing,frame,blend)
-            sprite(other.body(),3,other.face,p-Vector2(0,other.hop*36),action,frame,scale_px,Color(tint,.88))
+            draw_teammate(1-seat,p,Color(tint,.88))
         else:
             var dir=(p-marker).normalized()
             draw_line(marker,marker+dir*9,Color(tint),2)
@@ -106,15 +117,10 @@ func expedition_hud():
         label_at(x+4,6,"P%d %s %s"%[i+1,body,state],tint)
         x+=124
         if not party.present[i] or i==seat or g.mode not in ["play","down"]: continue
-        var at=a.pos
-        if i<previous_team.size() and previous_team[i].distance_to(at)<64:
-            at=previous_team[i].lerp(at,blend)
-        var p=(at-origin).round()
+        var p=teammate_position(i)
         var marker=p.clamp(Vector2(18,65),VIEW-Vector2(18,42))
         if marker==p:
-            var anim="strike" if a.strike>=0 else "run" if a.moving else "idle"
-            var frame=a.strike if a.strike>=0 else a.phase if a.moving else idle_frame(a.body())
-            sprite(a.body(),3,a.face,p-Vector2(0,a.hop*36),anim,frame,Vector2(1,.48) if not a.hp else 1.0,Color(tint,.86))
+            draw_teammate(i,p,Color(tint,.86))
         else:
             var d=(p-marker).normalized()
             draw_line(marker,marker+d*10,Color(tint),2)

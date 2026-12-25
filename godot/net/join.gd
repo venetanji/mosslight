@@ -146,6 +146,7 @@ func _physics_process(dt):
         return
     if client.updated:
         previous_team.clear()
+        previous_strikes.clear()
         client.updated=false
         seat=client.seat
         if symbiosis: get_window().title="Mosslight / Symbiosis P%d"%(seat+1)

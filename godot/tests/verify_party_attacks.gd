@@ -1,0 +1,55 @@
+extends SceneTree
+
+# Render the observer's view after a real snapshot round trip. Compare with
+# the same pose minus the weapon to catch a body-only teammate animation.
+const Wire=preload("res://net/symbiosis_wire.gd")
+
+class Observer extends "res://game/party_view.gd":
+    var show_weapon=true
+    var draws=0
+    func draw_weapon_swing(actor,p,swing):
+        assert(actor!=game)
+        if show_weapon:
+            draws+=1
+            super.draw_weapon_swing(actor,p,swing)
+
+func _initialize(): call_deferred("run")
+
+func capture(view,show):
+    view.show_weapon=show
+    view.queue_redraw()
+    await RenderingServer.frame_post_draw
+    return root.get_texture().get_image()
+
+func run():
+    root.size=Vector2i(640,360)
+    var view=Observer.new()
+    root.add_child(view)
+    await process_frame
+    for top in [false,true]:
+        var server=Wire.Party.new(view.cast,4833,top)
+        var replica=Wire.Party.new(view.cast,4833,top)
+        var actor=server.actors[1]
+        server.step([{}, {attack=true,actions=[KEY_J]}])
+        assert(actor.strike>=0)
+        view.party=replica
+        view.bind_game(replica.actors[0])
+        view.cam=view.target_camera()
+        actor.pos=view.cam+Vector2(310,202)
+        for weapon in actor.WEAPONS.size():
+            actor.weapon=weapon
+            actor.strike=2.75
+            actor.aim=Vector2.UP if top else Vector2.LEFT
+            actor.rising_cut=weapon==1
+            assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+            assert(replica.actors[1].aim==actor.aim and replica.actors[1].weapon==weapon)
+            var before=await capture(view,false)
+            var after=await capture(view,true)
+            var rect=Rect2i(230,115,160,150)
+            assert(before.get_region(rect).get_data()!=after.get_region(rect).get_data())
+        assert(view.draws>=actor.WEAPONS.size())
+        view.draws=0
+        print("PASS seven visible remote weapons, overhead ",top)
+    view.queue_free()
+    await process_frame
+    quit()

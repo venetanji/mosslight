@@ -1873,19 +1873,22 @@ func hero():
     if g.recharge>0:
         box(p.x-9,p.y+4,18,2,INK)
         box(p.x-9,p.y+4,18*(1-g.recharge/.6),1,AQUA)
-    if attacking:
-        var down=g.pogoing()
-        var flip=dir.x<0 or (dir.y!=0 and not g.top and g.face.x<0)
-        var rising=g.weapon==1 and g.rising_cut and not down
-        var pivot=p-Vector2(0,13 if g.form==1 else 10)
-        draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
-        var sheet=art.pairs if g.weapon>=Run.TWINS else art.swings
-        var cell=swing_cell(g.weapon,swing,down,rising)
+    if attacking: draw_weapon_swing(g,p,swing)
+
+func draw_weapon_swing(g,p,swing):
+    var dir=g.aim
+    var down=g.pogoing()
+    var flip=dir.x<0 or (dir.y!=0 and not g.top and g.face.x<0)
+    var rising=g.weapon==1 and g.rising_cut and not down
+    var pivot=p-Vector2(0,13 if g.form==1 else 10)
+    draw_set_transform(pivot,dir.angle(),Vector2(1,-1 if flip else 1))
+    var sheet=art.pairs if g.weapon>=Run.TWINS else art.swings
+    var cell=swing_cell(g.weapon,swing,down,rising)
+    draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
+    if g.weapon==Run.TWINS and (g.top or dir.y==0):
+        draw_set_transform(pivot,dir.angle()+PI,Vector2(1,-1 if flip else 1))
         draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
-        if g.weapon==Run.TWINS and (g.top or dir.y==0):
-            draw_set_transform(pivot,dir.angle()+PI,Vector2(1,-1 if flip else 1))
-            draw_texture_rect_region(sheet,Rect2(-26,-51,102,100),cell)
-        draw_set_transform(Vector2.ZERO)
+    draw_set_transform(Vector2.ZERO)
 
 func swing_cell(weapon,t,down,rising=false):
     var clip=8 if rising else (weapon%4)*2+int(down)
