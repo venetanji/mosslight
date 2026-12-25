@@ -138,12 +138,53 @@ func revive(seat):
     g.tell("Back up")
     rescue[1-seat]=0
 
+# A rescue stays in the fight. Only move a body when a teammate could
+# not safely stand there for the full two-second hold.
+static func rescue_point(g):
+    var c=g.cave
+    var room=g.checkpoint
+    if g.top:
+        for pool in c.pools[room]:
+            if pool.rect.has_point(g.pos): return g.safe_ground
+        return g.pos
+    if stable_footing(g,g.pos): return g.pos
+    var candidates=[g.bank]
+    for shelf in c.ladders[room]+c.terraces[room]:
+        var x=clampf(g.pos.x,shelf.position.x+6,shelf.end.x-6)
+        candidates.append(Vector2(x,shelf.position.y))
+    candidates.append(c.footing(room,g.pos.x))
+    for x in range(12,int(c.rooms[room].end.x)-11,c.CELL):
+        candidates.append(c.footing(room,x))
+    var best=g.bank
+    var distance=INF
+    for point in candidates:
+        var d=g.pos.distance_squared_to(point)
+        if d<distance and stable_footing(g,point):
+            best=point
+            distance=d
+    return best
+
+static func stable_footing(g,p):
+    var c=g.cave
+    var room=g.checkpoint
+    if not c.clear_body(room,p) or c.landing(room,p,p)!=p.y: return false
+    if room in c.fragile and c.shelf_landing(room,p,p) in c.fragile[room]: return false
+    if g.has_spikes() and p.x>=c.SPIKE_X-5 and p.x<=c.spike_end+5 and p.y>=c.SPIKE_TIP: return false
+    if room in c.ridges:
+        var route=c.ridges[room]
+        var body=Rect2(p-c.BODY,Vector2(c.BODY.x*2,c.BODY.y))
+        if route.teeth.has_area() and (body.intersects(route.teeth) or route.teeth.has_point(p-Vector2.DOWN)): return false
+        for hazard in route.hazards:
+            if body.intersects(hazard.rect): return false
+    return true
+
 func after_damage():
     for i in 2:
         var g=actors[i]
         if g.hp<=0 and g.mode=="lost":
             g.mode="down"
-            g.pos=g.safe_ground if g.top else g.bank
+            g.pos=rescue_point(g)
+            g.ground=true
             g.speed=Vector2.ZERO
             g.strike=-1
             g.guard=0

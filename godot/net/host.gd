@@ -216,7 +216,7 @@ func poll():
             continue
         var i=ids.find(id)
         if i<0: continue
-        if receive(i,fields) or fields[0]=="ping": last_seen[i]=now
+        if fields[0]=="ping" or receive(i,fields): last_seen[i]=now
     for i in ids.size():
         if ids[i] and now-last_seen[i]>SILENCE: reject(ids[i])
 

@@ -8,6 +8,7 @@ var recovery=false
 var peaks=0
 var late=0
 var max_packet=0
+var snapshot_interval=3
 
 func _init(cast,number,top,code,count,level):
     super(cast,number,top,code)
@@ -195,12 +196,24 @@ func advance():
         layout=Protocol.layout(party)
         freeze()
 
+# The live clock consumes one input per tick. A burst of delayed movement
+# would otherwise keep every later press behind it for the rest of the room.
+# Retain a tick of jitter tolerance and preserve discrete actions in order.
+func trim_backlog():
+    for q in queued:
+        while q.size()>2:
+            var f=q.front()
+            if f.actions or f.carry or f.has("preview") or f.has("bond"): break
+            if f.use!=q[1].use or f.jump!=q[1].jump or f.dash!=q[1].dash or f.attack!=q[1].attack: break
+            q.pop_front()
+
 func tick():
     var start=Time.get_ticks_usec()
     poll()
+    trim_backlog()
     var before=party.tick
     advance()
-    if not failed and (sync_pending or (before!=party.tick and party.tick%3==0)):
+    if not failed and (sync_pending or (before!=party.tick and party.tick%snapshot_interval==0)):
         sync_pending=false
         for i in ids.size(): snapshot(i)
     var elapsed=Time.get_ticks_usec()-start

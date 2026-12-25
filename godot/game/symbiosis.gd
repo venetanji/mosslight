@@ -354,7 +354,7 @@ func after_damage():
         var g=actors[i]
         if g.hp<=0 and g.mode!="down":
             g.mode="down"
-            g.pos=g.safe_ground if g.top else g.bank
+            g.pos=rescue_point(g)
             neutralize(g)
             cancel()
             votes[i]=false

@@ -69,6 +69,8 @@ func wing():
 func _initialize():
     wing()
     simulation()
+    rescue_positions()
+    network_timing()
     travel()
     wipes()
     recovery()
@@ -387,3 +389,75 @@ func devices():
             p.step([USE,USE])
             assert(g.groves.step_at(w.fork)==g.groves.CLAIMED and g.bag[3]==before+1)
     print("PASS Horn brace, Spore bolt drain and Wing + Spore bloom in both views")
+
+func rescue_positions():
+    for top in [false,true]:
+        var p=Party.new([],4833,top)
+        var g=p.actors[1]
+        var c=g.cave
+        var point=g.pos
+        for x in range(12,int(c.rooms[0].end.x)-12,4):
+            var at=Vector2(x,g.pos.y) if top else c.footing(0,x)
+            if at.distance_to(g.pos)<65: continue
+            if top:
+                if not c.walkable(0,at) or c.pools[0].any(func(pool):return pool.rect.has_point(at)): continue
+            elif not p.stable_footing(g,at): continue
+            point=at
+            break
+        assert(point.distance_to(g.pos)>=65)
+        g.pos=point
+        g.hp=0
+        p.after_damage()
+        assert(g.mode=="down" and g.pos==point and p.nearby(0)==-1)
+        p.actors[0].pos=point
+        assert(p.nearby(0)==1)
+        if top:
+            g.safe_ground=point
+            c.pools[0].append({rect=Rect2(point+Vector2(25,-5),Vector2(10,10))})
+            g.pos=point+Vector2(30,0)
+            assert(p.rescue_point(g)==point)
+        else:
+            g.pos=point-Vector2(0,14)
+            assert(p.rescue_point(g).distance_to(point)<16)
+            g.pos=Vector2(c.SPIKE_X+8,c.FLOOR_Y)
+            assert(p.stable_footing(g,p.rescue_point(g)))
+            assert(p.rescue_point(g)!=g.pos)
+    print("PASS revive at the fight, safe footing for falls and pools")
+
+func network_timing():
+    var server=preload("res://net/symbiosis_host.gd").new([],4833,false,"test-only-code",2,"normal")
+    var q=server.queued[0]
+    for seq in range(1,13):
+        var data={move=Vector2.RIGHT}
+        if seq==9: data.actions=[KEY_SPACE]
+        if seq==11: data.preview=2
+        var fields=server.Protocol.encode(0,seq,data).split(" ")
+        q.append(server.Protocol.decode(fields,0,seq-1))
+    server.trim_backlog()
+    assert(q.front().seq==9 and q.front().actions==[KEY_SPACE])
+    q.pop_front()
+    server.trim_backlog()
+    assert(q.front().seq==11 and q.front().preview==2)
+    var g=server.party.actors[0]
+    var samples=preload("res://net/replica_motion.gd").new()
+    var foe=g.active.front().duplicate()
+    var start=foe.pos
+    foe.flash=0
+    foe.state="idle"
+    g.elapsed=1.0
+    g.active=[foe]
+    samples.update(g,0,1,true)
+    for tick in [3,6]:
+        var next=foe.duplicate()
+        next.pos=start+Vector2(tick*2,0)
+        g.active=[next]
+        g.elapsed=1.0+tick/60.0
+        samples.update(g,tick,1,false)
+        assert(next.walking and next.facing==1 and is_equal_approx(next.stride_start,1.0))
+        for i in 3:
+            if i: samples.update(g,tick,1,false)
+            assert(samples.position_at(next,.5).is_equal_approx(start+Vector2((tick-3+i)*2+1,0)))
+            assert(next.pos==start+Vector2(tick*2,0))
+    samples.update(g,6,2,true)
+    assert(samples.position_at(g.active[0],0)==g.active[0].pos)
+    print("PASS input backlog preserves actions and continuous monster stride")

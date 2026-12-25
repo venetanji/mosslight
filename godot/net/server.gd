@@ -41,6 +41,7 @@ static func open_party():
     if private_mode:
         if count not in [2,3,4] or level not in ["easy","normal","hard"]: return null
         host=Expedition.new(cast,seed_number,top,code,count,level)
+        if "--lan" in OS.get_cmdline_user_args(): host.snapshot_interval=1
     else: host=Host.new(cast,seed_number,top,code,recipe)
     var slot=Crypto.new().generate_random_bytes(8).hex_encode()
     for arg in OS.get_cmdline_user_args():
@@ -78,7 +79,11 @@ static func step_party(host,started):
     if Engine.get_physics_frames()%600==0:
         print("Host ms ",Time.get_ticks_msec()-started," static bytes ",OS.get_static_memory_usage(),
             " state bytes ",host.payload_bytes," packets ",host.sent," rejected frames ",host.dropped)
-    var vacant=not host.boundary.launched if host is Expedition else host.tokens.has("")
+    # The five-minute invite limits new joins. A full lobby can still be
+    # comparing recovery codes or waiting for a player to press Ready.
+    var vacant=host.tokens.has("")
+    if host is Expedition:
+        vacant=not host.boundary.launched and (host.boundary.owners.has("") or host.ids.all(func(id): return id==0))
     if host.failed or (vacant and Time.get_ticks_msec()>host.expires):
         host.socket.close()
         return true

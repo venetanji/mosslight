@@ -19,10 +19,10 @@ On the host, use a private interface, a certificate matching the address and a t
 ```sh
 export MOSS_BIND=192.168.1.20 MOSS_PORT=8443
 export MOSS_KEY=/absolute/path/host.key MOSS_CERT=/absolute/path/host.crt
-tools/party-host.sh --symbiosis --seats=4 --difficulty=normal --seed=4826
+tools/party-host.sh --symbiosis --lan --seats=4 --difficulty=normal --seed=4826
 ```
 
-Replace the example address and paths. Use 2–4 seats, easy, normal or hard, and optionally `--top`. On each client, launch the matching Linux build or the project source.
+Replace the example address and paths. On a fast private LAN, `--lan` sends a snapshot on every simulation tick (60 Hz). Omit it for 20 Hz and lower bandwidth. Both clients interpolate monster movement between updates. Use 2–4 seats, easy, normal or hard, and optionally `--top`. On each client, launch the matching Linux build or the project source.
 
 ```sh
 MOSS_CA=/absolute/path/host.crt ./launch.sh --join --symbiosis
@@ -39,7 +39,7 @@ To restart after a host failure, rerun the host command with `--resume-party=YOU
 
 - Clear the entrance and stand at a crystal. Press 1–6 to preview a body, 0 to cancel, B to commit once for this expedition. E toggles that body and Slime. Different bodies in one family can coexist. Simultaneous claims of one body go to the lowest seat. Try another choice if yours was taken.
 - At the main exit, brace as a Horn with L or hold Enter for 90 ticks as Slime. Release and press Enter again to vote. Gather at the same exit, crystal, grove or final gate and press Enter individually. Press again to withdraw. Votes expire after 15 seconds. The amber gallery still requires the climb and shared shift.
-- Hold Enter beside a fallen teammate for two seconds to revive. At a cleared exit, press C to include downed seats. Living players can confirm with Enter or C. Normal keeps carried players down. Easy revives after clear. A wipe heals at the last checkpoint on Easy. Normal retries the first guardian wipe once and otherwise restarts the floor. Hard closes the slot. P votes for pause.
+- Hold Enter beside a fallen teammate for two seconds to revive. Look where they fell. Midair deaths and dangerous terrain use nearby stable footing. At a cleared exit, press C to include downed seats. Living players can confirm with Enter or C. Normal keeps carried players down. Easy revives after clear. A wipe heals at the last checkpoint on Easy. Normal retries the first guardian wipe once and otherwise restarts the floor. Hard closes the slot. P votes for pause.
 - At the optional west fork use the matching family or follow a longer bank. Seed 4833 has the Wing roost. Jump twice onto it and press Enter. Drop through shelves with Down and Jump, then gather at the lower door. Overhead, extend a hop at the arch before using it. Seed 4826 uses Horn brace and 4832 uses Spore fire. Let all shots finish. Open steps and drained approaches survive a form change or disconnect.
 - For an alternate solution to the fork grove, air-jump near shrine 1 as Wing, then fire at shrine 2 as Spore. The same bloom can be reached with the ordinary stone puzzle. Only its first collection pays. Clear the guardian and gather at the final gate to finish.
 

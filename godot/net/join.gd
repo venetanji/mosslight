@@ -15,6 +15,18 @@ var symbiosis="--symbiosis" in OS.get_cmdline_user_args()
 var recovery_code=LineEdit.new()
 var extra={}
 var browser_pause
+var samples=preload("res://net/replica_motion.gd").new()
+
+func track_foes(_dt):
+    samples.update(game,client.last_state,client.epoch,client.updated)
+
+func sample_frame(alpha):
+    super.sample_frame(alpha)
+    visual_time=samples.time_at(blend)
+
+func display_position(item):
+    if item.has("net_from"): return samples.position_at(item,blend)
+    return super.display_position(item)
 
 func _ready():
     super._ready()
@@ -133,6 +145,7 @@ func _physics_process(dt):
         queue_redraw()
         return
     if client.updated:
+        previous_team.clear()
         client.updated=false
         seat=client.seat
         if symbiosis: get_window().title="Mosslight / Symbiosis P%d"%(seat+1)

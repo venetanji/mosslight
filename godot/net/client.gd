@@ -68,6 +68,7 @@ func apply_state(message):
         running=true
         status=""
     if tick<=last_state: return
+    var interval=clampi(tick-last_state,1,3)
     last_state=tick
     var g=party.actors[seat]
     var local=g.pos
@@ -92,7 +93,7 @@ func apply_state(message):
         remote_pos=party.actors.map(func(a):return a.pos)
         for i in remote.size():
             if i!=seat: party.actors[i].pos=remote[i]
-        remaining=3
+        remaining=interval
         while waiting and waiting[0].seq<=message[2]: waiting.pop_front()
         for frame in waiting: predict(frame)
         corrections.append(local.distance_to(g.pos))

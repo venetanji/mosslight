@@ -4,10 +4,13 @@ var party
 var seat=0
 var partner_pos=Vector2.ZERO
 var partner_swing=-1.0
+var previous_team=[]
 
 func remember_tick():
     super.remember_tick()
-    if game.world.symbiosis: return
+    if game.world.symbiosis:
+        previous_team=party.actors.map(func(a): return a.pos)
+        return
     var partner=party.actors[1-seat]
     partner_pos=partner.pos
     partner_swing=partner.strike
@@ -30,10 +33,13 @@ func _ready():
     pad.select(-1)
     score.muted=true
 
-func refresh(dt):
-    opening=maxf(0,opening-dt)
+func track_foes(dt):
     if sampled:
         for f in game.active: motion.track(f,game.elapsed,dt,game.top)
+
+func refresh(dt):
+    opening=maxf(0,opening-dt)
+    track_foes(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
     queue_redraw()
 
@@ -66,7 +72,7 @@ func _draw():
         label_at(marker.x,marker.y-32,"P%d"%(2-seat),tint,1,true)
         for foe in game.active:
             if foe.hp>0 and foe.state=="windup" and foe.has("seat"):
-                var pos_on_screen=foe.pos-origin
+                var pos_on_screen=display_position(foe)-origin
                 label_at(pos_on_screen.x,pos_on_screen.y-48,"P%d"%(foe.seat+1),COLORS[foe.seat],1,true)
     var center_x=VIEW.x/2
     box(center_x-98,3,196,16,"0b1324e0")
@@ -100,7 +106,10 @@ func expedition_hud():
         label_at(x+4,6,"P%d %s %s"%[i+1,body,state],tint)
         x+=124
         if not party.present[i] or i==seat or g.mode not in ["play","down"]: continue
-        var p=(a.pos-origin).round()
+        var at=a.pos
+        if i<previous_team.size() and previous_team[i].distance_to(at)<64:
+            at=previous_team[i].lerp(at,blend)
+        var p=(at-origin).round()
         var marker=p.clamp(Vector2(18,65),VIEW-Vector2(18,42))
         if marker==p:
             var anim="strike" if a.strike>=0 else "run" if a.moving else "idle"
@@ -113,7 +122,7 @@ func expedition_hud():
         label_at(marker.x+(i-seat)*9,marker.y-32,"P%d"%(i+1),tint,1,true)
     for f in g.active:
         if f.hp>0 and f.state=="windup" and f.has("seat"):
-            var q=f.pos-origin
+            var q=display_position(f)-origin
             label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
     var text=""
     var info=""

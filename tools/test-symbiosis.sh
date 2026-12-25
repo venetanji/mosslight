@@ -32,7 +32,7 @@ for phase in live cold arena; do
         script=_arena
         flags=(--arena)
     fi
-    run "$script" "$out-host.log" "${flags[@]}" &
+    run "$script" "$out-host.log" --lan "${flags[@]}" &
     server=$!
     for i in {1..150}; do
         if grep -q '^READY expedition' "$out-host.log"; then break; fi
