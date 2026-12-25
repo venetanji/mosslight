@@ -1,5 +1,7 @@
 # Mosslight co-op proposal
 
+For the two-to-four-player design, see [Symbiosis](symbiosis.md). This earlier proposal describes the original two-player direction. See the [local](local-party.md) and [private](private-party.md) playtests for current behavior.
+
 Start with **two friends on separate devices**. One chooses **Play together**, picks a difficulty and shares an invite link or short code. The other joins from a portrait phone, desktop browser or native build. Both see the seed and difficulty before they ready up. A private session needs no account.
 
 Imagine one player drawing Kilnhorn's charge while the other moves behind him. When his shield breaks, both see him collapse and have the same window to strike. If one player falls, their partner can spend that opening reviving them. Neither player has to give up their preferred weapon or controls.
