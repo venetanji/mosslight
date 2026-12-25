@@ -718,6 +718,17 @@ var previous_footing
 var recovery_direction
 var recovery_dash
 
+func advance_visuals(dt):
+    elapsed+=dt
+    for i in range(deaths.size()-1,-1,-1):
+        if elapsed>=deaths[i].start+deaths[i].duration: deaths.remove_at(i)
+    for effect in flashes.duplicate():
+        effect.age+=dt
+        if effect.age>=.34: flashes.erase(effect)
+    for spark in sparks.duplicate():
+        spark.age+=dt
+        if spark.age>=.18: sparks.erase(spark)
+
 func advance_actor(dir,attacking,dt,jump_held,dash_held):
     if recovery_time>0: release_dash=dash_held
     elif not dash_held: release_dash=false
@@ -728,15 +739,7 @@ func advance_actor(dir,attacking,dt,jump_held,dash_held):
         hit_pause=maxf(0,hit_pause-dt)
         if is_zero_approx(hit_pause): hit_pause=0
         return PAUSED
-    elapsed+=dt
-    for i in range(deaths.size()-1,-1,-1):
-        if elapsed>=deaths[i].start+deaths[i].duration: deaths.remove_at(i)
-    for effect in flashes.duplicate():
-        effect.age+=dt
-        if effect.age>=.34: flashes.erase(effect)
-    for spark in sparks.duplicate():
-        spark.age+=dt
-        if spark.age>=.18: sparks.erase(spark)
+    advance_visuals(dt)
     if finale:
         effects(dt)
         if deaths.is_empty():

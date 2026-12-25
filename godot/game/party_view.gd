@@ -12,13 +12,13 @@ func remember_tick():
 
 func teammate_position(i):
     var at=party.actors[i].pos
-    if i<previous_team.size() and previous_team[i].distance_to(at)<64:
+    if party.actors[i].hp>0 and i<previous_team.size() and previous_team[i].distance_to(at)<64:
         at=previous_team[i].lerp(at,blend)
     return (at-origin).round()
 
 func draw_teammate(i,p,tint):
     var a=party.actors[i]
-    var attacking=a.hp>0 and a.strike>=0
+    var attacking=a.strike>=0
     var action="strike" if attacking else "run" if a.moving and a.ground else "idle"
     var frame=idle_frame(a.body())
     var facing=a.face
@@ -30,8 +30,67 @@ func draw_teammate(i,p,tint):
     elif action=="run":
         frame=maxf(0,a.phase-12*(game.elapsed-visual_time))
     if a.hop>0: p.y-=roundf(3+20*sin(PI*a.hop/Run.HOP_TIME))
-    sprite(a.body(),3,facing,p,action,frame,Vector2(1,.48) if not a.hp else 1.0,tint)
+    sprite(a.body(),3,facing,p,action,frame,1.0,tint)
     if attacking: draw_weapon_swing(a,p,frame)
+
+# Draw fallen bodies in the party overlay on both screens, including when
+# a rescuer stands on the same tile. Only the beacon clamps to the viewport.
+func hero():
+    if game.mode!="down": super.hero()
+
+func rescue_ticks(i):
+    var helper=party.helping.find(i) if game.world.symbiosis else 1-i
+    return party.rescue[helper] if helper>=0 else 0
+
+func fallen(i,p):
+    var a=party.actors[i]
+    var tint=COLORS[i]
+    var beat=.5+.5*sin(visual_time*5)
+    var calling=party.calling(i)
+    var ticks=rescue_ticks(i)
+    var color=AQUA if ticks else "ff896e"
+    shadow(p,15)
+    sprite(a.body(),3,a.face,p,"idle",0,Vector2(1.15,.42+.04*beat),Color("c3c9db"))
+    var at=(p-Vector2(0,36)).clamp(Vector2(34,32),VIEW-Vector2(34,18))
+    if not Rect2(Vector2.ZERO,VIEW).has_point(p):
+        var d=(p-at).normalized()
+        var edge=Vector2(28*signf(d.x),0) if absf(d.x)>absf(d.y) else Vector2(0,16*signf(d.y))
+        var tip=at+edge
+        for side in [-1,1]:
+            draw_line(tip,tip-d*6+d.orthogonal()*5*side,Color(color),2)
+    var x=at.x
+    var y=at.y-roundi(beat*2)
+    glow(Vector2(x,y),18+beat*(20 if calling else 7),Color(color,.6))
+    box(x-17,y-7,34,14,"080e21ef")
+    box(x-11,y-4,3,9,color)
+    box(x-14,y-1,9,3,color)
+    label_at(x+2,y-3,"P%d"%(i+1),tint)
+    if ticks:
+        box(x-17,y+7,34,4,INK)
+        box(x-16,y+8,32.0*ticks/party.REVIVE,2,AQUA)
+    elif calling and at.y<VIEW.y-20:
+        label_at(x,y+9,"Help!",GOLD,1,true)
+
+func party_member(i):
+    var p=teammate_position(i)
+    if party.actors[i].mode=="down":
+        fallen(i,p)
+        return
+    if i==seat: return
+    var tint=COLORS[i]
+    var marker=p.clamp(Vector2(18,65),VIEW-Vector2(18,42))
+    draw_teammate(i,p,Color(tint,.88))
+    if not Rect2(Vector2.ZERO,VIEW).has_point(p):
+        var d=(p-marker).normalized()
+        draw_line(marker,marker+d*10,Color(tint),2)
+        for side in [-1,1]:
+            draw_line(marker+d*10,marker+d*5+d.orthogonal()*4*side,Color(tint),2)
+    label_at(marker.x,marker.y-32,"P%d"%(i+1),tint,1,true)
+
+func down_hint():
+    var ticks=rescue_ticks(seat)
+    if ticks: return "Being revived   %d%%"%int(100*ticks/party.REVIVE)
+    return "Help signal sent" if party.calling(seat) else "Down   {door} Call for help"
 
 func render_fraction():
     return Engine.get_physics_interpolation_fraction()
@@ -70,17 +129,9 @@ func _draw():
         return
     var other=party.actors[1-seat]
     var tint=COLORS[1-seat]
-    var p=teammate_position(1-seat)
-    var marker=p.clamp(Vector2(18,64),VIEW-Vector2(18,28))
     if game.mode in ["play","down"]:
-        if p==marker:
-            draw_teammate(1-seat,p,Color(tint,.88))
-        else:
-            var dir=(p-marker).normalized()
-            draw_line(marker,marker+dir*9,Color(tint),2)
-            for sign_y in [-1,1]:
-                draw_line(marker+dir*9,marker+dir*4+dir.orthogonal()*4*sign_y,Color(tint),2)
-        label_at(marker.x,marker.y-32,"P%d"%(2-seat),tint,1,true)
+        party_member(1-seat)
+        if game.mode=="down": party_member(seat)
         for foe in game.active:
             if foe.hp>0 and foe.state=="windup" and foe.has("seat"):
                 var pos_on_screen=display_position(foe)-origin
@@ -92,9 +143,9 @@ func _draw():
     var status=""
     if party.ended: status="Victory" if game.mode=="won" else "Party down / R Retry"
     elif party.paused: status="Paused / Either player resumes"
-    elif game.mode=="down": status="Down / Wait for rescue"
+    elif game.mode=="down": status=down_hint()
     elif other.mode=="down":
-        status="Hold Use nearby / %d%%"%int(100*party.rescue[seat]/party.REVIVE)
+        status="Hold {door} nearby to revive   %d%%"%int(100*party.rescue[seat]/party.REVIVE)
     elif party.votes.has(true): status="Both players must confirm pause"
     elif party.ready[seat]>=0: status="Ready / Waiting for partner"
     elif party.ready[1-seat]>=0: status="Join partner and press Use"
@@ -116,16 +167,10 @@ func expedition_hud():
             body="?"+a.FORMS[party.previews[i]]
         label_at(x+4,6,"P%d %s %s"%[i+1,body,state],tint)
         x+=124
-        if not party.present[i] or i==seat or g.mode not in ["play","down"]: continue
-        var p=teammate_position(i)
-        var marker=p.clamp(Vector2(18,65),VIEW-Vector2(18,42))
-        if marker==p:
-            draw_teammate(i,p,Color(tint,.86))
-        else:
-            var d=(p-marker).normalized()
-            draw_line(marker,marker+d*10,Color(tint),2)
-            for sign_y in [-1,1]: draw_line(marker+d*10,marker+d*5+d.orthogonal()*4*sign_y,Color(tint),2)
-        label_at(marker.x+(i-seat)*9,marker.y-32,"P%d"%(i+1),tint,1,true)
+    if g.mode in ["play","down"]:
+        for i in live: party_member(i)
+        for i in party.seats():
+            if i not in live: party_member(i)
     for f in g.active:
         if f.hp>0 and f.state=="windup" and f.has("seat"):
             var q=display_position(f)-origin
@@ -134,7 +179,13 @@ func expedition_hud():
     var info=""
     if party.ended: text="Expedition won" if party.outcome=="victory" else "Expedition ended"
     elif party.paused: text="Paused / P to resume"
-    elif not g.hp: text="Down / Ask for rescue"
+    elif not g.hp:
+        text=down_hint()
+        info="A teammate can hold Use beside you for 2 seconds"
+        if party.difficulty=="easy": info="A teammate can revive you or clear the room"
+    elif party.nearby(seat)>=0:
+        text="Hold {door} to revive P%d   %d%%"%[party.nearby(seat)+1,int(100*party.rescue[seat]/party.REVIVE)]
+        info="Stay close for 2 seconds"
     elif party.proposal:
         var t=party.proposal
         var missing=[]
@@ -143,7 +194,6 @@ func expedition_hud():
         text="%s %d / %d of %d / Waiting %s"%[t.kind,t.site,live.size()-missing.size(),live.size(),",".join(missing)]
         if t.cost: text+=" / 1 key"
         if t.carry: info="Carry "+",".join(t.carry.map(func(i):return "P%d"%(i+1)))
-    elif party.nearby(seat)>=0: text="Hold Use / Rescue %d%%   C / Carry at exit"%int(100*party.rescue[seat]/120)
     elif party.at_press(g): text="Brace as Horn or hold Use as Slime / %d%%"%int(100*party.ratchet[seat]/90)
     elif party.at_crystal(g) and not party.bonds[seat]:
         var body=party.previews[seat]
@@ -165,7 +215,19 @@ func expedition_hud():
         for i in mini(2,g.cave.shrines[g.checkpoint].size()):
             var at=g.cave.shrines[g.checkpoint][i]-origin
             label_at(at.x,at.y-44,"Shrine %d"%(i+1),"b8ffdc",1,true)
+    var down=party.seats().filter(func(i): return not party.actors[i].hp)
+    if g.hp and not party.ended and not party.paused and party.nearby(seat)<0:
+        for i in down:
+            if party.calling(i):
+                info="P%d needs help   Hold {door} beside them to revive"%(i+1)
+                break
     if text or info:
-        box(VIEW.x/2-195,VIEW.y-60,390,30,"0b1324eb")
-        label_at(VIEW.x/2,VIEW.y-55,text,GOLD,1,true)
-        label_at(VIEW.x/2,VIEW.y-42,info,"99e7df",1,true)
+        var y=VIEW.y-60
+        for i in down:
+            var p=teammate_position(i)
+            if absf(p.x-VIEW.x/2)<220 and p.y>=y-8:
+                y=42
+                break
+        box(VIEW.x/2-195,y,390,30,"0b1324eb")
+        label_at(VIEW.x/2,y+5,text,GOLD,1,true)
+        label_at(VIEW.x/2,y+18,info,"99e7df",1,true)

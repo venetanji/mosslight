@@ -177,10 +177,14 @@ func next_input(i):
         var f=queued[i].pop_front()
         ack[i]=f.seq
         held[i]={move=f.move,jump=f.jump,dash=f.dash}
+        if f.use: held[i].use=true
         gaps[i]=0
         return f
     if held[i] and gaps[i]<HOLD_TICKS:
         gaps[i]+=1
+        # Only sustain a rescue already in progress, never start a new use.
+        if held[i].has("use") and (party.helping[i]<0 or party.nearby(i)!=party.helping[i]):
+            held[i].erase("use")
         return held[i]
     return {}
 

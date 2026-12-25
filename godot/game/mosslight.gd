@@ -62,7 +62,7 @@ func remember_tick():
     for part in game.particles: part.render_from=part.pos
 
 func sample_frame(alpha):
-    blend=clampf(alpha,0,1) if sampled and game.mode=="play" and game.hit_pause<=0 else 1.0
+    blend=clampf(alpha,0,1) if sampled and game.mode in ["play","down"] and game.hit_pause<=0 else 1.0
     visual_time=lerpf(previous_time,game.elapsed,blend)
     visual_pos=previous_pos.lerp(game.pos,blend)
     origin=previous_cam.lerp(cam,blend).round()

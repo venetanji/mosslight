@@ -8,6 +8,7 @@ var recipe
 var revision=0
 const DT=1.0/60
 const REVIVE=120
+const HELP="Rescue requested"
 const RANGE=38
 const FLOOR_EXIT=1000
 const CRYSTAL=2000
@@ -178,6 +179,20 @@ static func stable_footing(g,p):
             if body.intersects(hazard.rect): return false
     return true
 
+func calling(i):
+    var g=actors[i]
+    return g.mode=="down" and g.notice==HELP and g.timeout>0
+
+# The downed player still watches a live room. Keep presentation time and
+# effects running without ticking their movement, combat or interactions.
+func downed_tick(i,data):
+    var g=actors[i]
+    g.advance_visuals(DT)
+    g.visual_effects(DT)
+    g.timeout=maxf(0,g.timeout-DT)
+    if KEY_ENTER in data.get("actions",[]) and not calling(i):
+        g.tell(HELP,3.0)
+
 func after_damage():
     for i in 2:
         var g=actors[i]
@@ -223,6 +238,7 @@ func step(inputs):
         var g=actors[i]
         var other=actors[1-i]
         var data=inputs[i]
+        if g.mode=="down": downed_tick(i,data)
         var use=data.get("use",false)
         var aiding=other.mode=="down" and g.pos.distance_to(other.pos)<=RANGE
         var actions=data.get("actions",[])

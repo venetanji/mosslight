@@ -409,7 +409,10 @@ func step(inputs):
     for i in actors.size():
         var g=actors[i]
         frames.append(Run.Frame.new())
-        if not present[i] or g.hp<=0: continue
+        if not present[i]: continue
+        if g.hp<=0:
+            downed_tick(i,inputs[i])
+            continue
         watch_flight(i)
         var data=inputs[i]
         if data.has("preview") and not bonds[i] and at_crystal(g):

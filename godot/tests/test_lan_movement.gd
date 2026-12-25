@@ -4,14 +4,15 @@ const Host=preload("res://net/symbiosis_host.gd")
 const Client=preload("res://net/client.gd")
 const Join=preload("res://net/join.gd")
 
-func fixture():
+func fixture(clear=true):
     var host=Host.new([],4833,false,"movement-test",2,"easy")
     host.snapshot_interval=1
     host.checkpoint()
     host.boundary.launched=true
     host.ids=[1,2]
     host.ready.fill(true)
-    for f in host.party.actors[0].active: f.hp=0
+    if clear:
+        for f in host.party.actors[0].active: f.hp=0
     return host
 
 func input(host,tick,data):
@@ -71,10 +72,51 @@ func check_view():
     assert(view.camera_focus()==g.pos)
     view.free()
 
+func check_downed():
+    var h=fixture(false)
+    var p=h.party
+    var ally=p.actors[0]
+    var helper=p.actors[1]
+    helper.invincible=10
+    ally.hp=0
+    h.advance()
+    assert(ally.mode=="down")
+    var point=ally.pos
+    var clock=ally.elapsed
+    var replica=fixture(false).party
+    var samples=preload("res://net/replica_motion.gd").new()
+    for t in range(1,31):
+        input(h,t,{move=Vector2.RIGHT,actions=[KEY_ENTER] if t==1 else []})
+        h.advance()
+        var state=bytes_to_var(var_to_bytes(h.Protocol.snapshot(p)))
+        assert(h.Protocol.restore(replica,state))
+        samples.update(replica.actors[0],p.tick,h.epoch,false)
+    print("Downed client animation after 30 ticks: ",samples.time_at(1.0)-clock)
+    assert(is_equal_approx(samples.time_at(1.0)-clock,.5))
+    assert(ally.pos==point and not ally.hp and replica.calling(0))
+    p.step([{}, {actions=[KEY_P]}])
+    clock=ally.elapsed
+    p.step([{},{}])
+    assert(p.paused and ally.elapsed==clock)
+    p.step([{}, {actions=[KEY_P]}])
+    helper.pos=point
+    for t in range(1,121):
+        if t<42 or t>44: input_for_helper(h,t,true)
+        h.advance()
+        if t==60: assert(p.rescue[1]==60 and p.helping[1]==0)
+    assert(ally.mode=="play" and ally.hp==2 and not p.calling(0))
+    assert(not h.next_input(1).get("use",false))
+    print("PASS downed view, help call, pause and two-second rescue across a packet gap")
+
+func input_for_helper(host,tick,use):
+    var packet=host.Protocol.encode(host.epoch,tick,{use=use}).split(" ")
+    assert(host.receive(1,packet))
+
 func _initialize():
     call_deferred("run")
 
 func run():
+    check_downed()
     check_hold()
     check_view()
     var full=jump(0,24)
