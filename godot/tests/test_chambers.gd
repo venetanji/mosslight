@@ -193,7 +193,7 @@ func trial_checks(top,success):
         assert(g.trial_met()==success)
         var expected=g.bag.duplicate()
         for f in g.active:
-            expected[f.kind]+=1
+            expected[f.kind]+=3 if f.elite else 1
             f.hp=1
             g.hit(f,3,0)
         if success:
