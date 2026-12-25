@@ -6,6 +6,8 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 ![Mosslight in platform and overhead views, with the same cave seed](preview/views.png)
 
+[Private Symbiosis playtest](docs/symbiosis-playtest.md) · Opt-in native four-player expedition on this draft branch.
+
 ## The playable prototype
 
 Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Camp Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.

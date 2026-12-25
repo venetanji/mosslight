@@ -8,12 +8,29 @@ root=./Mosslight.x86_64
 # Co-op uses the binary bundled with this script.
 case ${1:-} in
     --duo|--join) exec "$root" -- "$@" ;;
-    --party)
+    --party|--symbiosis)
+        mode=$1
         shift
+        count=2
+        expected='Both party seats ready'
+        rules=()
+        local_access=(--local-invite)
+        if [[ $mode == --symbiosis ]]; then
+            count=4
+            expected='Symbiosis seats ready'
+            rules=(--symbiosis)
+            for arg in "$@"; do
+                case $arg in
+                    --resume-party=*) local_access=() ;;
+                    --seats=[234]) count=${arg#--seats=} ;;
+                esac
+            done
+        fi
         client_flags=()
         if [[ ${1:-} == --check ]]; then
             shift
             client_flags=(--headless --quit-after 720)
+            if [[ $mode == --symbiosis ]]; then export MOSS_LOCAL_CHECK=1; fi
         fi
         umask 077
         private=$(mktemp -d)
@@ -33,7 +50,7 @@ case ${1:-} in
         }
         invite=$(openssl rand -hex 5)
         MOSS_BIND=127.0.0.1 MOSS_PORT=8443 MOSS_CODE="$invite" MOSS_KEY="$private/key.key" \
-            MOSS_CERT="$MOSS_CA" stdbuf -oL "$root" --headless -- --party-host "$@" >"$private/host.log" 2>&1 &
+            MOSS_CERT="$MOSS_CA" stdbuf -oL "$root" --headless -- --party-host "${rules[@]}" "$@" >"$private/host.log" 2>&1 &
         children+=("$!")
         for i in {1..300}; do
             if grep -q '^Private party listening' "$private/host.log"; then break; fi
@@ -42,15 +59,20 @@ case ${1:-} in
         done
         cat "$private/host.log"
         grep -q '^Private party listening' "$private/host.log" || exit 1
-        for seat in 1 2; do
-            MOSS_LOCAL_INVITE="$invite" "$root" "${client_flags[@]}" -- --join --local-invite &
+        for ((seat=0; seat<count; seat++)); do
+            MOSS_LOCAL_INVITE="$invite" "$root" "${client_flags[@]}" -- --join "${local_access[@]}" "${rules[@]}" &
             children+=("$!")
         done
+        if [[ $mode == --symbiosis && -z ${MOSS_LOCAL_CHECK:-} ]]; then
+            # Give everyone time to copy a code and confirm the seat.
+            for pid in "${children[@]:1}"; do wait "$pid" || true; done
+            exit 0
+        fi
         for i in {1..300}; do
-            if grep -q '^Both party seats ready' "$private/host.log"; then break; fi
+            if grep -q "^$expected" "$private/host.log"; then break; fi
             sleep .1
         done
-        grep '^Both party seats ready' "$private/host.log" || {
+        grep "^$expected" "$private/host.log" || {
             cat "$private/host.log" >&2
             exit 1
         }

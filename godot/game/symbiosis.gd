@@ -35,12 +35,16 @@ func open_gate(id,i):
     var g=actors[i]
     rebuild(g.cave)
     rebuild(g.other_cave)
+    if id==BLOOM:
+        # Optional second solution to the fork's weight puzzle. Both paths
+        # lead to the same OPEN -> CLAIMED edge and one party payout.
+        var r=g.cave.west.fork
+        if g.groves.step_at(r)<g.groves.OPEN:
+            g.groves.state[g.groves.sites[r].id]=g.groves.OPEN
     for j in seats():
         var a=actors[j]
         if id==WEST: a.bag[g.cave.west.seal]+=1
-        if id==BLOOM:
-            for part in [1,2,3]: a.bag[part]+=1
-        var hint={WEST:"opened west / Gather",PRESS:"raised press / Gather",POD:"released pod / Spore fire at second shrine",BLOOM:"grew bloom / +1 each"}
+        var hint={WEST:"opened west / Gather",PRESS:"raised press / Gather",POD:"released pod / Spore fire at second shrine",BLOOM:"opened the fork grove / Find the bloom"}
         a.tell("P%d "%(i+1)+hint[id],2)
 
 func devices(inputs):
@@ -54,7 +58,8 @@ func devices(inputs):
             if ratchet[i]>=90 or (g.form==2 and g.guard>0): pending_gate[PRESS]=i
         else: ratchet[i]=0
         if not genuine or g.checkpoint not in [w.fork,w.spring]: continue
-        if g.form==1 and g.top and g.skills.lifted: flapped[i]=true
+        if g.form==1 and g.top and g.skills.lifted and g.near_door() in w.shortcut: flapped[i]=true
+        if i in flapped and (g.form!=1 or g.near_door() not in w.shortcut): flapped.erase(i)
         if g.form==1 and g.checkpoint==w.fork and (g.jumped==2 or g.skills.lifted):
             if g.pos.distance_to(g.cave.shrines[w.fork][0])<96: pending_gate[POD]=i
         if g.form==3 and g.checkpoint==w.fork and POD in gates and g.shrine_index()==1 and "cast" in g.struck and g.strike>=0:
@@ -63,6 +68,7 @@ func devices(inputs):
             pending_gate[WEST]=i
             g.crossing_ready=false
     if actors[0].bolts: return
+    # Commit only after projectiles launched by any actor this tick drain.
     for id in pending_gate: open_gate(id,pending_gate[id])
     pending_gate.clear()
 
@@ -202,11 +208,11 @@ func rebuild(c):
         # Drain the approach on both banks, including the return route.
         for r in [w.fork,w.spring]: c.pools[r]=[]
         return
-    if w.seal!=1 or w.fork not in c.routes: return
+    if w.fork not in c.routes: return
     var r=w.fork
     var start=c.routes[r].wing_launch
     var end=c.ridges[r].roost.position+Vector2(48,0)
-    c.doors[r][w.shortcut.front()]=pad(c)
+    if w.seal==1: c.doors[r][w.shortcut.front()]=pad(c)
     for i in [1,2]:
         var step=Rect2(start.lerp(end,i/3.0)-Vector2(28,0),Vector2(56,24))
         if step not in c.terraces[r]: c.terraces[r].append(step)
@@ -226,13 +232,13 @@ func watch_flight(i):
 
 func pull(i):
     var g=actors[i]
-    if WEST in gates or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
+    if WEST in gates or WEST in pending_gate or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
     if g.form!=1 or g.skills.echo or not g.ground or g.cave.west.seal!=1: return false
     if g.near_door() not in g.cave.west.shortcut: return false
     if g.top:
         if i not in flapped: return false
     elif i not in landed: return false
-    open_gate(WEST,i)
+    pending_gate[WEST]=i
     return true
 
 func destination(g):
@@ -338,6 +344,7 @@ func neutralize(g):
     g.recoil=Vector2.ZERO
     g.ground=true
     g.jump_time=-1
+    g.crossing_ready=false
     g.strike=-1
     for k in ["guard","hop","dash","dive","recovery_time","jumped","attack_buffer","buffer","dash_buffer","cut_buffer","hit_pause","hurt","stagger"]:
         g.set(k,0)
@@ -428,7 +435,7 @@ func step(inputs):
                 elif g.market.near(g): g.mode="shop"
                 else: consent(i,false)
             elif key!=KEY_X or g.room_clear(): g.action(key)
-        if data.get("carry",false): consent(i,true)
+        if data.get("carry",false) and KEY_ENTER not in data.get("actions",[]): consent(i,true)
         frames[i]=Run.Frame.new(data.get("move",Vector2.ZERO),data.get("attack",false),
             data.get("jump",false),data.get("dash",false))
     simulate(frames)

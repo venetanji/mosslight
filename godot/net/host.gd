@@ -46,7 +46,7 @@ func listen(port,address,key,cert):
     return socket.create_server(port,address,TLSOptions.server(key,cert))
 
 func connected(id):
-    if pending.size()>=4:
+    if pending.size()>=ids.size()*2:
         socket.disconnect_peer(id,true)
         return
     pending[id]=Time.get_ticks_msec()+5000
@@ -172,7 +172,7 @@ func receive(i,fields):
 func advance():
     if failed or party.ended or not ready[0] or not ready[1]: return
     var inputs=[]
-    for i in 2:
+    for i in ids.size():
         var f={} if queued[i].is_empty() else queued[i].pop_front()
         if f: ack[i]=f.seq
         inputs.append(f)
@@ -217,7 +217,7 @@ func poll():
         var i=ids.find(id)
         if i<0: continue
         if receive(i,fields) or fields[0]=="ping": last_seen[i]=now
-    for i in 2:
+    for i in ids.size():
         if ids[i] and now-last_seen[i]>SILENCE: reject(ids[i])
 
 func tick():
