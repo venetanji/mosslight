@@ -16,6 +16,56 @@ var outcome=""
 var encounter=[]
 var retry_used=false
 
+const RECIPE="symbiosis-1"
+const PRESS="entrance/press"
+const POD="fork/pod"
+const BLOOM="fork/bloom"
+var ratchet=[]
+var pending_gate={}
+var flapped={}
+
+func at_press(g):
+    return PRESS not in gates and g.checkpoint==0 and g.near_door()==g.cave.path[1] and g.room_clear()
+
+func open_gate(id,i):
+    if id in gates: return
+    gates[id]=i
+    revision+=1
+    cancel()
+    var g=actors[i]
+    rebuild(g.cave)
+    rebuild(g.other_cave)
+    for j in seats():
+        var a=actors[j]
+        if id==WEST: a.bag[g.cave.west.seal]+=1
+        if id==BLOOM:
+            for part in [1,2,3]: a.bag[part]+=1
+        var hint={WEST:"opened west / Gather",PRESS:"raised press / Gather",POD:"released pod / Spore fire at second shrine",BLOOM:"grew bloom / +1 each"}
+        a.tell("P%d "%(i+1)+hint[id],2)
+
+func devices(inputs):
+    for i in seats(true):
+        var g=actors[i]
+        var w=g.cave.west
+        var genuine=g.mode=="play" and g.hurt<=0 and g.room_clear() and not g.groves.inside and not g.skills.echo
+        if genuine and at_press(g) and g.ground and nearby(i)<0:
+            if g.form==0 and inputs[i].get("use",false): ratchet[i]+=1
+            else: ratchet[i]=0
+            if ratchet[i]>=90 or (g.form==2 and g.guard>0): pending_gate[PRESS]=i
+        else: ratchet[i]=0
+        if not genuine or g.checkpoint not in [w.fork,w.spring]: continue
+        if g.form==1 and g.top and g.skills.lifted: flapped[i]=true
+        if g.form==1 and g.checkpoint==w.fork and (g.jumped==2 or g.skills.lifted):
+            if g.pos.distance_to(g.cave.shrines[w.fork][0])<96: pending_gate[POD]=i
+        if g.form==3 and g.checkpoint==w.fork and POD in gates and g.shrine_index()==1 and "cast" in g.struck and g.strike>=0:
+            pending_gate[BLOOM]=i
+        if g.crossing_ready and g.form==w.seal and g.form in [2,3]:
+            pending_gate[WEST]=i
+            g.crossing_ready=false
+    if actors[0].bolts: return
+    for id in pending_gate: open_gate(id,pending_gate[id])
+    pending_gate.clear()
+
 var bonds=[]
 var offer=0
 var receipts=[]
@@ -66,10 +116,12 @@ func allocate(inputs):
 func _init(cast,number,top,count=2,level="normal"):
     assert(count in [1,2,3,4] and level in ["easy","normal","hard"])
     super(cast,number,top,IDs.GROVES,count)
+    recipe=RECIPE
     actors[0].world.symbiosis=true
     difficulty=level
     for a in [present,ready,votes,rescue,helping]: a.resize(count)
     for i in count:
+        ratchet.append(0)
         bonds.append(0)
         previews.append(0)
         receipts.append([0,""])
@@ -80,6 +132,7 @@ func reset_inputs():
     cancel()
     votes.fill(false)
     paused=false
+    ratchet.fill(0)
     rescue.fill(0)
     helping.fill(-1)
     for g in actors:
@@ -145,7 +198,11 @@ func rebuild(c):
     if not c or WEST not in gates: return
     var w=c.west
     for room in w.shortcut: c.locks.erase(room)
-    if w.seal!=1 or c.top: return
+    if c.top:
+        # Drain the approach on both banks, including the return route.
+        for r in [w.fork,w.spring]: c.pools[r]=[]
+        return
+    if w.seal!=1 or w.fork not in c.routes: return
     var r=w.fork
     var start=c.routes[r].wing_launch
     var end=c.ridges[r].roost.position+Vector2(48,0)
@@ -169,20 +226,19 @@ func watch_flight(i):
 
 func pull(i):
     var g=actors[i]
-    if i not in landed or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
-    gates[WEST]=i
-    revision+=1
-    rebuild(g.cave)
-    rebuild(g.other_cave)
-    for i2 in seats():
-        var actor=actors[i2]
-        actor.bag[1]+=1
-        actor.tell("P%d lowered the steps / Gather below"%(i+1),2)
+    if WEST in gates or g.hp<=0 or not g.room_clear() or g.bolts or g.hurt>0: return false
+    if g.form!=1 or g.skills.echo or not g.ground or g.cave.west.seal!=1: return false
+    if g.near_door() not in g.cave.west.shortcut: return false
+    if g.top:
+        if i not in flapped: return false
+    elif i not in landed: return false
+    open_gate(WEST,i)
     return true
 
 func destination(g):
     var to=super.destination(g)
-    if to in g.cave.west.shortcut and g.cave.west.seal==1 and WEST not in gates: return -1
+    if to in g.cave.west.shortcut and WEST not in gates: return -1
+    if at_press(g): return -1
     return to
 
 func target(g):
@@ -272,6 +328,7 @@ func gather():
         neutralize(a)
     transitions+=1
     reset_inputs()
+    flapped.clear()
     airborne.clear()
     landed.clear()
     return true
@@ -389,4 +446,5 @@ func step(inputs):
             revive(helping[i])
             helping[i]=-1
             rescue[i]=0
+    devices(inputs)
     gather()

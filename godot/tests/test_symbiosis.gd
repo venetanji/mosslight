@@ -73,6 +73,7 @@ func _initialize():
     wipes()
     recovery()
     bonding()
+    floor_routes()
     quit()
 
 func simulation():
@@ -217,3 +218,27 @@ func bonding():
         a.action(KEY_E)
         assert(a.body()==0)
     print("PASS contested offer, duplicate request and four bonds across rewind")
+
+func floor_routes():
+    var orders={}
+    for n in range(1000,1400):
+        var order=str(Party.Run.Cavern.guardian_order(n))
+        if order in orders: continue
+        orders[order]=n
+        for top in [true,false]:
+            var p=Party.new([],n,top,4)
+            var g=p.actors[3]
+            var c=g.cave
+            var to=c.path[1]
+            clear_at(p,0,c.doors[0][to])
+            p.present=[false,false,false,true]
+            for i in 89: p.step([{},{},{},{use=true}])
+            assert(not p.gates and not p.transitions)
+            p.step([{},{},{},{use=true}])
+            assert(p.gates.has(p.PRESS) and not p.transitions)
+            p.step([{},{},{},USE])
+            assert(g.checkpoint==to and g.forms==[0])
+            for room in c.path: assert(room not in c.locks)
+        if orders.size()==6: break
+    assert(orders.size()==6)
+    print("PASS six orders in both views with one remaining Slime")
