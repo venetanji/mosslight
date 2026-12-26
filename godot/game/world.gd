@@ -21,6 +21,7 @@ var other_cave
 var summit_loot={}
 var wing_loot={}
 var visited=[]
+var lights=0
 var spike_reward=false
 var active=[]
 var bolts=[]

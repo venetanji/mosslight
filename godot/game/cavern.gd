@@ -69,6 +69,7 @@ var shrine_paths={}
 var banks={}
 var repairs=0
 var routes={}
+var inscriptions={}
 var west
 const Graph=preload("res://game/route_graph.gd")
 var rooms=[]
@@ -83,6 +84,7 @@ var top:bool
 var rng=RandomNumberGenerator.new()
 
 func region(room):
+    if west and room in west.hollows: return biomes[west.hollows.find(room)]
     if west and room>=west.first: return west.biome(room)
     var j=path.find(room)
     if j<0: return biomes[3]
@@ -90,12 +92,17 @@ func region(room):
 
 # Read-only location data for map clients. Keep discovery and lock
 # state in Run, which can differ between visits to the same seeded floor.
+func landmark(room):
+    if room in west.hollows:
+        return ["Lantern crossing","North bell","South bell","Votive kiln"][west.hollows.find(room)]
+    return west.landmark(room)
+
 func site_info(room):
     var marker={label="",role="room",biome=region(room),form=locks.get(room,-1)}
     if room==path[2]: marker.role="market"
     if room==BOSS: marker.role="guardian"
     if west and room>=west.first:
-        marker.label=west.landmark(room)
+        marker.label=landmark(room)
         if room==west.fork: marker.role="fork"
         elif room==west.spring: marker.role="heal"
         elif room==west.outpost: marker.role="market"
@@ -113,7 +120,7 @@ static func room_count(depth,classic=false):
 static func entrance_for(number):
     return posmod(hash(Vector2i(number,7919)),6)
 
-func _init(world_seed,depth,overhead,classic=false,regional=false,districts=false,shuffled=false):
+func _init(world_seed,depth,overhead,classic=false,regional=false,districts=false,shuffled=false,lanterns=false):
     legacy=classic
     stage=depth
     biomes=Regions.deal(world_seed,stage,shuffled)
@@ -139,6 +146,7 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
     elif districts:
         west=preload("res://game/district.gd").new()
         west.attach(self,world_seed)
+    if lanterns: west.extend(self)
     # Guarantee every recipe along the shortest route, even without detours.
     var families=[1,2,3]
     for i in range(2):
@@ -167,6 +175,7 @@ func _init(world_seed,depth,overhead,classic=false,regional=false,districts=fals
         var count=2+depth
         if room==0: count=depth
         if west and room>=west.first: count=2 if room!=west.spring else 3
+        if west and room in west.hollows: count=3
         if count==3 and room in champions: kind=resident%3+1
         for slot in range(count):
             var family=(kind-1+slot)%3+1

@@ -208,5 +208,9 @@ func run():
         assert(root.get_texture().get_image().save_png(path)==OK)
     duo.confirm_win()
     assert(not duo.party.ended and duo.views[0].ending.time==0)
+    assert(not duo.views[0].score.dawn.playing)
+    duo.queue_free()
+    # A stopped Vorbis player is released on the next audio mix.
+    await create_timer(.12,true,false,true).timeout
     print("PASS Nightheart shield gates, Eclipse, shared victory and dawn")
     quit()

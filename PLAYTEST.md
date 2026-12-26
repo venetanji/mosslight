@@ -14,9 +14,17 @@ From the extracted folder, run `python3 play_web.py --combined`. Open the printe
 
 ## New campaign routes
 
-Choose **New Run** and a difficulty. Step through the spawning pool portal to start a shuffled solo campaign (`groves-2`). Compare the first room across seeds, then follow the route to the summit door or amber shrine. Try the [wall climbs](docs/guide.md#wall-climbs-and-crossings) and test both sides of a shift. Use H or click the left stick during play to toggle the minimap.
+Choose **New Run** and a difficulty. Step through the spawning pool portal to start a shuffled solo campaign (`lanterns-1`). Compare the first room across seeds, then follow the route to the summit door or amber shrine. Try the [wall climbs](docs/guide.md#wall-climbs-and-crossings) and test both sides of a shift. Use H or click the left stick during play to toggle the minimap.
 
 Continue keeps the generator recorded in the save. Co-op uses `groves-1`. Use fresh profiles to compare builds without replacing another run.
+
+## The lantern quests
+
+Clear the entrance and look for the gold spark above the keeper. Press Enter, Triangle or Y to speak. Ask about the keeper with E or the right shoulder. Finish the conversation to accept. Follow the western bank to the spring and continue west to Lantern Crossing. Read the two bells and visit the kiln. Check Pause and the map for your next step. Look for a separate story pillar one room along the main path. In solo, read it to the end and check **Camp Journal → Lore**.
+
+For a quick test from source, run `./play.sh --story --seed=4826`. This starts beside Iri with enough parts to try both Forge pages, without attaching a campaign save. Add `--top` for the other view. For a full seeded rehearsal use `./play.sh --seed=4826 --groves --lanterns`.
+
+In co-op, find the bells on the last room of each bank and light the kiln at the spring. Try reading while another player moves around. Check that each player receives the reward only once. Symbiosis tells the five chapters within its one-floor expedition.
 
 ## Districts and map
 

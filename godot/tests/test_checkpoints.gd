@@ -84,7 +84,7 @@ func easy():
     var seed_number=g.world_seed
     var opening=g.cave.entrance
     var biomes=g.cave.biomes
-    assert(opening>=0 and h.book.slot.generator=="groves-2")
+    assert(opening>=0 and h.book.slot.generator=="lanterns-1")
     for i in 12:
         var candidate=h.fresh_seed()
         assert(g.Cavern.entrance_for(candidate)!=opening)
@@ -397,7 +397,7 @@ func composed():
     h.new_run("Normal")
     unlock()
     var g=h.game
-    assert(g.interactive and h.book.slot.generator=="groves-2")
+    assert(g.interactive and h.book.slot.generator=="lanterns-1")
     for depth in [1,3,5]:
         if depth!=1:
             g.depth=depth
@@ -425,7 +425,7 @@ func composed():
     die(g)
     g=reload_slot()
     assert(g.composed and g.depth==5 and g.checkpoint==0)
-    assert(h.book.journal.front().generator=="groves-2")
+    assert(h.book.journal.front().generator=="lanterns-1")
 
 func western():
     # A previous composed run on the same seed must keep its old graph.

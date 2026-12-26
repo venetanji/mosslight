@@ -25,6 +25,12 @@ static func terrain(v,m,room):
     if room==c.BOSS: return "Floor gate" if g.cleared else "Guardian arena"
     if room==g.market.room_for(c): return "Market / Spells and vault keys"
     if room==c.vault: return "Hidden vault"
+    var story=g.Lanterns.site(g,room)
+    if story:
+        var label=g.Lanterns.heading(g,room)
+        if g.Lanterns.marked(g,story): label+=" / "+("Lit" if story==g.Lanterns.KILN else "Visited")
+        else: label+=" / "+("Speak" if story==g.Lanterns.KEEPER else "Read")
+        return label
     var site=m.landmark(c,room)
     if site: return site
     if room==c.passage and c.beyond not in g.visited: return "Shift at the high crystal"
@@ -95,6 +101,9 @@ static func chart(v,m):
         elif id==m.here: v.box(p.x-2,p.y-2,5,5,v.AQUA)
         elif m.landmark(c,room): v.box(p.x-2,p.y-3,5,7,v.IVORY)
         else: v.box(p.x-1,p.y-1,3,3,hue)
+        var site=g.Lanterns.site(g,room)
+        if site and not g.Lanterns.marked(g,site):
+            v.LanternView.glint(v,p+Vector2(10,-9),3,v.GOLD)
         if id==m.cursor:
             for x in [-1,1]:
                 for y in [-1,1]:
@@ -128,6 +137,7 @@ static func draw(v,m):
     if m.cursor in m.pins: tag="Pin %d"%(m.pins.find(m.cursor)+1)
     v.label_at(x+174,y+4,"%s   %s"%[tag,m.cursor],ROSE if m.cursor in m.pins else v.DIM)
     v.label_at(x,y+23,terrain(v,m,room),v.IVORY)
+    if g.groves: v.label_at(x,y+35,g.Lanterns.objective(g),v.GOLD)
     if mobile:
         for i in KEY.size(): legend(v,i,Vector2(25+(i%4)*92,305+floori(i/4.0)*26))
         v.label_at(200,280,"Drag to pan  /  Tap a room to select",v.DIM,1,true)

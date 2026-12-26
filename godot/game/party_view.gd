@@ -106,6 +106,11 @@ func render_fraction():
     return Engine.get_physics_interpolation_fraction()
 
 func _process(_dt):
+    if party and game.mode=="talk":
+        super._process(_dt)
+        if fx.reduced: queue_redraw()
+        return
+    reading_time=0
     if party and game.mode=="won":
         # One music player per device. Split screen shares the first view.
         if ending.time==0 and (seat==0 or has_method("return_lan")):
@@ -150,6 +155,11 @@ func _draw():
         return
     if game.mode=="down": world()
     else: super._draw()
+    if game.mode in ["talk","forge","shop"]:
+        if party.paused: label_at(VIEW.x/2,14,"Paused / {pause} Resume",GOLD,1,true)
+        elif game.mode=="forge" and game.groves:
+            label_at(VIEW.x/2,336,Run.Lanterns.objective(game),GOLD,1,true)
+        return
     if game.world.symbiosis:
         expedition_hud()
         return

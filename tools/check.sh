@@ -45,6 +45,10 @@ for view in side top; do
         --script res://tests/route_lab.gd -- --seed=4826 --verify-lab "--$view"
 done
 run_test travel 'PASS hunting on uneven floors' godot --fixed-fps 60 --headless --path godot --script res://tests/test_travel.gd
+run_test lanterns 'PASS five lantern quests' godot --fixed-fps 60 --headless --path godot --script res://tests/test_lanterns.gd -- --groves
+run_test lantern_walk 'PASS walked the bell route true' godot --fixed-fps 60 --headless --path godot --script res://tests/test_lanterns.gd -- --groves --walk
+run_test lantern_sites 'PASS reachable story sites 156 true' godot --fixed-fps 60 --headless --path godot --script res://tests/test_lanterns.gd -- --groves --seeds
+run_test lantern_campaign 'PASS composed campaign' godot --fixed-fps 60 --headless --path godot --script res://tests/test_composed.gd -- --groves --lanterns --seed=4826
 run_test nightheart "PASS Nightheart" godot --fixed-fps 60 --headless --path godot --script res://tests/test_nightheart.gd
 run_test impact "PASS recoil" godot --fixed-fps 60 --headless --path godot --script res://tests/test_impact.gd
 run_test atlas 'PASS atlas boss guidance' godot --headless --path godot --script res://tests/test_atlas.gd

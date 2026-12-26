@@ -9,16 +9,19 @@ const REGIONAL="regions-1"
 const DISTRICTS="regions-2"
 const GROVES="groves-1"
 const SHUFFLED="groves-2"
-const PUZZLES=[GROVES,SHUFFLED]
-const REGIONS=[REGIONAL,DISTRICTS,GROVES,SHUFFLED]
-const DISTRICT_RECIPES=[DISTRICTS,GROVES,SHUFFLED]
-const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL,DISTRICTS,GROVES,SHUFFLED]
+const LANTERNS="lanterns-1"
+const MIXED=[SHUFFLED,LANTERNS]
+const PUZZLES=[GROVES,SHUFFLED,LANTERNS]
+const REGIONS=[REGIONAL,DISTRICTS,GROVES,SHUFFLED,LANTERNS]
+const DISTRICT_RECIPES=[DISTRICTS,GROVES,SHUFFLED,LANTERNS]
+const SUPPORTED=[CLASSIC,EXPANDED,COMPOSED,REGIONAL,DISTRICTS,GROVES,SHUFFLED,LANTERNS]
 const PROPS=["summit","wing","eaten"]
 var rooms=[]
 var doors=[]
 var foes=[]
 
-static func version(legacy,composed=false,regional=false,districts=false,interactive=false,shuffled=false):
+static func version(legacy,composed=false,regional=false,districts=false,interactive=false,shuffled=false,lanterns=false):
+    if lanterns: return LANTERNS
     if shuffled: return SHUFFLED
     if interactive: return GROVES
     if districts: return DISTRICTS

@@ -20,6 +20,8 @@ const REVEAL_TIME=.26
 const LOSS_TIME=1.2
 var opening=0.0
 var loss_time=0.0
+const LanternView=preload("res://game/lantern_view.gd")
+var moss=preload("res://game/moss_frame.gd").new()
 var ending=preload("res://game/nightheart.gd").new()
 var score=preload("res://game/score.gd").new()
 var atlas=preload("res://game/atlas.gd").new()
@@ -53,6 +55,7 @@ var previous_swing=-1.0
 var blend=1.0
 var sampled=false
 var visual_time=0.0
+var reading_time=0.0
 var visual_pos=Vector2.ZERO
 
 func remember_tick():
@@ -75,6 +78,11 @@ func display_position(item):
     return item.get("render_from",item.pos).lerp(item.pos,blend)
 
 func _process(_dt):
+    if game and game.mode=="talk" and not title.page and not fx.reduced:
+        reading_time+=_dt
+        queue_redraw()
+        return
+    reading_time=0
     if game and game.mode=="won" and not title.page:
         ending.tick(self,_dt)
         queue_redraw()
@@ -137,7 +145,7 @@ func _ready():
             number=int(arg.trim_prefix("--seed="))
             seed_set=true
             direct=true
-    if "--forms" in OS.get_cmdline_user_args() or "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
+    if "--story" in OS.get_cmdline_user_args() or "--forms" in OS.get_cmdline_user_args() or "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
         direct=true
         intro_file=""
     pad_check="--pad-check" in OS.get_cmdline_user_args()
@@ -260,6 +268,23 @@ func start(number,top):
         next.awake=true
         Run.Combat.awaken(next.active[0],false)
         if "--ending" in OS.get_cmdline_user_args(): next.mode="won"
+    elif "--story" in OS.get_cmdline_user_args():
+        next.with_regions(true,true,true,true)
+        next.roll_forms()
+        for f in next.active: f.hp=0
+        next.bag=[0,2,2,2]
+        var site=Run.Lanterns.spot(next)
+        next.pos=site
+        for dx in [-22,22]:
+            var at=site+Vector2(dx,0)
+            if next.top and not next.cave.walkable(0,at): continue
+            if not next.top and next.cave.footing(0,at.x)!=at: continue
+            next.pos=at
+            if Run.Lanterns.near(next): break
+            next.pos=site
+        next.safe_ground=next.pos
+        next.bank=next.pos
+        next.timeout=0
     elif "--forms" in OS.get_cmdline_user_args():
         # A direct launch never attaches the campaign save callbacks.
         next.with_regions(true,true,true)
@@ -267,7 +292,8 @@ func start(number,top):
         next.forms=[0,1,2,3]
         next.tell("Practice / Cycle forms",2.0)
     elif "--groves" in OS.get_cmdline_user_args():
-        next.with_regions(true,true,"--shuffle-start" in OS.get_cmdline_user_args())
+        var extra="--lanterns" in OS.get_cmdline_user_args()
+        next.with_regions(true,true,extra or "--shuffle-start" in OS.get_cmdline_user_args(),extra)
         next.roll_forms()
     elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
@@ -324,7 +350,7 @@ func fresh_seed():
     var layout=-1
     if book.journal:
         var last=book.journal.front()
-        var shuffled=last.get("generator")==book.FloorIds.SHUFFLED
+        var shuffled=last.get("generator") in book.FloorIds.MIXED
         previous=Cavern.Regions.deal(last.seed,1,shuffled)[0]
         if shuffled: layout=Cavern.entrance_for(last.seed)
     var number=randi_range(1000,9999)
@@ -338,7 +364,7 @@ func fresh_seed():
     return fallback if fallback>=0 else number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true,true)
+    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true,true,true)
     next.roll_forms()
     book.begin(next,difficulty)
     bind_game(next)
@@ -359,6 +385,7 @@ func bind_game(next):
     guard_span=0.0
     atlas.refresh(game,true)
     if not direct:
+        game.story_changed.connect(story_progress)
         game.guardian_defeated.connect(save_guardian)
         game.dissolved.connect(on_loss)
         game.completed.connect(on_victory)
@@ -427,6 +454,10 @@ func on_victory():
     book.retire()
     title.camp.record(book,game,"win")
 
+func story_progress(_payout):
+    book.boundary(game)
+    title.camp.record(book,game)
+
 func grove_progress():
     score.grove(game)
     if not direct: book.boundary(game)
@@ -489,6 +520,11 @@ func _input(event):
         pad.showing=false
         k=event.keycode
     else: return
+    if not title.page and game.mode=="forge":
+        k=Loadout.key(self,k)
+        queue_redraw()
+        if not k: return
+    elif not title.page and k==KEY_X and game.mode=="play": pad.choice=1
     if pad_check and pad.showing: confirm_input(OS.get_keycode_string(k))
     if not title.page and game.mode!="atlas" and k==KEY_J:
         var vertical=axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W)
@@ -1298,6 +1334,15 @@ func minimap(paused=false):
         return
     var c=game.cave
     var span=Vector2(c.dimensions-Vector2i.ONE)
+    var offset=Vector2.ZERO
+    if not paused:
+        # Frame discovered rooms and their exit stubs instead of painting
+        # the entire unexplored grid over a new player's first encounter.
+        var bounds=Rect2(Vector2(c.grid[game.checkpoint]),Vector2.ZERO)
+        for room in game.visited:
+            for to in c.links[room]: bounds=bounds.expand(Vector2(c.grid[to]))
+        offset=bounds.position
+        span=bounds.size
     var fit=span.max(Vector2.ONE)
     var gap=Vector2(minf(34,88/fit.x),54/fit.y).floor() if paused else (Vector2(160,90)/fit).min(Vector2(20,18)).floor()
     var size=span*gap+Vector2(17,17)
@@ -1306,6 +1351,7 @@ func minimap(paused=false):
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
             for dy in [-8,size.y-9]: box(start.x+dx,start.y+dy,1,1,"59718c")
+    start-=offset*gap
     var here=start+Vector2(c.grid[game.checkpoint])*gap
     for i in game.visited:
         var p=start+Vector2(c.grid[i])*gap
@@ -1350,7 +1396,7 @@ func minimap(paused=false):
             elif i==c.west.outpost: game.market.glyph(self,1,site.x-3,site.y-4)
             elif i in c.west.prizes: game.market.glyph(self,2+c.west.prizes[i],site.x-3,site.y-4)
     current_room_mark(here)
-    if not paused: exit_beacon(next,start.x-20,size.y+16)
+    if not paused: exit_beacon(next,VIEW.x-size.x-16,size.y+16)
 
 func exit_beacon(next,map_left,map_bottom):
     if next<0: return
@@ -2029,6 +2075,7 @@ func world():
     cover.paint(self)
     g.market.draw(self)
     if g.groves: g.groves.draw(self,g)
+    LanternView.draw(self)
     var foes=g.active
     if g.top:
         foes=foes.duplicate()
@@ -2127,7 +2174,7 @@ func boss_hud(f):
         if f.clock>.52:
             box(center-92,42,184,32,"080c20e6")
             label_at(center,46,"Nightheart",GOLD,2,true)
-            label_at(center,64,"The last seed of night",IVORY,1,true)
+            label_at(center,64,"The heart of Nightshade",IVORY,1,true)
         return
     if game.world.party: draw_set_transform(Vector2(0,19))
     var x=maxf(center-92,152)
@@ -2173,6 +2220,8 @@ func interaction():
         if action: return ["door",g.pos-Vector2(0,52)]
         if g.groves.inside: return []
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
+    if Run.Lanterns.near(g):
+        return ["door",Run.Lanterns.spot(g)-Vector2(0,67)," Speak" if g.checkpoint==0 else " Read"]
     if g.wall!=0 and g.wall_lessons<2:
         return ["jump",g.pos-Vector2(g.wall*19,32)]
     var index=g.shrine_index()
@@ -2277,9 +2326,10 @@ func hud():
                 var normal=direction.orthogonal()
                 glow(tip,14,"ff764273")
                 draw_polyline(PackedVector2Array([tip-direction*5+normal*4,tip,tip-direction*5-normal*4]),Color("ffac71"),2)
+    LanternView.hint(self)
     var cue=interaction()
     if cue and cue[1]!=null:
-        show_control(cue[0],cue[1])
+        show_control(cue[0],cue[1],cue[2] if cue.size()>2 else "")
     elif intro:
         var action=intro_action()
         if action=="": return
@@ -2331,145 +2381,27 @@ func weapon_art(i,x,y,width):
     var w=mini(length,width)
     draw_texture_rect_region(art.weapons,Rect2(roundf(x-w*.5),y-floori(h*.5),w,h),Rect2(0,16*i,length,16))
 
-func rating(x,y,value,tint):
-    for n in range(5):
-        box(x+n*6,y,4,7,tint if n<value else "2a3956")
-
-func weapon_stats(i,x,y):
-    var w=Run.WEAPONS[i]
-    var kind=game.attack_type(i)
-    part_icon(kind,x,y)
-    label_at(x+35,y,str(game.weapon_power(i)),IVORY,1,true)
-    # Rate melee reach and swing frequency separately from the ranged shot.
-    var reach=inverse_lerp(Run.WEAPONS[3].reach,Run.WEAPONS[2].reach,w.reach)
-    rating(x+58,y,clampi(1+ceili(4*reach),1,5),"8acfff")
-    var speed=inverse_lerp(Run.WEAPONS[2].cooldown,Run.WEAPONS[1].cooldown,game.weapon_cooldown(i))
-    rating(x+104,y,clampi(roundi(1+4*speed),1,5),GOLD)
-    if game.fires_shot(i): mark("shot",x+136,y,"ffabed")
-
-func equipment():
-    var g=game
-    panel(8,24,384,202)
-    label_at(200,41,"Pairs" if g.forge_page else "Forge",AQUA,2,true)
-    label_at(23,42,"{form} "+("Forge" if g.forge_page else "Pairs"),GOLD)
-    label_at(105,42,"LV "+str(g.level),DIM)
-    for i in range(1,4):
-        var x=273+(i-1)*37
-        part_icon(i,x,42)
-        label_at(x+12,42,str(g.bag[i]),IVORY if g.bag[i]>0 else DIM)
-    box(21,58,358,1,"334964")
-    for title in [[125,"Weapon"],[180,"Type"],[211,"Hit"],[249,"Reach"],[295,"Speed"],[355,"Parts"]]:
-        label_at(title[0],65,title[1],DIM,1,true)
-    var foe=nearest_foe()
-    for row in range(4):
-        var i=g.forge_index(row)
-        var y=86+30*row
-        var w=Run.WEAPONS[i]
-        var have=i in g.gear
-        var ready=have or g.can_fuse(i)
-        var selected=not touch.browser and pad.layout()!="keyboard" and pad.choice==row
-        box(18,y-9,364,26,"203954" if selected else "101e35" if row%2==0 else "0c172d")
-        if selected:
-            box(18,y-9,2,26,AQUA)
-            label_at(26,y,">",AQUA)
-        elif touch.browser: label_at(26,y,str(row+1),DIM)
-        elif pad.layout()=="keyboard":
-            label_at(24,y,"{weapon}" if row==0 else "{"+str(row)+"}")
-        weapon_art(i,68,y+4,48)
-        if "special" in w: label_at(100,y+5,w.special,DIM)
-        label_at(100,y-5 if "special" in w else y,w.name,w.color if ready else DIM)
-        weapon_stats(i,176,y)
-        if foe and foe.kind:
-            var kind=g.attack_type(i)
-            if kind==Combat.WEAK[foe.kind]: mark("up",220,y,AQUA)
-            if kind==Combat.RESISTS[foe.kind]: mark("down",220,y,"ff997b")
-        if have:
-            if g.weapon==i: mark("check",350,y,AQUA)
-            else: icon(6,Vector2(350,y))
-        else:
-            for j in range(2):
-                var part=w.parts[j]
-                var x=334+19*j
-                part_icon(part,x,y)
-                if g.bag[part]<=w.parts.slice(0,j).count(part): box(x,y+10,8,1,"ff786e")
-            label_at(345,y,"+",AQUA if ready else DIM)
-            if not ready: mark("lock",367,y,"ff8976")
-    box(21,195,358,1,"334964")
-    if touch.browser:
-        label_at(200,206,"Tap a weapon below to fuse or equip",AQUA,1,true)
-        return
-    var choose="{weapon} {1} {2} {3}" if pad.layout()=="keyboard" else "{scroll}    {confirm}"
-    label_at(200,206,choose+" Fuse / Equip"+g.market.swap_hint()+"    {back} Back",AQUA,1,true)
-
-func equipped_line():
-    var g=game
-    var i=g.weapon
-    weapon_art(i,72,146,43)
-    label_at(101,142,Run.WEAPONS[i].name,Run.WEAPONS[i].color)
-    weapon_stats(i,174,142)
-    mark("hit",194,142,IVORY)
-    mark("reach",220,142,"8acfff")
-    mark("speed",267,142,GOLD)
-    var foe=nearest_foe()
-    if foe:
-        icon(6,Vector2(118,156))
-        label_at(132,156,"Nightheart" if foe.has("heart") else Run.BOSSES[foe.guardian] if foe.boss else (Cavern.Regions.SPECIES[foe.native] if foe.native>=0 else Run.KINDS[foe.sprite]),DIM)
-        if foe.kind:
-            mark("up",224,156,AQUA)
-            part_icon(Combat.WEAK[foe.kind],236,156)
-            mark("down",258,156,"ff997b")
-            part_icon(Combat.RESISTS[foe.kind],270,156)
-        else: label_at(224,156,"Neutral",AQUA)
+const Loadout=preload("res://game/loadout.gd")
 
 func menu():
     var g=game
+    if g.mode=="talk":
+        LanternView.dialogue(self)
+        return
     box(0,0,VIEW.x,VIEW.y,"05091ba5")
     if g.mode=="atlas":
         atlas.draw(self)
         return
-    if touch.browser and g.mode=="pause":
-        touch_pause()
+    if g.mode=="pause":
+        if touch.browser: touch_pause()
+        else: Loadout.pause(self)
+        return
+    if g.mode=="forge":
+        Loadout.forge(self)
         return
     draw_set_transform((VIEW-Vector2(400,240))*.5)
     if g.mode=="shop":
         g.market.menu(self)
-    elif g.mode=="forge":
-        equipment()
-    elif g.mode=="pause":
-        panel(22,9,356,222)
-        label_at(200,20,"Mosslight",AQUA,2,true)
-        var options_hint="O Settings    H Minimap in play" if pad.layout()=="keyboard" else "L3 Settings    L3 in play toggles minimap"
-        label_at(200,244,options_hint,GOLD,1,true)
-        if title.settings.reconnect: label_at(200,260,title.settings.reconnect,AQUA,1,true)
-        var title="%02d / %s    LV %d    Seed %d"%[g.depth,g.region_name(),g.level,g.world_seed]
-        label_at(200,42,title,GOLD,1,true)
-        box(38,56,324,1,"334964")
-        var rows=[
-            ["{move} Move","{jump} Jump","{dash} Dash","{door} Door"],
-            ["{attack} Strike","{parry} Parry","{form} Form","{door} Shift"],
-            ["{weapon} Weapon","{fuse} Forge","{cast} Cast","{swap} Swap spell"]]
-        for row in range(rows.size()):
-            for column in range(4):
-                label_at(40+column*82,66+row*18,rows[row][column],IVORY)
-        box(38,118,324,1,"334964")
-        var dive="  /  {skill} Dive" if g.form==1 else ""
-        label_at(200,127,g.form_name()+"  /  "+Run.TRAITS[g.body()]+dive,AQUA,1,true)
-        equipped_line()
-        if g.checkpoint==Cavern.BOSS and not g.cleared:
-            label_at(200,170,g.lesson(),GOLD,1,true)
-        elif can_teach():
-            label_at(200,170,"{view} "+("Skip basics" if intro else "Replay basics"),GOLD,1,true)
-        else:
-            label_at(200,170,"{mute} Sound "+("off" if score.muted else "on"),DIM,1,true)
-        box(38,182,324,1,"334964")
-        var options="{restart} Restart    {new} New cave" if direct else "{restart} Checkpoint    {new} Title"
-        label_at(200,190,options,DIM,1,true)
-        label_at(200,208,"{pause} Resume",AQUA,1,true)
-        if pad.layout()=="keyboard" or pad.preference!="auto":
-            label_at(40,208,"{F2} Icons",DIM)
-            label_at(40,190,"G FX "+("low" if fx.reduced else "on"),DIM)
-        if can_teach() or (g.checkpoint==Cavern.BOSS and not g.cleared):
-            label_at(275,208,"{mute} Sound "+("off" if score.muted else "on"),DIM)
     else:
         panel(42,26,316,188)
         label_at(200,53,"Dissolved",GOLD,2,true)
@@ -2484,9 +2416,6 @@ func menu():
         label_at(200,182,"{restart} Replay     {new} New cave" if direct else "{new} Title",IVORY,1,true)
 
     draw_set_transform(Vector2.ZERO)
-    if g.mode=="pause":
-        pause_map()
-        label_at(566,303,"{door} Open map",GOLD,1,true)
 
 func touch_pause():
     var g=game
@@ -2494,9 +2423,8 @@ func touch_pause():
     label_at(200,29,"Paused",AQUA,2,true)
     label_at(200,59,"%s  /  LV %d  /  Seed %d"%[g.region_name(),g.level,g.world_seed],GOLD,1,true)
     label_at(200,85,g.form_name()+"  /  "+Run.TRAITS[g.body()],IVORY,1,true)
-    draw_set_transform(Vector2(0,-32))
-    equipped_line()
-    draw_set_transform(Vector2.ZERO)
+    label_at(200,100,g.WEAPONS[g.weapon].name+" / "+Loadout.synergy(g,g.weapon),AQUA,1,true)
+    Loadout.stats(self,g.weapon,34,116,332)
     box(34,146,332,1,"334964")
     label_at(103,164,"Map %d/%d"%[g.visited.size(),g.cave.grid.size()],AQUA,1,true)
     draw_set_transform(Vector2(-463,100))
@@ -2507,8 +2435,8 @@ func touch_pause():
     if g.checkpoint==Cavern.BOSS and not g.cleared:
         label_at(200,304,g.lesson(),GOLD,1,true)
     else:
-        label_at(200,297,"Hold Strike to keep attacking. Hold Dash to sprint.",IVORY,1,true)
-        label_at(200,316,"Aim up or down with the stick as you strike.",IVORY,1,true)
+        label_at(200,297,Loadout.matchup(g,g.weapon),IVORY,1,true)
+        label_at(200,316,Run.Lanterns.objective(g),GOLD,1,true)
 
 func _draw():
     if title.page:

@@ -68,11 +68,12 @@ func walk(target):
     await fail("walk to "+str(target))
 
 func climb(room,count=99):
-    if room not in g.cave.shafts:
+    if room not in g.cave.shafts or room in g.cave.floors:
         var steps=g.cave.ladders[room]
         var x=steps[0].get_center().x
         await walk(Vector2(x,g.cave.ground_y(room,x)))
-        for shelf in steps.slice(0,count):
+        var vines=room in g.cave.shafts and count>2
+        for shelf in steps.slice(0,steps.size() if vines else count):
             press(KEY_SPACE)
             if shelf.position.y>g.pos.y: jump_until=ticks+7
             for tick in range(75):
@@ -82,6 +83,9 @@ func climb(room,count=99):
                 if g.ground and g.buffer<=0 and g.stagger<=0: break
             if g.pos.y!=shelf.position.y or absf(g.pos.x-shelf.get_center().x)>shelf.size.x*.5:
                 return await fail("shelf "+str(shelf))
+        if vines:
+            shift_to(0)
+            preload("res://tests/test_chambers.gd").climb_vines(g,room,false)
         return
     var shaft=g.cave.shafts[room].front()
     var first=g.cave.ladders[room][0]
@@ -136,11 +140,21 @@ func climb(room,count=99):
     await snap("climb")
 
 func descend():
-    if g.checkpoint in g.cave.shafts:
+    if g.checkpoint in g.cave.shafts and g.checkpoint in g.cave.floors:
+        # Walk back across each solid lip to drop through the vine shaft.
+        var shafts=g.cave.shafts[g.checkpoint].duplicate()
+        shafts.reverse()
+        for shaft in shafts:
+            if g.pos.y>shaft.position.y: continue
+            await walk(Vector2(shaft.get_center().x,g.pos.y))
+            for tick in 90:
+                await step()
+                if g.ground: break
+    if g.checkpoint in g.cave.shafts and g.checkpoint not in g.cave.floors:
         var shaft=g.cave.shafts[g.checkpoint].front()
         if g.pos.y<0 and g.pos.x<shaft.end.x+102:
             await walk(Vector2(shaft.get_center().x,g.pos.y))
-    if g.checkpoint in g.cave.shafts and g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
+    if g.checkpoint in g.cave.shafts and g.checkpoint not in g.cave.floors and g.pos.y<0 and g.pos.x>g.cave.rooms[g.checkpoint].end.x-252:
         # A low jump clears the thorn hedge beneath the stone overhang.
         var perch=g.cave.ridges[g.checkpoint].perch
         await walk(perch+Vector2(22,0))

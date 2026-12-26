@@ -237,6 +237,10 @@ func check_duels():
         var elite_rooms=[]
         for f in g.cave.foes:
             if f.boss: continue
+            if f.has("rival"):
+                assert(f.elite and f.room in g.cave.rivals)
+                assert(f.native==g.cave.RIVAL_SPECIES[f.kind] and f.max_hp==[14,20,28,39,50][stage-1])
+                continue
             if f.elite:
                 assert(f.native==g.cave.region(f.room))
                 assert(f.room not in elite_rooms and f.max_hp==[16,24,32,48,60][stage-1])

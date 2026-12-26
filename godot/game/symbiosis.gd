@@ -439,6 +439,7 @@ func step(inputs):
                 if pull(i): continue
                 if g.groves.inside and destination(g)!=GROVE: g.groves.use(g)
                 elif g.market.near(g): g.mode="shop"
+                elif Run.Lanterns.near(g): Run.Lanterns.begin(g)
                 else: consent(i,false)
             elif key!=KEY_X or g.room_clear(): g.action(key)
         if data.get("carry",false) and KEY_ENTER not in data.get("actions",[]): consent(i,true)

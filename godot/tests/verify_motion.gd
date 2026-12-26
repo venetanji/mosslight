@@ -162,15 +162,19 @@ func check_defeats(view):
                 f.stun=1
                 f.hp=1
                 g.hit(f,2,0,Vector2.RIGHT)
-                assert(g.deaths.size()==1 and g.deaths[0].native==f.native)
-                if f.boss:
+                var shell=f.boss and depth==g.LAST_FLOOR
+                if shell:
+                    assert(f.state=="awakening" and f.has("heart") and f.shell==f.pos and not g.deaths)
+                else: assert(g.deaths.size()==1 and g.deaths[0].native==f.native)
+                if f.boss and not shell:
                     var fallen=g.deaths[0].fallen
                     var first=view.motion.knockdown(fallen.age,fallen.left)
                     assert(view.motion.death(0,first)>=view.motion.KNEEL)
                 # Force the draw itself to request its texture after a kill.
                 view.motion.use(-1)
                 for phase in [.05,.42,.82]:
-                    g.elapsed=g.deaths[0].start+g.deaths[0].duration*phase
+                    if shell: f.clock=phase
+                    else: g.elapsed=g.deaths[0].start+g.deaths[0].duration*phase
                     view.queue_redraw()
                     await process_frame
                     await RenderingServer.frame_post_draw

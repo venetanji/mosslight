@@ -39,8 +39,15 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
         b.interactive=a.interactive
         b.groves=a.groves
     for i in count:
+        actors[i].story_changed.connect(record_story.bind(i))
         actors[i].credited.connect(credit_others.bind(i))
         actors[i].mechanism_changed.connect(site_changed.bind(i))
+
+func record_story(payout,seat):
+    revision+=1
+    if payout:
+        for i in actors.size():
+            if i!=seat: Run.Lanterns.reward(actors[i])
 
 func credit_others(foe,scorer):
     share(foe,1-scorer)
@@ -255,7 +262,7 @@ func step(inputs):
                         if g.groves and g.groves.inside and destination(g)!=GROVE:
                             # Simultaneous Use on one seed should not reset it.
                             if revision==start_revision: g.groves.use(g)
-                        elif g.market.near(g): g.use_door()
+                        elif g.market.near(g) or Run.Lanterns.near(g): g.use_door()
                         else: ready[i]=destination(g)
                 elif action!=KEY_X or g.room_clear(): g.action(action)
         if ready[i]!=destination(g) or aiding: ready[i]=-1

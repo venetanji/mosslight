@@ -163,7 +163,7 @@ func pointer(event):
 func landmark(c,room):
     if room in c.rivals: return c.rivals[room]
     var west=c.get("west")
-    return west.landmark(room) if west else ""
+    return c.landmark(room) if west else ""
 
 func draw(v):
     View.draw(v,self)

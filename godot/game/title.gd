@@ -22,7 +22,7 @@ var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_use
 var logo=load("res://native/logo.png") if OS.has_feature("native_release") else null
 
 func count(book):
-    return [book.journal.size(),camp.creatures.size(),camp.recipes.size()][tab]
+    return [book.journal.size(),camp.creatures.size(),camp.recipes.size(),camp.records_read.size()][tab]
 
 func home(book):
     companions=camp.unlocked_forms(book)

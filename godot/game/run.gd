@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Lanterns=preload("res://game/lanterns.gd")
+var page=0
+signal story_changed(payout)
 const Cavern=preload("res://game/cavern.gd")
 const Groves=preload("res://game/groves.gd")
 const Combat=preload("res://game/combat.gd")
@@ -199,6 +202,7 @@ var regional=false
 var districts=false
 var interactive=false
 var shuffled=false
+var lanterns=false
 var groves
 var crossing_ready=false
 var skills=preload("res://game/form_skills.gd").new()
@@ -256,7 +260,7 @@ func room_partner():
 
 func load_floor():
     finale=false
-    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
+    cave=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled,lanterns)
     if composed: cave.compose_routes(world_seed)
     if interactive: groves=Groves.new(cave,world_seed)
     other_cave=null
@@ -273,7 +277,8 @@ func load_floor():
     ability_cd=0
     enter_room(checkpoint)
 
-func with_regions(expanded=false,puzzles=false,shuffle_start=false):
+func with_regions(expanded=false,puzzles=false,shuffle_start=false,expand_west=false):
+    lanterns=expand_west
     shuffled=shuffle_start
     interactive=puzzles
     districts=expanded
@@ -305,7 +310,7 @@ func shift_ready(index=-1):
 func shift_at(index):
     if index!=shrine_index() or index<0 or not shift_ready(index): return
     if other_cave==null:
-        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts,shuffled)
+        other_cave=Cavern.new(world_seed,depth,not top,legacy,regional,districts,shuffled,lanterns)
         if composed: other_cave.compose_routes(world_seed)
     crossing_ready=false
     var from=cave
@@ -461,7 +466,7 @@ func position_in_room(room,setup):
     elif room!=Cavern.BOSS and ((room==0 and depth>1) or cave.region(previous)!=cave.region(room)):
         tell(region_name(),1.55)
     if cave.west:
-        var label=cave.west.landmark(room)
+        var label=cave.landmark(room)
         if room==cave.west.challenge and not room_clear() and districts:
             label="Warden / "+label
         if label: tell(label,2.0)
@@ -548,6 +553,9 @@ func use_door():
     if shrine>=0:
         shift_at(shrine)
         return
+    if Lanterns.near(self):
+        Lanterns.begin(self)
+        return
     var to=near_door()
     if to>=0:
         var w=cave.west
@@ -595,6 +603,9 @@ func tell(msg,duration=1.15,part=0):
 
 func action(key):
     if finale: return
+    if mode=="talk":
+        Lanterns.action(self,key)
+        return
     if key in [KEY_P,KEY_ESCAPE]:
         if mode in ["play","pause","forge","shop"]:
             mode="pause" if mode=="play" else "play"
@@ -617,13 +628,15 @@ func action(key):
         hp=max_hp
         cooldown=0
         ability_cd=0
-        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled)
+        var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled,lanterns)
         if active[0].has("heart"): Combat.awaken(fresh.foes.back(),false)
         cave.foes[-1]=fresh.foes.back()
         enter_room(checkpoint)
         return
     if mode=="won" and key==KEY_ENTER:
         depth=1
+        max_hp-=Lanterns.heart_bonus(self)
+        world.lights=0
         world_seed=(world_seed*17+42)%9000+1000
         mode="play"
         load_floor()
@@ -1204,8 +1217,7 @@ func level_bonus():
     return mini(3,floori((level-1)/3.0))
 
 func weapon_power(index=weapon):
-    var power=WEAPONS[index].power+level_bonus()
-    return maxi(2,power-1) if index else power
+    return Abilities.power_at(index,level_bonus())
 
 func fires_shot(index=weapon):
     return Abilities.shot(index,body())!=null
@@ -1389,14 +1401,14 @@ func grant_credit(f):
         bolts.clear()
         if checkpoint==cave.vault:
             vaults+=1
-            max_hp=mini(10+vaults,max_hp+1)
+            max_hp=mini(10+vaults+Lanterns.heart_bonus(self),max_hp+1)
             hp=max_hp
             sound.emit("bell")
     xp+=3 if f.boss else 2 if f.elite else 1
     if xp>=3:
         level+=1
         xp-=3
-        max_hp=mini(10+vaults,max_hp+1)
+        max_hp=mini(10+vaults+Lanterns.heart_bonus(self),max_hp+1)
         hp=mini(max_hp,hp+2)
         sound.emit("feather")
         tell("Level %d"%level)

@@ -14,6 +14,21 @@ var shortcut=[]
 var prizes={}
 var width
 var first
+var hollows=[]
+
+# A junction beyond the spring. Leave the two banks, the sealed shortcut
+# and the mandatory guardian path independent of the lantern quest.
+func extend(c):
+    for i in c.grid.size(): c.grid[i].x+=2
+    c.dimensions.x+=2
+    for offset in [Vector2i(1,0),Vector2i(1,-1),Vector2i(1,1),Vector2i(2,0)]:
+        var room=site(c,width+offset.x,offset.y)
+        join(c,spring if not hollows else hollows[0],room)
+        hollows.append(room)
+    c.champions.append(hollows.back())
+    c.trials[hollows[1]]=(c.stage-1)%3
+    c.trials[hollows[2]]=c.stage%3
+
 
 func attach(c,number):
     var pick=RandomNumberGenerator.new()

@@ -24,6 +24,7 @@ func page(v):
     return v.title.page if v.title.page else v.game.mode
 
 func use_label(g):
+    if g.Lanterns.near(g): return "Speak" if g.checkpoint==0 else "Read"
     if g.groves and g.groves.inside: return g.groves.target(g)
     if g.market.near(g): return "Trade"
     return "Shift" if g.shrine_index()>=0 else "Enter"
@@ -49,7 +50,14 @@ func read(v):
         elif event in KEYS:
             if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
             if event in ["attack","dash","jump","door"]: held[event]=true
-            v.command(KEYS[event])
+            if page(v)=="forge" and event in ["weapon","1","2","3"]:
+                v.pad.choice=0 if event=="weapon" else int(event)
+                v.queue_redraw()
+                continue
+            var key=KEYS[event]
+            if page(v)=="forge": key=v.Loadout.key(v,key)
+            elif event=="forge": v.pad.choice=1
+            if key: v.command(key)
         if page(v)!=previous.get("page",""):
             held.clear()
             move=Vector2.ZERO
@@ -76,6 +84,7 @@ func update(v):
         var m=g.market
         state.region="%02d / %s"%[g.depth,g.region_name()]
         state.muted=v.score.muted
+        if g.mode=="talk": state.ask=g.checkpoint==0 and g.page>=0
         if g.mode=="atlas":
             state.pin=v.atlas.cursor in v.atlas.pins
             state.count=v.atlas.pins.size()
@@ -100,16 +109,19 @@ func update(v):
         if g.mode in ["forge","shop","play"] and m.charges.min()>0:
             state.reserve=m.NAMES[3-m.selected]
         if g.mode=="forge":
-            state.next="Forge" if g.forge_page else "Pairs"
+            state.choice=v.pad.choice
+            var index=g.forge_index(v.pad.choice)
+            state.action="Equip" if index in g.gear else "Forge" if g.can_fuse(index) else ""
+            state.next="Mixed parts" if g.forge_page else "Twin parts"
             state.items=[]
             for row in 4:
                 var i=g.forge_index(row)
-                state.items.append([g.WEAPONS[i].name,i in g.gear or g.can_fuse(i),g.weapon==i])
+                state.items.append([g.WEAPONS[i].name,i in g.gear or g.can_fuse(i)])
         if g.mode=="shop":
             state.next="Market" if m.upgrading else "Upgrades"
             state.items=[]
             for i in 4:
-                state.items.append([(m.UPGRADES if m.upgrading else m.NAMES)[i],m.available(g,i),false])
+                state.items.append([(m.UPGRADES if m.upgrading else m.NAMES)[i],m.available(g,i)])
     if state!=previous:
         browser.render(JSON.stringify(state))
         previous=state

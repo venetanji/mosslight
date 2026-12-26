@@ -28,6 +28,10 @@ const SPELLS=[
 const HASTE_STEP=.08
 const FLIGHT_STEP=.20
 
+static func power_at(index,bonus):
+    var power=WEAPONS[index].power+bonus
+    return maxi(2,power-1) if index else power
+
 # The animation event supplies the active frames. Recovery starts on press,
 # including windup. Form and weapon changes cannot restart the clock.
 static func recovery(index,haste):

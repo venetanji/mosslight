@@ -26,7 +26,7 @@ static func history(book):
     return rows
 
 static func snapshot(book,camp):
-    var notes={schema=Camp.SCHEMA,runs=camp.records,creatures=camp.creatures,recipes=camp.recipes}
+    var notes={schema=Camp.SCHEMA,runs=camp.records,creatures=camp.creatures,recipes=camp.recipes,records_read=camp.records_read}
     return {run=book.ids.encode(book.slot) if book.slot else {},journal=book.journal,camp=notes}
 
 static func export_text(book,camp):
@@ -75,7 +75,7 @@ func preview(text,book,camp):
         if slot.mode=="Hard" and book.journal.any(func(r): return r.id==slot.id):
             error="This Hard run was already played here"
             return false
-    if not raw and not notes.creatures and not notes.recipes:
+    if not raw and not notes.creatures and not notes.recipes and not notes.get("records_read",[]):
         error="No discoveries or runs to import"
         return false
 
@@ -100,6 +100,9 @@ func preview(text,book,camp):
     for id in notes.creatures:
         if id not in merged.camp.creatures: merged.camp.creatures[id]=notes.creatures[id]
         elif notes.creatures[id].defeated: merged.camp.creatures[id].defeated=true
+    for chapter in notes.get("records_read",[]):
+        if chapter not in merged.camp.records_read: merged.camp.records_read.append(chapter)
+    merged.camp.records_read.sort()
     for i in notes.recipes:
         if i not in merged.camp.recipes: merged.camp.recipes.append(i)
     for id in notes.runs:

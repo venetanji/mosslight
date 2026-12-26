@@ -82,6 +82,10 @@ func _input(event):
             var action=KEYS[i][event.keycode]
             if event.pressed:
                 held[i][action]=true
+                if party.actors[i].mode=="forge":
+                    action=View.Loadout.key(views[i],action)
+                    if not action: continue
+                elif action==KEY_X: views[i].pad.choice=1
                 if action not in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]: edges[i].append(action)
             else: held[i].erase(action)
     elif event is InputEventJoypadButton or event is InputEventJoypadMotion:

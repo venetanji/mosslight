@@ -73,6 +73,7 @@ func restore(cast):
         for seat in state[2]:
             if seat.size()!=2: return null
             seat.append(Wire.fields(p.actors[0].skills,Wire.SKILLS))
+    Wire.upgrade_readers(state)
     if not Wire.restore(p,state): return null
     var g=p.actors[0]
     if data[3]!=Wire.layout(g,old,data[0]) or g.cave.foes.size()!=data[5].size(): return null

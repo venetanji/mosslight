@@ -309,6 +309,10 @@ func draw(v,party=null):
     if t>10.7:
         var a=smoothstep(10.7,12,t)
         v.label_at(cx,11,"Dawn returns",Color(v.IVORY,a),2,true)
+        var lit=v.game.Lanterns.complete_count(v.game)
+        var line="Nightshade folds its leaves. The well sings again."
+        if lit: line="Nightshade sleeps. "+("A lamp burns" if lit==1 else "%d lamps burn"%lit)+" beside the well."
+        v.label_at(cx,29,line,Color(v.AQUA,a),1,true)
         for side in [-1,1]:
             star(v,Vector2(cx+92*side,18),4,Color(v.GOLD,a))
             v.box(cx+side*115-14,18,28,1,Color(v.GOLD,a))

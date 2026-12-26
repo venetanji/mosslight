@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Regions=preload("res://game/regions.gd")
-const TABS=["Runs","Bestiary","Recipes"]
+const TABS=["Runs","Bestiary","Recipes","Lore"]
 const TIPS=["","Step away from the rush.","Jump past the charge.","Watch the spread of shots."]
 
 const GROUND=302
@@ -172,8 +172,23 @@ static func recipe(v,camp,n):
     for part in w.parts: parts.append(v.Run.PARTS[part])
     v.label_at(266,206," + ".join(parts) if parts else "Starting weapon",v.IVORY)
     for i in w.parts.size(): v.part_icon(w.parts[i],266+i*15,224)
-    v.label_at(266,247,"Power %d / Reach %d"%[w.power,w.reach],v.DIM)
-    v.label_at(266,264,"Recovery %.2f s"%w.cooldown,v.DIM)
+    v.label_at(266,247,"LV 1 hit %d / Reach %d px"%[v.Run.Abilities.power_at(id,0),w.reach],v.DIM)
+    v.label_at(266,264,"Cooldown %.2f s"%w.cooldown,v.DIM)
+
+static func lore(v,camp,n):
+    var chapter=camp.records_read[n]
+    var story=v.Run.Lanterns
+    v.glow(Vector2(176,216),45,"69e7ad35")
+    v.LanternView.glint(v,Vector2(174,213),14,v.AQUA)
+    v.LanternView.glint(v,Vector2(174,213),11,v.INK)
+    v.label_at(174,210,"%02d"%(1+chapter),v.GOLD,1,true)
+    v.label_at(211,158,story.TITLES[chapter],v.GOLD,2)
+    var y=184
+    for entry in story.RECORDS[chapter]:
+        for line in v.LanternView.lines(entry,47):
+            v.label_at(211,y,line,v.IVORY)
+            y+=12
+        y+=7
 
 static func draw(v,title):
     var camp=title.camp
@@ -181,13 +196,13 @@ static func draw(v,title):
     var count=title.count(v.book)
     v.panel(128,106,384,201)
     for i in TABS.size():
-        var x=194+126*i
+        var x=182+92*i
         if i==title.tab:
-            v.box(x-53,116,106,24,"17434d")
-            v.box(x-53,140,106,2,v.GOLD)
-        v.label_at(x,121,TABS[i],v.GOLD if i==title.tab else v.DIM,2,true)
+            v.box(x-45,116,90,24,"17434d")
+            v.box(x-45,140,90,2,v.GOLD)
+        v.label_at(x,124,TABS[i],v.GOLD if i==title.tab else v.DIM,1,true)
     if count==0:
-        var prompt=["Your first cave awaits.","Meet a creature to record it.","Equip a weapon to learn its recipe."][title.tab]
+        var prompt=["Your first cave awaits.","Meet a creature to record it.","Equip a weapon to learn its recipe.","Read a gold pillar on the main path."][title.tab]
         v.label_at(320,205,prompt,v.IVORY,1,true)
         v.label_at(320,229,"Discoveries stay here after defeat.",v.DIM,1,true)
     else:
@@ -195,6 +210,7 @@ static func draw(v,title):
             0: runs(v,camp,n)
             1: beast(v,camp,n)
             2: recipe(v,camp,n)
+            3: lore(v,camp,n)
         v.label_at(320,291,"%d / %d"%[n+1,count],v.DIM,1,true)
     if not v.touch.browser:
         v.label_at(320,321,"{weapon} {form} Pages    {move} Entries    {back} Back",v.IVORY,1,true)

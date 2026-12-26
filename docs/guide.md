@@ -6,7 +6,23 @@
 
 The first room gives you three short prompts. Move, jump (or dash overhead), then strike. The [Basics counter](../preview/basics.png) shows what to try next. Try each action in any order. The first enemy waits while you practice your movement. To skip or replay the basics before clearing the room, pause and press Create on PlayStation, View on Xbox or V on the keyboard. The game remembers completion on this device when local storage is available.
 
-Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the fusion menu to see your ingredients.
+Hearts and a thin XP meter sit in the upper left. Small bars under the slime show weapon recovery in gold and skill recovery in mint. Pause to inspect your current floor, level, equipment, enemy matchups and controls. Open the Forge to see your ingredients.
+
+## Voices in the well
+
+Clear the first room of a floor and look for a creature under a gold spark. Stand nearby and press **Enter**, **Triangle** or **Y** to talk. Press **E** or the right shoulder to ask a question. Finish the conversation to accept a quest, or leave and return later. Press the same interaction button at glowing stone pillars. The main path holds a record of the night just beyond each entrance. Try the first conversation in practice with `./play.sh --story --seed=4826`.
+
+Each new solo floor has four optional rooms past the western spring. Take either bank to reach the spring, then go west to Lantern Crossing. Its north and south branches each hold a bell. The kiln lies west of the crossing, guarded by a crowned creature. Ring both bells and meet the keeper's request before lighting the kiln. You can check your objective on pause or on the map. Finish before taking the floor gate.
+
+| Keeper | Request | Reward |
+| --- | --- | --- |
+| Iri | Find both notes of her sister's tune | Two of each part |
+| Nim | Ring the north bell overhead and the south bell in side view | Two Nova casts |
+| Old Tallow | Bring an equipped forged weapon | Two Flurry casts |
+| Sedge | Claim a bloom from any puzzle grove on this floor | One extra heart for this run |
+| Pip | Take a creature form at the kiln | Full heal and two casts of each spell |
+
+Earlier grove saves and co-op use the bells at the far ends of the original west banks and the kiln at the spring. Co-op players read at their own pace and share quest progress and rewards. Symbiosis has one quest. Its five records are spread across the main route and both banks.
 
 ## Runs and checkpoints
 
@@ -28,6 +44,7 @@ Open **Camp Journal** from the title. Switch pages with Q/E, Left/Right or the c
 
 - **Runs** keeps each seed, difficulty, deepest floor and guardian count. The latest 128 tracked runs also record play time at save events, deaths, last region, form and weapon. Earlier entries keep their original details.
 - **Bestiary** remembers the first location of each creature you encounter and whether you defeated it. Look up its family and a combat tip. [See the bestiary](../preview/camp-bestiary.png).
+- **Lore** collects the five stone records you finish reading in solo. Return here to reread any chapter.
 - **Recipes** keeps the parts and base stats of weapons you have equipped. [See a recipe](../preview/camp-recipe.png).
 
 Even a Hard defeat leaves these notes in camp. New runs still start with the usual gear. Notes do not grant combat bonuses. The journal, checkpoint and separate field notes stay on this device. Clearing browser site data removes them. Seeded practice sessions leave them alone.
@@ -96,7 +113,7 @@ On a phone, hold the screen upright. The browser places the controls below the c
 - Drag the left stick to move. Aim up or down as you strike. Hold down and tap Jump to drop through a shelf.
 - Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Both Wing forms get a separate Dive button.
 - Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
-- Tap Forge to equip or fuse a weapon. Pairs switches recipes. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
+- Tap Forge, tap a weapon to preview it, then tap Forge or Equip to confirm. Twin parts switches to recipes that use two matching parts. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
 - Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
 - Pause at the top right for your map, equipment, checkpoint and title. The speaker controls sound.
 
@@ -129,8 +146,8 @@ Press **F2** to cycle through Auto, PlayStation and Xbox icons on this device. T
 | Switch spells during play, in the Forge or at the Market | R3 | Click right stick | V |
 | Open Forge | Create or touchpad | View | X |
 | Switch Forge or Market page | L1 or R1 | LB or RB | E |
-| Select a weapon | Up or down | Up or down | Q for the whip, 1 / 2 / 3 for recipes |
-| Confirm / close fusion | ✕ / ○ | A / B | Weapon key / X or Esc |
+| Preview a weapon | Up or down | Up or down | Up or down |
+| Confirm / close Forge | ✕ / ○ | A / B | Enter / X or Esc |
 | Shift at a violet shrine | △ | Y | Enter |
 | Pause or resume | Options | Menu | P or Esc |
 | Toggle sound | □ on pause | X on pause | M |
@@ -241,9 +258,9 @@ Press **E** or either shoulder button in the Market to buy upgrades for this run
 | Bloom | Add one power and 20 pixels of reach to Nova. |
 | Echo | Add one cut to Flurry. |
 
-The five floors have 12, 14, 16, 18 and 20 rooms. New Run picks a seed outside your journal until all 9,000 are used. A checkpoint from the nine-room version keeps that floor’s layout until the next gate.
+The five floors have 12, 14, 16, 18 and 20 rooms east of the western fork, including each entrance. The optional western paths vary with the seed and include four extra rooms per floor in new solo runs. New Run picks a seed outside your journal until all 9,000 are used. A checkpoint from the nine-room version keeps that floor’s layout until the next gate.
 
-Three rooms per floor offer a bonus, two on the main route after the shop and one on a branch. Watch the prompt above the fight. Clear the room without taking damage, block at least one hit, or beat the countdown. The timer starts when you act and carries over when you shift views. Completing the objective and clearing the room awards one of each part. Missing the bonus leaves the exits available once the room is clear.
+Look for bonus trials in two rooms after the shop, on a branch and at both bells beyond Lantern Crossing. Watch the prompt above the fight. Clear the room without taking damage, block at least one hit, or beat the countdown. The timer starts when you act and carries over when you shift views. Completing the objective and clearing the room awards one of each part. Missing the bonus leaves the exits available once the room is clear.
 
 Regular rooms hold three enemies on the first floor, four on the second and five on each later floor. The entrance starts with fewer foes, and each guardian fights alone. The corner map appears when you clear the first room and reveals rooms as you visit them. Pause to see a larger map and a key to the door symbols.
 
@@ -350,11 +367,13 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 
 ## Compare weapons
 
-Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Each ordinary enemy drops a part. Combine the pictured parts to keep that weapon for the run. Press **E** or either shoulder button to switch to Pairs and spend two matching parts. Gale twins cut in both directions on a horizontal swing. The Sun maul knocks ordinary foes farther back. The Thorn fan shoots three short-range darts that can hit different enemies. A red underline marks a missing part. A diamond marks a weapon you own and a check marks the one you’re using. Switching keeps the current recovery timer.
+Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Move up or down to preview a recipe. Press **E** or either shoulder to switch between mixed and matching parts. A lock shows what you still need. Confirm with **Enter**, **✕** or **A** to forge and equip. Re-equipping a weapon is free. **Q** and **1 / 2 / 3** still equip or forge directly on the keyboard.
 
-![Forge with one equipped blade, a craftable pike and a locked wand](../preview/forge.png)
+![Forge showing the ingredients and a Morel's Wingblade preview](../preview/forge.png)
 
-**Hit** shows power at your current level before matchups. The mint and coral arrows compare each weapon with the nearest enemy. More blue bars mean longer melee reach. More gold bars mean faster attacks. A pink arrow means each swing also fires a projectile. Morel and Thornbud add shots to melee weapons. The Star wand and Thorn fan keep their own shot patterns.
+**Base hit** includes your current level before enemy defenses and weaknesses. Reach measures the melee swing in pixels. Cooldown includes Haste. Mint arrows show an improvement over the equipped weapon and coral arrows show a tradeoff. Switching weapons keeps the current cooldown.
+
+The whip takes the attack type of your form. Other weapons set their own melee type. Morel adds a piercing shot, Thornbud fires a spread, and Spore Toad adds a rooting burst. Star wand and Thorn fan use their own pattern instead. Shots deal Spore damage. The blade and its shots can hit a given enemy only once per swing. Gale twins cut both ways on horizontal swings. Sun maul increases knockback and lets Nova root ordinary foes with at least one Bloom upgrade.
 
 | Weapon | Parts | Level 1 hit | Recovery | Attack type |
 | --- | --- | ---: | ---: | --- |

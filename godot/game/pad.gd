@@ -142,6 +142,9 @@ func handle(event,mode):
     held[b]=event.pressed
     if not event.pressed: return 0
     showing=true
+    if mode=="talk":
+        return {JOY_BUTTON_Y:KEY_ENTER,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_X,
+            JOY_BUTTON_RIGHT_SHOULDER:KEY_E,JOY_BUTTON_START:KEY_X}.get(b,0)
     if mode=="pool":
         return {JOY_BUTTON_Y:KEY_ENTER,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_X}.get(b,0)
     if mode=="atlas":

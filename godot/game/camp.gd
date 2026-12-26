@@ -8,6 +8,7 @@ const LIMIT=128
 var records={}
 var creatures={}
 var recipes=[]
+var records_read=[]
 var read_only=false
 var current=""
 var stamp=0.0
@@ -39,6 +40,10 @@ static func valid(data):
         if not r.get("weapon") is int or r.weapon not in range(Run.WEAPONS.size()): return false
         if not r.get("form") is int or r.form not in range(4): return false
         if not r.get("region") is int or r.region not in range(Regions.NAMES.size()): return false
+    var read=data.get("records_read",[])
+    if not read is Array or read.size()>Run.LAST_FLOOR: return false
+    for chapter in read:
+        if not chapter is int or chapter not in range(Run.LAST_FLOOR) or read.count(chapter)!=1: return false
     if not data.get("recipes") is Array or not data.get("creatures") is Dictionary: return false
     for i in data.recipes:
         if not i is int or i not in range(Run.WEAPONS.size()) or data.recipes.count(i)!=1: return false
@@ -58,6 +63,7 @@ func load_data(book):
     current=""
     records={}
     recipes=[]
+    records_read=[]
     creatures={}
     read_only=false
     if data.is_empty(): return
@@ -67,6 +73,7 @@ func load_data(book):
     records=data.runs
     creatures=data.creatures
     recipes=data.recipes
+    records_read=data.get("records_read",[])
 
 func begin(book,g):
     if read_only or not book.slot: return
@@ -79,6 +86,12 @@ func begin(book,g):
 
 func observe(book,g):
     var changed=false
+    for chapter in Run.LAST_FLOOR:
+        if chapter in records_read: continue
+        if Run.Lanterns.marked(g,Run.Lanterns.RECORD,chapter+1):
+            records_read.append(chapter)
+            records_read.sort()
+            changed=true
     for i in g.gear:
         if i not in recipes:
             recipes.append(i)
@@ -113,7 +126,7 @@ func record(book,g,event=""):
     r.region=g.cave.region(g.checkpoint)
     if event=="death": r.deaths+=1
     if event=="win": r.won=true
-    book.write_file("camp",{schema=SCHEMA,runs=records,creatures=creatures,recipes=recipes})
+    book.write_file("camp",{schema=SCHEMA,runs=records,creatures=creatures,recipes=recipes,records_read=records_read})
     if event in ["death","win"]: current=""
 
 func name_for(id):

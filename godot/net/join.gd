@@ -18,7 +18,6 @@ var browser_pause
 var launcher_target={}
 var paired=false
 var saved_seat=false
-var foliage=preload("res://native/lan_art.gd").new()
 var samples=preload("res://net/replica_motion.gd").new()
 
 var correction=Vector2.ZERO
@@ -305,11 +304,11 @@ func _physics_process(dt):
 func _draw():
     if party: super._draw()
     elif launcher_target and lobby.visible:
-        foliage.frame(self,139,38,362,270)
+        moss.frame(self,139,38,362,270)
     if client and symbiosis and party and not client.running and not party.ended:
         draw_roster()
     elif paired and client and not party:
-        foliage.frame(self,157,139,326,80)
+        moss.frame(self,157,139,326,80)
         label_at(320,160,"Joining "+launcher_target.title,IVORY,2,true)
         label_at(320,193,"{back} Cancel",AQUA,1,true)
     elif client and client.status and not (party and party.ended):
@@ -365,7 +364,7 @@ func draw_paired_roster(meta):
     var total=party.actors.size()
     var width=maxi(336,94*total+36)
     box(0,0,VIEW.x,VIEW.y,"040e1b90")
-    foliage.frame(self,mid-width/2,92,width,176)
+    moss.frame(self,mid-width/2,92,width,176)
     label_at(mid,111,launcher_target.title+"  /  "+party.difficulty,IVORY,2,true)
     var step=mini(110,(width-32)/total)
     for i in total:

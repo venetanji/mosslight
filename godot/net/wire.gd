@@ -3,7 +3,7 @@ extends RefCounted
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
 # The clients must draw the host’s full charge lane and moving Eclipse beams.
-const PROTOCOL="ml-duo-8"
+const PROTOCOL="ml-duo-9"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
 const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time"]
@@ -23,11 +23,11 @@ const ACTOR=[
     "elapsed","invincible","dodge_time","stagger","hurt","last_hit","hit_caption_time",
     "notice","notice_part","timeout","recoil","hit_pause","phase","moving","attack_buffer",
     "cooldown","recovery","ability_cd","guard","dash_window","dive","dive_dir","vaults",
-    "door_cooldown","deaths","flashes","drops","sparks","crossing_ready"]
+    "door_cooldown","deaths","flashes","drops","sparks","crossing_ready","page"]
 const MARKET=["keys","charges","upgrades","selected","upgrading","_remaining","_spell",
     "_kind","_power","_swings","_cuts","_radius","_center","_slashes"]
 const SHARED=["summit_loot","wing_loot","visited","spike_reward","awake","trial",
-    "trial_time","blocked_hit","hazard_clock","cleared"]
+    "trial_time","blocked_hit","hazard_clock","cleared","lights"]
 const PARTY=["tick","transitions","ready","rescue","votes","paused","ended"]
 
 static func recipe(g):
@@ -77,6 +77,14 @@ static func snapshot(p):
         g.groves.state if g.groves else {},p.revision]
     return [fields(p,PARTY),fields(g.world,SHARED),seats,g.active,shots,g.cave.food[g.checkpoint],sites]
 
+static func upgrade_readers(state):
+    # Old checkpoints predate the per-seat page and shared quest marks.
+    if not state is Array or state.size()<3 or not state[1] is Array or not state[2] is Array: return
+    if state[1].size()!=SHARED.size()-1: return
+    state[1].append(0)
+    for seat in state[2]:
+        if seat is Array and seat and seat[0] is Array and seat[0].size()==ACTOR.size()-1: seat[0].append(0)
+
 # Only the server runs combat. Display replicas need the current room,
 # not all inactive combatants or the host RNG.
 static func restore(p,state):
@@ -88,12 +96,16 @@ static func restore(p,state):
     var was_inside=g.groves!=null and g.groves.inside
     if was_inside and not sites[2]: g.groves.toggle_space(g)
     apply_fields(p,PARTY,state[0])
+    if not state[1] is Array or state[1].size()!=SHARED.size(): return false
+    if not state[1][-1] is int or state[1][-1]<0 or state[1][-1]>=g.Lanterns.LIMIT: return false
     apply_fields(g.world,SHARED,state[1])
     if not state[2] is Array or state[2].size()!=p.actors.size(): return false
     for i in p.actors.size():
         var actor=p.actors[i]
         if state[2][i].size()!=3 or state[2][i][2].size()!=SKILLS.size(): return false
         apply_fields(actor.skills,SKILLS,state[2][i][2])
+        if not state[2][i][0] is Array or state[2][i][0].size()!=ACTOR.size(): return false
+        if state[2][i][0][-1] not in range(-3,3): return false
         apply_fields(actor,ACTOR,state[2][i][0])
         apply_fields(actor.market,MARKET,state[2][i][1])
     if g.checkpoint!=previous_room: g.market.stall.spot=null

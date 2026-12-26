@@ -188,6 +188,10 @@ func draw(v,light):
         v.shadow(water+Vector2(x,0),size*(10-jump*.16))
         v.glow(feet-Vector2(0,18),61,"67ffc18a")
         v.sprite(0,3,Vector2(direction,0),feet,"run" if moving else "idle",time*(12 if moving else 6),size,Color.WHITE)
+    if time>=BORN:
+        var ink=smoothstep(BORN,BORN+.6,time)*(1.0-fade)
+        v.label_at(cx,48,"The well has forgotten morning.",Color(v.IVORY,ink),1,true)
+        v.label_at(cx,64,"Carry their voices to the root.",Color(v.AQUA,ink),1,true)
     if time>=BORN and not approach and not v.touch.browser:
         v.label_at(gate.x,gate.y-116,"{door} Enter",v.IVORY,1,true)
     if leaving>0:

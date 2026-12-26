@@ -137,8 +137,8 @@
         button('row2','Hard<small>One life for the entire run</small>')+back;
       case 'replace': return '<b>Replace your checkpoint?</b><small>'+s.save+'<br>Starting on '+s.difficulty+
         ' erases this save. Your journal stays.</small>'+primary('row0','Keep run')+button('row1','Replace and start','danger');
-      case 'journal': return '<div class="row">'+button('weapon',['Recipes','Runs','Bestiary'][s.tab])+
-        button('form',['Bestiary','Recipes','Runs'][s.tab])+'</div>'+
+      case 'journal': return '<div class="row">'+button('weapon',['Lore','Runs','Bestiary','Recipes'][s.tab])+
+        button('form',['Bestiary','Recipes','Lore','Runs'][s.tab])+'</div>'+
         (s.scroll ? '<div class="row">'+button('up','Previous')+button('down','Next')+'</div>' : '')+back;
       case 'pause': return '<div class="row">'+primary('pause','Resume')+button('settings','Settings')+'</div>'+
         '<div class="row">'+button('checkpoint','Checkpoint')+
@@ -146,13 +146,14 @@
         (s.basics ? button('swap',s.basics) : '')+'</div>';
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');
+      case 'talk': return primary('confirm','Continue')+(s.ask ? button('form','Ask') : '')+back;
       case 'forge':
       case 'shop': {
-        const items = s.items.map(([label,ready,equipped],i) => {
+        const items = s.items.map(([label,ready],i) => {
           const key = s.page==='shop' ? i+1 : i || 'weapon';
-          return button(key,(i+1)+'  '+label,equipped ? 'primary' : ready ? '' : 'locked');
+          return button(key,(i+1)+'  '+label,s.choice===i ? 'primary' : ready || s.page==='forge' ? '' : 'locked');
         });
-        return '<div class="choices">'+items.join('')+'</div><div class="row">'+button('form',s.next)+
+        return '<div class="choices">'+items.join('')+'</div><div class="row">'+button('form',s.next)+(s.action ? primary('confirm',s.action) : '')+
           (s.reserve ? button('swap','To '+s.reserve) : '')+back+'</div>';
       }
     }

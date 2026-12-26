@@ -89,7 +89,7 @@ func classic_floor():
 func recipe_cave(top,record=slot):
     var recipe=record.get("generator")
     return Run.Cavern.new(record.seed,record.depth,top,recipe==FloorIds.CLASSIC,
-        recipe in FloorIds.REGIONS,recipe in FloorIds.DISTRICT_RECIPES,recipe==FloorIds.SHUFFLED)
+        recipe in FloorIds.REGIONS,recipe in FloorIds.DISTRICT_RECIPES,recipe in FloorIds.MIXED,recipe==FloorIds.LANTERNS)
 
 func valid_anchor(a):
     if not a is Array or a.size()!=3 or not a[0] is bool: return false
@@ -104,7 +104,9 @@ func numbers(values,count,limit):
     return true
 
 func valid_snapshot(s):
-    if not s is Dictionary or not valid_anchor(s.get("anchor")): return false
+    if not s is Dictionary or not s.get("lights",0) is int: return false
+    if s.get("lights",0)<0 or s.get("lights",0)>=Run.Lanterns.LIMIT: return false
+    if not valid_anchor(s.get("anchor")): return false
     var cave=recipe_cave(s.anchor[0])
     if slot.get("generator") in FloorIds.PUZZLES:
         var groves=preload("res://game/groves.gd").new(cave,slot.seed)
@@ -126,7 +128,7 @@ func valid_snapshot(s):
         and numbers(s.get("rank"),cave.foes.size(),2)
 
 func snapshot(g,anchor,heal=false):
-    var s={anchor=anchor,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
+    var s={anchor=anchor,lights=g.world.lights,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
     if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
@@ -146,10 +148,11 @@ func snapshot(g,anchor,heal=false):
 func restore(cast):
     var s=slot.current.duplicate(true)
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
+    g.world.lights=s.get("lights",0)
     g.variants=slot.get("variants",0)
     if slot.get("generator") in FloorIds.REGIONS:
         g.with_regions(slot.generator in FloorIds.DISTRICT_RECIPES,
-            slot.generator in FloorIds.PUZZLES,slot.generator==FloorIds.SHUFFLED)
+            slot.generator in FloorIds.PUZZLES,slot.generator in FloorIds.MIXED,slot.generator==FloorIds.LANTERNS)
     elif slot.get("generator")==FloorIds.COMPOSED: g.with_routes()
     if slot.depth!=1:
         g.depth=slot.depth
@@ -202,7 +205,7 @@ func boundary(g,shrine=-1):
     if slot.is_empty(): return
     var anchor=[g.top,g.checkpoint,shrine]
     if slot.depth!=g.depth:
-        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts,g.interactive,g.shuffled)
+        slot.generator=FloorIds.version(g.legacy,g.composed,g.regional,g.districts,g.interactive,g.shuffled,g.lanterns)
         ids=FloorIds.new(g.cave)
         slot.depth=g.depth
         slot.spent=false

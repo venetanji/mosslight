@@ -30,19 +30,20 @@ func climb(g,room):
     assert(room in g.summit_loot)
     climbs+=1
 
-func walk_to(g,x):
+static func walk_to(g,x):
     for tick in 100:
         var dx=x-g.pos.x
         if absf(dx)<3 and not g.speed.x: return
         g.step(Vector2(signf(dx) if absf(dx)>2 else 0,0),false,DT)
     assert(false,str([g.pos,x]))
 
-func climb_vines(g,room):
+static func climb_vines(g,room,probe=true):
+    var health=g.hp
     var c=g.cave
     var shafts=c.shafts[room]
     var perch=c.ridges[room].perch
     var label=[g.world_seed,g.depth,room]
-    assert(g.form==0 and room not in g.summit_loot)
+    if probe: assert(g.form==0 and room not in g.summit_loot and health==g.max_hp)
     for j in shafts.size():
         var shaft=shafts[j]
         var target=shafts[j+1].get_center().x if j+1<shafts.size() else perch.x
@@ -74,12 +75,13 @@ func climb_vines(g,room):
                 dir.x=-g.wall
                 g.action(KEY_SPACE)
             g.step(dir,false,DT,true)
-            assert(g.hp==g.max_hp,str([label,shaft,g.pos,tick,g.hazard_clock]))
+            assert(g.hp>=health,str([label,shaft,g.pos,tick,g.hazard_clock]))
             if g.ground: break
         assert(g.ground and g.pos.y==shaft.position.y and g.wall_lessons-kicks>=2,
             str([label,shaft,g.pos]))
     walk_to(g,perch.x)
-    assert(g.hp==g.max_hp and room in g.summit_loot)
+    assert(g.hp>=health and room in g.summit_loot)
+    if not probe: return
     if room==c.ascent:
         assert(g.near_door()==c.summit_exit)
     else:
