@@ -1456,6 +1456,10 @@ func start_tell(f):
     f.state="windup"
     f.clock=0
     f.contacts.clear()
+    if f.has("heart") and f.pattern=="Rush":
+        f.mark=Combat.charge_end(f.pos,pos,cave.rooms[checkpoint],top)
+        f.aim=f.pos.direction_to(f.mark)
+        return
     var target=pos-f.pos
     if not top and f.pattern not in ["Bolt","Fan","Volley"] and not (f.pattern=="Rush" and Travel.flies(f)):
         target.y=0
@@ -1464,7 +1468,7 @@ func start_tell(f):
 func expose(f):
     f.state="open"
     f.clock=0
-    f.stun=3.2 if f.has("heart") else 3.05-.3*(Combat.phase(f)-1)
+    f.stun=2.45 if f.has("heart") else 3.05-.3*(Combat.phase(f)-1)
     f.combo.clear()
     f.feedback=""
     f.feedback_time=0
@@ -1476,6 +1480,9 @@ func release(f,players=[]):
     f.state="strike"
     f.clock=0
     creature.emit(f,"attack")
+    if f.has("heart") and f.pattern=="Rush":
+        rival_contact(f,f.get("seat",0))
+        return
     if f.pattern=="Eclipse":
         var opened=false
         for a in players if players else [self]:
@@ -1503,11 +1510,11 @@ func release(f,players=[]):
             expose(f)
         elif f.pattern not in Combat.BURST_RADIUS or pos.distance_to(f.pos)<=Combat.BURST_RADIUS[f.pattern]:
             # Avoiding the impact preserves health. Only a counter opens the shield.
-            damage(1+Combat.strike_power(f),f.kind,pos-f.pos,f.pattern)
+            damage(Combat.strike_power(f)+(2 if f.has("heart") else 1),f.kind,pos-f.pos,f.pattern)
     elif f.pattern in ["Bolt","Fan","Volley"]:
         var aim=f.aim
         for angle in Combat.bolt_angles(f.pattern):
-            bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth),
+            bolts.append({pos=f.pos,vel=aim.rotated(angle)*Combat.bolt_speed(depth,f),
                 ttl=Combat.BOLT_LIFE,owner=f,kind=f.kind,power=Combat.strike_power(f),pattern=f.pattern})
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
@@ -1556,6 +1563,17 @@ func monster(f,dt,players=[]):
         elif f.clock>=f.wind: release(f,players)
     elif f.state=="strike":
         if f.stun>0: f.stun=maxf(0,f.stun-dt)
+        if f.has("heart") and f.pattern=="Rush":
+            # Hit the entire painted lane, including its last point, on every
+            # seat. Use seat IDs even if the original target goes down mid-rush.
+            if f.pos!=f.mark:
+                f.pos=f.pos.move_toward(f.mark,Combat.HEART_SPEED[Combat.phase(f)-1]*dt)
+                rival_contact(f,f.get("seat",0))
+            else:
+                f.state="idle"
+                f.cool=Combat.recovery(f,depth)
+                f.clock=0
+            return
         if f.pattern=="Rush" and f.clock<Combat.RUSH_DURATION: velocity=f.aim*Combat.rush_speed(depth)
         if f.pattern in ["Rush","Slam"] and f.clock<(Combat.RUSH_DURATION if f.pattern=="Rush" else .14):
             var radius=Combat.SLAM_RADIUS if f.pattern=="Slam" else Combat.rush_radius(f)
@@ -1649,7 +1667,7 @@ func block_contact(f,away):
     impact(pos-Vector2(0,10),-away,"8affe3")
     sound.emit("block")
 
-# A rival aims at one seat, but everyone in the telegraphed zone must
+# A shared attack aims at one seat, but everyone in the telegraphed zone must
 # dodge. Keep per-seat contacts separate from enemy indices in the ledger.
 func rival_contact(f,seat):
     if f.hp<=0: return
@@ -1660,7 +1678,8 @@ func rival_contact(f,seat):
     if f.pattern not in ["Rush","Slam"]: return
     var rush=f.pattern=="Rush"
     var key=-2-seat
-    if key in f.contacts or f.clock>=(Combat.RUSH_DURATION if rush else .14): return
+    if key in f.contacts: return
+    if not f.has("heart") and f.clock>=(Combat.RUSH_DURATION if rush else .14): return
     if pos.distance_to(f.pos)>=(Combat.rush_radius(f) if rush else Combat.SLAM_RADIUS): return
     f.contacts.append(key)
     if guard>0 and rush and Combat.briar_boar(f): block_contact(f,f.aim)
@@ -1671,6 +1690,17 @@ func body_contact(f):
     # is safe to approach. The player's existing hurt timer handles overlaps.
     if not targetable(f) or not awake or practicing or f.state=="burrow": return
     var delta=pos-f.pos
+    if f.has("heart") and f.stun<=0:
+        # Charges have their own larger hit zone. Give melee fighters time to
+        # step away when a successful break ends and the shell closes.
+        if f.state=="strike" and f.pattern=="Rush": return
+        if f.state=="idle" and f.pattern in Combat.TRIAL and f.cool>0: return
+        if above_enemy() or impact_time>0: return
+        var center=delta if top else delta+Vector2(0,20)
+        var radii=Vector2(24,20) if top else Vector2(24,30)
+        if (center/radii).length_squared()<1:
+            damage(Combat.HEART_CONTACT,0,delta,"Nightheart")
+        return
     var width=8+8*f.scale
     var height=width*.78 if top else 13*f.scale
     if Vector2(delta.x/width,delta.y/height).length_squared()>=1: return
@@ -1692,7 +1722,7 @@ func body_contact(f):
             hit(f,3+level_bonus(),2,dash_dir)
             if not f.boss: f.recoil=dash_dir*320/f.scale
         return
-    # Guardians deal damage through their signalled attacks alone.
+    # The five outer guardians deal damage through their signalled attacks.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
     # During a telegraph the waiting pack must leave room to dodge.
     if Ecology.applies(self) and f.state in ["idle","jump"] and not Ecology.available(self): return

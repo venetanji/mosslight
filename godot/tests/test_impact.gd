@@ -413,7 +413,7 @@ func check_phases():
             g.start_tell(boss)
             g.pos.x+=distance
             g.release(boss)
-            assert(boss.stun==0 and g.hp==(7 if distance in [0,36,88,136] else 10))
+            assert(boss.stun==0 and g.hp==(4 if distance in [0,36,88,136] else 10))
     print("PASS phase gates, randomized heavy attacks and final Flare safe zones")
 
 func check_dive():

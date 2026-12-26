@@ -125,14 +125,15 @@ func combat(p,g):
         if delta.length()>15: view.pad.stick=delta.normalized()
         elif p.ready[seat]<0 and p.tick%12<3: view.command(KEY_ENTER)
         return false
-    if f.pattern=="Eclipse" and f.state=="windup":
-        var side=1 if g.pos.x>=f.pos.x else -1
-        var gap=f.pos.x+side*g.Combat.BEAM_OFFSET-g.pos.x
-        if absf(gap)>7: view.pad.stick=Vector2.RIGHT*signf(gap)
+    if f.has("heart"):
+        var controls=preload("res://tests/nightheart_pilot.gd").controls(g,f)
+        view.pad.stick=controls.move
+        if controls.attack: view.pad.held[JOY_BUTTON_X]=true
+        for key in controls.actions: view.command(key)
         return false
     var near=delta.length()<28
     if not near or delta.dot(g.face)<0: view.pad.stick=delta.normalized()
-    if near and (f.stun>.15 or (f.state=="windup" and f.pattern in ["Fault","Kiln"])):
+    if near and (f.stun>.15 or (f.state=="windup" and f.pattern=="Fault")):
         view.pad.held[JOY_BUTTON_X]=true
     if f.state=="windup" and f.wind-f.clock<.18 and g.ability_cd<=0:
         if f.pattern=="Pulse": view.command(KEY_SHIFT)

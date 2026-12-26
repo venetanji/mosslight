@@ -351,6 +351,8 @@ func fight():
             await climb(g.checkpoint,2)
             await descend()
 
+const HeartPilot=preload("res://tests/nightheart_pilot.gd")
+
 func boss_fight(prefix,attack_range=0):
     var f=g.active[0]
     assert(g.active.size()==1 and f.boss and (g.depth>3 or f.kind not in g.forms))
@@ -372,8 +374,14 @@ func boss_fight(prefix,attack_range=0):
             assert(phases.size()==[2,2,3,3,4][g.depth-1] and not g.cleared)
             phases.clear()
             heart=true
-        if f.guardian==5 and not heart: near=delta.length()<110
-        if heart and g.fires_shot(): near=delta.length()<95
+        if heart:
+            if f.state=="windup" and f.pattern in g.Combat.TRIAL: phases[g.Combat.phase(f)]=true
+            var controls=HeartPilot.controls(g,f)
+            for key in controls.actions: press(key)
+            await step(controls.move,controls.attack)
+            if g.mode=="lost": break
+            continue
+        if f.guardian==5: near=delta.length()<110
         var dir=delta.normalized() if not near or delta.dot(g.face)<0 else Vector2.ZERO
         if not g.top: dir.y=0
         if f.state=="windup":
@@ -388,13 +396,9 @@ func boss_fight(prefix,attack_range=0):
                     if g.pos.distance_to(f.mark)<72: dir=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
                     else: dir=Vector2.ZERO
                     if g.pos.distance_to(f.mark)<15 and g.recharge==0: press(KEY_SHIFT)
-                if f.pattern=="Eclipse":
-                    var side=1 if g.pos.x>=f.pos.x else -1
-                    var gap=f.pos.x+side*g.Combat.BEAM_OFFSET-g.pos.x
-                    dir=Vector2.RIGHT*signf(gap) if absf(gap)>6 else Vector2.ZERO
                 if f.pattern=="Kiln" and near and g.market.has_stock(): press(KEY_F)
                 if f.pattern=="Pulse" and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
-                if not heart and dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
+                if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
                     press(KEY_SHIFT)
                     press(KEY_J)
                 if f.pattern=="Bloom" and left<.24 and g.ability_cd==0: press(KEY_K)
@@ -425,7 +429,7 @@ func boss_fight(prefix,attack_range=0):
         if f.stun>0 and hits==0:
             await snap(prefix+"-open"+str(g.depth))
             hits+=1
-        var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and (not dive or heart)
+        var fault=f.pattern in ["Fault","Kiln"] and f.state=="windup" and not dive
         if f.guardian==5 and not fault and f.stun<=0: defend()
         await step(dir,near and (f.stun>.15 or fault))
         if g.mode=="lost": break

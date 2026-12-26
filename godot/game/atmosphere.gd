@@ -147,9 +147,10 @@ func obstacle(v,g,cam):
         v.glow(p,33,"ff332e8c")
         v.effect(5,p,maxf(0,g.hazard_clock-g.elapsed+v.visual_time)*12)
 
-# Use the same fixed steps as the strike. Rush checks contact before moving,
+# Nightheart runs to a fixed mark. Ordinary charges test before moving,
 # whereas a bolt moves before it checks for walls or contact.
 func rush_end(g,f):
+    if f.has("heart"): return f.mark
     var hz=Engine.physics_ticks_per_second
     var step=f.aim*Combat.rush_speed(g.depth)/hz
     var room=g.cave.rooms[g.checkpoint]
@@ -166,7 +167,7 @@ func rush_end(g,f):
 
 func bolt_end(g,f,dir):
     var dt=1.0/Engine.physics_ticks_per_second
-    var step=dir*Combat.bolt_speed(g.depth)*dt
+    var step=dir*Combat.bolt_speed(g.depth,f)*dt
     var end=f.pos
     var ttl=Combat.BOLT_LIFE
     while ttl>dt:

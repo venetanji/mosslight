@@ -8,10 +8,31 @@ const TRIAL=["","Pulse","Fault","Bloom","Rime","Kiln","Eclipse"]
 const UNFURL=2.45
 const BEAM_OFFSET=78
 const BEAM_WIDTH=34
-const HEART_MOVES=[["Fan","Pulse"],["Crown","Eclipse"],["Volley","Flare","Kiln"]]
+const HEART_MOVES=[
+    ["Rush","Fan","Pulse"],
+    ["Crown","Rush","Volley","Fan","Eclipse"],
+    ["Rush","Rush","Volley","Flare","Kiln"]]
+const HEART_SPEED=[420,480,540]
+const HEART_CONTACT=2
+
+# Leave both beams on walkable ground even when the eye stops in a corner.
+static func beam_center(x):
+    return clampf(x,148,236)
 
 static func in_light(x,center):
-    return absf(absf(x-center)-BEAM_OFFSET)<=BEAM_WIDTH
+    return absf(absf(x-beam_center(center))-BEAM_OFFSET)<=BEAM_WIDTH
+
+# Aim once, overshoot the player and leave room to pass behind the boss.
+# When pinned against an edge, charge back through the arena.
+static func charge_end(start,target,room,top):
+    var margin=Vector2(32,26) if top else Vector2(38,0)
+    var lo=room.position+margin
+    var hi=room.end-margin
+    if not top: target.y=start.y
+    var end=(target+start.direction_to(target)*96).clamp(lo,hi)
+    if start.distance_to(end)<96:
+        end.x=hi.x if start.x<room.get_center().x else lo.x
+    return end
 
 # Keep the encounter slot and target identity across the shell break.
 # The arena, rewards and party boundary all belong to the same fight.
@@ -20,7 +41,7 @@ static func awaken(f,expedition):
     f.shell=f.pos
     f.state="awakening"
     f.stages=HEART_MOVES.size()
-    var segment=8 if expedition else 12
+    var segment=10 if expedition else 16
     f.max_hp=f.stages*roundi(segment*(1+.7*(f.get("scaled",1)-1)))
     f.hp=f.max_hp
     f.kind=0
@@ -78,7 +99,8 @@ static func bolt_angles(pattern):
     if pattern=="Volley": return [-.68,-.34,0,.34,.68]
     return [-.38,0,.38] if pattern=="Fan" else [0]
 
-static func bolt_speed(depth):
+static func bolt_speed(depth,f=null):
+    if f and f.has("heart"): return 180+10*phase(f)
     return 102+depth*13
 
 static func bolt_blocked(g,p):
@@ -110,6 +132,7 @@ static func phase(f):
     return 1+mini(f.stages-1,floori(float(f.max_hp-f.hp)*f.stages/f.max_hp))
 
 static func strike_power(f):
+    if f.has("heart"): return 6 if phase(f)==3 else 4
     if crowned_fox(f): return 4 if f.hp*2<=f.max_hp else 3
     if not f.boss: return 2
     return 2+int(phase(f)>=3)+int(phase(f)==4)
@@ -207,6 +230,9 @@ static func recovery(f,depth):
     return gap*[1.0,.82,.65][f.rank]
 
 static func windup(f,depth):
+    if f.has("heart"):
+        if f.pattern=="Rush": return [.85,.72,.61][phase(f)-1]
+        if f.pattern=="Fan" and phase(f)==2: return .55
     if f.pattern=="Flare": return 1.2
     if f.pattern=="Volley": return .86 if f.boss else .78
     if f.pattern in ["Brand","Crown"]: return 1.13-.08*f.rank

@@ -2,6 +2,7 @@ extends "res://tests/test_party_campaign.gd"
 
 const Server=preload("res://net/symbiosis_host.gd")
 var traces=[]
+var held_jump=[0,0,0,0]
 
 func gather_at(room,stage):
     for seat in 4:
@@ -48,6 +49,13 @@ func step(dir=Vector2.ZERO,attack=false,sprint=false):
 func issue(pair):
     var frame=pair[0]
     var four=[frame,pair[1],frame,frame]
+    if g.checkpoint==g.Cavern.BOSS and g.active[0].has("heart") and not g.cleared:
+        # Each seat dodges according to its own distance from the eye.
+        for i in range(1,4):
+            var controls=HeartPilot.controls(team.actors[i],g.active[0])
+            if KEY_SPACE in controls.actions: held_jump[i]=team.tick+30
+            controls.jump=team.tick<held_jump[i]
+            four[i]=controls
     if KEY_ENTER in frame.get("actions",[]) and team.at_press(g):
         for i in 92: drive([{use=true},{},{},{}])
     drive(four)
@@ -92,6 +100,16 @@ func run():
         if g.checkpoint!=path[i+1]: return await fail("four-seat exit")
     await boss_fight("symbiosis")
     assert(g.cleared and team.bonds==[0,0,0,0])
+    # On Normal, a survivor must rescue fallen players before everyone walks.
+    for i in 4:
+        if team.actors[i].hp>0: continue
+        navigator=team.seats(true).front()
+        g=team.actors[navigator]
+        await walk(team.actors[i].pos)
+        var rescue=[{},{},{},{}]
+        rescue[navigator]={use=true}
+        for tick in team.REVIVE: drive(rescue)
+        assert(team.actors[i].hp>0)
     for i in 4:
         navigator=i
         g=team.actors[i]

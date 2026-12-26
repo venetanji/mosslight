@@ -2,8 +2,8 @@ extends RefCounted
 
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
-# Both ends predict the same arena wall kicks. Saved layouts are unchanged.
-const PROTOCOL="ml-duo-7"
+# The clients must draw the host’s full charge lane and moving Eclipse beams.
+const PROTOCOL="ml-duo-8"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
 const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time"]

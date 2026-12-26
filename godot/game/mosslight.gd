@@ -2094,7 +2094,9 @@ func boss_hint(f,button):
     var key="{"+button+"} " if button else ""
     match f.pattern:
         "Eclipse": return "Hold the light" if Combat.in_light(game.pos.x,f.pos.x) else "Enter either beam"
-        "Rush": return "Dodge the charge"
+        "Rush":
+            if f.has("heart"): return "Dash across" if game.top else "Jump the charge"
+            return "Dodge the charge"
         "Bolt": return "Dodge the shot"
         "Fan","Volley": return "Weave between shots"
         "Brand": return "Leave the mark"

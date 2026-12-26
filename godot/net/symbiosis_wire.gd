@@ -2,8 +2,8 @@ extends RefCounted
 
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
-# Clients predict the same arena wall kicks. Keep saved expeditions compatible.
-const BUILD="ml-symbiosis-4"
+# Require matching Nightheart warnings. Saved expeditions remain compatible.
+const BUILD="ml-symbiosis-5"
 const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]

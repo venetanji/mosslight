@@ -26,7 +26,7 @@ func sky(v,f):
     var progress=f.clock/f.wind
     v.box(0,0,v.VIEW.x,v.VIEW.y,Color(1,.1,.22,.08+.19*progress))
     for side in [-1,1]:
-        var x=p.x+side*Combat.BEAM_OFFSET
+        var x=Combat.beam_center(f.pos.x)-v.origin.x+side*Combat.BEAM_OFFSET
         var w=Combat.BEAM_WIDTH
         for i in 8:
             v.box(x-w+4*i,0,(w-4*i)*2,v.VIEW.y,"38ffd516")
@@ -60,7 +60,17 @@ func boss(v,f,p):
             f.aim.x,f.scale,Color(1,1,1,1-smoothstep(.36,.9,f.clock)))
     var open=f.state=="open"
     var charge=f.clock/f.wind if f.state=="windup" else 0.0
-    var q=(p-Vector2(0,k*((20 if open else 42)+sin(t*3)*3))).round()
+    var rush=f.pattern=="Rush" and f.state=="strike"
+    var tuck=1.0 if rush else smoothstep(.36,1,charge) if f.pattern=="Rush" else 0.0
+    var height=20.0 if open else lerpf(42,17,tuck)
+    var q=(p-Vector2(0,k*(height+sin(t*3)*3))).round()
+    if rush and not v.fx.reduced:
+        for i in range(1,5):
+            var trail=q-f.aim*i*12
+            v.glow(trail,31,Color(1,.18,.26,.66-.13*i))
+            for side in [-1,1]:
+                var at=trail+f.aim.orthogonal()*side*(8+2*i)
+                v.draw_line(at,at-f.aim*15,Color(1,.72,.28,1-i*.19),2)
     var hue=v.AQUA if open else ["ff784d","ff3d80","ffbc40"][Combat.phase(f)-1]
     if f.flash>0: hue=v.IVORY
     v.glow(q,55+35*k,hue+"9c")
@@ -78,7 +88,7 @@ func boss(v,f,p):
                 v.draw_line(last,at,Color(v.INK),7-6*a)
                 v.draw_line(last,at,Color(hue+"b0"))
                 last=at
-    var radius=(44+3*sin(t*2)+charge*6)*k
+    var radius=(44+3*sin(t*2)+charge*6)*k*(1-.36*tuck)
     var phase=Combat.phase(f)
     for i in 3:
         var angle=i*TAU/3+t*.49
@@ -96,7 +106,7 @@ func boss(v,f,p):
             var a=i*TAU/12+.26*layer+sin(t*.8+layer*PI)*.14
             var d=Vector2.from_angle(a)
             var size=36-9*layer+(12 if i%3==0 else 0)+4*sin(t*3+i)+charge*8
-            plate(v,q+d*(13 if open else 6)*k,d,k*size*(.53 if open else 1),9*k,
+            plate(v,q+d*(13 if open else 6)*k,d,k*size*(.53 if open else 1-.45*tuck),9*k,
                 "423060" if layer==0 else "722951",hue if layer else "bd6b99")
     v.draw_circle(q,21*k,Color("100d26"))
     for i in 24:

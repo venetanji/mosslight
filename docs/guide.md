@@ -397,9 +397,11 @@ Each phase shortens the opening and changes the attack sequence. Starting in pha
 | Kilnhorn | Hit the glowing horns twice during the windup. Flurry can break the shield and keep cutting. If you miss, get outside the marked circle. | Nightheart emerges from the broken shell. |
 | Nightheart | Jump over Pulse or dash through it overhead. Stand in either beam during Eclipse. Hit twice during the Kiln windup. Each counter opens one segment of the eye. | Dawn returns to the spawning pool. |
 
+Nightheart locks its charge onto the marked lane. Jump over it from the floor or vines, or dash across it in overhead view. The shielded eye deals 2 damage on contact. Approach when it opens and step away before the shield returns. In the second phase, move again after the five-shot volley. The next fan aims at your new position. In the final phase, wait for the return charge before closing in. Direct attacks deal 4 damage in the first two phases and 6 in the last. Missing Pulse costs 6 and getting caught in Kiln costs 8 before protection.
+
 The first confirm during the closing scene skips to the final view. Confirm there to carry your forms and gear into a new cave, or choose Title. A boss retry earned after the shell breaks starts at Nightheart. The normal difficulty limits on retries still apply.
 
-Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. The last two grant Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
+Winning gives three XP and heals the slime. The first three victories transform you into the newly unlocked body. Defeating Rimeheart grants two Flurry charges. A boss retry restores both sides to full health. Winning the final floor lets you start a new cave with the same level, gear and forms.
 
 ## Source and limits
 
