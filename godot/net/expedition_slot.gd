@@ -91,7 +91,7 @@ func read_slot():
 
 func capture(p):
     var g=p.actors[0]
-    if p.ended or (g.bolts and not g.groves.inside): return false
+    if p.ended or (g.bolts and not g.groves.inside and not g.room_clear()): return false
     journal.bonds=p.bonds.duplicate()
     journal.offer=p.offer
     journal.receipts=p.receipts.duplicate(true)

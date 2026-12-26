@@ -279,7 +279,7 @@ func consent(i,carry):
     if not t: return
     if not proposal:
         if t.carry and not carry:
-            actors[i].tell("C / Propose carrying fallen players")
+            actors[i].tell("Carry the fallen before leaving")
             return
         proposal=t
         deadline=tick+900

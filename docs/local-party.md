@@ -14,7 +14,7 @@ Run `./play.sh --duo --seed=4826` with Godot 4.8. Add `--top` to begin overhead.
 | Pause vote | P | Numpad 9 |
 | Menu rows | 1–4 | Number row 7–0 |
 
-The first connected controller plays on the right and the second plays on the left with the usual gamepad layout. Use Num Lock for keyboard play. Inherited keyboard prompts use the left player's labels. Keyboard rollover can limit simultaneous presses. Both views use the same projection and mark the partner or point offscreen. The cameras are independent. Game music is muted in this test.
+The first connected controller plays on the right and the second plays on the left with the usual gamepad layout. Use Num Lock for keyboard play. Inherited keyboard prompts use the left player's labels. Keyboard rollover can limit simultaneous presses. Both views use the same projection and mark the partner or point offscreen. The cameras are independent. The left view plays one shared soundtrack.
 
 The default campaign includes the western loops and three interactive groves per floor. Use `--duo --expedition` for the earlier layout. Both players gather to enter or leave a grove. Either can solve it, and the bloom heals and rewards each player once. See [private co-op](private-party.md) to use two separate clients.
 

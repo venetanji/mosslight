@@ -116,6 +116,25 @@ func story(top):
     for file in ["run","journal","camp"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(book.prefix+file))
     print("PASS five lantern quests, projection rules, reward and checkpoint ",top)
 
+func shot_during_dialogue(top):
+    var duo=preload("res://net/host.gd").new(scene.cast,4826,top,"story-test",Wire.Wire.IDs.GROVES)
+    var expedition_host=preload("res://net/symbiosis_host.gd").new(scene.cast,4826,top,"story-test",2,"normal")
+    for host in [duo,expedition_host]:
+        host.checkpoint()
+        var reader=host.party.actors[0]
+        var shooter=host.party.actors[1]
+        shooter.gear.append(3)
+        shooter.weapon=3
+        shooter.Abilities.launch(shooter,3)
+        assert(not host.boundary.capture(host.party))
+        open_site(reader,0)
+        shooter.Abilities.launch(shooter,3)
+        read(reader)
+        host.checkpoint()
+        assert(not host.failed and reader.bolts)
+        var restored=host.boundary.restore(scene.cast)
+        assert(restored and not restored.actors[0].bolts and L.marked(restored.actors[0],L.KEEPER))
+
 func expedition(top):
     var team=Wire.Party.new(scene.cast,4826,top,4)
     var replica=Wire.Party.new(scene.cast,4826,top,4)
@@ -238,6 +257,7 @@ func full_run(top):
         await gallery(top)
         story(top)
         expedition(top)
+        shot_during_dialogue(top)
         return
     g=scene.Run.new(scene.cast,1002,top).with_regions(true,true,true,true)
     scene.bind_game(g)

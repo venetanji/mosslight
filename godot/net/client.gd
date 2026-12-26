@@ -6,6 +6,7 @@ const Protocol=preload("res://net/symbiosis_wire.gd")
 var symbiosis=false
 var proof=""
 var lobby=[]
+var request_number=""
 var socket=WebSocketMultiplayerPeer.new()
 var cast
 var seat=-1
@@ -31,7 +32,7 @@ var last_state=-1
 func _init(packs):
     cast=packs
 
-func dial(url,invite,ca=null,returning=false):
+func dial(url,invite,ca=null,returning=false,server_name=""):
     resuming=returning
     if not url.begins_with("wss://") or invite.is_empty(): return ERR_INVALID_PARAMETER
     code=invite
@@ -39,7 +40,7 @@ func dial(url,invite,ca=null,returning=false):
     # the default 64 KiB (~one second in the opening room at 20 Hz).
     socket.inbound_buffer_size=1024*1024
     socket.max_queued_packets=96
-    return socket.create_client(url,TLSOptions.client(ca) if ca else null)
+    return socket.create_client(url,TLSOptions.client(ca,server_name) if ca else null)
 
 func send(message):
     socket.set_target_peer(1)
@@ -112,6 +113,7 @@ func poll():
     if not hello:
         if symbiosis:
             var op="resume" if resuming else "recover" if code.length()==48 else "join"
+            if code=="request": op="request"
             send(op+" "+Protocol.BUILD+" "+code+" "+Protocol.Party.RECIPE)
         else: send(("resume " if resuming else "join ")+Wire.PROTOCOL+" "+code+" "+",".join(recipes))
         hello=true
@@ -127,7 +129,9 @@ func poll():
         var msg=bytes_to_var(bytes)
         if not msg is Array or msg.is_empty(): continue
         if symbiosis:
-            if msg[0]=="seat" and msg.size()==10 and seat<0 and msg[1]==Protocol.BUILD:
+            if msg[0]=="request" and msg.size()==2 and msg[1] is String and msg[1].length()==6 and msg[1].is_valid_hex_number(false):
+                request_number=msg[1]
+            elif msg[0]=="seat" and msg.size()==10 and seat<0 and msg[1]==Protocol.BUILD:
                 if msg[6]!=Protocol.Party.RECIPE or msg[7] not in [2,3,4] or msg[2] not in range(msg[7]) or msg[8] not in ["easy","normal","hard"]:
                     stop("Incompatible expedition")
                     return
@@ -173,6 +177,13 @@ func submit(data):
             var remote=party.actors[i]
             remote.pos=remote.pos.lerp(remote_pos[i],1.0/remaining)
         remaining-=1
+    # A paused expedition stops advancing its tick and acknowledging inputs.
+    # poll() still sends keepalives. Only a resume edge belongs on the wire.
+    if symbiosis and party.paused:
+        waiting.clear()
+        if KEY_P in data.get("actions",[]) and send(Protocol.encode(epoch,seq+1,{actions=[KEY_P]})):
+            seq+=1
+        return
     if waiting.size()>=90: return
     var packet=Protocol.encode(epoch,seq+1,data) if symbiosis else Wire.encode(epoch,seq+1,data)
     if not send(packet): return

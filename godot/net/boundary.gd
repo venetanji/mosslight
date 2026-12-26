@@ -23,7 +23,7 @@ func capture(p):
     var snapshot=Wire.snapshot(p)
     # A site update may occur during a swing. Resume puzzle progress but
     # never replay a projectile or a buffered strike on cold restore.
-    if g.groves and g.groves.inside: snapshot[4]=[]
+    if (g.groves and g.groves.inside) or g.room_clear(): snapshot[4]=[]
     elif g.bolts: return false
     memory=var_to_bytes([Wire.BUILD,g.world_seed,g.top,Wire.layout(g),snapshot,
         foes,food,g.rng.state,ids.rooms,ids.doors])

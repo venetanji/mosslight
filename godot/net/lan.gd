@@ -1,10 +1,21 @@
 extends RefCounted
 
-# The datagram is a hint, never a source of credentials, certificates or URLs.
+# Discovery never carries credentials. The quick lobby offers its ephemeral
+# public certificate for a new session only. Paired servers keep their pin.
 const BUILD=preload("res://net/symbiosis_wire.gd").BUILD
 const PORT=38443
 const TTL=4200
 const MANUAL="Advanced"
+const HERE="Host here"
+const FIND="Find by IP"
+const QUERY_SIZE=1200
+var query=PacketPeerUDP.new()
+var looking=""
+var next_query=0
+var local_ip=""
+var last_reply=0
+const NAME="mosslight.local"
+var public_cert=""
 var udp=PacketPeerUDP.new()
 var next_send=0
 var game_port=0
@@ -30,16 +41,48 @@ static func valid_address(address):
     return port>0 and port<=65535 and str(port)==fields[1]
 
 func advertise(ip,port):
-    if not private_ip(ip) or udp.bind(0,ip)!=OK: return
+    if not private_ip(ip) or udp.bind(port if public_cert else 0,ip)!=OK: return
+    local_ip=ip
     udp.set_broadcast_enabled(true)
     if udp.set_dest_address("255.255.255.255",PORT)==OK: game_port=port
 
 func announce(host,now):
-    if not game_port or now<next_send: return
-    next_send=now+1000
+    if not game_port: return
+    var destination=""
+    var port=0
+    if public_cert and now-last_reply>=100:
+        for i in mini(8,udp.get_available_packet_count()):
+            var bytes=udp.get_packet()
+            if bytes.size()!=QUERY_SIZE or bytes!=lookup_packet(): continue
+            if not private_ip(udp.get_packet_ip()) or udp.get_packet_port()<1024: continue
+            destination=udp.get_packet_ip()
+            port=udp.get_packet_port()
+            last_reply=now
+            break
+    if not destination and now<next_send: return
     var free=host.boundary.owners.count("") if not host.boundary.launched and now<host.expires else 0
     var data="%s %d %d %d"%[BUILD,game_port,free,host.ids.size()]
-    udp.put_packet(data.to_ascii_buffer())
+    if public_cert: data+="\n"+public_cert
+    var payload=data.to_ascii_buffer()
+    if destination and payload.size()<=QUERY_SIZE and udp.set_dest_address(destination,port)==OK:
+        udp.put_packet(payload)
+    if now<next_send: return
+    next_send=now+1000
+    if udp.set_dest_address("255.255.255.255",PORT)==OK: udp.put_packet(payload)
+    # A second client on the same computer might not receive broadcasts.
+    if public_cert and udp.set_dest_address(local_ip,PORT)==OK: udp.put_packet(payload)
+
+static func lookup_packet():
+    # Never send a larger unicast reply than the query we received.
+    return (BUILD+"?").rpad(QUERY_SIZE," ").to_ascii_buffer()
+
+func find_host(ip):
+    if not private_ip(ip): return false
+    if not query.is_bound() and query.bind(0,"0.0.0.0")!=OK: return false
+    if query.set_dest_address(ip,8443)!=OK: return false
+    looking=ip
+    next_query=0
+    return true
 
 func browse(directory):
     folder=directory
@@ -55,16 +98,30 @@ func browse(directory):
     return udp.bind(PORT,"0.0.0.0")==OK
 
 func receive(ip,bytes,now):
-    if bytes.size()>64 or not private_ip(ip): return
-    var fields=bytes.get_string_from_ascii().split(" ")
+    if bytes.size()>1400 or not private_ip(ip): return
+    var parts=bytes.get_string_from_ascii().split("\n",true,1)
+    if parts[0].length()>64: return
+    var fields=parts[0].split(" ")
     if fields.size()!=4 or fields[0]!=BUILD or fields[3] not in ["2","3","4"]: return
     var address=ip+":"+fields[1]
     if not valid_address(address) or (rooms.size()>=16 and not rooms.has(address)): return
     var free=int(fields[2])
     if str(free)!=fields[2] or free<0 or free>int(fields[3]): return
-    rooms[address]={free=free,total=int(fields[3]),seen=now}
+    var pem=""
+    if parts.size()==2:
+        pem=parts[1]
+        if not pem.begins_with("-----BEGIN CERTIFICATE-----\n") or not pem.ends_with("-----END CERTIFICATE-----\n") or pem.count("-----")!=4: return
+    rooms[address]={free=free,total=int(fields[3]),seen=now,cert=pem}
 
 func poll(now):
+    if looking:
+        if now>=next_query:
+            query.put_packet(lookup_packet())
+            next_query=now+1000
+        for i in mini(8,query.get_available_packet_count()):
+            var bytes=query.get_packet()
+            if query.get_packet_ip()==looking and query.get_packet_port()==8443:
+                receive(looking,bytes,now)
     if udp.is_bound():
         for i in mini(32,udp.get_available_packet_count()):
             var bytes=udp.get_packet()
@@ -79,6 +136,8 @@ func entries():
     var items=rooms.keys()
     items.erase(saved)
     if saved: items.push_front(saved)
+    items.append(HERE)
+    items.append(FIND)
     items.append(MANUAL)
     return items
 
@@ -112,13 +171,30 @@ func refresh_access():
     else:
         access="host" if can_host else "wait"
 
+static func local_target(address,pem):
+    var digest=pem.sha256_text()
+    var result={url="wss://"+address,certificate=pem,title="LAN "+digest.left(8).to_upper(),
+        session=digest.left(32),folder=OS.get_user_data_dir(),invite="request"}
+    var path=result.folder.path_join("seat")
+    if FileAccess.file_exists(path):
+        var fields=FileAccess.get_file_as_string(path).strip_edges().split(" ")
+        if fields.size()==2 and fields[0]==address and fields[1].length()==80 and fields[1].begins_with(result.session) and fields[1].is_valid_hex_number(false):
+            result.invite=fields[1].right(48)
+    return result
+
 func target(address):
     if address==MANUAL:
         if saved: return {url="wss://"+saved,ca=folder.path_join("host.crt")}
         return {url=""}
     if not valid_address(address): return {}
     var result={url="wss://"+address}
-    if address!=saved: return result
+    if address!=saved:
+        if rooms.has(address) and rooms[address].cert:
+            var t=local_target(address,rooms[address].cert)
+            # Quick lobbies release guests who leave before the run starts.
+            if rooms[address].free: t.invite="request"
+            return t
+        return result
     result.ca=folder.path_join("host.crt")
     result.title=title
     var session=session_id()

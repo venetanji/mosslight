@@ -79,7 +79,11 @@ func _physics_process(_dt):
 static func step_party(host,started):
     if not host: return true
     host.tick()
-    if host is Expedition and host.lan: host.lan.announce(host,Time.get_ticks_msec())
+    if host is Expedition:
+        if host.party.ended and host.ids.all(func(id): return not id):
+            host.socket.close()
+            return true
+        if host.lan and not host.party.ended: host.lan.announce(host,Time.get_ticks_msec())
     if Engine.get_physics_frames()%600==0:
         print("Host ms ",Time.get_ticks_msec()-started," static bytes ",OS.get_static_memory_usage(),
             " state bytes ",host.payload_bytes," packets ",host.sent," rejected frames ",host.dropped)

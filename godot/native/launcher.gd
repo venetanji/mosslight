@@ -29,6 +29,15 @@ var lan
 var room=""
 var listening=false
 var waiting=false
+var setup=false
+var finding=false
+var digits=[]
+var digit=3
+var search_until=0
+var option=0
+var choices=[2,1,0]
+var addresses=[]
+const LEVELS=["easy","normal","hard"]
 var foliage=preload("res://native/lan_art.gd").new()
 
 func _ready():
@@ -128,7 +137,7 @@ func align_selection():
     offset=mini(offset,maxi(0,library.tags.size()-VISIBLE_ROWS))
 
 func toggle_lan():
-    if busy or downloading: return
+    if busy or downloading or setup or finding: return
     held_dir=0
     actions.clear()
     waiting=false
@@ -147,6 +156,13 @@ func align_rooms():
     if not items.has(room): room=items.front()
 
 func move_cursor(direction):
+    if finding:
+        change_octet(digit,-direction)
+        return
+    if setup:
+        option=clampi(option+direction,0,3)
+        tone.play()
+        return
     if lan:
         waiting=false
         message=""
@@ -165,9 +181,73 @@ func move_cursor(direction):
         tone.play()
         align_selection()
 
+func change_octet(index,delta):
+    digit=index
+    digits[index]=str(posmod(int(digits[index])+delta,256))
+    lan.looking=""
+    search_until=0
+    message=""
+
+func adjust(index,direction=1):
+    option=index
+    if index==0: choices[0]=2+posmod(choices[0]-2+direction,3)
+    elif index==1: choices[1]=posmod(choices[1]+direction,LEVELS.size())
+    elif index==2: choices[2]=posmod(choices[2]+direction,addresses.size())
+    tone.play()
+
+func open_host():
+    if busy: return
+    busy="Starting lobby..."
+    await RenderingServer.frame_post_draw
+    var packs=[]
+    for kind in preload("res://game/run.gd").KINDS:
+        packs.append(JSON.parse_string(FileAccess.get_file_as_string("res://game/"+kind+"/pack.json")))
+    var host=preload("res://native/lan_host.gd").open(packs,addresses[choices[2]],choices[0],LEVELS[choices[1]])
+    if not host:
+        busy=""
+        message="Cannot host. Check network and port 8443."
+        return
+    var target=host.target.duplicate()
+    target.host=host
+    connect_target(target)
+
+func connect_target(target):
+    busy="Joining"
+    get_tree().set_meta("lan_target",target)
+    Engine.max_fps=0
+    get_tree().change_scene_to_file("res://net/join.tscn")
+
 func choose():
     if lan:
         if busy: return
+        if setup:
+            if option==3: open_host()
+            else: adjust(option)
+            return
+        if finding:
+            if lan.find_host(".".join(digits)):
+                message="Looking for lobby..."
+                search_until=Time.get_ticks_msec()+5500
+            else: message="Choose a private LAN address."
+            return
+        if room==Lan.FIND:
+            var ips=Array(IP.get_local_addresses()).filter(Lan.private_ip)
+            digits=Array((ips.front() if ips else "192.168.1.1").split("."))
+            finding=true
+            digit=3
+            message=""
+            return
+        if room==Lan.HERE:
+            addresses=Array(IP.get_local_addresses()).filter(Lan.private_ip)
+            if not addresses:
+                message="Connect to home Wi-Fi or Ethernet first."
+                return
+            choices[2]=0
+            option=3
+            setup=true
+            waiting=false
+            message=""
+            return
         if room==lan.saved:
             var shown=lan.access
             lan.refresh_access()
@@ -185,10 +265,10 @@ func choose():
                 return
         var target=lan.target(room)
         if not target or (room==lan.saved and not target.has("invite")): return
-        busy="Joining"
-        get_tree().set_meta("lan_target",target)
-        Engine.max_fps=0
-        get_tree().change_scene_to_file("res://net/join.tscn")
+        if target.has("certificate") and target.invite=="request" and not lan.rooms[room].free:
+            message="This expedition is full."
+            return
+        connect_target(target)
         return
     if not selected or busy or downloading: return
     message=""
@@ -250,7 +330,15 @@ func downloaded(result,code,_headers,_body):
 
 func back():
     if busy: return
-    if waiting: waiting=false
+    if finding:
+        finding=false
+        lan.looking=""
+        message=""
+        search_until=0
+    elif setup:
+        setup=false
+        message=""
+    elif waiting: waiting=false
     elif lan: toggle_lan()
     elif downloading: cancel()
     else: get_tree().quit()
@@ -298,6 +386,12 @@ func _input(event):
         if event.button_index==MOUSE_BUTTON_WHEEL_UP: key=KEY_UP
         if event.button_index==MOUSE_BUTTON_RIGHT: key=KEY_ESCAPE
     match key:
+        KEY_LEFT,KEY_Q,KEY_A:
+            if finding: digit=posmod(digit-1,4)
+            elif setup and option<3: adjust(option,-1)
+        KEY_RIGHT,KEY_E,KEY_D:
+            if finding: digit=posmod(digit+1,4)
+            elif setup and option<3: adjust(option)
         KEY_DOWN,KEY_S: move_cursor(1)
         KEY_UP,KEY_W: move_cursor(-1)
         KEY_ENTER,KEY_SPACE,KEY_KP_ENTER: choose()
@@ -312,12 +406,23 @@ func _process(delta):
         var empty=lan.rooms.is_empty()
         var old=lan.access
         lan.poll(Time.get_ticks_msec())
-        if old!=lan.access: message=""
+        if finding and search_until:
+            var address=lan.looking+":8443"
+            if address in lan.rooms and lan.rooms[address].cert:
+                room=address
+                finding=false
+                search_until=0
+                message="Found the lobby."
+            elif Time.get_ticks_msec()>=search_until:
+                message="No reply. Check IP and firewall."
+                search_until=0
+                lan.looking=""
+        if not finding and old!=lan.access: message=""
         if waiting and room==lan.saved and lan.access in ["join","rejoin"]:
             waiting=false
             choose()
             return
-        if not lan.saved and empty and lan.rooms and room==Lan.MANUAL: room=lan.entries().front()
+        if not setup and not lan.saved and empty and lan.rooms and room==Lan.HERE: room=lan.entries().front()
         align_rooms()
     if held_dir:
         repeat_time-=delta
@@ -433,6 +538,12 @@ func pick_room(address):
     choose()
 
 func lan_card():
+    if not lan.saved and room==Lan.HERE:
+        return ["Host here","2 to 4 players on your home network.","Start a one-floor expedition.","Host"]
+    if not lan.saved and room in lan.rooms and lan.rooms[room].cert:
+        var target=lan.target(room)
+        if target.invite!="request": return [target.title,"Your seat is saved.","Rejoin this expedition.","Rejoin"]
+        return [target.title,"Check the host ID before joining.","The host must approve your request.","Join"]
     if not lan.saved:
         return ["Find a party","Searching for nearby hosts..." if listening else "Discovery unavailable","Choose a server or use Advanced.",""]
     var live=lan.rooms.get(lan.saved)
@@ -453,8 +564,47 @@ func lan_card():
     if lan.manager: guide="On "+lan.manager+", choose Host on "+lan.title+"."
     return [lan.title,"Waiting for host...",guide,""]
 
+func draw_setup():
+    foliage.frame(self,40,103,314,191,true)
+    label_at(62,119,"Host here",IVORY,2)
+    label_at(62,143,"Private LAN / Host stays in game",GOLD)
+    var labels=["Players","Difficulty","Network","Open lobby"]
+    var values=[str(choices[0]),LEVELS[choices[1]],addresses[choices[2]],""]
+    for i in 4:
+        var y=160+25*i
+        if option==i:
+            box(55,y-3,282,21,"16443e")
+            label_at(61,y+3,">",GOLD)
+        label_at(74,y+3,labels[i],AQUA if option==i else IVORY)
+        if i<3:
+            var value=values[i]+"  >"
+            label_at(325-value.length()*6,y+3,value,GOLD if option==i else DIM)
+            actions.append([Rect2(55,y-3,282,21),adjust.bind(i)])
+        else: actions.append([Rect2(55,y-3,282,21),open_host])
+    label_at(62,266,busy if busy else message if message else "Choose a trusted home network.",GOLD if message else DIM)
+    if not busy:
+        hint(44,"confirm","Host" if option==3 else "Change",choose)
+        hint(203,"back","Back",back)
+
 func draw_lan():
-    label_at(44,112,"LAN co-op",IVORY,2)
+    if finding:
+        foliage.frame(self,40,104,314,178,true)
+        label_at(62,123,"Find by IP",IVORY,2)
+        label_at(62,150,"Use the address on the host screen.",DIM)
+        for i in 4:
+            var x=61+68*i
+            box(x,172,58,36,"16443e" if i==digit else "091924")
+            label_at(x+29,183,digits[i],GOLD if i==digit else IVORY,2,true)
+            actions.append([Rect2(x,172,58,36),change_octet.bind(i,1)])
+        label_at(62,225,"Left / Right select    Up / Down edit",DIM)
+        label_at(62,250,message,GOLD)
+        hint(44,"confirm","Find",choose)
+        hint(203,"back","Back",back)
+        return
+    if setup:
+        draw_setup()
+        return
+    label_at(44,112,"LAN co-op / Beta",IVORY,2)
     var items=lan.entries()
     var card=lan_card()
     var active=room==lan.saved
@@ -480,13 +630,17 @@ func draw_lan():
         box(44,y+2,292,26,"123d39" if selected_here else "0a1926")
         if selected_here: label_at(50,y+11,">",GOLD)
         label_at(x,y+11,id,IVORY if selected_here else DIM)
-        var detail="Manual entry"
+        var detail="New party" if id==Lan.HERE else "Locate host" if id==Lan.FIND else "Manual entry"
         if live: detail="%d / %d open"%[live.free,live.total] if live.free else "In use"
         label_at(323-6*detail.length(),y+11,detail,AQUA if live else DIM)
         actions.append([Rect2(42,y,296,30),pick_room.bind(id)])
     if start>skip: label_at(346,239,"+",AQUA)
     if start+2<items.size(): label_at(346,273,"+",AQUA)
     var action=card[3] if active else "Open" if room==Lan.MANUAL else "Connect"
+    if room==Lan.HERE: action="Set up"
+    elif room==Lan.FIND: action="Find"
+    elif room in lan.rooms and lan.rooms[room].cert and room!=lan.saved:
+        action="Rejoin" if lan.target(room).invite!="request" else "Request"
     if active and not action: action="Join when ready"
     if not busy:
         if not waiting: hint(44,"confirm",action,choose)

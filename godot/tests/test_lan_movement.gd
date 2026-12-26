@@ -31,6 +31,29 @@ func jump(gap,release):
         height=maxf(height,start-g.pos.y)
     return height
 
+class TestClient extends Client:
+    var sent=[]
+    func send(message):
+        sent.append(message)
+        return true
+
+func check_long_pause():
+    var h=fixture()
+    var c=TestClient.new([])
+    c.party=h.party
+    c.symbiosis=true
+    c.seat=0
+    c.running=true
+    c.epoch=h.epoch
+    h.party.step([{actions=[KEY_P]},{actions=[KEY_P]}])
+    assert(h.party.paused)
+    for i in 180: c.submit({jump=true})
+    assert(c.waiting.is_empty() and c.sent.is_empty())
+    c.submit({actions=[KEY_P]})
+    assert(c.sent.size()==1 and h.receive(0,c.sent.front().split(" ")))
+    h.advance()
+    assert(not h.party.paused)
+
 func check_hold():
     var h=fixture()
     input(h,1,{move=Vector2.RIGHT,jump=true,dash=true,attack=true,use=true,actions=[KEY_SPACE]})
@@ -147,6 +170,7 @@ func _initialize():
 func run():
     check_downed()
     check_hold()
+    check_long_pause()
     check_arena()
     check_view()
     var full=jump(0,24)

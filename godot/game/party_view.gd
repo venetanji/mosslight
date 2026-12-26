@@ -113,7 +113,7 @@ func _process(_dt):
     reading_time=0
     if party and game.mode=="won":
         # One music player per device. Split screen shares the first view.
-        if ending.time==0 and (seat==0 or has_method("return_lan")):
+        if ending.time==0 and DisplayServer.get_name()!="headless" and (seat==0 or has_method("return_lan")):
             score.muted=false
             title.settings.read(self)
         super._process(_dt)
@@ -133,14 +133,18 @@ func _ready():
     score.muted=true
 
 func bind_game(next):
-    score.muted=true
+    score.muted=DisplayServer.get_name()=="headless" or (seat!=0 and not has_method("return_lan"))
     super.bind_game(next)
+    if not score.muted: title.settings.read(self)
 
 func track_foes(dt):
     if sampled:
         for f in game.active: motion.track(f,game.elapsed,dt,game.top)
 
 func refresh(dt):
+    if not score.muted:
+        if party.paused or party.ended: score.pause_world(true)
+        else: score.update(game,dt)
     opening=maxf(0,opening-dt)
     track_foes(dt)
     cam=cam.lerp(target_camera(),minf(1,dt*10))
@@ -220,7 +224,7 @@ func expedition_hud():
     var info=""
     var preview=0
     if party.ended: text="Expedition won" if party.outcome=="victory" else "Expedition ended"
-    elif party.paused: text="Paused / P to resume"
+    elif party.paused: text="Paused / {pause} Resume"
     elif not g.hp:
         text=down_hint()
         info="A teammate can hold Use beside you for 2 seconds"
@@ -248,8 +252,8 @@ func expedition_hud():
             info=g.FORMS[body]+" / "+hint+g.TRAITS[body]
             preview=body
             if body in party.bonds: info+=" / Reserved"
-    elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players"
-    elif party.votes.has(true): text="P / Vote to pause"
+    elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players" if pad.layout()=="keyboard" else "D-pad up / Carry fallen players"
+    elif party.votes.has(true): text="{pause} Vote to pause"
     elif g.room_clear() and g.checkpoint==0 and party.PRESS not in party.gates:
         text="Crystal / Bond here     Main exit / Horn brace or Slime hold"
     elif g.room_clear() and g.checkpoint==g.cave.west.fork and not g.groves.inside:

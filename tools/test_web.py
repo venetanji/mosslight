@@ -184,7 +184,7 @@ with sync_playwright() as p:
     wait_for("unmuted", lambda img: not muted(img))
     page.wait_for_function("audioPeak() > 0.001", timeout=10000)
     page.keyboard.press("p")
-    wait_for("pause",lambda img: mint(img,(260,79,380,96))>200)
+    wait_for("pause",lambda img: mint(img,(158,46,238,65))>200)
     # With no ambient cue in this paused opening, the music slider alone
     # must silence the final Web Audio signal and restore the looping track.
     for _ in range(10):
@@ -199,7 +199,7 @@ with sync_playwright() as p:
         print(f"Checking paused game at {height}p",flush=True)
         page.select_option("#resolution",str(height))
         assert backing_size()==[height*16//9,height], backing_size()
-        wait_for("pause-%dp"%height,lambda img: mint(img,(260,79,380,96))>200,timeout=45)
+        wait_for("pause-%dp"%height,lambda img: mint(img,(158,46,238,65))>200,timeout=45)
         assert canvas.bounding_box()==pause_rect, "Resolution changed the on-screen layout"
     page.keyboard.press("Enter")
     wait_for("atlas",lambda img: mint(img,(18,15,120,35))>110)
@@ -212,7 +212,7 @@ with sync_playwright() as p:
     page.keyboard.press("j")
     page.keyboard.press("e")
     page.keyboard.press("Escape")
-    wait_for("atlas-back",lambda img: mint(img,(260,79,380,96))>200)
+    wait_for("atlas-back",lambda img: mint(img,(158,46,238,65))>200)
     print("PASS keyboard atlas pin and return to pause")
     page.keyboard.press("v")  # Skip basics from pause.
     wait_for("resume",lambda img: playing(img) and not move_prompt(img))
@@ -228,7 +228,7 @@ with sync_playwright() as p:
     shifted, current_journal = saves()
     assert shifted and shifted != first and current_journal == journal, "Shrine checkpoint wasn't committed"
     page.keyboard.press("x")
-    wait_for("fusion",lambda img: mint(img,(255,101,385,118))>200)
+    wait_for("fusion",lambda img: mint(img,(70,56,150,84))>200)
     page.reload(timeout=90000)
     page.wait_for_selector("#status",state="detached",timeout=90000)
     page.set_viewport_size({"width":720,"height":475})

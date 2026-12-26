@@ -35,15 +35,28 @@ You can continue a v0.2.1 game. After you save with this version, older builds c
 
 ## LAN co-op
 
-Open **LAN co-op** from the version picker with Y or N. On a paired setup, choose **Host on Studio** on the G14, then **Join Studio** on both devices. If the Ally is first, select **Join when ready** and leave the browser open. B or Esc cancels automatic joining. Once connected, press A or Enter to ready up.
+**Symbiosis Beta** is a one-floor expedition for 2–4 people on the same trusted network. Each player needs the same Linux or SteamOS picker build. If you updated from v0.3.2, install v0.4.0 and return to the picker to load the new menu. Steam is optional.
+
+1. Press **Y**, **Triangle** or **N** at the version picker. Choose **Host here** on one device. Set the player count to the exact size of your group. Choose the difficulty and home network with Left and Right, then **Open lobby**.
+2. On the other devices open **LAN co-op** and select the host. Compare the LAN ID with the host screen and select **Request**. If it never appears, choose **Find by IP** and enter the address shown under the host's roster. Left and Right select a number. Up and Down change it.
+3. Compare the request number and LAN ID on both screens. The host should accept only matching requests from people in the group. Repeat for each guest, then everyone presses **A** or **Enter** to ready up. Open a new lobby if the five-minute joining window expires.
+4. Press **RB** at a cleared crystal to browse forms and **A** to bond. Gather at doors and press **Y** together. Hold **Y** beside a fallen teammate for two seconds to revive them. At a clear exit, D-pad Up or **C** proposes carrying a fallen player. [More controls and tactics](symbiosis-playtest.md#first-expedition)
+
+The host must stay in the game. Everyone can vote to pause with Menu or **P**. While paused, **B** or **X** on the keyboard offers to leave. A disconnected guest can select the same lobby and **Rejoin** from their device. Leaving before launch releases the seat. Closing the host ends this temporary party. Solo saves stay separate.
+
+Discovery uses UDP 38443. The host listens on the selected private address on TCP 8443 for gameplay and UDP 8443 for direct lookup. Local firewalls or guest Wi-Fi can block connections. Use a trusted network that permits traffic between players. Keep these ports off the public internet.
+
+### Paired dedicated servers
+
+A preconfigured server can appear as a named host. Choose **Join when ready** to wait for your invite. B or Esc cancels automatic joining.
 
 The launcher remembers a paired seat for the current session. Choose **Rejoin** to reclaim it after leaving. For a different address or a manual invite or recovery code, choose **Advanced**. B or Esc returns to the browser before joining. The launcher runs the multiplayer client from the picker build. Choosing an older solo release leaves LAN co-op unchanged.
 
 Symbiosis servers using `--lan` on a private IPv4 address advertise the game port, protocol and available seats once per second on UDP 38443. No invitation or recovery code is broadcast. The browser discards stale announcements after about four seconds. The existing encrypted join still verifies the host certificate.
 
-To save a host on a network that blocks broadcasts, put a line like `192.168.1.20:8443 Studio` in `lan/server` next to the launcher. Install its verified public certificate as `lan/host.crt`. A private launcher can set `MOSS_LAN_DIR` to use a separate folder. A trusted local helper may deliver a short-lived, owner-only `invite` file there containing the same address and a ten-character hex invite separated by a space. An invite only applies to that exact saved address. A local wrapper that supports starting its configured host can set `MOSS_LAN_HOST=1`, handle exit code 12 and pass a status message back via `MOSS_LAN_RESULT`. The standard launcher only browses and joins.
+To save a host on a network that blocks broadcasts, put a line like `192.168.1.20:8443 Hollow` in `lan/server` next to the launcher. Install its verified public certificate as `lan/host.crt`. A private launcher can set `MOSS_LAN_DIR` to use a separate folder. A trusted local helper may deliver a short-lived, owner-only `invite` file there containing the same address and a ten-character hex invite separated by a space. An invite only applies to that exact saved address. A local wrapper that supports starting its configured host can set `MOSS_LAN_HOST=1`, handle exit code 12 and pass a status message back via `MOSS_LAN_RESULT`.
 
-For paired play, the optional third word of `server` names the computer that starts the lobby (for example, `G14`). The trusted helper writes a private `session` file with the address and a fresh 32-character hex session ID before installing the invite. Keep it for the life of the server, even after removing the invite. The Linux client stores its private recovery proof in an owner-only `seat` file bound to that address and session. The helper removes both files when the host stops. Never distribute a seat file or include it in a release.
+For paired play, the optional third word of `server` names the computer that starts the lobby (for example, `Home`). The trusted helper writes a private `session` file with the address and a fresh 32-character hex session ID before installing the invite. Keep it for the life of the server, even after removing the invite. The Linux client stores its private recovery proof in an owner-only `seat` file bound to that address and session. The helper removes both files when the host stops. Never distribute a seat file or include it in a release.
 
 ## Two players
 

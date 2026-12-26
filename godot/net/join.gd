@@ -2,6 +2,7 @@ extends "res://game/party_view.gd"
 
 const Client=preload("res://net/client.gd")
 var client
+var check_link=false
 var edges=[]
 var return_to=""
 var credential=""
@@ -18,6 +19,10 @@ var browser_pause
 var launcher_target={}
 var paired=false
 var saved_seat=false
+var local_host
+var approval=0
+var approve_after=0
+var leave_prompt=false
 var samples=preload("res://net/replica_motion.gd").new()
 
 var correction=Vector2.ZERO
@@ -55,6 +60,7 @@ func _ready():
     if get_tree().has_meta("lan_target"):
         launcher_target=get_tree().get_meta("lan_target")
         get_tree().remove_meta("lan_target")
+        local_host=launcher_target.get("host")
         symbiosis=true
         paired=launcher_target.has("invite")
         saved_seat=paired and launcher_target.has("session") and launcher_target.invite.length()==48
@@ -106,6 +112,9 @@ func _ready():
         else: endpoint.grab_focus()
     elif "--local-invite" in OS.get_cmdline_user_args() and OS.has_environment("MOSS_LOCAL_INVITE"):
         endpoint.text="wss://127.0.0.1:8443"
+        check_link=OS.get_environment("MOSS_LOCAL_CHECK")=="1" and DisplayServer.get_name()=="headless"
+        var address=OS.get_environment("MOSS_CHECK_ADDRESS")
+        if check_link and preload("res://net/lan.gd").valid_address(address): endpoint.text="wss://"+address
         code.text=OS.get_environment("MOSS_LOCAL_INVITE")
         OS.unset_environment("MOSS_LOCAL_INVITE")
         connect_party()
@@ -120,22 +129,56 @@ func _ready():
 func return_lan(feedback=""):
     if not launcher_target: return
     if client: client.stop("Cancelled")
+    client=null
     get_tree().set_meta("lan_return",feedback)
     get_tree().change_scene_to_file("res://native/launcher.tscn")
 
 func _input(event):
-    if saved_seat and party and client and not client.running and event.is_action_pressed("ui_cancel"):
+    var accept=event.is_action_pressed("ui_accept")
+    var cancel=event.is_action_pressed("ui_cancel")
+    if paired and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_X:
+        cancel=true
+    if approval and local_host:
+        if (accept or cancel) and Time.get_ticks_msec()>=approve_after:
+            local_host.answer(approval,accept)
+            approval=0
+            get_viewport().set_input_as_handled()
+        return
+    if symbiosis and party and party.ended and party.outcome=="defeat":
+        if accept or cancel:
+            if launcher_target: return_lan()
+            else: get_tree().quit()
+        return
+    if launcher_target and party and party.paused and client and client.running:
+        if leave_prompt:
+            if accept: return_lan()
+            elif cancel: leave_prompt=false
+            return
+        if cancel:
+            leave_prompt=true
+            return
+        if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START:
+            command(KEY_P)
+            return
+    if saved_seat and party and client and not client.running and cancel:
         get_viewport().set_input_as_handled()
         return_lan()
         return
     if launcher_target and not party:
-        if event.is_action_pressed("ui_cancel"):
+        if cancel:
             get_viewport().set_input_as_handled()
             return_lan()
         return
     if event is InputEventJoypadButton and event.pressed and event.device==pad.device \
-            and symbiosis and party and client and client.running and not party.paused \
-            and not party.bonds[seat] and party.at_crystal(game):
+            and symbiosis and party and client and client.running and not party.paused and game.mode=="play":
+        if event.button_index==JOY_BUTTON_DPAD_UP and party.seats().size()!=party.seats(true).size() and party.destination(game)>=0:
+            extra.carry=true
+            pad.showing=true
+            get_viewport().set_input_as_handled()
+            return
+        if party.bonds[seat] or not party.at_crystal(game):
+            super._input(event)
+            return
         var body=extra.get("preview",party.previews[seat])
         var button=event.button_index
         if button==JOY_BUTTON_RIGHT_SHOULDER or (body and button==JOY_BUTTON_LEFT_SHOULDER):
@@ -154,6 +197,11 @@ func _input(event):
     super._input(event)
 
 func _exit_tree():
+    score.silence()
+    if client: client.stop("Leaving")
+    if local_host:
+        local_host.lan.udp.close()
+        local_host.socket.close()
     if browser_pause:
         art_browser.removeEventListener("blur",browser_pause)
         art_browser.document.removeEventListener("visibilitychange",browser_pause)
@@ -185,7 +233,14 @@ func connect_party(returning=false):
     var cert=OS.get_environment("MOSS_CA")
     if launcher_target and endpoint.text.strip_edges()==launcher_target.url:
         cert=launcher_target.get("ca",cert)
-    if cert:
+    var server_name=""
+    if launcher_target.has("certificate"):
+        ca=X509Certificate.new()
+        server_name=preload("res://net/lan.gd").NAME
+        if ca.load_from_string(launcher_target.certificate)!=OK:
+            return_lan.call_deferred("Invalid host certificate.")
+            return
+    elif cert:
         ca=X509Certificate.new()
         if ca.load(cert)!=OK:
             if paired:
@@ -197,7 +252,7 @@ func connect_party(returning=false):
     client.symbiosis=symbiosis
     # A saved credential may only be sent to the original verified URL.
     var url=return_to if returning else endpoint.text.strip_edges()
-    var result=client.dial(url,credential if returning else code.text.strip_edges(),ca,returning)
+    var result=client.dial(url,credential if returning else code.text.strip_edges(),ca,returning,server_name)
     endpoint.text=url
     code.clear()
     if result!=OK:
@@ -226,6 +281,16 @@ func command(k):
         if k not in edges: edges.append(k)
 
 func _physics_process(dt):
+    if local_host:
+        if not local_host.update():
+            return_lan("Lobby closed. Open a new party.")
+            return
+        if not local_host.requests.has(approval):
+            approval=0
+            if local_host.requests:
+                approval=local_host.requests.keys().front()
+                approve_after=Time.get_ticks_msec()+400
+    if party and not party.paused: leave_prompt=false
     if party and game.mode=="won":
         if touch.browser:
             touch.read(self)
@@ -236,6 +301,9 @@ func _physics_process(dt):
     if party: remember_tick()
     if client.status!="Connection paused": client.poll()
     if client.socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
+        if local_host:
+            return_lan("Host disconnected. Start a new party.")
+            return
         if paired and (saved_seat or credential.is_empty()):
             return_lan("Connection lost. Try Rejoin." if saved_seat else "Could not join. Check the host.")
             return
@@ -259,7 +327,7 @@ func _physics_process(dt):
         if symbiosis: get_window().title="Mosslight / Symbiosis P%d"%(seat+1)
         credential=client.token
         if symbiosis and client.proof:
-            saved_seat=preload("res://net/lan.gd").save_seat(launcher_target,client.proof)
+            saved_seat=local_host!=null or preload("res://net/lan.gd").save_seat(launcher_target,client.proof)
             if not saved_seat:
                 recovery_code.text=client.proof
                 recovery_code.show()
@@ -271,8 +339,10 @@ func _physics_process(dt):
             bind_game(party.actors[seat])
         else: arrive()
         edges.clear()
-        if symbiosis and "--local-invite" in OS.get_cmdline_user_args() and OS.get_environment("MOSS_LOCAL_CHECK")=="1" and DisplayServer.get_name()=="headless":
-            command(KEY_ENTER)
+        if symbiosis and check_link: command(KEY_ENTER)
+    if check_link and symbiosis and client.running and client.last_state>=105:
+        print("PASS seat ",seat," synchronized at tick ",client.last_state)
+        check_link=false
     if not party:
         queue_redraw()
         return
@@ -305,12 +375,34 @@ func _draw():
     if party: super._draw()
     elif launcher_target and lobby.visible:
         moss.frame(self,139,38,362,270)
-    if client and symbiosis and party and not client.running and not party.ended:
+    if approval and local_host and local_host.requests.has(approval):
+        moss.frame(self,134,110,372,140)
+        label_at(320,131,"Request "+local_host.requests[approval],IVORY,2,true)
+        label_at(320,163,"Only accept if both screens match.",GOLD,1,true)
+        label_at(320,180,launcher_target.title,AQUA,1,true)
+        label_at(320,212,"{confirm} Accept       {back} Decline",IVORY,1,true)
+    elif party and party.ended and symbiosis and party.outcome=="defeat":
+        moss.frame(self,154,128,332,103)
+        label_at(320,151,"Expedition lost",IVORY,2,true)
+        label_at(320,195,"{confirm} Leave expedition",GOLD,1,true)
+    elif party and party.paused and launcher_target and client and client.running:
+        if leave_prompt:
+            moss.frame(self,146,128,348,103)
+            label_at(320,151,"End the party for everyone?" if local_host else "Leave this expedition?",GOLD,1,true)
+            label_at(320,195,"{confirm} Leave    {back} Stay",IVORY,1,true)
+        else:
+            label_at(320,338,"{back} Leave expedition",IVORY,1,true)
+    elif client and symbiosis and party and not client.running and not party.ended:
         draw_roster()
     elif paired and client and not party:
-        moss.frame(self,157,139,326,80)
-        label_at(320,160,"Joining "+launcher_target.title,IVORY,2,true)
-        label_at(320,193,"{back} Cancel",AQUA,1,true)
+        moss.frame(self,136,111,368,138)
+        if client.request_number:
+            label_at(320,131,"Request "+client.request_number,IVORY,2,true)
+            label_at(320,163,"Ask the host to match both numbers.",GOLD,1,true)
+            label_at(320,180,launcher_target.title,AQUA,1,true)
+        else:
+            label_at(320,158,"Joining "+launcher_target.title,IVORY,2,true)
+        label_at(320,212,"{back} Cancel",AQUA,1,true)
     elif client and client.status and not (party and party.ended):
         box(0,70,VIEW.x,24,"0b1324dd")
         label_at(VIEW.x/2,78,client.status,GOLD,1,true)
@@ -380,4 +472,7 @@ func draw_paired_roster(meta):
     elif meta[4]: prompt="{confirm} Continue with current players"
     elif not party.present[seat]: prompt="Rejoining at the next safe crossing"
     label_at(mid,210,prompt,GOLD,1,true)
-    label_at(mid,240,"Seat saved    {back} Leave lobby",DIM,1,true)
+    var footer="Seat saved    {back} Leave lobby"
+    if launcher_target.has("certificate") and not meta[3]: footer="Waiting room    {back} Leave"
+    if local_host: footer=local_host.address.trim_suffix(":8443")+"    {back} End party"
+    label_at(mid,240,footer,DIM,1,true)

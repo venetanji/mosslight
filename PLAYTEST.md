@@ -36,7 +36,7 @@ Pause and press Enter, Triangle or Y, or tap **Map**. Follow discovered connecti
 
 * In a new run, clear the west fork and the two spell caches. Enter a green arch to push a weight, wake numbered bulbs in order or strike a vein twice and water the sprout. Claim the bloom, leave to the left and use a shrine outside to revisit the puzzle from the other view.
 * Reopen **Camp Journal** on the title screen. Browse with Q/E or the controller shoulders. Check discoveries and recipes after a defeat and make sure Continue still loads the expected run.
-* Linux and web start in solo by default. Co-op uses its own party state, with the same regional routes, shared groves and two independent inventories. The two-player views are muted. The solo settings, journal, map and audio remain available in solo.
+* Linux and web start in solo by default. Co-op uses its own party state, with the same regional routes, shared groves and two independent inventories. Couch co-op plays a single soundtrack. [Host a LAN expedition](docs/linux.md#lan-co-op) on Linux or SteamOS. The solo settings, journal, map and audio remain available in solo.
 
 ## Two players on Linux
 

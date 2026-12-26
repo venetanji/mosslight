@@ -6,7 +6,7 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 ![Mosslight in platform and overhead views, with the same cave seed](preview/views.png)
 
-[Private Symbiosis playtest](docs/symbiosis-playtest.md) · Opt-in native four-player expedition on this draft branch.
+**The Long Night** · Meet five keepers, recover the voices in the well and face the Nightheart. [Start a lantern quest](docs/guide.md#voices-in-the-well) or [host a LAN expedition for 2–4 players](docs/linux.md#lan-co-op) in the Linux and SteamOS co-op beta.
 
 ## The playable prototype
 
@@ -14,7 +14,7 @@ Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or op
 
 In a new solo run, watch the title light fall into the spawning pool. Press **Enter**, **△** or **Y** to enter the portal when it lights up. Back returns to the title without replacing a save.
 
-Explore 80 rooms across five floors. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. New solo runs shuffle all 20 biomes and choose one of six first-room layouts. The portal avoids repeating the previous opening biome and layout while unused seeds allow it. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order. New runs draw one of three forms per family for 27 possible lineups. Vesper grants Duskwing, Moonveil or Storm Gull. Cairn grants Ironhorn, Reefclaw or Briar Boar. Queen Morella grants Morel, Thornbud or Spore Toad. Crowned side doors lead to two roaming minibosses per floor. The forms you have earned gather at the title camp. Rimeheart and Kilnhorn guard the final two floors.
+Explore 80 rooms across five floors, plus western districts and 20 new optional rooms in solo runs. The first has 12 rooms and each new floor adds two. New Run avoids seeds already in your journal until you’ve played all 9,000. New solo runs shuffle all 20 biomes and choose one of six first-room layouts. The portal avoids repeating the previous opening biome and layout while unused seeds allow it. Three regions lie on the main path of each floor. Look down the side branches for a fourth. The first three guardians appear in a shuffled order. New runs draw one of three forms per family for 27 possible lineups. Vesper grants Duskwing, Moonveil or Storm Gull. Cairn grants Ironhorn, Reefclaw or Briar Boar. Queen Morella grants Morel, Thornbud or Spore Toad. Crowned side doors lead to two roaming minibosses per floor. The forms you have earned gather at the title camp. Rimeheart and Kilnhorn guard the final two floors.
 
 [![The twenty regions and their resident monsters](preview/biomes.png)](preview/biomes.png)
 
