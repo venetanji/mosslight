@@ -68,6 +68,17 @@ func _physics_process(_dt):
             confirmed=true
         return false
     if view.wait_release: return false
+    if "--kin-pack" in OS.get_cmdline_user_args():
+        var foe=g.active[0]
+        if not foe.has("anger"):
+            assert(g.world.kin and g.friendly(foe) and g.room_clear())
+            if seat==2 and p.tick>25: view.pad.held[JOY_BUTTON_X]=true
+        else:
+            view.pad.held.clear()
+            assert(not g.room_clear() and g.friendly(foe)==(seat!=2))
+            print("PASS owned seat ",seat," sees P3 exposed")
+            done=Time.get_ticks_msec()
+        return false
     if "--arena" in OS.get_cmdline_user_args(): return combat(p,g)
     if p.bonds[seat]==0:
         if seat==2:

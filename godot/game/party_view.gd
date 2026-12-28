@@ -250,6 +250,8 @@ func expedition_hud():
         if body:
             var hint="{skill} " if body==Run.STORM_GULL else "{attack} " if body==Run.SPORE_TOAD else ""
             info=g.FORMS[body]+" / "+hint+g.TRAITS[body]
+            if g.world.kin:
+                info="%s / %s / %d HP / %d%% speed"%[g.FORMS[body],g.PARTS[(body-1)%3+1],g.max_hp+g.Kinship.HEARTS[body],g.Kinship.PACE[body]]
             preview=body
             if body in party.bonds: info+=" / Reserved"
     elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players" if pad.layout()=="keyboard" else "D-pad up / Carry fallen players"

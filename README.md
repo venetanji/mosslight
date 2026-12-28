@@ -8,6 +8,17 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 **The Long Night** · Meet five keepers, recover the voices in the well and face the Nightheart. [Start a lantern quest](docs/guide.md#voices-in-the-well) or [host a LAN expedition for 2–4 players](docs/linux.md#lan-co-op) in the Linux and SteamOS co-op beta.
 
+## Kinship playtest
+
+Run `./play.sh --kin --seed=4826` for solo practice or add `--duo` for split screen. These sessions start with one body per family and leave campaign saves alone. Add `--top` to begin overhead. The first creature recognizes you. Try walking past it, changing form with **E** or a shoulder button, then changing back. Read the first stone record while the residents are still alive to hear their side of the story.
+
+- Each body keeps its wounds and has its own maximum hearts and walking speed. Zero hearts in the active body ends your life, even if another body is healthy. In co-op a teammate can revive you. Fruit heals the current body. A full heal restores them all.
+- **Kin** means safe to approach. In family settlements one matching player can lead teammates in Slime form. Only the player who hits a resident loses the pack’s trust. They remember even if you change back. In mixed rooms each player needs their own disguise.
+- The Forge shows which enemies your weapon draws. Horn counters Wing, Wing counters Spore and Spore counters Horn. Those enemies notice you from farther away unless you blend in.
+- Everyone alive must be safe to leave together. Passing peacefully keeps creatures alive and gives no kill XP or parts. Guardians and crowned enemies still fight.
+
+For the LAN beta, pass `--kin` alongside `--symbiosis` to both the server and every source client. Keep the normal crystal bonding rules and use a fresh test expedition. Kinship uses separate server checkpoints. Run `tools/test-symbiosis.sh --kin-pack` to check a four-player disguise break on loopback or `tools/test-symbiosis.sh --kin` to include reconnects, cold restore and the guardian.
+
 ## The playable prototype
 
 Choose **New Run** and a difficulty, **Continue** from a local checkpoint, or open the **Camp Journal** to see your past seeds and guardian victories. Use Up and Down to navigate, then Enter, ✕ or A to confirm.

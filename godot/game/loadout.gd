@@ -37,7 +37,10 @@ static func matchup(g,i):
     var kind=g.attack_type(i)
     if not kind: return "Gel hits all families equally"
     var types=g.Combat.TYPES
-    return "Strong vs %s / Weak vs %s"%[types[g.Combat.WEAK.find(kind)],types[g.Combat.RESISTS.find(kind)]]
+    var strong=types[g.Combat.WEAK.find(kind)]
+    var weak=types[g.Combat.RESISTS.find(kind)]
+    if g.world.kin: return "Lures + beats %s / Weak vs %s"%[strong,weak]
+    return "Strong vs %s / Weak vs %s"%[strong,weak]
 
 static func stats(v,i,x,y,width):
     var g=v.game
@@ -150,6 +153,8 @@ static func pause(v):
     if foe and foe.kind:
         var types=g.Combat.TYPES
         tip="Nearest foe / Use "+types[g.Combat.WEAK[foe.kind]]+"    Resists "+types[g.Combat.RESISTS[foe.kind]]
+    if g.world.kin:
+        tip="%d%% speed   /   %s"%[g.pace(),"Kin let you pass until struck" if not foe else "Counter types draw pursuit"]
     if g.checkpoint==g.Cavern.BOSS and not g.cleared: tip=g.lesson()
     elif v.can_teach(): tip="{view} "+("Skip basics" if v.intro else "Replay basics")
     v.label_at(320,186,tip,v.IVORY,1,true)

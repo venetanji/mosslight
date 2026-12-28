@@ -6,6 +6,7 @@ signal story_changed(payout)
 const Cavern=preload("res://game/cavern.gd")
 const Groves=preload("res://game/groves.gd")
 const Combat=preload("res://game/combat.gd")
+const Kinship=preload("res://game/kinship.gd")
 const Ecology=preload("res://game/ecology.gd")
 const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
@@ -79,6 +80,8 @@ var bank=Vector2.ZERO
 var wall_lessons=0
 var mode="play"
 var finale=false
+var seat=0
+var reserves=[-1,-1,-1,-1]
 var hp=6
 var max_hp=6
 var xp=0
@@ -265,6 +268,7 @@ func load_floor():
     if interactive: groves=Groves.new(cave,world_seed)
     other_cave=null
     if districts: Ecology.populate(cave)
+    if world.kin: Kinship.populate(cave)
     summit_loot.clear()
     wing_loot.clear()
     rng.seed=world_seed+depth*677
@@ -272,7 +276,7 @@ func load_floor():
     spike_reward=false
     cleared=false
     visited=[]
-    hp=max_hp
+    rest()
     cooldown=0
     ability_cd=0
     enter_room(checkpoint)
@@ -470,12 +474,23 @@ func position_in_room(room,setup):
         if room==cave.west.challenge and not room_clear() and districts:
             label="Warden / "+label
         if label: tell(label,2.0)
+    if world.kin and active and active[0].has("settlement") and not defeated():
+        var family=PARTS[active[0].kind]
+        tell(family+" / Lead slimes through as kin" if world.party else family+" / Match the pack to pass",2.2)
     room_entered.emit()
 
 func targetable(f):
+    if world.kin and groves and groves.inside: return false
     return f.hp>0 and f.state!="awakening" and (f.state!="burrow" or f.clock>=Travel.RISE)
 
+func friendly(f):
+    return world.kin and Kinship.friendly(self,f)
+
 func room_clear():
+    if world.kin: return Kinship.peaceful(self)
+    return defeated()
+
+func defeated():
     for f in active:
         if f.hp>0: return false
     return true
@@ -625,7 +640,7 @@ func action(key):
         return
     if mode=="lost" and checkpoint==Cavern.BOSS and key==KEY_ENTER:
         mode="play"
-        hp=max_hp
+        rest()
         cooldown=0
         ability_cd=0
         var fresh=Cavern.new(world_seed,depth,top,legacy,regional,districts,shuffled,lanterns)
@@ -722,13 +737,39 @@ func ability():
     invincible=maxf(invincible,dive)
     sound.emit("dive")
 
+func rest():
+    hp=max_hp
+    reserves.fill(-1)
+
+func grow_heart():
+    var limit=10+vaults+Lanterns.heart_bonus(self)
+    max_hp=mini(limit+(max_hp-capacity(0)),max_hp+1)
+
+func capacity(family):
+    if not world.kin: return max_hp
+    return max_hp-Kinship.HEARTS[body()]+Kinship.HEARTS[body(family)]
+
+func health(family):
+    if family==form: return hp
+    return capacity(family) if reserves[family]<0 else mini(capacity(family),reserves[family])
+
+func pace():
+    return Kinship.PACE[body()] if world.kin else 100
+
 func change_form(next):
+    if world.kin:
+        if hp<=0 or next not in forms or next==form: return
+        reserves[form]=hp
+        hp=health(next)
+        max_hp=capacity(next)
     skills.reset()
     dive=0
     guard=0
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
-    tell(form_name())
+    if world.kin:
+        tell("%s  %d/%d HP  /  %d%% speed"%[form_name(),hp,max_hp,pace()])
+    else: tell(form_name())
     sound.emit("shift")
 
 func forge_index(row):
@@ -932,7 +973,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
             sound.emit("leap")
         elif jumping and districts: skills.flap(self)
         ground=hop<=0
-        speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*107 if moving else Vector2.ZERO
+        speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*(107*pace()*.01) if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
         if groves and groves.inside and groves.step_at(checkpoint)==groves.OPEN:
             # A quiet eddy at the flower gives the player time to gather it.
@@ -984,8 +1025,9 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     elif dash>0 or sprinting: speed.x=dash_dir.x*DASH_SPEED
     elif dive>0: speed.x=dive_dir.x*405
     else:
-        speed.x=move_toward(speed.x,dir.x*136,dt*(2100 if ground else 2250))
-        if absf(speed.x)>136: speed.x=dir.x*136
+        var walk=136*pace()*.01
+        speed.x=move_toward(speed.x,dir.x*walk,dt*(2100 if ground else 2250))
+        if absf(speed.x)>walk: speed.x=dir.x*walk
     var prev=pos
     # Resolve the sides before the head and feet. Even a dive moves less
     # than one 16 px cell per tick, so an entire tile cannot be skipped.
@@ -1069,7 +1111,7 @@ func check_ridge():
         tell("+1",1.15,1)
     if pos.y==route.roost.position.y and absf(pos.x-route.roost.get_center().x)<34 and checkpoint not in wing_loot:
         wing_loot[checkpoint]=true
-        hp=max_hp
+        rest()
         for part in range(1,4): bag[part]+=1
         burst(pos,"95faff",24)
         sound.emit("bell")
@@ -1317,8 +1359,9 @@ func damage(n,kind,incoming=Vector2.ZERO,source=""):
                 ground=false
                 jump_time=-1
 
-func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
+func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true):
     if not targetable(f): return
+    if world.kin and player_hit: Kinship.provoke(self,f)
     var shield=f.boss and f.stun<=0
     if incoming!=Vector2.ZERO:
         var push=Vector2.UP if not top and incoming.x==0 and incoming.y<0 else push_direction(incoming)
@@ -1384,7 +1427,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER):
     elif f.boss and f.state=="open":
         deaths.back().fallen={age=f.clock,left=f.stun}
     sound.emit("absorb")
-    if world.symbiosis and trial>=0 and room_clear():
+    if world.symbiosis and trial>=0 and defeated():
         f.trial_bonus=trial_met()
         trial=-1
     credited.emit(f)
@@ -1397,18 +1440,18 @@ func share_shatter(scorer):
 
 func grant_credit(f):
     var fallen=world.symbiosis and hp<=0
-    if room_clear():
+    if defeated():
         bolts.clear()
         if checkpoint==cave.vault:
             vaults+=1
-            max_hp=mini(10+vaults+Lanterns.heart_bonus(self),max_hp+1)
-            hp=max_hp
+            grow_heart()
+            rest()
             sound.emit("bell")
     xp+=3 if f.boss else 2 if f.elite else 1
     if xp>=3:
         level+=1
         xp-=3
-        max_hp=mini(10+vaults+Lanterns.heart_bonus(self),max_hp+1)
+        grow_heart()
         hp=mini(max_hp,hp+2)
         sound.emit("feather")
         tell("Level %d"%level)
@@ -1425,7 +1468,7 @@ func grant_credit(f):
             market.selected=1
             tell("Flurry +2",1.6)
         bolts.clear()
-        hp=max_hp
+        rest()
         guardian_defeated.emit()
         if depth==LAST_FLOOR:
             finale=true
@@ -1437,9 +1480,9 @@ func grant_credit(f):
         drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
         if timeout<=0 or not notice.begins_with("Level"):
             tell("+%d"%parts,1.15,f.kind)
-    if checkpoint==cave.vault and room_clear():
+    if checkpoint==cave.vault and defeated():
         tell("+1 max HP")
-    if trial>=0 and room_clear():
+    if trial>=0 and defeated():
         if trial_met():
             for part in [1,2,3]: bag[part]+=1
             sound.emit("bell")
@@ -1447,7 +1490,7 @@ func grant_credit(f):
         trial=-1
     if f.get("trial_bonus",false):
         for part in [1,2,3]: bag[part]+=1
-    if cave.west and room_clear(): cave.west.reward(self)
+    if cave.west and defeated(): cave.west.reward(self)
     if fallen: hp=0
 
 func start_tell(f):
@@ -1531,6 +1574,10 @@ func release(f,players=[]):
     elif f.pattern=="Slam":
         burst(f.pos,"ff9061",15)
 
+func in_sight(f):
+    var reach=1.35 if world.kin and Kinship.threat(self,f) else 1.0
+    return absf(f.pos.x-pos.x)<=205*reach and (not top or absf(f.pos.y-pos.y)<=138*reach)
+
 func monster(f,dt,players=[]):
     if f.state=="awakening":
         f.clock+=dt
@@ -1548,7 +1595,7 @@ func monster(f,dt,players=[]):
     # Do not start attacks below the camera when arriving on a high ledge.
     if not f.boss and f.state=="idle" and f.recoil.length_squared()<1:
         if not top and f.pos.y-pos.y>85 and cave.ground_y(checkpoint,pos.x)-pos.y>48: return
-        if absf(f.pos.x-pos.x)>205 or (top and absf(f.pos.y-pos.y)>138): return
+        if not in_sight(f): return
     f.cool=maxf(0,f.cool-dt)
     f.travel_cd=maxf(0,f.travel_cd-dt)
     f.clock+=dt
@@ -1600,7 +1647,7 @@ func monster(f,dt,players=[]):
                 var other=active[i]
                 if other!=f and targetable(other) and i not in f.contacts and f.pos.distance_to(other.pos)<radius:
                     f.contacts.append(i)
-                    hit(other,2,f.kind,other.pos-f.pos)
+                    hit(other,2,f.kind,other.pos-f.pos,Hit.OTHER,false)
         if f.clock>.38:
             if f.elite and Combat.briar_boar(f) and f.combo.is_empty():
                 f.stun=Combat.PUNISH-.38
@@ -1658,7 +1705,7 @@ func counter_contact():
     # Only a freshly raised Ironhorn guard pushes the surrounding pack.
     if body()!=2 or guard<=.34 or guard>.46: return
     for other in active:
-        if other.boss or other.elite or not targetable(other): continue
+        if other.boss or other.elite or not targetable(other) or friendly(other): continue
         var delta=other.pos-pos
         if delta.length_squared()>56*56: continue
         other.recoil=push_direction(delta)*320/other.scale
@@ -1682,7 +1729,7 @@ func block_contact(f,away):
 # A shared attack aims at one seat, but everyone in the telegraphed zone must
 # dodge. Keep per-seat contacts separate from enemy indices in the ledger.
 func rival_contact(f,seat):
-    if f.hp<=0: return
+    if f.hp<=0 or friendly(f): return
     if f.pattern in Combat.BLASTS:
         if f.clock==0 and Combat.in_blast(f.pattern,pos.distance_to(f.mark)) and not above_enemy():
             damage(Combat.strike_power(f),f.kind,pos-f.mark,f.pattern)
@@ -1734,6 +1781,7 @@ func body_contact(f):
             hit(f,3+level_bonus(),2,dash_dir)
             if not f.boss: f.recoil=dash_dir*320/f.scale
         return
+    if friendly(f): return
     # The five outer guardians deal damage through their signalled attacks.
     if f.boss or f.stun>0 or f.flash>0 or invincible>0 or impact_time>0 or above_enemy(): return
     # During a telegraph the waiting pack must leave room to dodge.
@@ -1768,12 +1816,13 @@ func effects(dt,targets=[]):
             for actor in targets if targets else [self]:
                 var radius=Combat.BOLT_RADIUS
                 if actor.guard>0 and actor.body()==REEFCLAW: radius=Combat.REFLECT_RADIUS
-                if actor.mode!="play" or actor.pos.distance_to(b.pos)>=radius: continue
+                if actor.mode!="play" or actor.friendly(b.owner) or actor.pos.distance_to(b.pos)>=radius: continue
                 touched=true
                 if actor.guard>0:
                     blocked_hit=true
                     if actor.body()==0: actor.counter_contact()
                     b.owner=null
+                    if world.kin: b.shooter=actor.seat
                     b.vel=-b.vel
                     actor.impact(b.pos,-b.vel.normalized(),"8affe3")
                     actor.sound.emit("block")
@@ -1793,8 +1842,10 @@ func effects(dt,targets=[]):
                     b.targets-=1
                     burst(b.pos,"e1fc89",5)
                 else: bolts.erase(b)
-                hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER)
-                if b.get("spores",false): Abilities.spore_burst(self,b)
+                var shooter=self
+                if world.team and b.has("shooter"): shooter=world.team.get_ref().actors[b.shooter]
+                shooter.hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER,b.owner==null)
+                if b.get("spores",false): Abilities.spore_burst(shooter,b)
                 if not pierce or bolts.is_empty(): break
     visual_effects(dt)
 

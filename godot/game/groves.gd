@@ -175,7 +175,7 @@ func use(g):
         "Push","Water": update(g,phase+1)
         "Gather":
             for part in [1,2,3]: g.bag[part]+=1
-            g.hp=g.max_hp
+            g.rest()
             update(g,CLAIMED)
             g.tell("Bloom / Full heal and one of each part")
         "Wake":

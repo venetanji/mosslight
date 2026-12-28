@@ -39,9 +39,16 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
         b.interactive=a.interactive
         b.groves=a.groves
     for i in count:
+        actors[i].seat=i
         actors[i].story_changed.connect(record_story.bind(i))
         actors[i].credited.connect(credit_others.bind(i))
         actors[i].mechanism_changed.connect(site_changed.bind(i))
+
+func enable_kinship():
+    var g=actors[0]
+    g.world.kin=true
+    g.world.team=weakref(self)
+    g.Kinship.populate(g.cave)
 
 func record_story(payout,seat):
     revision+=1
@@ -61,7 +68,7 @@ func site_changed(seat):
     # OPEN -> CLAIMED edge credits the other seat just once.
     if sites.step_at(g.checkpoint)==sites.CLAIMED:
         for part in [1,2,3]: ally.bag[part]+=1
-        ally.hp=ally.max_hp
+        ally.rest()
         ally.tell("Bloom / Full heal and one of each part")
     ally.room_entered.emit()
 
@@ -112,7 +119,7 @@ func gather():
         a.use_door()
         b.depth=a.depth
         b.groves=a.groves
-        b.hp=b.max_hp
+        b.rest()
         b.cooldown=0
         b.ability_cd=0
         b.enter_room(0)
@@ -225,7 +232,7 @@ func after_damage():
         ended=true
         return
     for i in 2:
-        if actors[i].mode=="down" and actors[i].room_clear(): revive(i)
+        if actors[i].mode=="down" and actors[i].defeated(): revive(i)
 
 # The two seats supply held input and edge-triggered actions separately.
 func step(inputs):

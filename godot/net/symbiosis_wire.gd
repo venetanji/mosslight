@@ -9,6 +9,9 @@ const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]
 const MAX_BYTES=131072
 
+static func build():
+    return BUILD+"-kin" if "--kin" in OS.get_cmdline_user_args() else BUILD
+
 static func layout(p):
     var g=p.actors[0]
     var c=g.cave
@@ -20,13 +23,22 @@ static func layout(p):
 static func snapshot(p):
     var state=Wire.snapshot(p)
     for seat in state[2]: seat[1].pop_front()
-    state.append([p.actors[0].market.keys,Wire.fields(p,PUBLIC)])
+    var extra=[p.actors[0].market.keys,Wire.fields(p,PUBLIC)]
+    if p.actors[0].world.kin: extra.append(p.actors.map(func(a): return a.reserves))
+    state.append(extra)
     return state
 
 static func restore(p,state):
-    if not state is Array or state.size()!=8 or not state[7] is Array or state[7].size()!=2: return false
+    if not state is Array or state.size()!=8 or not state[7] is Array or state[7].size() not in [2,3]: return false
     var extra=state.pop_back()
     var n=p.actors.size()
+    var kin=extra.size()==3
+    if kin:
+        if not extra[2] is Array or extra[2].size()!=n: return false
+        for reserve in extra[2]:
+            if not reserve is Array or reserve.size()!=4: return false
+            for hp in reserve:
+                if not hp is int or hp==0 or hp< -1 or hp>100: return false
     if not extra[0] is int or not extra[1] is Array or extra[1].size()!=PUBLIC.size(): return false
     for i in [0,1,3,4,9,10]:
         if not extra[1][i] is Array or extra[1][i].size()!=n: return false
@@ -74,7 +86,11 @@ static func restore(p,state):
     Wire.apply_fields(p,PUBLIC,extra[1])
     if not Wire.restore(p,state): return false
     p.rebuild(g.cave)
-    for i in n: p.equip(i)
+    if kin and not g.world.kin: p.enable_kinship()
+    if not kin and g.world.kin: return false
+    for i in n:
+        p.equip(i)
+        if kin: p.actors[i].reserves=extra[2][i]
     return true
 
 # Fixed ASCII suffix. A bond is a deliberate edge with a monotonic request

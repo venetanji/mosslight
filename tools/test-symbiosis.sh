@@ -13,17 +13,22 @@ export MOSS_CODE
 openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost \
     -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -days 1 \
     -keyout "$MOSS_KEY" -out "$MOSS_CERT" 2>"$private/cert.log"
+extra=()
+phases=(live cold arena)
+if [[ ${1:-} == --kin ]]; then extra=(--kin); phases=(pack live cold arena); fi
+if [[ ${1:-} == --kin-pack ]]; then extra=(--kin); phases=(pack); fi
 run() {
     local script="$1" log="$2"
     shift 2
-    timeout 105 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis --seed=4826 "$@" >"$log" 2>&1
+    timeout 105 godot --headless --path godot --script "res://tests/test_symbiosis${script}.gd" -- --symbiosis --seed=4826 "${extra[@]}" "$@" >"$log" 2>&1
     if grep -Eq 'SCRIPT ERROR|ERROR:|FAIL ' "$log"; then cat "$log"; return 1; fi
 }
-for phase in live cold arena; do
+for phase in "${phases[@]}"; do
     if [[ ${1:-} == --arena && $phase != arena ]]; then continue; fi
     script=_host
     out="work/sym-$phase"
     flags=()
+    if [[ $phase == pack ]]; then flags=(--kin-pack --top); fi
     if [[ $phase == cold ]]; then
         slot=$(awk '/^Shared checkpoint / {print $3}' work/sym-live-host.log)
         flags=(--cold "--resume-party=$slot")

@@ -27,6 +27,7 @@ done
 run_test motion "PASS motion for 25 creatures" godot --headless --path godot --script res://tests/test_motion.gd
 run_test world "PASS solo replays" godot --fixed-fps 60 --headless --path godot --script res://tests/test_world.gd
 run_test party "PASS local party" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party.gd -- --seed=4826
+run_test kinship "PASS split-screen attack" godot --fixed-fps 60 --headless --path godot --script res://tests/test_kinship.gd -- --kin --seed=4826
 run_test party_codec "PASS shared grove identities" godot --fixed-fps 60 --headless --path godot --script res://tests/test_party_codec.gd
 run_test lan_launcher "PASS LAN discovery" godot --headless --path godot --script res://tests/test_lan_launcher.gd
 run_test lan_host 'PASS LAN host' godot --headless --path godot --script res://tests/test_lan_host.gd

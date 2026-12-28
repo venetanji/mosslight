@@ -53,6 +53,7 @@ static func launch(g,power):
     for angle in projectile.angles:
         g.bolts.append({pos=g.pos,vel=g.aim.rotated(angle)*speed,ttl=projectile.life,
             owner=null,kind=projectile.kind,power=power,struck=g.struck,targets=projectile.get("targets",1)})
+        if g.world.kin: g.bolts.back().shooter=g.seat
         if projectile.get("spores",false): g.bolts.back().spores=true
 
 static func gusts(g):
@@ -61,6 +62,7 @@ static func gusts(g):
     for side in [-1,1]:
         g.bolts.append({pos=g.pos,vel=g.dive_dir*side*300,ttl=.5,owner=null,kind=1,
             power=1+g.level_bonus(),struck=targets,gust=true})
+        if g.world.kin: g.bolts.back().shooter=g.seat
 
 static func spore_burst(g,b):
     g.flashes.append({pattern="Spores",pos=b.pos,age=0.0})

@@ -52,6 +52,11 @@ func confirm_win():
 func start():
     var recipe=Party.IDs.EXPANDED if "--expedition" in OS.get_cmdline_user_args() else Party.IDs.GROVES
     party=Party.new(views[0].cast,number,top,recipe)
+    if "--kin" in OS.get_cmdline_user_args():
+        party.enable_kinship()
+        for g in party.actors:
+            g.forms=[0,1,2,3]
+            g.change_form(g.active[0].kind)
     for i in 2:
         views[i].party=party
         views[i].bind_game(party.actors[i])

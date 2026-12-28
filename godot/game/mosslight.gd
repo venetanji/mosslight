@@ -145,7 +145,7 @@ func _ready():
             number=int(arg.trim_prefix("--seed="))
             seed_set=true
             direct=true
-    if "--story" in OS.get_cmdline_user_args() or "--forms" in OS.get_cmdline_user_args() or "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
+    if "--kin" in OS.get_cmdline_user_args() or "--story" in OS.get_cmdline_user_args() or "--forms" in OS.get_cmdline_user_args() or "--finale" in OS.get_cmdline_user_args() or "--ending" in OS.get_cmdline_user_args():
         direct=true
         intro_file=""
     pad_check="--pad-check" in OS.get_cmdline_user_args()
@@ -285,6 +285,14 @@ func start(number,top):
         next.safe_ground=next.pos
         next.bank=next.pos
         next.timeout=0
+    elif "--kin" in OS.get_cmdline_user_args():
+        # Isolated practice, with the normal door, reward and story rules.
+        next.world.kin=true
+        next.with_regions(true,true,true,true)
+        next.roll_forms()
+        next.forms=[0,1,2,3]
+        next.change_form(next.active[0].kind)
+        next.tell("Kin / {form} Change shape   Attacks break trust",3.5)
     elif "--forms" in OS.get_cmdline_user_args():
         # A direct launch never attaches the campaign save callbacks.
         next.with_regions(true,true,true)
@@ -1834,10 +1842,10 @@ func monster(f):
         sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var q=p-Vector2(0,h)
     if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
-    if game.active.size()>1:
+    if game.active.size()>1 and not game.friendly(f):
         var near=true
         for other in game.active:
-            if game.targetable(other) and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
+            if game.targetable(other) and not game.friendly(other) and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
         if near: icon(6,q-Vector2(4,24))
     if f.rank:
         var rank_color=GOLD if f.rank==1 else "ff8066"
@@ -1861,6 +1869,14 @@ func monster(f):
                     var spark=center+Vector2.from_angle(visual_time*2+j*TAU/5)*26
                     box(spark.x-1,spark.y-1,3,3,GOLD)
             label_at(q.x,q.y-15,"Open" if open else "Armor",AQUA if open else GOLD,1,true)
+    elif game.friendly(f):
+        box(q.x-13,q.y-13,26,12,"09252be0")
+        label_at(q.x,q.y-11,"Kin",AQUA,1,true)
+    elif game.world.kin and f.hp==f.max_hp and not wind:
+        var text=Run.PARTS[f.kind]
+        var size=6*text.length()+6
+        box(q.x-size/2,q.y-13,size,12,"0b1324de")
+        label_at(q.x,q.y-11,text,Combat.TINT[f.kind],1,true)
     elif f.hp<f.max_hp:
         box(q.x-11,q.y,22,4,INK)
         box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
@@ -2303,6 +2319,16 @@ func hud():
             box(x+6+i,12+i,1,1,"ff8767")
             box(x+6+i,16-i,1,1,"ff8767")
     g.skills.draw(self,g)
+    if g.world.kin and g.timeout<=0 and g.hit_caption_time<=0 and not g.skills.lesson(g):
+        var compact=g.trial>=0 or g.checkpoint==Cavern.BOSS
+        var x=11
+        for family in g.forms:
+            var text="%s %d/%d"%[Run.PARTS[family] if family else "Slime",g.health(family),g.capacity(family)]
+            if compact: text="%s %d"%[["S","W","H","Sp"][family],g.health(family)]
+            var size=label_width(label_parts(text))+8
+            box(x-4,23,size,13,"071024c0")
+            label_at(x,26,text,AQUA if g.form==family else IVORY)
+            x+=size+1
     if g.timeout>0:
         if g.notice_part:
             part_icon(g.notice_part,11,26)
@@ -2348,7 +2374,7 @@ func hud():
 func nearest_foe():
     var foe=null
     for f in game.active:
-        if game.targetable(f) and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
+        if game.targetable(f) and not game.friendly(f) and (foe==null or f.pos.distance_to(game.pos)<foe.pos.distance_to(game.pos)): foe=f
     return foe
 
 # Eight-pixel marks share the part icons' grid and the lettering's baseline.

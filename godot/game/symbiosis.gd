@@ -173,7 +173,7 @@ func site_changed(seat):
         var a=actors[i]
         if g.groves.step_at(g.checkpoint)==g.groves.CLAIMED:
             for part in [1,2,3]: a.bag[part]+=1
-            if a.hp>0: a.hp=a.max_hp
+            if a.hp>0: a.rest()
         a.room_entered.emit()
 
 func simulate(frames):
@@ -369,7 +369,7 @@ func after_damage():
         if difficulty=="normal" and not retry_used and actors[0].checkpoint==Run.Cavern.BOSS:
             outcome="guardian"
         return
-    if difficulty=="easy" and actors[0].room_clear():
+    if difficulty=="easy" and actors[0].defeated():
         for i in seats():
             if actors[i].hp<=0: revive(i)
 

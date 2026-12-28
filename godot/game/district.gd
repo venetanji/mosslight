@@ -100,7 +100,7 @@ func reward(g):
             for part in [1,2,3]: g.bag[part]+=2
             g.tell("Fully upgraded / +2 each part",2.0)
     elif g.checkpoint==spring:
-        g.hp=g.max_hp
+        g.rest()
         g.tell("Rest stop / Full heal",2.0)
     elif g.checkpoint==outpost: g.tell("Market open",2.0)
     else: super.reward(g)

@@ -21,6 +21,10 @@ const RECORDS=[
     "Nightshade grew a heart inside the last guardian. Beneath the shell the Nightheart beats once for each stolen morning."],
     ["No single voice can wake the well. Take the essences of wing, horn and spore down to the Nightheart.",
     "Break its rhythm. Let every borrowed voice sound together. The root will hear a forest waking and know that night is over."]]
+const MARGINS=[
+    "Someone has drawn two little wings in the margin. At dusk we counted shadows on the wall. Tonight we counted one more. We saved you a place.",
+    "The stone is worn smooth at shoulder height. Here we stood, horn against horn, while the young crossed the river on our backs.",
+    "A ring of mushrooms grows from the letters. We knew you by your footsteps. All the way down the bank our roots were telling us you had come home."]
 const GREET=[
     "Hold still. A little bell is ringing inside you. My sister wore one just like it when we climbed the well.",
     "This river has two faces. Turn your head and a waterfall becomes a path. My ferry has been moored to the wrong face for years.",
@@ -170,7 +174,10 @@ static func pages(g):
             if i==3: task+=" First, claim a bloom from any puzzle grove."
             if i==4: task+=" Wear a borrowed shape."
             return [GREET[i],task,"Light the kiln "+("west of the crossing" if g.lanterns else "at the spring")+". Your gift will be "+PRIZES[i]+"."]
-        RECORD: return RECORDS[i]
+        RECORD:
+            if g.world.kin and g.active.any(func(f): return f.hp>0 and g.friendly(f)):
+                return RECORDS[i]+[MARGINS[g.active[0].kind-1]]
+            return RECORDS[i]
         LAST: return RECORDS[4]
         CROSSING:
             if g.world.symbiosis: return RECORDS[2]
@@ -197,7 +204,7 @@ static func reward(g):
             g.max_hp+=1
             if g.hp: g.hp+=1
         5:
-            if g.hp: g.hp=g.max_hp
+            if g.hp: g.rest()
             for spell in 2: g.market.charges[spell]+=2
     g.tell(QUESTS[g.depth-1]+" / "+PRIZES[g.depth-1],3)
 

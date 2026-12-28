@@ -18,6 +18,7 @@ var gaps=[]
 func _init(cast,number,top,code,count,level):
     super(cast,number,top,code)
     party=Protocol.Party.new(cast,number,top,count,level)
+    if "--kin" in OS.get_cmdline_user_args(): party.enable_kinship()
     boundary=Slot.new()
     configure()
 
@@ -89,7 +90,7 @@ func join(id,fields,now):
     if now-limit[0]>=60000: limit=[now,0]
     limit[1]+=1
     limits[address]=limit
-    if failed or party.ended or limit[1]>24 or fields.size()!=4 or fields[1]!=Protocol.BUILD or fields[3]!=party.recipe:
+    if failed or party.ended or limit[1]>24 or fields.size()!=4 or fields[1]!=Protocol.build() or fields[3]!=party.recipe:
         reject(id)
         return
     var i=-1
@@ -117,7 +118,7 @@ func join(id,fields,now):
     ready[i]=false
     continuing.fill(false)
     var g=party.actors[0]
-    send(id,["seat",Protocol.BUILD,i,tokens[i],g.world_seed,g.top,party.recipe,ids.size(),party.difficulty,proof])
+    send(id,["seat",Protocol.build(),i,tokens[i],g.world_seed,g.top,party.recipe,ids.size(),party.difficulty,proof])
     if party.seats().all(func(j): return ids[j]!=0):
         until=0
         suspended=false

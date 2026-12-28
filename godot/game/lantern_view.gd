@@ -85,7 +85,7 @@ static func hint(v):
     var dir="west" if diff.x<0 else "east"
     if absf(diff.y)>absf(diff.x): dir="above" if diff.y<0 else "below"
     var text=("Speak" if s==L.KEEPER else "Read")+" / "+L.heading(g)+" / "+dir
-    var y=46 if g.world.party else 29
+    var y=56 if g.world.kin else 46 if g.world.party else 29
     v.box(7,y-3,10+6*text.length(),14,"091526de")
     v.label_at(12,y,text,v.GOLD)
 

@@ -17,7 +17,7 @@ var launched=false
 func use_slot(id):
     if id.length()!=16 or not id.is_valid_hex_number(false): return false
     slot=id
-    file="user://symbiosis-"+id+".bin"
+    file=("user://kin-symbiosis-" if "--kin" in OS.get_cmdline_user_args() else "user://symbiosis-")+id+".bin"
     return true
 
 func begin(p):
@@ -164,6 +164,6 @@ func resolve(p):
     next.tick=p.tick
     for i in next.seats():
         var a=next.actors[i]
-        a.hp=a.max_hp
+        a.rest()
         a.mode="play"
     return next if capture(next) else null

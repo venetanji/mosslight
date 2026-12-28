@@ -43,7 +43,7 @@ func guard(g):
             g.guard=maxf(g.guard,.46)
             # Make space without damage, extra hits or interrupted tells.
             for f in g.active:
-                if not g.targetable(f) or f.elite or f.boss or f.state!="idle": continue
+                if not g.targetable(f) or g.friendly(f) or f.elite or f.boss or f.state!="idle": continue
                 var delta=f.pos-g.pos
                 if delta.length()<=52: f.recoil=g.push_direction(delta)*155
             g.burst(g.pos,COLORS[HORN],9)

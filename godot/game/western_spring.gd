@@ -88,7 +88,7 @@ func landmark(room):
 
 func reward(g):
     if g.checkpoint==spring:
-        g.hp=g.max_hp
+        g.rest()
         g.tell("Western spring / Full heal",2.0)
     elif g.checkpoint in prizes:
         var spell=prizes[g.checkpoint]

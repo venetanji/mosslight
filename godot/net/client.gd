@@ -114,7 +114,7 @@ func poll():
         if symbiosis:
             var op="resume" if resuming else "recover" if code.length()==48 else "join"
             if code=="request": op="request"
-            send(op+" "+Protocol.BUILD+" "+code+" "+Protocol.Party.RECIPE)
+            send(op+" "+Protocol.build()+" "+code+" "+Protocol.Party.RECIPE)
         else: send(("resume " if resuming else "join ")+Wire.PROTOCOL+" "+code+" "+",".join(recipes))
         hello=true
         code=""
@@ -131,7 +131,7 @@ func poll():
         if symbiosis:
             if msg[0]=="request" and msg.size()==2 and msg[1] is String and msg[1].length()==6 and msg[1].is_valid_hex_number(false):
                 request_number=msg[1]
-            elif msg[0]=="seat" and msg.size()==10 and seat<0 and msg[1]==Protocol.BUILD:
+            elif msg[0]=="seat" and msg.size()==10 and seat<0 and msg[1]==Protocol.build():
                 if msg[6]!=Protocol.Party.RECIPE or msg[7] not in [2,3,4] or msg[2] not in range(msg[7]) or msg[8] not in ["easy","normal","hard"]:
                     stop("Incompatible expedition")
                     return

@@ -33,6 +33,8 @@ var blocked_hit=false
 var hazard_clock=0.0
 var crumbling={}
 var cleared=false
+var kin=false
+var team
 var party=false
 var symbiosis=false
 
@@ -77,7 +79,16 @@ func tick(actors,frames,dt,participating=[]):
     var lead=live[0]
     for f in active:
         var target=lead
-        if party:
+        if kin and f.hp>0 and lead.Kinship.ordinary(f):
+            if lead.groves and lead.groves.inside: continue
+            target=lead.Kinship.target(f,live)
+            if not target:
+                lead.Kinship.settle(lead,f,dt)
+                for a in live:
+                    if a.mode=="play": a.body_contact(f)
+                continue
+            f.seat=target.seat
+        elif party:
             if f.state=="idle" or not f.has("seat") or f.seat not in range(actors.size()) or actors[f.seat] not in live:
                 for candidate in live:
                     if f.pos.distance_squared_to(candidate.pos)<f.pos.distance_squared_to(target.pos):
