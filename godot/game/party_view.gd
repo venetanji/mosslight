@@ -215,7 +215,7 @@ func expedition_hud():
         var state="Away" if not party.present[i] else "Down" if not a.hp else "Ready" if party.ready[i]>=0 else str(a.hp)+" HP"
         box(x,2,122,16,"0b1324e8")
         var body=a.form_name()
-        if party.previews[i] and not party.bonds[i] and party.at_crystal(a):
+        if party.previews[i] and party.can_preview(i):
             body="?"+a.FORMS[party.previews[i]]
         label_at(x+4,6,"P%d %s %s"%[i+1,body,state],tint)
         x+=124
@@ -244,11 +244,30 @@ func expedition_hud():
         var missing=[]
         for i in live:
             if party.ready[i]<0: missing.append("P%d"%(i+1))
-        text="%s %d / %d of %d / Waiting %s"%[t.kind,t.site,live.size()-missing.size(),live.size(),",".join(missing)]
+        var place="%s %d"%[t.kind,t.site]
+        if t.kind=="descend": place="Floor %d / %d"%[g.depth+1,Run.LAST_FLOOR]
+        if t.kind=="finish": place="Dawn"
+        text="%s / %d of %d / Waiting %s"%[place,live.size()-missing.size(),live.size(),",".join(missing)]
         if t.cost: text+=" / 1 key"
         if t.carry: info="Carry "+",".join(t.carry.map(func(i):return "P%d"%(i+1)))
     elif party.at_press(g): text="Brace as Horn or hold Use as Slime / %d%%"%int(100*party.ratchet[seat]/90)
-    elif party.at_crystal(g) and not party.bonds[seat]:
+    elif party.seats().size()!=live.size() and party.destination(g)>=0 and party.destination(g)<party.CRYSTAL:
+        text="C / Carry the fallen" if pad.layout()=="keyboard" else "D-pad up / Carry the fallen"
+    elif party.guardian_room(g):
+        var prize=party.essence(g)
+        text="Gate / Floor %d of %d"%[g.depth+1,Run.LAST_FLOOR] if g.depth<Run.LAST_FLOOR else "Gate / Dawn"
+        if party.destination(g)==party.FLOOR_EXIT: text="{door} Gather at the "+text.to_lower()
+        if prize:
+            preview=prize
+            info="Crystal / "+Run.FORMS[prize]+" / One player"
+            if party.at_crystal(g):
+                text=Run.FORMS[prize]+" / One player"
+                info="B Bind" if pad.layout()=="keyboard" else "{confirm} Bind   {back} Cancel" if party.previews[seat] else "{form} Preview"
+                info+="    {door} Shift"
+        elif party.rewards.has(g.depth):
+            var claim=party.rewards[g.depth]
+            info="P%d bound %s   {form} Cycle"%[claim[0]+1,Run.FORMS[claim[1]]]
+    elif party.can_preview(seat):
         var body=party.previews[seat]
         text="1-9 Preview / B Bond / 0 Cancel / {door} Shift"
         if pad.layout()!="keyboard":
@@ -262,10 +281,10 @@ func expedition_hud():
                 info+=" / LV3 "+g.SPECIAL_NAMES[body]
             elif g.skills.training: info=g.FORMS[body]+" / LV3 "+hint+g.TRAITS[body]
             preview=body
-            if body in party.bonds: info+=" / Reserved"
-    elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Propose carrying fallen players" if pad.layout()=="keyboard" else "D-pad up / Carry fallen players"
+            if body in party.owners(): info+=" / Reserved"
+    elif party.seats().size()!=live.size() and party.destination(g)>=0: text="C / Carry the fallen" if pad.layout()=="keyboard" else "D-pad up / Carry the fallen"
     elif party.votes.has(true): text="{pause} Vote to pause"
-    elif g.room_clear() and g.checkpoint==0 and party.PRESS not in party.gates:
+    elif g.depth==1 and g.room_clear() and g.checkpoint==0 and party.PRESS not in party.gates:
         text="Crystal / Bond here     Main exit / Horn brace or Slime hold"
     elif g.room_clear() and g.checkpoint==g.cave.west.fork and not g.groves.inside:
         var w=g.cave.west

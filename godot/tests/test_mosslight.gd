@@ -453,7 +453,7 @@ func boss_fight(prefix,attack_range=0):
         if f.guardian==5 and not fault and f.stun<=0: defend()
         await step(dir,near and (f.stun>.15 or fault))
         if g.mode=="lost": break
-    assert(heart==(g.depth==5 or g.world.symbiosis))
+    assert(heart==(g.depth==g.LAST_FLOOR))
     if f.hp>0 or not lesson or phases.size()!=f.stages or hits==0 or g.hp<=0: await fail("boss")
     for i in range(20): await step()
 

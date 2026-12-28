@@ -29,8 +29,8 @@ func _physics_process(_dt):
             host.sync_pending=false
             for i in 4: host.snapshot(i)
         if p.tick%3000==0: print("Replay ",p.tick," room ",p.actors[0].checkpoint)
-        if p.ended:
-            assert(p.outcome=="victory" and p.transitions==10)
+        if p.actors[0].depth==2:
+            assert(not p.ended and p.transitions==10)
             print("PASS network floor ",p.tick," ticks, ",host.payload_bytes," bytes")
             finished=Time.get_ticks_msec()
     return false

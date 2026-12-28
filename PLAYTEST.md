@@ -24,7 +24,7 @@ Clear the entrance and look for the gold spark above the keeper. Press Enter, Tr
 
 For a quick test from source, run `./play.sh --story --seed=4826`. This starts beside Iri with enough parts to try both Forge pages, without attaching a campaign save. Add `--top` for the other view. For a full seeded rehearsal use `./play.sh --seed=4826 --groves --lanterns`.
 
-In co-op, find the bells on the last room of each bank and light the kiln at the spring. Try reading while another player moves around. Check that each player receives the reward only once. Symbiosis tells the five chapters within its one-floor expedition.
+In co-op, find the bells on the last room of each bank and light the kiln at the spring. Try reading while another player moves around. Check that each player receives the reward only once. Check one chapter per floor and the gate after each guardian.
 
 ## Districts and map
 

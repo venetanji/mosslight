@@ -248,7 +248,7 @@ static func windup(f,depth):
     if f.pattern=="Volley": return .86 if f.boss else .78
     if f.pattern in ["Brand","Crown"]: return 1.13-.08*f.rank
     if f.pattern=="Eclipse": return 2.15
-    if f.pattern=="Kiln": return 2.7
+    if f.pattern=="Kiln": return 3.2 if f.has("heart") else 2.7
     if f.pattern=="Rime": return 1.4
     if f.pattern in TRIAL:
         return (1.9 if f.turn==1 else 1.6) if f.pattern=="Fault" else (1.6 if f.turn==1 else 1.32)

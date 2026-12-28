@@ -118,7 +118,7 @@ func run():
     g=team.actors[0]
     for i in 36: await step()
     press(KEY_ENTER)
-    assert(team.ended and team.outcome=="victory")
+    assert(not team.ended and team.actors.all(func(a):return a.depth==2 and a.checkpoint==0))
     for f in traces: f.close()
     print("PASS four Slimes, full floor ",team.tick," ticks ",team.transitions," transactions")
     scene.queue_free()

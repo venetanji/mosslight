@@ -243,6 +243,7 @@ func run():
     h.set_physics_process(false)
     score=h.score
     roster()
+    boss_audio()
     travel()
     transitions()
     groves()
@@ -260,3 +261,37 @@ func run():
     await create_timer(.16).timeout # let the last mixer buffers drain
     print("PASS field audio teardown and muted party views")
     quit()
+
+func boss_audio():
+    var client=preload("res://net/client.gd")
+    h.start(4826,false)
+    var g=h.game
+    g.world.party=true
+    for depth in range(1,6):
+        g.depth=depth
+        g.load_floor()
+        g.enter_room(g.Cavern.BOSS)
+        var f=g.active[0]
+        var patterns=g.Combat.OPENERS[f.guardian]+g.Combat.FINISHERS[f.guardian]+[g.Combat.TRIAL[f.guardian]]
+        if depth==5:
+            g.Combat.awaken(f,true)
+            for phase in g.Combat.HEART_MOVES: patterns.append_array(phase)
+        for pattern in patterns:
+            score.stop_cues()
+            f.state="idle"
+            f.pattern=pattern
+            var old=g.active.duplicate(true)
+            f.state="windup"
+            client.encounter_audio(g,old)
+            assert(last().bus=="Warnings" and score.rank_of(score.active.back())==3)
+            old=g.active.duplicate(true)
+            f.state="open" if pattern=="Eclipse" else "strike"
+            f.releases=f.get("releases",0)+1
+            score.stop_cues()
+            client.encounter_audio(g,old)
+            var effect=score.effects[Field.RELEASE.get(pattern,pattern.to_lower())]
+            assert(score.active.any(func(key):return score.effects[key].stream==effect.stream and score.effects[key].bus=="Warnings"))
+            score.stop_cues()
+            client.encounter_audio(g,g.active.duplicate(true))
+            assert(not score.active)
+    print("PASS LAN guardian tells, Nightheart releases, instant counters and duplicate suppression")

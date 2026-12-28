@@ -75,6 +75,7 @@ func _initialize():
     wipes()
     recovery()
     bonding()
+    campaign()
     rivals()
     floor_routes()
     codec()
@@ -166,7 +167,7 @@ func travel():
         clear_at(p,c.BOSS,g.cave.gate)
         g.cleared=true
         p.step(all)
-        assert(p.ended and p.outcome=="victory")
+        assert(not p.ended and g.depth==2 and g.checkpoint==0)
     print("PASS typed travel, manual carry, single rescue and pooled debit")
 
 func wipes():
@@ -537,3 +538,79 @@ func network_timing():
     samples.update(g,6,2,true)
     assert(samples.position_at(g.active[0],0)==g.active[0].pos)
     print("PASS input backlog preserves actions and continuous monster stride")
+
+func campaign():
+    var wire=Slot.Protocol
+    for top in [false,true]:
+        var p=Party.new([],4826,top)
+        if top: p.enable_kinship()
+        var store=Slot.new()
+        var clone=Party.new([],4826,not top)
+        var g=p.actors[0]
+        assert(store.begin(p))
+        clear_at(p,0,g.cave.shrines[0][0])
+        p.step([{bond=[1,0,g.cave.boss_kind]},{bond=[1,0,9]}])
+        assert(p.bonds[0] and p.bonds[1]==9)
+        for depth in range(1,6):
+            assert(g.depth==depth and not p.ended and not g.cleared)
+            assert(g.cave.path.all(func(r):return r not in g.cave.locks))
+            assert(g.cave.vault in g.cave.locks)
+            for a in p.actors: a.enter_room(g.Cavern.BOSS)
+            assert(store.capture(p))
+            var retry=store.restore([],"guardian")
+            assert(retry and retry.actors[0].depth==depth and not retry.actors[0].cleared)
+            var f=g.active[0]
+            for segment in f.stages:
+                g.expose(f)
+                g.hit(f,999,0)
+            assert(f.has("heart")==(depth==5))
+            if depth==5:
+                g.monster(f,g.Combat.UNFURL)
+                for segment in 2:
+                    g.expose(f)
+                    g.hit(f,999,0)
+                f.combo=["Kiln"]
+                g.start_tell(f)
+                var hp=f.hp
+                g.hit(f,10,0)
+                assert(f.hits==1 and f.hp==hp and not f.stun)
+                p.actors[1].hit(f,10,0)
+                assert(f.state=="open" and f.stun>2 and f.hp==hp)
+                g.hit(f,999,0)
+            assert(g.cleared and not p.ended and not g.finale)
+            var prize=p.essence(g)
+            assert(prize and prize not in p.owners())
+            for a in p.actors:
+                a.pos=g.cave.shrines[g.checkpoint][0]
+                a.door_cooldown=0
+            var claim={bond=[depth+1,p.offer,prize]}
+            p.step([claim,claim])
+            assert(p.rewards[depth]==[0,prize] and not p.essence(g))
+            assert(g.rotation.size()==depth+2 and p.actors[1].rotation==[0,9])
+            assert(not p.allocate([{},{bond=[100,p.offer,prize]}]))
+            for id in g.rotation.slice(1):
+                g.action(KEY_E)
+                assert(g.body()==id and g.hp==g.max_hp)
+                g.hp-=1
+            assert(store.capture(p))
+            var saved=store.restore([])
+            assert(saved and saved.actors[0].rotation==g.rotation and saved.actors[0].body()==prize)
+            var rewind=store.restore([],"floor")
+            assert(rewind and rewind.actors[0].depth==depth and rewind.rewards==p.rewards)
+            assert(wire.restore(clone,bytes_to_var(var_to_bytes(wire.snapshot(p)))))
+            assert(wire.layout(clone)==wire.layout(p) and clone.actors[0].body()==prize)
+            for a in [g,clone.actors[0],saved.actors[0]]:
+                a.action(KEY_E)
+                for id in a.rotation.slice(1):
+                    a.action(KEY_E)
+                    assert(a.body()==id and a.hp==a.max_hp-1)
+                a.action(KEY_E)
+                assert(a.form==0)
+            for a in p.actors: a.pos=g.cave.gate
+            p.step([USE,USE])
+            if depth<5:
+                assert(store.capture(p) and not store.anchors.has("guardian"))
+                assert(wire.restore(clone,bytes_to_var(var_to_bytes(wire.snapshot(p)))))
+                assert(wire.layout(clone)==wire.layout(p))
+        assert(p.ended and p.outcome=="victory" and store.resolve(p) and store.journal.guardians==5)
+    print("PASS five floors, one claim per guardian, multi-body health, cold restore and shared Kiln")

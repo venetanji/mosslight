@@ -22,8 +22,8 @@ func _physics_process(_dt):
         confirmed=true
         c.send("launch "+str(c.epoch))
         stream=FileAccess.get_file_as_string("user://trace%d.txt"%c.seat).split("\n",false)
-    if c.party.ended:
-        assert(c.party.outcome=="victory" and c.party.tick==stream.size())
+    if c.party.actors[0].depth==2:
+        assert(not c.party.ended and c.party.tick==stream.size())
         print("PASS replay seat ",c.seat," tick ",c.party.tick)
         c.socket.close()
         return true

@@ -608,7 +608,7 @@ func lan_card():
     if lan.provider and room==Lan.HERE:
         return ["Host game","Choose this device or "+lan.title+".","2 to 4 players on your home network.","Host"]
     if not lan.show_saved() and room==Lan.HERE:
-        return ["Host game","2 to 4 players on your home network.","Start a one-floor expedition.","Host"]
+        return ["Host game","2 to 4 players on your home network.","Explore five floors together.","Host"]
     if not lan.show_saved() and room in lan.rooms and lan.rooms[room].cert:
         var target=lan.target(room)
         if target.invite!="request": return [target.title,"Your seat is saved.","Rejoin this expedition.","Rejoin"]

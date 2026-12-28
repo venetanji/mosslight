@@ -142,7 +142,11 @@ func expedition(top):
     assert(slot.begin(team))
     var legacy=bytes_to_var(slot.anchors.floor)
     legacy[2][1].pop_back()
-    for seat in legacy[2][2]: seat[0].pop_back()
+    legacy[2][7].resize(2)
+    legacy[2][7][1].pop_back() # No guardian claims or per-body variants.
+    for seat in legacy[2][2]:
+        seat[0].pop_back()
+        seat[0].pop_back()
     slot.anchors.floor=var_to_bytes(legacy)
     var original=slot.restore(scene.cast,"floor")
     assert(original and not original.actors[0].world.lights)

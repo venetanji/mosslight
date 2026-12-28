@@ -2257,7 +2257,11 @@ func boss_hud(f):
         box(x+38,26,108,13,"270e19ee")
         label_at(x+92,29,game.last_hit,"ffab8d",1,true)
     shield_mark(f,Vector2(x+110,15))
-    label_at(x+154,11,"Open" if broken else "Shielded",tint,1,true)
+    var kiln=f.pattern=="Kiln" and f.state=="windup"
+    var status="Open" if broken else "Hit %d/2"%f.hits if kiln else "Shielded"
+    label_at(x+154,11,status,GOLD if kiln else tint,1,true)
+    if kiln:
+        for i in 2: box(x+130+i*25,21,23,2,AQUA if f.hits>i else "745898")
     if broken:
         box(x+130,21,48,2,"264658")
         box(x+130,21,48*f.stun/(f.stun+f.clock),2,AQUA)
@@ -2377,7 +2381,7 @@ func hud():
             box(x+6+i,12+i,1,1,"ff8767")
             box(x+6+i,16-i,1,1,"ff8767")
     g.skills.draw(self,g)
-    if g.world.kin and g.timeout<=0 and g.hit_caption_time<=0 and not g.skills.lesson(g):
+    if (g.world.kin or g.rotation.size()>1) and g.timeout<=0 and g.hit_caption_time<=0 and not g.skills.lesson(g):
         Loadout.reserves(self,7,24)
     if g.timeout>0:
         if g.notice_part:

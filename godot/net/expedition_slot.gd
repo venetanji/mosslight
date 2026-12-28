@@ -92,6 +92,11 @@ func read_slot():
 func capture(p):
     var g=p.actors[0]
     if p.ended or (g.bolts and not g.groves.inside and not g.room_clear()): return false
+    if g.depth!=journal.get("depth",1):
+        anchors.clear()
+        journal.retry=false
+    journal.depth=g.depth
+    journal.rewards=p.rewards.duplicate(true)
     journal.bonds=p.bonds.duplicate()
     journal.offer=p.offer
     journal.receipts=p.receipts.duplicate(true)
@@ -103,7 +108,7 @@ func capture(p):
     if not anchors: anchors.floor=bytes
     if g.checkpoint==g.Cavern.BOSS and not g.awake and not g.cleared and not anchors.has("guardian"):
         anchors.guardian=bytes
-    if g.cleared: journal.guardians=1
+    if g.cleared: journal.guardians=g.depth
     anchors.checkpoint=bytes
     return write()
 
@@ -114,6 +119,12 @@ func restore(cast,which="checkpoint"):
     var p=Party.new(cast,journal.seed,data[0],owners.size(),journal.level)
     if journal.recipe!=p.recipe: return null
     var g=p.actors[0]
+    var depth=journal.get("depth",1)
+    if not depth is int or depth not in range(1,Party.Run.LAST_FLOOR+1): return null
+    if depth>1:
+        g.depth=depth
+        g.load_floor()
+        for a in p.actors: a.groves=g.groves
     var ids=Party.IDs.new(g.cave)
     if ids.rooms!=data[4] or ids.doors!=data[5] or ids.foes!=data[6]: return null
     if not data[7] is Array or data[7].size()!=ids.foes.size() or not data[8] is Array or data[8].size()!=ids.rooms.size(): return null
@@ -130,16 +141,16 @@ func restore(cast,which="checkpoint"):
     g.active=g.cave.foes.filter(func(f):return f.room==g.checkpoint)
     g.rng.state=data[9]
     if not journal.get("bonds") is Array or journal.bonds.size()!=owners.size(): return null
+    if not Protocol.valid_claims(journal.bonds,journal.get("rewards",{}),depth): return null
+    p.rewards=journal.get("rewards",{}).duplicate(true)
     p.bonds=journal.bonds.duplicate()
     p.offer=journal.offer
     p.receipts=journal.receipts.duplicate(true)
     for i in owners.size():
-        var body=p.bonds[i]
-        if body not in range(Party.Run.FORMS.size()) or (body and p.bonds.count(body)!=1): return null
         p.equip(i)
     p.retry_used=journal.retry
     for a in p.actors:
-        if a.checkpoint!=g.checkpoint or a.top!=g.top or a.depth!=1: return null
+        if a.checkpoint!=g.checkpoint or a.top!=g.top or a.depth!=depth: return null
         a.mode="play" if a.hp else "down"
         a.skills.reset()
         a.market.reset_room()
@@ -151,7 +162,7 @@ func resolve(p):
     if journal.outcome!="active" or not p.ended: return null
     if p.outcome in ["victory","defeat"]:
         journal.outcome=p.outcome
-        if p.outcome=="victory": journal.guardians=1
+        if p.outcome=="victory": journal.guardians=Party.Run.LAST_FLOOR
         anchors.clear()
         return p if write() else null
     var next=restore(p.actors[0].cast,p.outcome)

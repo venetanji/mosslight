@@ -140,7 +140,7 @@ func combat(p,g):
         return false
     if f.has("heart"):
         var controls=preload("res://tests/nightheart_pilot.gd").controls(g,f)
-        view.pad.stick=controls.move
+        view.pad.stick=controls.move if g.awake else Vector2.LEFT
         if controls.attack: view.pad.held[JOY_BUTTON_X]=true
         for key in controls.actions: view.command(key)
         return false

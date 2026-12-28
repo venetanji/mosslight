@@ -52,6 +52,26 @@ func stop(reason):
     running=false
     waiting.clear()
 
+# Only the host simulates combat. Mirror transitions on each listener,
+# including counters that release and open the shield on the same tick.
+static func encounter_audio(g,previous):
+    for i in mini(previous.size(),g.active.size()):
+        var f=g.active[i]
+        var old=previous[i]
+        if not (f.boss or f.has("rival")) or old.slot!=f.slot or old.hp<=0: continue
+        if f.has("heart") and not old.has("heart"):
+            g.sound.emit("shatter")
+            continue
+        if f.state=="windup" and old.state!="windup": g.creature.emit(f,"tell")
+        if f.get("releases",0)>old.get("releases",0): g.creature.emit(f,"attack")
+        if f.hp<=0:
+            g.creature.emit(f,"death")
+            g.sound.emit("absorb")
+        elif f.state=="open" and old.state!="open" and f.boss: g.sound.emit("shatter")
+        elif f.pattern=="Kiln" and f.hits>old.hits: g.sound.emit("block")
+        elif f.hp<old.hp: g.creature.emit(f,"hit")
+        elif old.state=="awakening" and f.state=="idle": g.sound.emit("bell")
+
 func apply_state(message):
     if not party: return
     if message[5]<epoch: return
@@ -72,6 +92,7 @@ func apply_state(message):
     var interval=clampi(tick-last_state,1,3)
     last_state=tick
     var g=party.actors[seat]
+    var previous=g.active
     var local=g.pos
     var remote=party.actors.map(func(a):return a.pos)
     var valid=Protocol.restore(party,message[4]) if symbiosis else Wire.restore(party,message[4])
@@ -91,6 +112,7 @@ func apply_state(message):
         updated=true
         send("ok "+layout+" "+str(epoch))
     else:
+        encounter_audio(g,previous)
         remote_pos=party.actors.map(func(a):return a.pos)
         for i in remote.size():
             if i!=seat: party.actors[i].pos=remote[i]

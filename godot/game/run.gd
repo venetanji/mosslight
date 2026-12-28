@@ -94,6 +94,7 @@ var gear=[0]
 var weapon=0
 var forge_page=0
 var forms=[0]
+var rotation=[] # Full body IDs in binding order for expeditions.
 var form=0
 # Locks, damage affinities and inventory use the three families. Each bit
 # picks the alternate body and combat trait for one family for this run.
@@ -701,7 +702,10 @@ func action(key):
                 tell(WEAPONS[weapon].name)
                 sound.emit("guard")
         KEY_E:
-            if forms.size()==1: tell("No other form")
+            if rotation.size()>1:
+                var next=rotation[(rotation.find(body())+1)%rotation.size()]
+                change_form((next-1)%3+1 if next else 0,next)
+            elif forms.size()==1: tell("No other form")
             else:
                 change_form(forms[(forms.find(form)+1)%forms.size()])
         KEY_V:
@@ -775,23 +779,37 @@ func grow_heart():
     max_hp=mini(limit+(max_hp-capacity(0)),max_hp+1)
 
 func capacity(family):
+    return body_capacity(body(family))
+
+func body_capacity(id):
     if not world.kin: return max_hp
-    return max_hp-Kinship.HEARTS[body()]+Kinship.HEARTS[body(family)]
+    return max_hp-Kinship.HEARTS[body()]+Kinship.HEARTS[id]
+
+func reserve_index(id):
+    return id if rotation or not id else (id-1)%3+1
+
+func body_health(id):
+    if id==body(): return hp
+    var saved=reserves[reserve_index(id)]
+    return body_capacity(id) if saved<0 else mini(body_capacity(id),saved)
 
 func health(family):
-    if family==form: return hp
-    return capacity(family) if reserves[family]<0 else mini(capacity(family),reserves[family])
+    return body_health(body(family))
 
 func pace():
     var base=Kinship.PACE[body()] if world.kin else 100
     return base*(1+.05*(level-1)) if skills.training else base
 
-func change_form(next):
-    if world.kin:
-        if hp<=0 or next not in forms or next==form: return
-        reserves[form]=hp
-        hp=health(next)
-        max_hp=capacity(next)
+func change_form(next,id=-1):
+    if id<0: id=body(next)
+    if world.kin or rotation:
+        if hp<=0 or next not in forms or id==body(): return
+        reserves[reserve_index(body())]=hp
+        hp=body_health(id)
+        max_hp=body_capacity(id)
+    if rotation and next:
+        variants&=~(variant_for(next+3)|variant_for(next+6))
+        variants|=variant_for(id)
     skills.reset()
     dive=0
     guard=0
@@ -1428,7 +1446,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true,use
         impact(point,-push if shield else push,"d7a6ff" if shield else "ffba58")
         if source==Hit.MELEE:
             hit_pause=maxf(hit_pause,2.0/60)
-            if hurt<=0: recoil=-push*(99 if shield else 64)
+            if hurt<=0 and not (shield and f.pattern=="Kiln" and f.state=="windup"): recoil=-push*(99 if shield else 64)
         if not shield and not f.has("heart"): f.recoil=push*(32 if f.boss else 170/f.scale)
     if shield:
         if f.pattern=="Kiln" and f.state=="windup":
@@ -1475,7 +1493,7 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true,use
     creature.emit(f,"hit" if f.hp>0 else "death")
     sound.emit("smack" if typed==power else "weak" if typed>power else "resist")
     if f.hp>0: return
-    if f.boss and not f.has("heart") and (depth==LAST_FLOOR or world.symbiosis):
+    if f.boss and not f.has("heart") and depth==LAST_FLOOR:
         Combat.awaken(f,world.symbiosis)
         bolts.clear()
         sound.emit("shatter")
@@ -1521,9 +1539,8 @@ func grant_credit(f,used=-1):
             promoted=true
     if promoted:
         grow_heart()
-        if world.kin and used!=body():
-            var family=(used-1)%3+1 if used else 0
-            reserves[family]=mini(capacity(family),health(family)+2)
+        if (world.kin or rotation) and used!=body():
+            reserves[reserve_index(used)]=mini(body_capacity(used),body_health(used)+2)
         else: hp=mini(max_hp,hp+2)
         sound.emit("feather")
         if skills.training:
@@ -1533,7 +1550,7 @@ func grant_credit(f,used=-1):
     if f.boss:
         cleared=true
         if world.symbiosis:
-            tell("Nightheart released / Gather at the gate")
+            tell("Nightheart released" if f.has("heart") else "Crown broken / Essence at the crystal")
         elif depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
@@ -1545,7 +1562,7 @@ func grant_credit(f,used=-1):
         bolts.clear()
         rest()
         guardian_defeated.emit()
-        if depth==LAST_FLOOR:
+        if depth==LAST_FLOOR and not world.symbiosis:
             finale=true
             completed.emit()
             tell("Nightheart released")
@@ -1614,6 +1631,8 @@ func expose(f):
 func release(f,players=[]):
     f.state="strike"
     f.clock=0
+    # A counter can skip the entire strike state between LAN snapshots.
+    if world.party and (f.boss or f.has("rival")): f.releases=f.get("releases",0)+1
     creature.emit(f,"attack")
     if f.has("heart") and f.pattern=="Rush":
         rival_contact(f,f.get("seat",0))
@@ -1839,6 +1858,7 @@ func body_contact(f):
         # Charges have their own larger hit zone. Give melee fighters time to
         # step away when a successful break ends and the shell closes.
         if f.state=="strike" and f.pattern=="Rush": return
+        if f.state=="windup" and f.pattern=="Kiln": return
         if f.state=="idle" and f.pattern in Combat.TRIAL and f.cool>0: return
         if above_enemy() or impact_time>0: return
         var center=delta if top else delta+Vector2(0,20)

@@ -228,6 +228,15 @@ func spatial(key,offset,rank,gain,pitch):
     player.volume_db=gain+Field.place(player,offset,rank>=2)-(5 if reduced and rank<2 else 0)
     player.play()
 
+# Layer transients from the existing sound bank under the creature calls.
+# Each pair keeps its own pitch and position on the warning bus.
+const ACCENTS={
+    "Rush":["dive",.67], "Volley":["bolt",.76], "Fan":["whip",.8],
+    "Crown":["magic",.74], "Brand":["fault",1.32], "Flare":["bloom",.69],
+    "Eclipse":["bell",.56], "Kiln":["fault",.69], "Rime":["shatter",1.32],
+    "Pulse":["guard",.65], "Fault":["slam",.8], "Bloom":["magic",1.28]
+}
+
 func actor(f,event):
     if muted or view.game.mode!="play": return
     var offset=f.pos-view.game.pos
@@ -237,11 +246,22 @@ func actor(f,event):
     match event:
         "tell","rumble":
             if event=="rumble": offset=f.destination-view.game.pos
+            if f.has("heart"):
+                pitch*=.72
+                if f.pattern=="Kiln": spatial("bell",offset,3,-13,1.42)
             spatial(key,offset,3,-8,pitch*(.86 if event=="rumble" else 1))
         "attack":
             var effect=Field.RELEASE.get(f.pattern,f.pattern.to_lower())
             if f.pattern in ["Brand","Crown","Flare","Rime"]: offset=f.mark-view.game.pos
-            spatial(effect,offset,2,LEVELS[effect],scene.variation(effect))
+            var rate=scene.variation(effect)
+            var gain=LEVELS[effect]
+            if f.boss or f.has("rival"):
+                if f.pattern in ACCENTS:
+                    var accent=ACCENTS[f.pattern]
+                    spatial(accent[0],offset,2,-14 if f.has("heart") else -17,accent[1])
+                gain+=3
+                if f.has("heart"): rate*=.8
+            spatial(effect,offset,2,gain,rate)
         "surface":
             spatial("dig",f.destination-view.game.pos,1,-13,pitch)
         "move":

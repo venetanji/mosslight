@@ -1,6 +1,5 @@
 extends RefCounted
 
-# Practice rules. One body per family can be held by a player in a run.
 # Index physical traits by body, recognition by the same family as the seals.
 const HEARTS=[0,-1,1,0,-2,1,-1,-1,1,1]
 const PACE=[100,114,92,97,118,89,108,111,96,94]

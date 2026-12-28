@@ -25,7 +25,7 @@ var pending_gate={}
 var flapped={}
 
 func at_press(g):
-    return PRESS not in gates and g.checkpoint==0 and g.near_door()==g.cave.path[1] and g.room_clear()
+    return g.depth==1 and PRESS not in gates and g.checkpoint==0 and g.near_door()==g.cave.path[1] and g.room_clear()
 
 func open_gate(id,i):
     if id in gates: return
@@ -73,6 +73,8 @@ func devices(inputs):
     pending_gate.clear()
 
 var bonds=[]
+# Each floor grants one extra body to the first player who binds it.
+var rewards={}
 var offer=0
 var receipts=[]
 var previews=[]
@@ -80,13 +82,51 @@ var previews=[]
 func at_crystal(g):
     return g.hp>0 and g.mode=="play" and not g.groves.inside and g.room_clear() and g.shrine_index()>=0 and not g.bolts
 
+func owners():
+    var taken=bonds.duplicate()
+    for claim in rewards.values(): taken.append(claim[1])
+    return taken
+
+func guardian_room(g):
+    return g.checkpoint==Run.Cavern.BOSS and g.cleared
+
+func essence(g):
+    if not guardian_room(g) or rewards.has(g.depth): return 0
+    var first=g.cave.boss_kind if g.depth<=3 else Run.MOONVEIL if g.depth==4 else Run.BRIAR_BOAR
+    var taken=owners()
+    # Prefer an unclaimed relative. A full family leaves another free body.
+    for offset in 3:
+        for variant in 3:
+            var id=1+(first-1+variant*3+offset)%9
+            if id not in taken: return id
+    return 0
+
+func can_preview(i):
+    var g=actors[i]
+    return at_crystal(g) and (essence(g)>0 if guardian_room(g) else not bonds[i])
+
+func rotation_for(i):
+    var ids=[0]
+    if bonds[i]: ids.append(bonds[i])
+    for claim in rewards.values():
+        if claim[0]==i: ids.append(claim[1])
+    return ids
+
 func equip(i):
     var g=actors[i]
-    var body=bonds[i]
-    var family=(body-1)%3+1 if body else 0
-    g.forms=[0,family] if body else [0]
-    g.variants=Run.variant_for(body)
+    g.rotation=rotation_for(i)
+    g.forms=[0]
+    var previous=g.variants
+    g.variants=0
+    for id in g.rotation:
+        if not id: continue
+        var family=(id-1)%3+1
+        if family in g.forms: continue
+        g.forms.append(family)
+        var selected=Run.body_id(family,previous)
+        g.variants|=Run.variant_for(selected if selected in g.rotation else id)
     if g.form not in g.forms: g.form=0
+    while g.reserves.size()<Run.FORMS.size(): g.reserves.append(-1)
 
 func allocate(inputs):
     # All requests observe one offer. Iterate stable seats rather than
@@ -101,15 +141,22 @@ func allocate(inputs):
         var g=actors[i]
         var result="Offer changed"
         if not at_crystal(g): result="Return to a clear crystal"
-        elif bonds[i]: result="Already bonded"
         elif request[1]==offer and body in range(1,Run.FORMS.size()):
-            if body in bonds: result="Reserved / Choose again"
+            var guardian=guardian_room(g)
+            if guardian and body!=essence(g): result="Essence unavailable"
+            elif not guardian and bonds[i]: result="Already bonded"
+            elif body in owners(): result="Reserved / Choose again"
             else:
-                bonds[i]=body
+                if guardian:
+                    rewards[g.depth]=[i,body]
+                    for j in actors.size():
+                        previews[j]=0
+                        actors[j].skills.reset()
+                else: bonds[i]=body
                 equip(i)
                 g.skills.reset()
                 previews[i]=0
-                result="Bonded / {form} to equip"
+                result=Run.FORMS[body]+" bound / {form} Cycle"
                 changed=true
         receipts[i]=[id,result]
         g.tell(result,2.0)
@@ -204,7 +251,11 @@ func pad(c):
     return point
 
 func rebuild(c):
-    if not c or WEST not in gates: return
+    if not c: return
+    # Prior guardians open the mandatory seals for the entire party.
+    if c.stage>1:
+        for room in c.path: c.locks.erase(room)
+    if WEST not in gates: return
     var w=c.west
     for room in w.shortcut: c.locks.erase(room)
     if c.top:
@@ -263,7 +314,7 @@ func target(g):
         kind="shrine"
         site=at-CRYSTAL
         if not g.shift_ready(site): return {}
-    elif at==FLOOR_EXIT: kind="finish"
+    elif at==FLOOR_EXIT: kind="finish" if g.depth==Run.LAST_FLOOR else "descend"
     else:
         if g.sealed(at): return {}
         var need=g.cave.locks.get(at,-1)
@@ -287,6 +338,27 @@ func consent(i,carry):
     ready[i]=-1 if ready[i]>=0 else t.to
     if ready.max()<0: cancel()
 
+func descend():
+    var leader=actors[0]
+    leader.depth+=1
+    leader.load_floor()
+    gates.clear()
+    pending_gate.clear()
+    encounter=[]
+    retry_used=false
+    offer+=1
+    rebuild(leader.cave)
+    for a in actors:
+        a.mode="play"
+        if a!=leader:
+            a.depth=leader.depth
+            a.groves=leader.groves
+            a.rest()
+            a.cooldown=0
+            a.ability_cd=0
+            a.position_in_room(0,false)
+        a.tell("Floor %d / %d"%[a.depth,Run.LAST_FLOOR],2)
+
 func gather():
     if not proposal: return false
     var live=seats(true)
@@ -303,6 +375,9 @@ func gather():
     if g.bolts: return false
     var t=proposal
     match t.kind:
+        "descend":
+            descend()
+            g=actors[0]
         "finish":
             ended=true
             outcome="victory"
@@ -335,6 +410,7 @@ func gather():
         a.crossing_ready=false
         a.door_cooldown=Run.DOOR_COOLDOWN
         neutralize(a)
+    previews.fill(0)
     transitions+=1
     reset_inputs()
     flapped.clear()
@@ -418,7 +494,7 @@ func step(inputs):
             continue
         watch_flight(i)
         var data=inputs[i]
-        if data.has("preview") and not bonds[i] and at_crystal(g):
+        if data.has("preview") and can_preview(i) and (not guardian_room(g) or data.preview in [0,essence(g)]):
             previews[i]=data.preview
             if data.preview: g.skills.echo=(data.preview-1)%3+1
             else: g.skills.reset()

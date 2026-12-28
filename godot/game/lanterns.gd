@@ -171,8 +171,8 @@ static func heading(g,r=g.checkpoint):
         RECORD: return TITLES[i]
         NORTH: return "North bell"
         SOUTH: return "South bell"
-        CROSSING: return TITLES[2] if g.world.symbiosis else "Lantern crossing"
-        LAST: return TITLES[4]
+        CROSSING: return "Lantern crossing"
+        LAST: return "Before the crown"
     return "Votive kiln"
 
 static func witness(g,line):
@@ -199,14 +199,19 @@ static func pages(g):
             if g.world.kin and g.active.any(func(f): return f.hp>0 and g.friendly(f)):
                 return RECORDS[i]+[MARGINS[g.active[0].kind-1]]
             return RECORDS[i]
-        LAST: return RECORDS[4]
+        LAST:
+            var guardian=g.cave.boss_kind if g.depth<=3 else g.depth
+            return [["","Vesper falls silent just before the ground sings. Leave the earth on that last beat.",
+                "A fault runs through Cairn. Strike it close, or dive through it on borrowed wings.",
+                "When Morella blooms, a horn can turn the petals back. A little slime can do it too.",
+                "Rimeheart remembers every footprint. Leave the ice before it tightens.",
+                "Behind Kilnhorn sleeps the root. Two blows when the kiln burns. Even two small hands can do it."][guardian],
+                "One crystal holds one memory. Whoever binds it keeps their old shapes. The gate opens for us all."]
         CROSSING:
-            if g.world.symbiosis: return RECORDS[2]
-            return [RECORDS[i][1],["Ring both bells. The kiln lies west of this crossing.","Shift at a crystal. Read the north bell from above and the south bell from the side.","Bring a forged weapon to the kiln. Any blade will do.","Take the bloom from a puzzle grove before lighting the kiln.","Take a creature form before lighting the kiln. The root must hear a borrowed voice."][i]]
+            return [RECORDS[i][1],["Ring both bells. Seek the kiln by the western spring.","Shift at a crystal. Read the north bell from above and the south bell from the side.","Bring a forged weapon to the kiln. Any blade will do.","Take the bloom from a puzzle grove before lighting the kiln.","Take a creature form before lighting the kiln. The root must hear a borrowed voice."][i]]
         NORTH,SOUTH:
             if wrong_view(g,s): return ["The bronze is silent. Shift at a crystal. Read this bell in "+("top view." if s==NORTH else "side view.")]
             var text=NORTH_TEXT[i] if s==NORTH else SOUTH_TEXT[i]
-            if g.world.symbiosis: return [text]+RECORDS[1 if s==NORTH else 3]
             return [text]
         KILN:
             if marked(g,KILN) or ready(g): return [FINISH[i]]

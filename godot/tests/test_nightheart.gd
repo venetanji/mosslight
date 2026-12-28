@@ -131,6 +131,7 @@ func run():
     view.score.muted=true
     await physics_frame
     for top in [false,true]:
+        expedition(top)
         stationary_wand(top)
         await pressure(top)
         var party=Party.new(view.cast,4826,top)
@@ -214,3 +215,33 @@ func run():
     await create_timer(.12,true,false,true).timeout
     print("PASS Nightheart shield gates, Eclipse, shared victory and dawn")
     quit()
+
+func expedition(top):
+    var party=preload("res://game/symbiosis.gd").new(view.cast,4826,top)
+    var pilot=preload("res://tests/nightheart_pilot.gd")
+    var g=party.actors[0]
+    while g.depth<g.LAST_FLOOR: party.descend()
+    for a in party.actors:
+        a.enter_room(g.Cavern.BOSS)
+        a.gear.append(a.Abilities.BLADE)
+        a.weapon=a.Abilities.BLADE
+        a.skills.earn(0,a.skills.THIRD)
+        a.max_hp=10
+        a.rest()
+    var f=g.active[0]
+    g.Combat.awaken(f,true)
+    var jumps=[0,0]
+    var broke=false
+    for tick in 7200:
+        var inputs=[]
+        for a in party.actors:
+            var frame=pilot.controls(a,f)
+            if KEY_SPACE in frame.actions: jumps[a.seat]=tick+30
+            frame.jump=tick<jumps[a.seat]
+            inputs.append(frame)
+        party.step(inputs)
+        if f.state=="open" and f.pattern=="Kiln": broke=true
+        if g.cleared or party.ended: break
+    print("Duo arena ",top," ticks ",party.tick," HP ",f.hp," party ",party.actors.map(func(a):return a.hp))
+    assert(broke and g.cleared and not party.ended and f.scaled==2)
+    print("PASS two-player Nightheart with movement and weapon inputs ",top)

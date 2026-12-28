@@ -8,6 +8,7 @@ var interruptions=0
 func _initialize():
     super._initialize()
     var p=host.party
+    while p.actors[0].depth<p.Run.LAST_FLOOR: p.descend()
     for g in p.actors:
         var recipe=g.Combat.WEAK[g.cave.boss_kind]
         g.gear.append(recipe)
@@ -18,6 +19,10 @@ func _initialize():
         g.pos=g.cave.shrines[g.checkpoint][0]
         g.bank=g.pos
         g.safe_ground=g.pos
+    var lead=p.actors[0]
+    lead.Combat.awaken(lead.active[0],true)
+    # All four clients vote to shift before their first combat input.
+    lead.monster(lead.active[0],lead.Combat.UNFURL)
     host.layout=host.Protocol.layout(p)
     host.checkpoint()
     print("READY expedition")
@@ -41,7 +46,7 @@ func _physics_process(dt):
         assert(frozen==current and f.state=="open" and f.stun>0)
         interruptions+=1
     elif p.tick%180==0:
-        print("Fight ",p.tick," HP ",f.hp," team ",p.actors.map(func(a):return a.hp)," ",p.ready)
+        print("Fight ",p.tick," ",g.top," ",f.state," ",f.pattern," HP ",f.hp," team ",p.actors.map(func(a):return a.hp)," ",p.ready)
     if p.ended:
         assert(f.has("heart") and p.outcome=="victory" and f.scaled==4 and interruptions>=8)
         assert(p.actors.all(func(a):return a.mode=="won" and a.forms==[0]))

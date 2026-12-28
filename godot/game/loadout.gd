@@ -145,13 +145,16 @@ static func meter(v,x,y,width,value,color,steps=8):
 
 static func reserves(v,x,y):
     var g=v.game
-    for family in g.forms:
+    var ids=g.rotation if g.rotation else g.forms.map(func(family):return g.body(family))
+    var step=mini(37,148/ids.size())
+    for id in ids:
+        var family=(id-1)%3+1 if id else 0
         var tint=g.Combat.TINT[family]
-        v.box(x,y,36,12,"071024df")
+        v.box(x,y,step-1,12,"071024df")
         v.part_icon(family,x+2,y+2)
-        meter(v,x+13,y+3,20,float(g.health(family))/g.capacity(family),tint,4)
-        if family==g.form: v.box(x+1,y+11,34,1,tint)
-        x+=37
+        meter(v,x+12,y+3,step-14,float(g.body_health(id))/g.body_capacity(id),tint,4)
+        if id==g.body(): v.box(x+1,y+11,step-3,1,tint)
+        x+=step
 
 static func row(v,x,y,id,title,value,color,steps=8):
     if id=="heart": v.icon(0,Vector2(x,y))
@@ -197,7 +200,7 @@ static func profile(v,x,y):
     var left=x+6
     row(v,left,y+43,"heart","Health",float(g.hp)/g.max_hp,"ff807f",g.max_hp)
     row(v,left,y+58,"stride","Move",g.pace()/130.0,v.AQUA)
-    if g.world.kin: reserves(v,left,y+72)
+    if g.world.kin or g.rotation: reserves(v,left,y+72)
     else:
         for n in g.forms.size():
             v.part_icon(g.forms[n],left+n*18,y+74)
