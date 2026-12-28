@@ -59,6 +59,9 @@ func choose(v,k):
         if accept or back: home(book)
         return
     if back:
+        if page=="home" and OS.has_feature("lan_browser") and lock<=0:
+            v.get_tree().change_scene_to_file.call_deferred("res://native/launcher.tscn")
+            return
         if page=="home" and launcher and lock<=0:
             v.get_tree().quit(11)
             return
@@ -171,6 +174,7 @@ func draw(v):
         for i in range(lines.size()): v.label_at(320,260+extra+i*15,lines[i],v.IVORY,1,true)
     var hint="{move} Choose    {confirm} Select"
     if page!="home": hint+="    {back} Back"
+    elif OS.has_feature("lan_browser"): hint+="    {back} LAN games"
     elif launcher: hint+="    {back} Versions"
     v.label_at(320,326,hint,v.IVORY,1,true)
     if logo and page=="home":

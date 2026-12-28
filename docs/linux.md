@@ -35,7 +35,7 @@ You can continue a v0.2.1 game. After you save with this version, older builds c
 
 ## LAN co-op
 
-**Symbiosis Beta** is a one-floor expedition for 2–4 people on the same trusted network. Each player needs the same Linux or SteamOS picker build. If you updated from v0.3.2, install v0.4.0 and return to the picker to load the new menu. Steam is optional.
+**Symbiosis Beta** is a one-floor expedition for 2–4 people on the same trusted network. Use matching co-op builds on all devices. The Windows test build opens directly to the LAN browser. Extract the entire ZIP and run `Mosslight.exe`. Select a nearby lobby and press Enter to join, or press N for solo play. If you updated from v0.3.2, install v0.4.0 and return to the picker to load the new menu. Steam is optional.
 
 1. Press **Y**, **Triangle** or **N** at the version picker. Choose **Host here** on one device. Set the player count to the exact size of your group. Choose the difficulty and home network with Left and Right, then **Open lobby**.
 2. On the other devices open **LAN co-op** and select the host. Compare the LAN ID with the host screen and select **Request**. If it never appears, choose **Find by IP** and enter the address shown under the host's roster. Left and Right select a number. Up and Down change it.

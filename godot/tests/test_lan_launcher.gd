@@ -101,5 +101,42 @@ func run():
     await process_frame
     DirAccess.remove_absolute(path.path_join("server"))
     DirAccess.remove_absolute(path)
+    OS.unset_environment("MOSS_LAN_DIR")
+    OS.unset_environment("MOSS_LAN_HOST")
+    var browser=load("res://native/launcher.tscn").instantiate()
+    browser.standalone=true
+    root.add_child(browser)
+    assert(browser.lan and not browser.library and browser.room==Lan.HERE)
+    var certificate="\n-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----\n"
+    var ts=Time.get_ticks_msec()
+    for invalid in [msg+" @Lobby",msg+" @"+certificate,msg+" @invalid/name"+certificate]:
+        browser.lan.receive("192.168.1.12",invalid.to_ascii_buffer(),ts)
+    assert(browser.lan.rooms.is_empty())
+    browser.lan.receive("192.168.1.12",(msg+" @Lobby"+certificate).to_ascii_buffer(),ts)
+    browser.room=browser.lan.entries().front()
+    var target=browser.lan.target(server)
+    assert(target.title=="Lobby" and target.use_ip and target.invite=="request")
+    assert(browser.lan_card()[3]=="Join")
+    browser.lan.poll(ts+Lan.TTL+1)
+    browser.align_rooms()
+    assert(browser.room==Lan.HERE)
+    # A broadcast reply arrives on the query socket with no manually
+    # selected address. Use the packet sender as the lobby's address.
+    var local=Array(IP.get_local_addresses()).filter(func(ip): return ip.begins_with("192.168."))
+    var reply=PacketPeerUDP.new()
+    if local and reply.bind(8443,local[0])==OK:
+        assert(browser.lan.looking=="")
+        assert(reply.set_dest_address(local[0],browser.lan.query.get_local_port())==OK)
+        assert(reply.put_packet((msg+" @Nearby"+certificate).to_ascii_buffer())==OK)
+        for attempt in 15:
+            await process_frame
+            if browser.lan.rooms.has(local[0]+":8443"): break
+        assert(browser.lan.rooms.has(local[0]+":8443"))
+        assert(browser.room==local[0]+":8443")
+        print("PASS automatic LAN query replies use sender address")
+        reply.close()
+    if browser.tone.playing: await browser.tone.finished
+    browser.queue_free()
+    await process_frame
     print("PASS LAN discovery, expiry, private invites and controller navigation")
     quit()

@@ -16,6 +16,8 @@ var local_ip=""
 var last_reply=0
 const NAME="mosslight.local"
 var public_cert=""
+# A named dedicated lobby uses its own IP certificate. Quick lobbies use NAME.
+var dedicated_name=""
 var udp=PacketPeerUDP.new()
 var next_send=0
 var game_port=0
@@ -62,6 +64,7 @@ func announce(host,now):
     if not destination and now<next_send: return
     var free=host.boundary.owners.count("") if not host.boundary.launched and now<host.expires else 0
     var data="%s %d %d %d"%[BUILD,game_port,free,host.ids.size()]
+    if public_cert and dedicated_name: data+=" @"+dedicated_name
     if public_cert: data+="\n"+public_cert
     var payload=data.to_ascii_buffer()
     if destination and payload.size()<=QUERY_SIZE and udp.set_dest_address(destination,port)==OK:
@@ -95,6 +98,10 @@ func browse(directory):
             if fields.size()==3 and fields[2].is_valid_identifier(): manager=fields[2].left(12)
     can_host=OS.get_environment("MOSS_LAN_HOST")=="1"
     refresh_access()
+    # Ask once every two seconds as well as listening for announcements.
+    # Some networks only admit a direct response to a client's own query.
+    if query.bind(0,"0.0.0.0")==OK:
+        query.set_broadcast_enabled(true)
     return udp.bind(PORT,"0.0.0.0")==OK
 
 func receive(ip,bytes,now):
@@ -102,6 +109,11 @@ func receive(ip,bytes,now):
     var parts=bytes.get_string_from_ascii().split("\n",true,1)
     if parts[0].length()>64: return
     var fields=parts[0].split(" ")
+    var label=""
+    if fields.size()==5 and parts.size()==2 and fields[4].begins_with("@"):
+        label=fields[4].substr(1)
+        if not label.is_valid_ascii_identifier() or label.length()>14: return
+        fields.resize(4)
     if fields.size()!=4 or fields[0]!=BUILD or fields[3] not in ["2","3","4"]: return
     var address=ip+":"+fields[1]
     if not valid_address(address) or (rooms.size()>=16 and not rooms.has(address)): return
@@ -111,17 +123,18 @@ func receive(ip,bytes,now):
     if parts.size()==2:
         pem=parts[1]
         if not pem.begins_with("-----BEGIN CERTIFICATE-----\n") or not pem.ends_with("-----END CERTIFICATE-----\n") or pem.count("-----")!=4: return
-    rooms[address]={free=free,total=int(fields[3]),seen=now,cert=pem}
+    rooms[address]={free=free,total=int(fields[3]),seen=now,cert=pem,label=label}
 
 func poll(now):
-    if looking:
+    if query.is_bound():
         if now>=next_query:
-            query.put_packet(lookup_packet())
-            next_query=now+1000
+            if query.set_dest_address(looking if looking else "255.255.255.255",8443)==OK:
+                query.put_packet(lookup_packet())
+            next_query=now+(1000 if looking else 2000)
         for i in mini(8,query.get_available_packet_count()):
             var bytes=query.get_packet()
-            if query.get_packet_ip()==looking and query.get_packet_port()==8443:
-                receive(looking,bytes,now)
+            if (not looking or query.get_packet_ip()==looking) and query.get_packet_port()==8443:
+                receive(query.get_packet_ip(),bytes,now)
     if udp.is_bound():
         for i in mini(32,udp.get_available_packet_count()):
             var bytes=udp.get_packet()
@@ -191,6 +204,9 @@ func target(address):
     if address!=saved:
         if rooms.has(address) and rooms[address].cert:
             var t=local_target(address,rooms[address].cert)
+            if rooms[address].label:
+                t.title=rooms[address].label
+                t.use_ip=true
             # Quick lobbies release guests who leave before the run starts.
             if rooms[address].free: t.invite="request"
             return t
@@ -215,7 +231,8 @@ static func save_seat(t,proof):
     var tmp=path+".tmp"
     var f=FileAccess.open(tmp,FileAccess.WRITE)
     if not f: return false
-    if FileAccess.set_unix_permissions(tmp,0b110_000_000)!=OK:
+    # Windows stores seats under the current user's AppData ACL.
+    if OS.get_name()!="Windows" and FileAccess.set_unix_permissions(tmp,0b110_000_000)!=OK:
         f.close()
         DirAccess.remove_absolute(tmp)
         return false

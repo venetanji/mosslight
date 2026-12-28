@@ -6,6 +6,7 @@ const LOGO=preload("res://native/logo.png")
 const VISIBLE_ROWS=3
 const HEADERS=["User-Agent: Mosslight-Linux","Accept: application/vnd.github+json","Cache-Control: no-cache"]
 
+var standalone=OS.has_feature("lan_browser")
 var library
 var selected=""
 var offset=0
@@ -62,6 +63,12 @@ func _ready():
     transfer.timeout=600
     transfer.accept_gzip=false
     transfer.request_completed.connect(downloaded)
+    if standalone:
+        toggle_lan()
+        if get_tree().has_meta("lan_return"):
+            message=get_tree().get_meta("lan_return")
+            get_tree().remove_meta("lan_return")
+        return
     var folder=OS.get_environment("MOSSLIGHT_LIBRARY")
     if not library:
         library=Releases.new(folder if folder else OS.get_executable_path().get_base_dir())
@@ -148,7 +155,10 @@ func toggle_lan():
         return
     lan=Lan.new()
     var folder=OS.get_environment("MOSS_LAN_DIR")
-    listening=lan.browse(folder if folder else library.root.path_join("lan"))
+    if standalone:
+        listening=lan.browse("user://lan")
+    else:
+        listening=lan.browse(folder if folder else library.root.path_join("lan"))
     room=lan.entries().front()
 
 func align_rooms():
@@ -339,6 +349,7 @@ func back():
         setup=false
         message=""
     elif waiting: waiting=false
+    elif standalone: get_tree().quit()
     elif lan: toggle_lan()
     elif downloading: cancel()
     else: get_tree().quit()
@@ -396,9 +407,16 @@ func _input(event):
         KEY_UP,KEY_W: move_cursor(-1)
         KEY_ENTER,KEY_SPACE,KEY_KP_ENTER: choose()
         KEY_ESCAPE,KEY_X: back()
-        KEY_N: toggle_lan()
+        KEY_N:
+            if standalone: play_solo()
+            else: toggle_lan()
         KEY_R:
             if not lan: refresh()
+
+func play_solo():
+    if busy or setup or finding: return
+    Engine.max_fps=0
+    get_tree().change_scene_to_file("res://game/mosslight.tscn")
 
 func _process(delta):
     age+=delta
@@ -422,7 +440,9 @@ func _process(delta):
             waiting=false
             choose()
             return
-        if not setup and not lan.saved and empty and lan.rooms and room==Lan.HERE: room=lan.entries().front()
+        if not setup and not finding and not lan.saved and empty and lan.rooms and room==Lan.HERE:
+            room=lan.entries().front()
+            message=""
         align_rooms()
     if held_dir:
         repeat_time-=delta
@@ -490,10 +510,10 @@ func hint(x,key,caption,action):
 func _draw():
     backdrop()
     actions=[]
-    if not library: return
     if lan:
         draw_lan()
         return
+    if not library: return
     label_at(44,117,"Versions",IVORY,2)
     var state=status
     if state=="Online" and library.tags and not library.installed.has(library.tags.front()):
@@ -538,12 +558,19 @@ func pick_room(address):
     choose()
 
 func lan_card():
+    if standalone and room==Lan.FIND:
+        return [Lan.FIND,"Use this if a game is missing.","Enter the address shown by its host.","Find"]
+    if standalone and room==Lan.HERE and not lan.rooms:
+        return ["Looking for games" if listening else "Discovery unavailable",
+            "Open a lobby on the same network." if listening else "Try Find by IP below.",
+            "Or choose Host here to start one.","Host"]
     if not lan.saved and room==Lan.HERE:
         return ["Host here","2 to 4 players on your home network.","Start a one-floor expedition.","Host"]
     if not lan.saved and room in lan.rooms and lan.rooms[room].cert:
         var target=lan.target(room)
         if target.invite!="request": return [target.title,"Your seat is saved.","Rejoin this expedition.","Rejoin"]
-        return [target.title,"Check the host ID before joining.","The host must approve your request.","Join"]
+        if not lan.rooms[room].free: return [target.title,"Game in progress.","No open seats.",""]
+        return [target.title,"Join this expedition.","The host will confirm your request.","Join"]
     if not lan.saved:
         return ["Find a party","Searching for nearby hosts..." if listening else "Discovery unavailable","Choose a server or use Advanced.",""]
     var live=lan.rooms.get(lan.saved)
@@ -608,7 +635,7 @@ func draw_lan():
     var items=lan.entries()
     var card=lan_card()
     var active=room==lan.saved
-    var ready=lan.access in ["join","rejoin"]
+    var ready=lan.access in ["join","rejoin"] or (not lan.saved and room in lan.rooms and lan.rooms[room].free>0)
     foliage.frame(self,38,144,304,78,active)
     var x=61
     if active:
@@ -629,7 +656,9 @@ func draw_lan():
         box(42,y+1,296,28,"5ca98b" if selected_here else "264444")
         box(44,y+2,292,26,"123d39" if selected_here else "0a1926")
         if selected_here: label_at(50,y+11,">",GOLD)
-        label_at(x,y+11,id,IVORY if selected_here else DIM)
+        var name=id
+        if live and live.cert: name=live.label if live.label else "LAN "+live.cert.sha256_text().left(8).to_upper()
+        label_at(x,y+11,name,IVORY if selected_here else DIM)
         var detail="New party" if id==Lan.HERE else "Locate host" if id==Lan.FIND else "Manual entry"
         if live: detail="%d / %d open"%[live.free,live.total] if live.free else "In use"
         label_at(323-6*detail.length(),y+11,detail,AQUA if live else DIM)
@@ -640,8 +669,12 @@ func draw_lan():
     if room==Lan.HERE: action="Set up"
     elif room==Lan.FIND: action="Find"
     elif room in lan.rooms and lan.rooms[room].cert and room!=lan.saved:
-        action="Rejoin" if lan.target(room).invite!="request" else "Request"
+        action="Rejoin" if lan.target(room).invite!="request" else "Join" if lan.rooms[room].free else ""
     if active and not action: action="Join when ready"
     if not busy:
-        if not waiting: hint(44,"confirm",action,choose)
-        hint(44 if waiting else 224,"back","Cancel auto-join" if waiting else "Versions",back)
+        if not waiting and action: hint(44,"confirm",action,choose)
+        if standalone:
+            hint(170,"door" if pad.layout()!="keyboard" else "N","Solo",play_solo)
+            hint(274,"back","Exit",back)
+        else:
+            hint(44 if waiting else 224,"back","Cancel auto-join" if waiting else "Versions",back)

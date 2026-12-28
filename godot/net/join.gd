@@ -236,7 +236,8 @@ func connect_party(returning=false):
     var server_name=""
     if launcher_target.has("certificate"):
         ca=X509Certificate.new()
-        server_name=preload("res://net/lan.gd").NAME
+        if not launcher_target.get("use_ip",false):
+            server_name=preload("res://net/lan.gd").NAME
         if ca.load_from_string(launcher_target.certificate)!=OK:
             return_lan.call_deferred("Invalid host certificate.")
             return
