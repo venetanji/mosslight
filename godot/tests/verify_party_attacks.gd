@@ -61,6 +61,30 @@ func run():
             assert(pixels not in poses)
             poses.append(pixels)
         assert(view.body_sheets.size()==3)
+        # Menus stop just one actor's clock. A remote blast must still have
+        # the same age as an identical one from a synchronized teammate.
+        var region=Rect2i(383,146,112,112)
+        var at=view.cam+Vector2(439,202)
+        actor.strike=-1
+        server.actors[0].elapsed=3
+        actor.elapsed=1
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        var plain=(await capture(view,false)).get_region(region).get_data()
+        actor.flashes=[{pattern="Spores",age=.14,pos=at}]
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        var burst=(await capture(view,false)).get_region(region).get_data()
+        assert(burst!=plain)
+        actor.elapsed=3
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        assert((await capture(view,false)).get_region(region).get_data()==burst)
+        actor.flashes=[]
+        actor.market._spell=actor.market.NOVA
+        actor.market._center=at
+        actor.market._radius=42
+        actor.market._remaining=actor.market.SPELLS[actor.market.NOVA].recovery*.7
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        assert((await capture(view,false)).get_region(region).get_data()!=plain)
+        print("PASS remote spells and independent blast clocks ",top)
         print("PASS distinct regional forms on observer, overhead ",top)
         view.draws=0
         print("PASS seven visible remote weapons, overhead ",top)

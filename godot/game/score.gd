@@ -147,6 +147,9 @@ func cue(name):
         scene.duck=0
         scene.near_water=false
         if view.game.shift_cd>0: return
+    if name=="moth_wings":
+        spatial(name,Vector2.ZERO,1,-11,scene.variation(name))
+        return
     if name=="bounce" and not reduced:
         var key="call%d"%Field.FORMS[view.game.body()]
         spatial(key,Vector2.ZERO,1,-13,scene.variation(key))

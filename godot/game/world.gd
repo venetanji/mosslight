@@ -79,6 +79,7 @@ func tick(actors,frames,dt,participating=[]):
     if live.is_empty(): return
     # Commit a target when the tell starts. A second actor never adds a tick.
     var lead=live[0]
+    if lead.groves and lead.groves.inside: lead.groves.flight(live)
     for f in active:
         var target=lead
         if kin and f.hp>0 and lead.Kinship.ordinary(f):
@@ -101,7 +102,7 @@ func tick(actors,frames,dt,participating=[]):
         if target.mode=="lost" and not party: return
         for actor in live:
             if actor==target or actor.mode!="play": continue
-            if (f.has("rival") or f.has("heart")) and f.state=="strike":
+            if f.state=="strike" and (f.has("rival") or f.has("heart") or (f.elite and f.pattern in lead.Combat.BLASTS)):
                 actor.rival_contact(f,actors.find(actor))
             actor.body_contact(f)
     for actor in live:

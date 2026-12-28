@@ -35,6 +35,14 @@ func pad_button(button,down):
     event.pressed=down
     scene._input(event)
 
+func picture(tag):
+    if "--frames" not in OS.get_cmdline_user_args(): return
+    scene.cam=scene.target_camera()
+    scene.opening=0
+    await frame()
+    await RenderingServer.frame_post_draw
+    assert(root.get_texture().get_image().save_png("res://../work/grove-"+tag+"-"+str(g.top)+".png")==OK)
+
 func push_track(p,room):
     scene.pad.select(0)
     if g.top:
@@ -44,6 +52,17 @@ func push_track(p,room):
     pad_button(JOY_BUTTON_DPAD_RIGHT,true)
     for i in 3:
         for tick in 36: await step(scene.pad.movement())
+        for tick in 210:
+            if not p.aligned(g,i): break
+            await step()
+        assert(p.target(g)=="")
+        pad_button(JOY_BUTTON_Y,true)
+        pad_button(JOY_BUTTON_Y,false)
+        assert(p.step_at(room)==i)
+        for tick in 230:
+            if p.target(g)=="Push": break
+            await step()
+        if i==1: await picture("press")
         assert(p.target(g)=="Push" and scene.touch.use_label(g)=="Push")
         assert(scene.interaction()[0]=="door")
         assert(g.pos.x-p.origin.x<=p.weight(i)-6)
@@ -60,6 +79,39 @@ func push_track(p,room):
             await step(Vector2.UP)
     scene.pad.select(-1)
 
+# Search the four switches independently of the opening board generator.
+static func solution(start):
+    for subset in 16:
+        var bulbs=start
+        var moves=[]
+        for i in 4:
+            if subset&(1<<i):
+                moves.append(i)
+                bulbs^=[3,7,14,12][i]
+        if bulbs==15: return moves
+    return []
+
+func board_checks():
+    var site=g.groves
+    var room=g.cave.west.north.filter(func(r):return r in site.sites).front()
+    var id=site.sites[room].id
+    var saved=site.state.duplicate()
+    for mask in site.BOARDS:
+        assert(solution(mask).size() in range(2,5))
+    for old in [1,2]:
+        site.state[id]=old
+        assert(solution(site.bulbs(room)).size()==3-old)
+    for mask in site.LIT:
+        site.state[id]=site.BOARD_BASE+mask
+        assert(site.valid(site.state) and site.step_at(room)<site.OPEN)
+        var board=site.bulbs(room)
+        for i in solution(mask): board^=site.LINKS[i]
+        assert(board==site.LIT)
+    site.state[id]=site.BOARD_BASE+site.LIT
+    assert(not site.valid(site.state))
+    site.state=saved
+    print("PASS all reachable pod boards and previous checkpoints")
+
 func puzzle():
     var room=g.checkpoint
     var p=g.groves
@@ -74,23 +126,55 @@ func puzzle():
         p.STONE:
             await push_track(p,room)
         p.SEEDS:
-            await stroll(p.STATIONS[p.pattern[1]])
+            await stroll(p.STATIONS[1])
+            var start=p.bulbs(room)
             press(KEY_ENTER)
-            assert(p.step_at(room)==0)
-            for i in p.pattern:
-                await stroll(p.STATIONS[i])
-                assert(scene.touch.use_label(g)=="Wake")
+            assert(p.bulbs(room)==(start^7))
+            await picture("seeds")
+            press(KEY_ENTER)
+            assert(p.bulbs(room)==start)
+            var moves=solution(start)
+            assert(moves.size()>=2)
+            moves.reverse()
+            for index in moves:
+                await stroll(p.STATIONS[index])
+                assert(scene.touch.use_label(g)=="Tune")
                 press(KEY_ENTER)
         p.ORE:
-            await stroll(150)
+            var sign_dir=-1 if p.mirrored else 1
+            var dir=Vector2.RIGHT*sign_dir
+            await stroll(p.vein().x-20*sign_dir)
             for j in 2:
-                await step(Vector2.RIGHT)
+                await step(dir)
                 press(KEY_J)
-                for i in 60: await step()
-                assert(p.step_at(room)==j+1)
-            await stroll(256)
-            assert(scene.touch.use_label(g)=="Water")
-            press(KEY_ENTER)
+                for tick in 55: await step()
+                assert(p.step_at(room)==1)
+            var a=p.hoop(g.top,false)
+            if top:
+                for tick in 40:
+                    var gap=p.origin.y+a.y-g.pos.y
+                    if absf(gap)<2: break
+                    await step(Vector2.DOWN*signf(gap))
+            await stroll(a.x)
+            await picture("flight")
+            # Missing the second ring lets us try again without mining.
+            press(KEY_SPACE)
+            for tick in 12: await step()
+            assert(p.step_at(room)==2)
+            for tick in 50: await step()
+            assert(p.step_at(room)==1)
+            press(KEY_SPACE)
+            for tick in 12: await step()
+            assert(p.step_at(room)==2)
+            await picture("dash")
+            press(KEY_SHIFT)
+            for tick in 14: await step(dir,false,true)
+            for tick in 50: await step()
+            if top:
+                for tick in 32:
+                    var gap=p.origin.y-g.pos.y
+                    if absf(gap)<2: break
+                    await step(Vector2.DOWN*signf(gap))
     assert(p.step_at(room)==p.OPEN)
     await frame()
     await stroll(326)
@@ -125,6 +209,7 @@ func puzzle():
 func full_run(top):
     scene.start(1002,top)
     g=scene.game
+    board_checks()
     for i in 42: await step()
     await fight()
     var w=g.cave.west

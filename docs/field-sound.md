@@ -57,7 +57,7 @@ Every enemy below has a `callN` windup and `replyN` for quieter idle, short high
 | Run.hit | A damage reaction or death reply at the actual foe. Shield blocks keep the block clip. Existing impact, weakness, resistance and absorb cues remain separate. | Effects |
 | Travel and nearest quiet animal | Wings for flyers, paws for footfall or takeoff, dig at surfacing. One nearby idle or motion every 3.1–5.8 seconds after the initial delay. Wardens and crowned foxes retain their species at a lower pitch. | Effects |
 | Player | Rebound calls by form, slime 31, Duskwing 25, Ironhorn 26 and Morel 27. Reduced keeps the original bounce. Existing leap, flutter, dash, dive, weapon, guard, forge, shop, shift, door and pickup cues keep their timings. | Effects |
-| Groves.update | Stone at the pushed block, seed at the station, reset at the wrong input, ore at the vein, moth_wings on release, vines at the opening gate and bloom_pick at the flower. Opening supersedes the final puzzle sound. | Effects |
+| Groves.update | Stone at the pushed block, seed at the chosen pod, ore at the vein, moth_wings at the gold hoop, vines at the opening gate and bloom_pick at the flower. Opening supersedes the final puzzle sound. | Effects |
 | Scenery and region | Spring on approach in overhead, embers near flame props in either view, gusts from alternating sides. One foreground detail at a time. | Ambience |
 | Cave.region | Two reversible players crossfade over 0.85 s, one steady bed. Danger ducks the bed. The existing 0.55 s music fades remain independent. | Ambience and Music |
 | Player damage and outcome | Hurt, shatter, clear and loss retain priority. Mute, exit and end states clear world sounds. Party views stay muted. | Warnings |

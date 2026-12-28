@@ -1521,7 +1521,10 @@ func grant_credit(f,used=-1):
             promoted=true
     if promoted:
         grow_heart()
-        hp=mini(max_hp,hp+2)
+        if world.kin and used!=body():
+            var family=(used-1)%3+1 if used else 0
+            reserves[family]=mini(capacity(family),health(family)+2)
+        else: hp=mini(max_hp,hp+2)
         sound.emit("feather")
         if skills.training:
             var reward=" / "+SPECIAL_NAMES[used] if skills.tier(used)==3 else ""

@@ -148,10 +148,9 @@ static func mechanism(g):
     if kind==grove.STONE:
         pos.x+=144+(step-1)*48
     elif kind==grove.SEEDS:
-        if step==0: return ["reset",g.pos]
-        pos.x+=grove.STATIONS[grove.pattern[step-1]]
+        pos=g.pos
     else:
-        pos.x+=256 if step==grove.OPEN else 176
+        pos+=grove.hoop(g.top,false) if step==2 else grove.vein()
         if step==2: key="moth_wings"
     if step==grove.OPEN: return ["vines",grove.origin+Vector2(304,0)]
     return [key,pos]

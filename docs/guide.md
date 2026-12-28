@@ -172,7 +172,9 @@ A bright crystal is ready. It dims for 1.1 seconds after a shift, during attacks
 
 Clear the west fork or either spell cache and look for a mossy arch with three lights. Press △, Y or Enter to visit a [puzzle grove](groves.md). On touch, look for the highlighted button.
 
-In the Weight Garden, keep moving right and push each time the prompt appears. The chain slides along a brass track. The third push sinks the weight into the plate and lifts the vines. The other groves ask you to wake numbered seeds in order or break a crystal and follow a glowmoth.
+- **Weight Garden** · Stand against the chain and press Use when the needle enters the green band. Follow the stone after each catch. The band moves and narrows each time.
+- **Root Choir** · Light all four pods. Each press flips the pod and its immediate neighbors. Gold brackets show which lights will change. Press the same pod again to undo a move.
+- **Glowmoth Vein** · Strike the vein to free the moth. Jump through the gold hoop, then dash through the mint hoop before landing. Overhead, line up with the marks on the ground. A missed jump leaves the vein open.
 
 Jump onto the shelf or follow the current overhead. Gather the gold bloom for a full heal and one of each part. The left arch takes you back, even if you leave a puzzle unfinished.
 

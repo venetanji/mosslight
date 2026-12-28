@@ -97,6 +97,8 @@ The five floors share three exploration themes and three guardian themes. Listen
 
 [See the controls, recipes and boss counters](docs/guide.md) · [Compare the controller layouts](preview/controller-prompts.png)
 
+Practice the [puzzle groves](docs/groves.md) with `./play.sh --grove=stone`, `./play.sh --grove=seeds` or `./play.sh --grove=ore`. Add `--top` for the overhead route. Change the seed to vary the timing, pod layout and glowmoth flight.
+
 ## Play on Linux or SteamOS
 
 Extract the [Linux x86-64 release](https://github.com/venetanji/mosslight/releases) and add `Mosslight/launch.sh` to Steam. Choose a version with the stick and press **A** to play it or download it first. The launcher remembers your choice and keeps installed versions available offline. Press **B** at the title menu to choose again. The current picker also backs up the checkpoint, journal, camp notes and settings before switching builds. [Setup, controls and Steam artwork](docs/linux.md)

@@ -34,7 +34,7 @@ Pause and press Enter, Triangle or Y, or tap **Map**. Follow discovered connecti
 
 ## Groves, camp and local play
 
-* In a new run, clear the west fork and the two spell caches. Enter a green arch to push a weight, wake numbered bulbs in order or strike a vein twice and water the sprout. Claim the bloom, leave to the left and use a shrine outside to revisit the puzzle from the other view.
+* In a new run, clear the west fork and the two spell caches. Enter a green arch to time three pushes, light four linked pods or follow a glowmoth through a jump and an airborne dash. Claim the bloom, leave to the left and use a shrine outside to revisit the puzzle from the other view.
 * Reopen **Camp Journal** on the title screen. Browse with Q/E or the controller shoulders. Check discoveries and recipes after a defeat and make sure Continue still loads the expected run.
 * Linux and web start in solo by default. Co-op uses its own party state, with the same regional routes, shared groves and two independent inventories. Couch co-op plays a single soundtrack. [Host a LAN expedition](docs/linux.md#lan-co-op) on Linux or SteamOS. The solo settings, journal, map and audio remain available in solo.
 
@@ -44,7 +44,7 @@ Open a terminal in the folder containing `Mosslight` after extracting the inner 
 
 * For split screen, run `./Mosslight/launch.sh --duo --seed=4826`. Left uses WASD, Space, J, L and Enter. Right uses arrows, keypad 0, 1, 2 and keypad Enter. Enable Num Lock. The first attached controller plays on the right.
 * For two private windows, run `./Mosslight/launch.sh --party --seed=4826`. This needs Bash, OpenSSL and coreutils. It starts a headless host restricted to 127.0.0.1, makes a one-day certificate and connects two clients automatically. Move the windows apart. Use WASD, Space, J, L and Enter in each. The host and both windows stop together when one closes. The terminal prints a shared checkpoint slot. To restart use `./Mosslight/launch.sh --party --resume-party=SLOT` with that ID. Seats follow connection order. To check the package without windows run `./Mosslight/launch.sh --party --check`.
-* Clear the west fork and gather at the green arch. Press Use on both sides to enter and leave. Take turns pushing the stone from the left. The bloom rewards both players once. Gather and confirm together at doors and crystals. Hold Use beside a fallen ally to revive.
+* Clear the west fork and gather at the green arch. Press Use on both sides to enter and leave. Take turns pushing from the left when the needle turns green. The bloom rewards both players once. Gather and confirm together at doors and crystals. Hold Use beside a fallen ally to revive.
 * The optional browser client uses `?party=1` with a separately started private WSS host and a trusted test certificate. The Linux two-window helper fills both seats. See `docs/private-party.md` in the matching source for manual setup. Keep trust checks enabled. Losing browser focus pauses the connection. Reconnect in the same tab within 60 seconds.
 
 ## Forms and hidden trials

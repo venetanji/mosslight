@@ -3,7 +3,7 @@ extends RefCounted
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
 # The clients must draw the host’s full charge lane and moving Eclipse beams.
-const PROTOCOL="ml-duo-10"
+const PROTOCOL="ml-duo-11"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
 const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time","training"]
@@ -74,7 +74,7 @@ static func snapshot(p):
     var seats=[]
     for actor in p.actors: seats.append([fields(actor,ACTOR),fields(actor.market,MARKET),fields(actor.skills,SKILLS)])
     var sites=[p.recipe,room_id(g),g.groves!=null and g.groves.inside,
-        g.groves.state if g.groves else {},p.revision]
+        g.groves.state if g.groves else {},p.revision,g.groves!=null and g.groves.in_flight]
     return [fields(p,PARTY),fields(g.world,SHARED),seats,g.active,shots,g.cave.food[g.checkpoint],sites]
 
 static func upgrade_readers(state,shared_keys=false):
@@ -96,7 +96,8 @@ static func upgrade_readers(state,shared_keys=false):
 static func restore(p,state):
     if not state is Array or state.size()!=7: return false
     var sites=state[6]
-    if not sites is Array or sites.size()!=5 or sites[0]!=p.recipe: return false
+    if not sites is Array or sites.size() not in [5,6] or sites[0]!=p.recipe: return false
+    if sites.size()==6 and not sites[5] is bool: return false
     var g=p.actors[0]
     var previous_room=g.checkpoint
     var was_inside=g.groves!=null and g.groves.inside
@@ -135,9 +136,12 @@ static func restore(p,state):
             if g.checkpoint not in g.groves.sites: return false
             if not g.groves.inside: g.groves.toggle_space(g)
             elif changed:
-                g.groves.changed_at=g.elapsed
+                g.groves.changed_at=g.groves.clock(g)
                 g.groves.build(g)
-    elif sites[2] or sites[3]!={}: return false
+        g.groves.in_flight=sites.size()==6 and sites[5]
+        if g.groves.in_flight and (not sites[2] or g.groves.sites[g.checkpoint].kind!=Groves.ORE \
+                or g.groves.state[g.groves.sites[g.checkpoint].id]!=1): return false
+    elif sites[2] or sites[3]!={} or (sites.size()==6 and sites[5]): return false
     p.revision=sites[4]
     g.active=state[3]
     g.bolts=state[4]

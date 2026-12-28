@@ -46,6 +46,10 @@ func run():
                 sites.STONE:
                     for i in 3:
                         for g in party.actors: g.pos=sites.origin+Vector2(128+48*i,0)
+                        for tick in 230:
+                            if sites.target(a)=="Push": break
+                            party.step([{},{}])
+                        assert(sites.target(a)=="Push" and sites.target(b)=="Push")
                         party.step(PAIR)
                         assert(sites.step_at(room)==i+1)
                         assert(slot.capture(party))
@@ -53,18 +57,39 @@ func run():
                         assert(mid.actors[0].groves.inside and mid.actors[1].groves.step_at(room)==i+1)
                         assert(Wire.layout(mid.actors[0])==Wire.layout(a))
                 sites.SEEDS:
-                    for index in sites.pattern:
+                    var moves=preload("res://tests/test_groves.gd").solution(sites.bulbs(room))
+                    for index in moves:
                         for g in party.actors: g.pos=sites.origin+Vector2(sites.STATIONS[index],0)
+                        var mask=sites.bulbs(room)
                         party.step(PAIR)
+                        assert(sites.bulbs(room)==(mask^sites.LINKS[index]))
+                        assert(slot.capture(party))
+                        var mid=slot.restore([])
+                        assert(mid and mid.actors[1].groves.bulbs(room)==sites.bulbs(room))
                 sites.ORE:
                     for g in party.actors:
-                        g.pos=sites.origin+Vector2(150,0)
+                        g.pos=sites.origin+sites.vein()-Vector2(20,0)
                         g.aim=Vector2.RIGHT
                         sites.strike(g)
-                        sites.strike(g)
-                    assert(sites.step_at(room)==2)
-                    a.pos=sites.origin+Vector2(256,0)
-                    party.step([USE,{}])
+                    assert(sites.step_at(room)==1)
+                    var launch=sites.hoop(top,false)
+                    var dash=sites.hoop(top,true)
+                    a.pos=sites.origin+Vector2(launch.x,launch.y if top else 0)
+                    # Try a relay overhead. The second player is already
+                    # hopping between the two rings as the first reaches gold.
+                    if top: b.pos=a.pos+Vector2((dash.x-launch.x)*.5,0)
+                    var before=party.revision
+                    for tick in 12:
+                        var jump={actions=[KEY_SPACE] if tick==0 else [],jump=true}
+                        party.step([jump,jump if top else {}])
+                    assert(sites.step_at(room)==2 and party.revision==before)
+                    assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(party)))))
+                    assert(replica.actors[1].groves.in_flight and Wire.layout(replica.actors[0])==Wire.layout(a))
+                    for tick in 14:
+                        var sprint={actions=[KEY_SHIFT] if tick==0 else [],move=Vector2.RIGHT*signf(dash.x-launch.x),jump=true,dash=true}
+                        party.step([{},sprint] if top else [sprint,{}])
+                    assert(party.revision==before+1)
+                    for tick in 55: party.step([{},{}])
             assert(sites.step_at(room)==sites.OPEN)
             for g in party.actors: g.pos=sites.origin+Vector2(384,0 if top else -48)
             party.step(PAIR)
@@ -82,6 +107,7 @@ func run():
         var valid=slot.memory
         var v3=bytes_to_var(valid)
         v3[0]=Wire.GROVE_BUILD
+        v3[4][6].pop_back() # No midair glowmoth in older slots.
         v3[3]=Wire.layout(a,false,Wire.GROVE_BUILD)
         for seat in v3[4][2]: seat.pop_back()
         slot.memory=var_to_bytes(v3)

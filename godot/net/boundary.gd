@@ -64,7 +64,7 @@ func restore(cast):
         var room=seat[2]
         if room<0 or room>=c.grid.size(): return null
         state.append([Party.IDs.EXPANDED,Party.IDs.new(c).rooms[room],false,{},0])
-    if state.size()!=7 or not state[6] is Array or state[6].size()!=5: return null
+    if state.size()!=7 or not state[6] is Array or state[6].size() not in [5,6]: return null
     var recipe=state[6][0]
     if recipe not in Party.RECIPES: return null
     var p=Party.new(cast,data[1],data[2],recipe)

@@ -529,6 +529,9 @@ func groves():
         g.pos=g.groves.portal(g)
         g.action(KEY_ENTER)
         g.pos=g.groves.origin+Vector2(132,0)
+        for tick in 220:
+            if g.groves.target(g)=="Push": break
+            g.step(Vector2.ZERO,false,1.0/60)
         g.action(KEY_ENTER)
         assert(g.groves.state[id]==1)
         var bad=h.book.slot.current.duplicate(true)
@@ -544,6 +547,9 @@ func groves():
         g.action(KEY_ENTER)
         for i in [1,2]:
             g.pos=g.groves.origin+Vector2(132+i*48,0)
+            for tick in 220:
+                if g.groves.target(g)=="Push": break
+                g.step(Vector2.ZERO,false,1.0/60)
             g.action(KEY_ENTER)
         g.pos=g.groves.origin+Vector2(384,0)
         var parts=g.bag.duplicate()

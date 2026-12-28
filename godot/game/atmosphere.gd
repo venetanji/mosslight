@@ -320,7 +320,7 @@ func guardian_cue(v,g,f,p,cam):
 
 func release(v,g,cam):
     for burst in g.flashes:
-        var age=maxf(0,burst.age-g.elapsed+v.visual_time)
+        var age=maxf(0,burst.age-clampf(v.game.elapsed-v.visual_time,0,1.0/60))
         var t=age/.34
         var p=burst.pos-cam
         var tint=Color(1,1,1,1-smoothstep(.14,.34,age))

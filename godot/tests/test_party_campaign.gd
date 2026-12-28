@@ -108,6 +108,9 @@ func garden():
     assert(sites.inside and sites==ally.groves)
     for i in 3:
         await stroll(130+i*48)
+        for tick in 220:
+            if sites.target(g)=="Push": break
+            await step()
         # Alternate the operator. The partner waits beside the same stone.
         issue([USE,{}] if i%2==0 else [{},USE])
         assert(sites.step_at(r)==i+1)

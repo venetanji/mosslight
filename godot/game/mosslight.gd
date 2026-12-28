@@ -1419,7 +1419,7 @@ func minimap(paused=false):
     if not paused: exit_beacon(next,VIEW.x-size.x-16,size.y+16)
 
 func exit_beacon(next,map_left,map_bottom):
-    if next<0: return
+    if next<0 or (game.groves and game.groves.inside): return
     # One small beacon on the way out of a cleared room, even if the arch
     # is a screen away. It also leads out of a completed dead end.
     var target=game.door_position(next)-origin-Vector2(0,39)

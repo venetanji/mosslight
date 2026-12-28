@@ -172,6 +172,15 @@ func training():
     g.shift_cd=0
     g.load_floor()
     assert(g.level==3 and g.skills.training[g.REEFCLAW]==15)
+    scene.start(4856,false)
+    g=scene.game
+    g.change_form(2)
+    g.skills.earn(g.REEFCLAW,5)
+    g.hp=2
+    g.change_form(3)
+    g.hp=1
+    g.grant_credit(g.active[0],g.REEFCLAW)
+    assert(g.hp==1 and g.health(2)==4 and g.skills.tier(g.REEFCLAW)==2)
     print("PASS shape XP, airborne credit, capped speed and independent unlocks")
 
 func unlocks():
@@ -218,7 +227,17 @@ func unlocks():
                     g.body_contact(f)
                     assert((f.hp<40)==unlocked)
                 9: assert(g.shot(0).get("spores",false)==unlocked)
-    print("PASS level three unlocks for all ten bodies")
+    for horn in [2,5,8]:
+        var g=Run.new(scene.cast,4856,false).with_regions(true,true)
+        g.skills.begin_run()
+        g.variants=g.variant_for(horn)
+        g.forms=[0,2]
+        g.change_form(2)
+        var f=g.active[0]
+        f.pos=g.pos+Vector2(42,0)
+        g.parry()
+        assert(g.guard>0 and f.recoil.x>0)
+    print("PASS level three unlocks for all ten bodies and baseline Horn guards")
 
 func solo_save():
     var g=Run.new(scene.cast,4856,false).with_regions(true,true,true,true)
@@ -266,11 +285,22 @@ func shared_skills():
     b.pos=guard.pos-Vector2(180,0)
     b.hit(guard,4,3,Vector2.RIGHT,b.Hit.SHOT)
     assert(guard.seat==1 and guard.mark==b.pos and guard.hp==guard.max_hp)
+    # Both bodies are inside the warning, even if aim switches mid-tell.
+    a.pos=b.pos
+    for actor in [a,b]: actor.invincible=0
+    var hearts=[a.hp,b.hp]
+    guard.clock=guard.wind
+    p.step([{},{}])
+    assert(a.hp<hearts[0] and b.hp<hearts[1])
     var save=Slot.new()
     assert(save.begin(p))
     var copy=save.restore(scene.cast)
     assert(copy and copy.actors[0].level==3 and copy.actors[1].bombs())
-    for g in p.actors: g.enter_room(0)
+    for g in p.actors:
+        g.enter_room(0)
+        g.hurt=0
+        g.stagger=0
+        g.hit_pause=0
     a.pos=Vector2(100,128)
     b.pos=a.pos
     a.face=Vector2.LEFT
@@ -647,6 +677,35 @@ func coop():
     assert(b.hp==2 and b.health(0)==3 and not a.room_clear())
     print("PASS co-op targeting, contact, bolt ownership, cold restore and revive")
 
+func grove_disguise(top):
+    var p=Party.new(scene.cast,4826,top,2)
+    p.enable_kinship()
+    var g=p.actors[0]
+    var c=g.cave
+    var r=c.west.fork
+    g.enter_room(r)
+    p.actors[1].position_in_room(r,false)
+    # Leave one resident. Both players can enter while disguised.
+    var local=g.active.filter(g.Kinship.ordinary).front()
+    for f in g.active:
+        if f!=local: f.hp=0
+    local.erase("bound")
+    for i in 2:
+        p.bonds[i]=local.kind+i*3
+        p.equip(i)
+        p.actors[i].change_form(local.kind)
+    var at=g.groves.portal(g)
+    assert(at.is_finite())
+    for a in p.actors: a.pos=at
+    p.step([USE,USE])
+    assert(g.groves.inside)
+    for a in p.actors: a.change_form(0)
+    p.step([USE,USE])
+    assert(not g.groves.inside and not g.room_clear() and g.groves.portal(g)==Vector2.INF)
+    for a in p.actors:
+        assert(a.pos==at and a.safe_ground==at and a.bank==at)
+    print("PASS leaving a grove after dropping both disguises ",top)
+
 func passage_vote():
     var p=group(2)
     var a=p.actors[0]
@@ -746,6 +805,7 @@ func run():
     shared_skills()
     await ledge_counter()
     for top in [false,true]:
+        grove_disguise(top)
         await specialists(top)
         await opening_fight(top)
         await passage(top)

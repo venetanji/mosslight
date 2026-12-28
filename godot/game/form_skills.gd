@@ -74,7 +74,6 @@ func guard(g):
             g.recoil=Vector2.ZERO
             g.speed=Vector2.ZERO
             g.guard=maxf(g.guard,.46)
-            if g.body()==2 and not g.special(): return
             # Make space without damage, extra hits or interrupted tells.
             for f in g.active:
                 if not g.targetable(f) or g.friendly(f) or f.elite or f.boss or f.state!="idle": continue

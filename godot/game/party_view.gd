@@ -81,7 +81,9 @@ func fallen(i,p):
 
 func party_member(i):
     var p=teammate_position(i)
-    if i!=seat: fx.release(self,party.actors[i],origin)
+    if i!=seat:
+        fx.release(self,party.actors[i],origin)
+        party.actors[i].market.draw_spells(self)
     if party.actors[i].mode=="down":
         fallen(i,p)
         return
