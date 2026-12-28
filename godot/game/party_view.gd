@@ -205,6 +205,61 @@ func target_marker(f,q):
     if f.has("rival"): q+=Vector2(-44 if q.x>VIEW.x-55 else 39,-6)
     label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
 
+func gate_ready():
+    return party.gate_ready(game) if game.world.symbiosis else super.gate_ready()
+
+func interaction():
+    if game.world.symbiosis and party.at_essence(game) and party.nearby(seat)<0:
+        return ["door",party.crystal_point(game)-Vector2(0,76)," Bind"]
+    return super.interaction()
+
+func doors():
+    super.doors()
+    if not game.world.symbiosis or not party.guardian_room(game): return
+    var foot=(party.crystal_point(game)-origin).round()
+    var gate=(game.cave.gate-origin).round()
+    if not party.essence(game):
+        if not gate_ready():
+            var claim=party.rewards[game.depth]
+            label_at(gate.x,gate.y-73,Run.FORMS[claim[1]],GOLD,1,true)
+        return
+    # A split amber crown and a suspended core distinguish a single-use
+    # essence from the small violet perspective shrines.
+    var q=foot-Vector2(0,38+roundf(2*sin(visual_time*3)))
+    shadow(foot,23)
+    glow(q,61,"ffa52b97")
+    for i in 12:
+        var angle=TAU*i/12.0+visual_time*.7
+        var a=foot+Vector2(22*cos(angle),5*sin(angle)-4).round()
+        box(a.x-1,a.y,3,1,GOLD)
+    for i in 14:
+        var y=foot.y-5-i
+        var w=17-i
+        box(foot.x-w,y,2*w+1,1,"482542")
+        box(foot.x-w,y,w,1,"af532d")
+        box(foot.x-w,y,2,1,GOLD)
+        box(foot.x+w-1,y,2,1,"f68a31")
+    for side in [-1,1]:
+        for i in 22:
+            var x=q.x+side*(13+floori(i*.25))
+            var w=mini(i,21-i)/3
+            box(x-w,q.y+13-i,2*w+1,1,GOLD if i>9 else "ee732e")
+    for i in range(-18,19):
+        var w=mini(11,roundi((18-abs(i))*.8))
+        box(q.x-w-1,q.y+i,2*w+3,1,"632441")
+        box(q.x-w,q.y+i,w+1,1,"ffda58")
+        box(q.x+1,q.y+i,w,1,"ef702b")
+        box(q.x-w,q.y+i,1,1,IVORY)
+        if abs(i)<10:
+            var core=roundi((10-abs(i))*.55)
+            box(q.x-core,q.y+i,core*2+1,1,"fffde0")
+    for i in 9:
+        var p=foot-Vector2(roundf(sin(i*43+visual_time)*23),fposmod(visual_time*16+i*11,60))
+        box(p.x,p.y,1,2,GOLD)
+    if not party.at_essence(game):
+        label_at(q.x,q.y-32,"BIND",GOLD,1,true)
+        for i in 4: box(q.x-4+i,q.y-22+i,9-2*i,1,GOLD)
+
 func expedition_hud():
     var g=game
     var live=party.seats(true)
@@ -255,18 +310,21 @@ func expedition_hud():
         text="C / Carry the fallen" if pad.layout()=="keyboard" else "D-pad up / Carry the fallen"
     elif party.guardian_room(g):
         var prize=party.essence(g)
-        text="Gate / Floor %d of %d"%[g.depth+1,Run.LAST_FLOOR] if g.depth<Run.LAST_FLOOR else "Gate / Dawn"
-        if party.destination(g)==party.FLOOR_EXIT: text="{door} Gather at the "+text.to_lower()
         if prize:
             preview=prize
-            info="Crystal / "+Run.FORMS[prize]+" / One player"
-            if party.at_crystal(g):
-                text=Run.FORMS[prize]+" / One player"
-                info="B Bind" if pad.layout()=="keyboard" else "{confirm} Bind   {back} Cancel" if party.previews[seat] else "{form} Preview"
-                info+="    {door} Shift"
-        elif party.rewards.has(g.depth):
+            text="Gate locked / "+Run.FORMS[prize]
+            info="{door} Bind at the gold crystal" if party.at_essence(g) else "One player must bind at the gold crystal"
+        elif not gate_ready():
             var claim=party.rewards[g.depth]
-            info="P%d bound %s   {form} Cycle"%[claim[0]+1,Run.FORMS[claim[1]]]
+            preview=claim[1]
+            var owner=party.actors[claim[0]]
+            text="P%d / %s"%[claim[0]+1,Run.FORMS[preview]]
+            if owner.hp<=0: info="Revive P%d to open the gate"%(claim[0]+1)
+            elif owner.body()!=preview: info="{form} Change back to open the gate" if seat==claim[0] else "Waiting for P%d to change back"%(claim[0]+1)
+            else: info="Take this shape to the right gate" if seat==claim[0] else "Follow P%d to the right gate"%(claim[0]+1)
+        else:
+            text="Gate open / Floor %d of %d"%[g.depth+1,Run.LAST_FLOOR] if g.depth<Run.LAST_FLOOR else "Gate open / Dawn"
+            info="{door} Gather at the right gate"
     elif party.can_preview(seat):
         var body=party.previews[seat]
         text="1-9 Preview / B Bond / 0 Cancel / {door} Shift"

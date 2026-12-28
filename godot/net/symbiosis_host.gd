@@ -14,6 +14,8 @@ var lan
 const HOLD_TICKS=3
 var held=[]
 var gaps=[]
+var listener_party
+var sounds=[]
 
 func _init(cast,number,top,code,count,level):
     super(cast,number,top,code)
@@ -51,6 +53,7 @@ func clear_held():
     gaps.fill(0)
 
 func freeze():
+    sounds.clear()
     clear_held()
     epoch+=1
     ready.fill(false)
@@ -163,9 +166,23 @@ func receive(i,fields):
     q.append(f)
     return true
 
+# Deliver short attacks even when the strike begins and ends between
+# snapshots. Movement audio is already predicted on the local client.
+func record_sound(cue,i):
+    if cue not in ["whip","blade","pike","wand","magic","dive","guard","smack","weak","resist","hurt","block","bounce","shift","shatter"]: return
+    sounds.append([party.tick,i,cue])
+    if sounds.size()>32: sounds.pop_front()
+
+func track_sounds():
+    if listener_party!=party:
+        listener_party=party
+        sounds.clear()
+        for i in ids.size(): party.actors[i].sound.connect(record_sound.bind(i))
+    while sounds and sounds.front()[0]<=party.tick-snapshot_interval: sounds.pop_front()
+
 func snapshot(i):
     if not ids[i] or failed: return
-    var meta=[ids.map(func(id):return id!=0),confirmed,continuing,boundary.launched,suspended]
+    var meta=[ids.map(func(id):return id!=0),confirmed,continuing,boundary.launched,suspended,sounds]
     var msg=["state",layout,ack[i],running() and party.present[i],Protocol.snapshot(party),epoch,meta]
     max_packet=maxi(max_packet,var_to_bytes(msg).size())
     if max_packet>Protocol.MAX_BYTES:
@@ -196,6 +213,7 @@ func advance():
     var transitions=party.transitions
     var revision=party.revision
     var was_paused=party.paused
+    track_sounds()
     party.step(inputs)
     if was_paused!=party.paused:
         clear_held()

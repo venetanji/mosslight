@@ -49,7 +49,8 @@ func _physics_process(dt):
         print("Fight ",p.tick," ",g.top," ",f.state," ",f.pattern," HP ",f.hp," team ",p.actors.map(func(a):return a.hp)," ",p.ready)
     if p.ended:
         assert(f.has("heart") and p.outcome=="victory" and f.scaled==4 and interruptions>=8)
-        assert(p.actors.all(func(a):return a.mode=="won" and a.forms==[0]))
+        assert(p.actors.all(func(a):return a.mode=="won"))
+        assert(p.rewards.size()==1 and p.actors[p.rewards[g.depth][0]].body()==p.rewards[g.depth][1])
         finish=Time.get_ticks_msec()
         print("PASS clocked guardian / ticks ",p.tick," ms ",finish-began,
             " frozen ",interruptions," bytes ",host.payload_bytes," max packet ",host.max_packet,

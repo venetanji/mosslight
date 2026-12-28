@@ -1550,7 +1550,7 @@ func grant_credit(f,used=-1):
     if f.boss:
         cleared=true
         if world.symbiosis:
-            tell("Nightheart released" if f.has("heart") else "Crown broken / Essence at the crystal")
+            tell("Bind at the gold crystal",2.5)
         elif depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
@@ -1632,7 +1632,7 @@ func release(f,players=[]):
     f.state="strike"
     f.clock=0
     # A counter can skip the entire strike state between LAN snapshots.
-    if world.party and (f.boss or f.has("rival")): f.releases=f.get("releases",0)+1
+    if world.party: f.releases=f.get("releases",0)+1
     creature.emit(f,"attack")
     if f.has("heart") and f.pattern=="Rush":
         rival_contact(f,f.get("seat",0))

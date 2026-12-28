@@ -32,6 +32,8 @@ func begin():
         seat=int(OS.get_environment("MOSS_SEAT"))
         view.code.text=FileAccess.get_file_as_string("user://proof%d"%seat)
     view.connect_party()
+    # A live controller on the test machine must not steer the scripted clients.
+    view.set_process_input(false)
 
 func _physics_process(_dt):
     if done:
@@ -47,6 +49,7 @@ func _physics_process(_dt):
     if reconnect_at and Time.get_ticks_msec()>=reconnect_at:
         reconnect_at=0
         view.retry.pressed.emit()
+        view.set_process_input(false)
     if not view or not view.party or not view.client.lobby: return false
     var p=view.party
     var g=view.game
@@ -129,11 +132,13 @@ func combat(p,g):
         view._notification(NOTIFICATION_APPLICATION_PAUSED)
         reconnect_at=Time.get_ticks_msec()+600
         return false
-    var delta=(f.pos if f.hp>0 else g.cave.gate)-g.pos
+    var goal=p.crystal_point(g) if p.essence(g) else g.cave.gate
+    var delta=(f.pos if f.hp>0 else goal)-g.pos
     view.pad.stick=Vector2.ZERO
     view.pad.held.clear()
     if f.hp<=0:
         if delta.length()>15: view.pad.stick=delta.normalized()
+        elif p.essence(g): view.command(KEY_ENTER)
         elif g.hp>0 and p.ready[seat]<0 and p.tick%12<3:
             # A surviving teammate must explicitly offer to carry the fallen.
             view.command(KEY_C if p.seats(true).size()<p.seats().size() else KEY_ENTER)

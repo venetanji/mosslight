@@ -3,6 +3,7 @@ extends RefCounted
 const Party=preload("res://game/party.gd")
 const Wire=preload("res://net/wire.gd")
 const Protocol=preload("res://net/symbiosis_wire.gd")
+signal teammate_sound(cue,offset)
 var symbiosis=false
 var proof=""
 var lobby=[]
@@ -54,23 +55,37 @@ func stop(reason):
 
 # Only the host simulates combat. Mirror transitions on each listener,
 # including counters that release and open the shield on the same tick.
-static func encounter_audio(g,previous):
+static func encounter_audio(g,previous,has_sounds=false):
     for i in mini(previous.size(),g.active.size()):
         var f=g.active[i]
         var old=previous[i]
-        if not (f.boss or f.has("rival")) or old.slot!=f.slot or old.hp<=0: continue
+        if old.slot!=f.slot or old.hp<=0: continue
         if f.has("heart") and not old.has("heart"):
-            g.sound.emit("shatter")
+            if not has_sounds: g.sound.emit("shatter")
             continue
         if f.state=="windup" and old.state!="windup": g.creature.emit(f,"tell")
+        if f.state=="burrow":
+            var before=old.clock if old.state=="burrow" else 0.0
+            if before<g.Travel.RUMBLE and f.clock>=g.Travel.RUMBLE: g.creature.emit(f,"rumble")
+            if before<g.Travel.RISE and f.clock>=g.Travel.RISE: g.creature.emit(f,"surface")
+        if f.state=="jump" and old.state!="jump": g.creature.emit(f,"move")
         if f.get("releases",0)>old.get("releases",0): g.creature.emit(f,"attack")
         if f.hp<=0:
             g.creature.emit(f,"death")
             g.sound.emit("absorb")
-        elif f.state=="open" and old.state!="open" and f.boss: g.sound.emit("shatter")
-        elif f.pattern=="Kiln" and f.hits>old.hits: g.sound.emit("block")
+        elif not has_sounds and f.state=="open" and old.state!="open" and f.boss: g.sound.emit("shatter")
+        elif not has_sounds and f.pattern=="Kiln" and f.hits>old.hits: g.sound.emit("block")
         elif f.hp<old.hp: g.creature.emit(f,"hit")
         elif old.state=="awakening" and f.state=="idle": g.sound.emit("bell")
+
+func player_audio(events,after):
+    var g=party.actors[seat]
+    for event in events:
+        if not event is Array or event.size()!=3 or not event[0] is int or event[0]<=after: continue
+        if event[1] not in range(party.actors.size()) or not event[2] is String: continue
+        var cue=event[2]
+        if event[1]==seat or cue=="shatter": g.sound.emit(cue)
+        else: teammate_sound.emit(cue,party.actors[event[1]].pos-g.pos)
 
 func apply_state(message):
     if not party: return
@@ -89,6 +104,7 @@ func apply_state(message):
         running=true
         status=""
     if tick<=last_state: return
+    var previous_tick=last_state
     var interval=clampi(tick-last_state,1,3)
     last_state=tick
     var g=party.actors[seat]
@@ -112,7 +128,9 @@ func apply_state(message):
         updated=true
         send("ok "+layout+" "+str(epoch))
     else:
-        encounter_audio(g,previous)
+        var has_sounds=symbiosis and lobby.size()>5 and lobby[5] is Array
+        encounter_audio(g,previous,has_sounds)
+        if has_sounds: player_audio(lobby[5],previous_tick)
         remote_pos=party.actors.map(func(a):return a.pos)
         for i in remote.size():
             if i!=seat: party.actors[i].pos=remote[i]

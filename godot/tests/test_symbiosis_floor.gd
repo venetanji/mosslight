@@ -110,6 +110,11 @@ func run():
         rescue[navigator]={use=true}
         for tick in team.REVIVE: drive(rescue)
         assert(team.actors[i].hp>0)
+    navigator=0
+    g=team.actors[0]
+    await walk(team.crystal_point(g))
+    drive([{actions=[KEY_ENTER]},{},{},{}])
+    assert(team.rewards[1]==[0,g.body()])
     for i in 4:
         navigator=i
         g=team.actors[i]

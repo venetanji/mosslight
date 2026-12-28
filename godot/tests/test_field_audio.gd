@@ -244,6 +244,7 @@ func run():
     score=h.score
     roster()
     boss_audio()
+    network_combat()
     travel()
     transitions()
     groves()
@@ -295,3 +296,48 @@ func boss_audio():
             client.encounter_audio(g,g.active.duplicate(true))
             assert(not score.active)
     print("PASS LAN guardian tells, Nightheart releases, instant counters and duplicate suppression")
+
+func network_combat():
+    var server=preload("res://net/symbiosis_host.gd").new(h.cast,4826,false,"test",2,"normal")
+    var listener=preload("res://net/client.gd").new(h.cast)
+    listener.party=server.Protocol.Party.new(h.cast,4826,false)
+    listener.symbiosis=true
+    listener.seat=1
+    listener.layout=server.layout
+    listener.epoch=0
+    listener.last_state=0
+    listener.teammate_sound.connect(score.teammate)
+    h.bind_game(listener.party.actors[1])
+    server.ids=[1,2]
+    server.ready.fill(true)
+    server.boundary.launched=true
+    var p=server.party
+    p.actors[0].weapon=1
+    for i in 2: server.queued[i].append({seq=1,attack=true,move=Vector2.ZERO,jump=false,dash=false,use=false})
+    server.advance()
+    var f=p.actors[0].active[0]
+    assert(not f.boss and not f.has("rival"))
+    f.state="windup"
+    f.pattern="Bolt"
+    score.stop_cues()
+    var packet=func():
+        var meta=[[],[],[],true,false,server.sounds]
+        return bytes_to_var(var_to_bytes(["state",server.layout,1,true,server.Protocol.snapshot(p),0,meta]))
+    listener.apply_state(packet.call())
+    assert("whip" in score.active)
+    assert(score.active.any(func(key):return score.effects[key].stream==score.effects.blade.stream))
+    assert(score.active.any(func(key):return score.effects[key].stream==score.samples["call%d"%Field.identity(f)]))
+    score.stop_cues()
+    listener.apply_state(packet.call())
+    assert(not score.active)
+    p.tick+=1
+    p.actors[0].release(f)
+    listener.apply_state(packet.call())
+    assert(score.active.size()==1 and last().stream==score.effects.bolt.stream)
+    score.stop_cues()
+    p.tick+=1
+    p.actors[1].hit(f,1,0)
+    listener.apply_state(packet.call())
+    assert("smack" in score.active)
+    assert(score.active.any(func(key):return score.effects[key].stream==score.samples["reply%d"%Field.identity(f)]))
+    print("PASS client mix for local and teammate swings, ordinary tell, release and damage")

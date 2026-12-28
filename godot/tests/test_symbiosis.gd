@@ -76,6 +76,7 @@ func _initialize():
     recovery()
     bonding()
     campaign()
+    parked_crystal()
     rivals()
     floor_routes()
     codec()
@@ -166,6 +167,12 @@ func travel():
         assert(p.transitions==4 and g.market.keys==0 and g.checkpoint==vault)
         clear_at(p,c.BOSS,g.cave.gate)
         g.cleared=true
+        p.step(all)
+        assert(g.depth==1 and not p.proposal and not p.gate_ready(g))
+        g.pos=p.crystal_point(g)
+        p.step(all)
+        assert(g.body()==p.rewards[1][1] and not p.gate_ready(g))
+        g.pos=g.cave.gate
         p.step(all)
         assert(not p.ended and g.depth==2 and g.checkpoint==0)
     print("PASS typed travel, manual carry, single rescue and pooled debit")
@@ -583,8 +590,12 @@ func campaign():
             for a in p.actors:
                 a.pos=g.cave.shrines[g.checkpoint][0]
                 a.door_cooldown=0
-            var claim={bond=[depth+1,p.offer,prize]}
-            p.step([claim,claim])
+            assert(not p.allocate([{bond=[depth+1,p.offer,prize]},{}]))
+            assert(not p.can_preview(0) and not p.at_essence(g))
+            for a in p.actors: a.pos=p.crystal_point(a)
+            p.step([USE,USE])
+            assert(g.body()==prize and not p.gate_ready(g))
+            g.action(KEY_E)
             assert(p.rewards[depth]==[0,prize] and not p.essence(g))
             assert(g.rotation.size()==depth+2 and p.actors[1].rotation==[0,9])
             assert(not p.allocate([{},{bond=[100,p.offer,prize]}]))
@@ -608,9 +619,36 @@ func campaign():
                 assert(a.form==0)
             for a in p.actors: a.pos=g.cave.gate
             p.step([USE,USE])
+            assert(not p.proposal and g.depth==depth and not p.ended)
+            for id in g.rotation.slice(1):
+                g.action(KEY_E)
+                assert(p.gate_ready(g)==(id==prize))
+            p.step([USE,USE])
+            g.action(KEY_E)
             if depth<5:
                 assert(store.capture(p) and not store.anchors.has("guardian"))
                 assert(wire.restore(clone,bytes_to_var(var_to_bytes(wire.snapshot(p)))))
                 assert(wire.layout(clone)==wire.layout(p))
         assert(p.ended and p.outcome=="victory" and store.resolve(p) and store.journal.guardians==5)
     print("PASS five floors, one claim per guardian, multi-body health, cold restore and shared Kiln")
+
+func parked_crystal():
+    var p=Party.new([],4826,false)
+    var g=p.actors[0]
+    var other=p.actors[1]
+    clear_at(p,g.Cavern.BOSS,p.crystal_point(g))
+    g.cleared=true
+    p.step([USE,{}])
+    var id=g.body()
+    assert(id and not p.essence(g))
+    p.present[0]=false
+    assert(p.essence(other)==id)
+    p.step([{},USE])
+    p.present[0]=true
+    assert(p.rewards[1]==[1,id] and other.body()==id and g.rotation==[0] and g.body()==0)
+    for a in p.actors: a.pos=g.cave.gate
+    p.step([USE,{}])
+    assert(p.proposal)
+    p.step([{}, {actions=[KEY_E,KEY_ENTER]}])
+    assert(not p.proposal and not p.gate_ready(g) and g.depth==1)
+    print("PASS gold crystal reclaim and gate revalidation")

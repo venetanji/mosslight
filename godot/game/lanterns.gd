@@ -206,7 +206,7 @@ static func pages(g):
                 "When Morella blooms, a horn can turn the petals back. A little slime can do it too.",
                 "Rimeheart remembers every footprint. Leave the ice before it tightens.",
                 "Behind Kilnhorn sleeps the root. Two blows when the kiln burns. Even two small hands can do it."][guardian],
-                "One crystal holds one memory. Whoever binds it keeps their old shapes. The gate opens for us all."]
+                "Touch the gold crystal. Wear its shape to the gate, and it will open for all of us."]
         CROSSING:
             return [RECORDS[i][1],["Ring both bells. Seek the kiln by the western spring.","Shift at a crystal. Read the north bell from above and the south bell from the side.","Bring a forged weapon to the kiln. Any blade will do.","Take the bloom from a puzzle grove before lighting the kiln.","Take a creature form before lighting the kiln. The root must hear a borrowed voice."][i]]
         NORTH,SOUTH:

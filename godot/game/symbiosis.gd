@@ -91,7 +91,10 @@ func guardian_room(g):
     return g.checkpoint==Run.Cavern.BOSS and g.cleared
 
 func essence(g):
-    if not guardian_room(g) or rewards.has(g.depth): return 0
+    if not guardian_room(g): return 0
+    if rewards.has(g.depth):
+        var claim=rewards[g.depth]
+        return 0 if present[claim[0]] else claim[1]
     var first=g.cave.boss_kind if g.depth<=3 else Run.MOONVEIL if g.depth==4 else Run.BRIAR_BOAR
     var taken=owners()
     # Prefer an unclaimed relative. A full family leaves another free body.
@@ -103,7 +106,44 @@ func essence(g):
 
 func can_preview(i):
     var g=actors[i]
-    return at_crystal(g) and (essence(g)>0 if guardian_room(g) else not bonds[i])
+    return not guardian_room(g) and not bonds[i] and at_crystal(g)
+
+func crystal_point(g):
+    return g.cave.gate-Vector2(92,0)
+
+func at_essence(g):
+    return guardian_room(g) and g.hp>0 and g.mode=="play" and not g.groves.inside and g.recovery_time<=0 \
+        and g.pos.distance_to(crystal_point(g))<27 and essence(g)>0
+
+func gate_ready(g):
+    if not guardian_room(g) or not rewards.has(g.depth): return false
+    var claim=rewards[g.depth]
+    var owner=actors[claim[0]]
+    return present[claim[0]] and owner.hp>0 and owner.mode=="play" and owner.body()==claim[1] \
+        and owner.pos.distance_to(g.cave.gate)<34
+
+func bind_essence(inputs):
+    if not guardian_room(actors[0]): return false
+    for i in seats(true):
+        var g=actors[i]
+        if KEY_ENTER not in inputs[i].get("actions",[]) or not at_essence(g) or nearby(i)>=0: continue
+        var id=essence(g)
+        # A parked owner can't reach the gate. Return the same body to
+        # the crystal until another player takes it, without duplicating it.
+        if rewards.has(g.depth):
+            var old=rewards[g.depth][0]
+            var a=actors[old]
+            if a.body()==id: a.change_form(0)
+            rewards.erase(g.depth)
+            equip(old)
+        rewards[g.depth]=[i,id]
+        equip(i)
+        g.change_form((id-1)%3+1,id)
+        offer+=1
+        revision+=1
+        cancel()
+        return true
+    return false
 
 func rotation_for(i):
     var ids=[0]
@@ -140,19 +180,12 @@ func allocate(inputs):
         var body=request[2]
         var g=actors[i]
         var result="Offer changed"
-        if not at_crystal(g): result="Return to a clear crystal"
+        if guardian_room(g) or not at_crystal(g): result="Return to a clear crystal"
         elif request[1]==offer and body in range(1,Run.FORMS.size()):
-            var guardian=guardian_room(g)
-            if guardian and body!=essence(g): result="Essence unavailable"
-            elif not guardian and bonds[i]: result="Already bonded"
+            if bonds[i]: result="Already bonded"
             elif body in owners(): result="Reserved / Choose again"
             else:
-                if guardian:
-                    rewards[g.depth]=[i,body]
-                    for j in actors.size():
-                        previews[j]=0
-                        actors[j].skills.reset()
-                else: bonds[i]=body
+                bonds[i]=body
                 equip(i)
                 g.skills.reset()
                 previews[i]=0
@@ -297,6 +330,7 @@ func pull(i):
 
 func destination(g):
     var to=super.destination(g)
+    if to==FLOOR_EXIT and not gate_ready(g): return -1
     if to in g.cave.west.shortcut and WEST not in gates: return -1
     if at_press(g): return -1
     return to
@@ -481,7 +515,7 @@ func step(inputs):
     paused=seats(true).all(func(i):return votes[i])
     if paused: return
     tick+=1
-    if allocate(inputs): return
+    if bind_essence(inputs) or allocate(inputs): return
     var frames=[]
     var start=revision
     var aided=[]
@@ -494,7 +528,7 @@ func step(inputs):
             continue
         watch_flight(i)
         var data=inputs[i]
-        if data.has("preview") and can_preview(i) and (not guardian_room(g) or data.preview in [0,essence(g)]):
+        if data.has("preview") and can_preview(i):
             previews[i]=data.preview
             if data.preview: g.skills.echo=(data.preview-1)%3+1
             else: g.skills.reset()

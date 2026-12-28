@@ -183,7 +183,7 @@ func _input(event):
         var button=event.button_index
         if button==JOY_BUTTON_RIGHT_SHOULDER or (body and button==JOY_BUTTON_LEFT_SHOULDER):
             var step=1 if button==JOY_BUTTON_RIGHT_SHOULDER else -1
-            extra.preview=party.essence(game) if party.guardian_room(game) else 1+posmod(body-1+step,Run.FORMS.size()-1)
+            extra.preview=1+posmod(body-1+step,Run.FORMS.size()-1)
         elif body and button==JOY_BUTTON_A:
             extra.bond=[party.receipts[seat][0]+1,party.offer,body]
         elif body and button==JOY_BUTTON_B:
@@ -249,6 +249,7 @@ func connect_party(returning=false):
             message.text="Cannot read trusted certificate"
             return
     client=Client.new(cast)
+    client.teammate_sound.connect(score.teammate)
     client.symbiosis=symbiosis
     # A saved credential may only be sent to the original verified URL.
     var url=return_to if returning else endpoint.text.strip_edges()
@@ -421,10 +422,6 @@ func expedition_command(k):
         extra.carry=true
         return true
     if party.can_preview(seat):
-        if party.guardian_room(game):
-            if k!=KEY_B: return false
-            extra.bond=[party.receipts[seat][0]+1,party.offer,party.essence(game)]
-            return true
         if k>=KEY_0 and k<=KEY_9:
             extra.preview=k-KEY_0
             return true

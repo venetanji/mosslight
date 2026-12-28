@@ -3,7 +3,7 @@ extends RefCounted
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
 # Five floors and per-seat guardian rewards.
-const BUILD="ml-symbiosis-9"
+const BUILD="ml-symbiosis-10"
 const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty","rewards"]

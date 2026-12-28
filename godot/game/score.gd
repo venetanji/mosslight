@@ -237,6 +237,10 @@ const ACCENTS={
     "Pulse":["guard",.65], "Fault":["slam",.8], "Bloom":["magic",1.28]
 }
 
+func teammate(cue,offset):
+    if cue not in LEVELS: return
+    spatial(cue,offset,1,LEVELS[cue]-4,scene.pitch(cue))
+
 func actor(f,event):
     if muted or view.game.mode!="play": return
     var offset=f.pos-view.game.pos

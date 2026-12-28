@@ -1530,6 +1530,9 @@ func landmark(p,style,variant,span=0):
             box(q.x-1,q.y,4,1,IVORY)
             box(q.x,q.y-2,1,5,IVORY)
 
+func gate_ready():
+    return game.cleared
+
 func prop(id,p):
     if id>=4:
         if p.x< -64 or p.x>VIEW.x+64 or p.y<0 or p.y>VIEW.y+120: return
@@ -1556,7 +1559,7 @@ func prop(id,p):
     elif id==0: glow(p-Vector2(0,17),42,"2cbaff85")
     elif id==1: glow(p-Vector2(0,10),30,"ff71384f")
     elif id==3:
-        if game.cleared:
+        if gate_ready():
             glow(p-Vector2(0,20),51,"4dfdebcc")
             for i in range(18):
                 box(p.x+sin(i*7)*13,p.y-fposmod(game.elapsed*24+i*7,40),1,2,AQUA)
@@ -2308,7 +2311,7 @@ func interaction():
             var button=boss_button(boss)
             if button!="": return [button,null]
             return []
-        if g.pos.distance_to(g.cave.gate)<34:
+        if gate_ready() and g.pos.distance_to(g.cave.gate)<34:
             return ["door",g.cave.gate-Vector2(0,64)]
     if g.door_cooldown>0 or not g.room_clear(): return []
     var to=g.near_door()
