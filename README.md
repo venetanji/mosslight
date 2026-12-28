@@ -10,7 +10,7 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 ## Kinship playtest
 
-Run `./play.sh --kin --seed=4826` for solo practice or add `--duo` for split screen. These sessions start with one body per family and leave campaign saves alone. Add `--top` to begin overhead. The first creature recognizes you. Try walking past it, changing form with **E** or a shoulder button, then changing back. Read the first stone record while the residents are still alive to hear their side of the story.
+Run `./play.sh --kin --seed=4826` for solo practice or add `--duo` for split screen. These sessions start with one body per family and leave campaign saves alone. Add `--top` to begin overhead. The first creature wears a violet crown and attacks even its own kin. Switch to its counter with **E** or a shoulder button. At the first stone record, match the residents to hear their story without fighting. The guards at the first forge will fight any shape.
 
 - Each body keeps its wounds and has its own maximum hearts and walking speed. Zero hearts in the active body ends your life, even if another body is healthy. In co-op a teammate can revive you. Fruit heals the current body. A full heal restores them all.
 - A mint heart means friendly, amber eyes mean hostile, and a red exclamation mark means you have drawn extra attention or broken the pack’s trust. In family settlements one matching player can lead teammates in Slime form. Only the player who hits a resident loses the pack’s trust. They remember even if you change back. Outside settlements each player needs their own disguise.

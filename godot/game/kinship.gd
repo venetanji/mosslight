@@ -12,7 +12,7 @@ static func ordinary(f):
 # The two banks have different residents. A sealed room favours its own family.
 static func populate(c,number):
     # Use a private stream so the projections and the host agree without
-    # advancing combat RNG. The first record and keeper remain safe for kin.
+    # advancing combat RNG. Keep the first record accessible in disguise.
     var draw=RandomNumberGenerator.new()
     draw.seed=number*1031+c.stage*509
     var taken={}
@@ -23,23 +23,34 @@ static func populate(c,number):
     if road: taken[road[draw.randi_range(0,road.size()-1)]]=true
     var residents={}
     for r in taken: residents[r]=c.order[(c.stage-1)%3]
-    for r in c.locks: residents[r]=c.locks[r]
+    for r in c.locks:
+        residents[r]=c.locks[r]
+        if r in c.path and r!=c.path[1]: mixed[r]=true
     residents[c.path[1]]=c.order[0]
     if c.west:
         for r in c.west.north: residents[r]=c.order[0]
         for r in c.west.south: residents[r]=c.order[1]
         for r in c.west.hollows: residents[r]=c.order[0]
-        # On each bank, one family holds out among the bound. Leave the
-        # bell landings and the outpost available for a peaceful approach.
+        # Keep the bell landings, the outpost and the first shortcut quiet.
+        # One pack per bank has fallen completely. Others still have survivors.
+        for r in c.west.shortcut.slice(1): mixed[r]=true
+        if c.west.hollows: mixed[c.west.hollows[0]]=true
         for lane in [c.west.north,c.west.south]:
             var options=lane.slice(0,-1)
             options.erase(c.west.outpost)
-            if not options: continue
-            mixed[options.pop_at(draw.randi_range(0,options.size()-1))]=true
-            if options: taken[options[draw.randi_range(0,options.size()-1)]]=true
+            if options.size()>1: taken[options.pop_at(draw.randi_range(0,options.size()-1))]=true
+            for r in options: mixed[r]=true
+    # The entrance and first forge always have a fight. Visiting packs
+    # keep their original families, with alternating guards picked by seed.
+    taken[0]=true
+    taken[c.path[2]]=true
     for f in c.foes:
-        if f.room not in residents or f.room==c.vault or f.room in c.trials: continue
-        if f.room in c.champions or f.room in c.rivals or not ordinary(f): continue
+        if not ordinary(f): continue
+        if f.room in taken: f.bound=true
+        var visiting=f.room not in residents or f.room==c.vault or f.room in c.trials
+        if visiting or f.room in c.champions or f.room in c.rivals:
+            if (f.slot+f.room+number+c.stage)%2==0: f.bound=true
+            continue
         var family=c.locks.get(f.room,residents[f.room])
         var biome=c.region(f.room)
         var member=c.Regions.ROSTERS[biome][family-1]
@@ -48,7 +59,7 @@ static func populate(c,number):
         f.native=biome if member==0 else -1
         f.variant=member>3
         f.sprite=family+3 if f.variant else family
-        if f.room in taken or (f.room in mixed and f.slot==0): f.bound=true
+        if f.room in mixed and f.slot*2<f.count: f.bound=true
 
 # At most one empty slot in a pack, rotated by seed. The first market
 # always has at least three creatures, enough for a two-part recipe.

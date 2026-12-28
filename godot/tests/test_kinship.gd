@@ -13,6 +13,8 @@ func _initialize(): call_deferred("run")
 func routes():
     var total=0
     var peaceful=0
+    var hostiles=0
+    var creatures=0
     var on_path=0
     var road=0
     var ordinary=0
@@ -34,8 +36,14 @@ func routes():
             for room in c.grid.size():
                 g.enter_room(room)
                 var f=g.active[0]
-                g.change_form(f.kind)
                 total+=1
+                # A player can switch bodies between kills. Only count foes
+                # that no disguise can pacify, even with every form unlocked.
+                for other in g.active:
+                    creatures+=1
+                    g.change_form(other.kind)
+                    if not g.friendly(other): hostiles+=1
+                g.change_form(f.kind)
                 if room in c.path: road+=1
                 var bound=g.active.filter(func(other):return g.Kinship.bound(g,other))
                 var parts=0
@@ -47,7 +55,11 @@ func routes():
                     else:
                         ordinary+=1
                         if amount==0: empty+=1
+                if room in [0,c.path[2]]:
+                    assert(not g.room_clear() and bound.size()==g.active.size())
                 if room==c.path[2]: assert(parts>=2)
+                if room==c.path[1] or room in [c.west.north.back(),c.west.south.back(),c.west.outpost]:
+                    assert(g.room_clear())
                 if f.has("settlement"):
                     assert(g.room_clear()==bound.is_empty() and not g.defeated())
                     if room in c.locks: assert(f.kind==c.locks[room])
@@ -70,8 +82,10 @@ func routes():
                 g.change_form(0)
                 assert(not g.room_clear())
             assert(whole and divided)
+    assert(hostiles>=creatures*.45 and peaceful>=total*.12 and peaceful<=total*.25)
     assert(empty>ordinary*.19 and empty<ordinary*.31)
     print("PASS loot ",empty," empty / ",ordinary," ordinary, corrupted packs ",bound_rooms," full / ",divided_rooms," mixed")
+    print("Hostile in every form ",hostiles,"/",creatures)
     print("PASS peaceful rooms with all families unlocked ",peaceful,"/",total," / main path ",on_path,"/",road)
 
 func bodies():
@@ -109,6 +123,30 @@ func snap(id):
     await process_frame
     await RenderingServer.frame_post_draw
     assert(root.get_texture().get_image().save_png("res://../work/kin-"+id+".png")==OK)
+
+func opening_fight(top):
+    scene.start(4826,top)
+    var g=scene.game
+    var guard=g.active[0]
+    assert(g.form==guard.kind and g.Kinship.bound(g,guard))
+    assert(not g.room_clear() and g.exit_state(0,g.cave.path[1])=="fight")
+    # Walk into range in the matching body without provoking the guard.
+    for i in 420:
+        var delta=guard.pos-g.pos
+        var move=delta.normalized() if top else Vector2.RIGHT
+        g.step(move if delta.length()>54 else Vector2.ZERO,false,DT)
+        if guard.state=="windup": break
+    assert(guard.state=="windup" and guard.hp==guard.max_hp)
+    await snap("opening-"+str(top))
+    g.change_form(g.Combat.WEAK[guard.kind])
+    for i in 360:
+        var delta=guard.pos-g.pos
+        var move=delta.normalized() if top else Vector2(signf(delta.x),0)
+        if not top and absf(delta.x)<18 and delta.y< -10: move=Vector2.UP
+        g.step(move,true,DT)
+        if g.room_clear(): break
+    assert(g.room_clear() and g.defeated() and g.hp>0 and g.xp==1,str([guard.pos,g.pos,guard.hp,g.hp,g.xp]))
+    print("PASS opening guard attacked a matching form and fell to player attacks / overhead ",top)
 
 func passage(top):
     var g=Run.new(scene.cast,4826,top)
@@ -404,7 +442,12 @@ func couch():
     await physics_frame
     var a=duo.party.actors[0]
     var b=duo.party.actors[1]
-    assert(a.world.kin and a.room_clear() and b.room_clear())
+    assert(a.world.kin and not a.room_clear() and not b.room_clear())
+    assert(not a.friendly(a.active[0]) and not b.friendly(a.active[0]))
+    for g in duo.party.actors:
+        g.change_form(a.cave.order[0])
+        g.enter_room(a.cave.path[1])
+    assert(a.room_clear() and b.room_clear())
     var f=a.active[0]
     for view in duo.views:
         view.score.muted=true
@@ -449,6 +492,7 @@ func run():
     routes()
     bodies()
     for top in [false,true]:
+        await opening_fight(top)
         await passage(top)
         await smithy(top)
     coop()

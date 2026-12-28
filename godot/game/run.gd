@@ -1615,6 +1615,7 @@ func monster(f,dt,players=[]):
         return
     var delta=pos-f.pos
     var flying=not top and Travel.flies(f)
+    var flight_x=cave.footing(checkpoint,pos.x).x if flying and f.state=="idle" else pos.x
     var velocity=Vector2.ZERO
     if f.state=="open":
         f.stun=maxf(0,f.stun-dt)
@@ -1664,7 +1665,7 @@ func monster(f,dt,players=[]):
     else:
         var target=delta
         if not top: target.y=0
-        if flying: target.x=cave.footing(checkpoint,pos.x).x-f.pos.x
+        if flying: target.x=flight_x-f.pos.x
         if target.length()>1: f.aim=target.normalized()
         var ready=not Ecology.applies(self) or Ecology.available(self)
         var lip=INF
@@ -1681,6 +1682,10 @@ func monster(f,dt,players=[]):
             start_tell(f)
         elif (target.length()>32 or lip!=INF) and not f.boss:
             velocity=f.aim*([0,52,33,26,61,49,17][f.sprite]+depth*4)
+        elif flying and not lined_up and dt>0:
+            # Even the last fraction of a wing must clear the high bank
+            # before the flyer can descend to a player hugging the step.
+            velocity.x=clampf(target.x/dt,-52,52)
     if f.sprite==4 and top and f.state=="idle" and not f.has("heart"):
         velocity+=f.aim.orthogonal()*sin(f.phase)*34
     if f.sprite==5 and f.state=="strike" and f.clock>.22 and f.pattern=="Slam":
@@ -1696,7 +1701,7 @@ func monster(f,dt,players=[]):
         var edge=cave.rooms[checkpoint].end.x-22
         if has_spikes(): edge=Cavern.SPIKE_X-22
         if flying:
-            Travel.fly(self,f,velocity,edge,dt)
+            Travel.fly(self,f,velocity,edge,dt,flight_x)
         else:
             # Cross ledges deliberately. Recoil and ground charges stop at the edge.
             var x=clampf(f.pos.x+velocity.x*dt,22,edge)

@@ -104,14 +104,15 @@ static func burrow(g,f,dt):
 # Fly in world space. Climb before an uphill face, coast over drops and
 # descend to striking height near the slime. Neither a rush nor recoil can
 # phase through the roof or put a winged actor inside the next bank.
-static func fly(g,f,velocity,edge,dt):
+static func fly(g,f,velocity,edge,dt,flight_x):
     var c=g.cave
     var floor_y=support(c,f.room,f.pos.x)
     if f.state=="idle":
         var dx=g.pos.x-f.pos.x
         var cruise=smoothstep(35,139,absf(dx))
         var altitude=12+cruise*32+sin(f.phase*.55+f.slot)*4
-        var ahead=f.pos.x+clampf(dx,-42,42)
+        # Look ahead to the same wing-safe footing used for pursuit.
+        var ahead=move_toward(f.pos.x,flight_x,42)
         var ceiling=maxf(floor_y-86,c.rooms[f.room].position.y+34)
         var clearance=minf(floor_y,support(c,f.room,ahead))-9
         var goal=clampf(g.pos.y-altitude,ceiling,clearance)
