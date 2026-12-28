@@ -285,6 +285,12 @@ func defend():
         if g.ability_cd<=0: press(KEY_L)
         elif g.recharge<=0: press(KEY_SHIFT)
 
+func cast_if_hurt(gap):
+    if g.hp>5 or gap>=80 or not g.market.has_stock(): return
+    # LT pulls Reefclaw into contact. Shift before spending a rescue spell.
+    if g.body()==g.REEFCLAW: shift_to(0)
+    press(KEY_F)
+
 func fight():
     if not g.top: await descend()
     # Allow a walk across the room plus five heavy swings and several
@@ -349,7 +355,7 @@ func fight():
         defend()
         if g.dash_buffer>0 and move.dot(dir)>=0:
             move=dir.normalized().orthogonal() if g.top else Vector2(-signf(dir.x),0)
-        if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
+        cast_if_hurt(gap)
         # A cut aimed before crossing the foe will face away on the far side.
         await step(move,near and (g.top or (g.dash<=0 and g.dash_buffer<=0)))
         if g.mode=="lost": break
@@ -410,7 +416,7 @@ func boss_fight(prefix,attack_range=0):
                     if g.pos.distance_to(f.mark)<72: dir=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
                     else: dir=Vector2.ZERO
                     if g.pos.distance_to(f.mark)<15 and g.recharge==0: press(KEY_SHIFT)
-                if f.pattern=="Kiln" and near and g.market.has_stock(): press(KEY_F)
+                if f.pattern=="Kiln" and near and g.body()!=g.REEFCLAW and g.market.has_stock(): press(KEY_F)
                 if f.pattern=="Pulse" and left<(.23 if g.top else .43) and g.dash_window==0 and g.ground: press(KEY_SHIFT if g.top else KEY_SPACE)
                 if dive and delta.length()<100 and g.ability_cd==0 and delta.dot(g.face)>0:
                     press(KEY_SHIFT)
@@ -1046,9 +1052,11 @@ func checks():
     assert(scene.game.world_seed==4826 and scene.game.hp==6)
 
 func rank_checks():
+    # Preserve the old rank table for saves made before body XP.
     for top in [false,true]:
         scene.start(4826,top)
         g=scene.game
+        g.skills.training=[]
         var room=g.cave.path[1]
         g.level=9
         g.enter_room(room)
@@ -1068,6 +1076,7 @@ func rank_checks():
     for expected in [[1,3,0],[3,2,0],[6,1,0],[9,0,1],[15,0,2],[21,0,3]]:
         scene.start(4826,false)
         g=scene.game
+        g.skills.training=[]
         g.level=expected[0]
         g.enter_room(g.cave.path[1])
         var ranks=[]

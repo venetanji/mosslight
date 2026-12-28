@@ -125,7 +125,7 @@ func fight():
         if gap<reach and (foe.pos-g.pos).dot(g.face)<0: move=(foe.pos-g.pos).normalized()
         defend()
         if g.dash_buffer>0: move=(foe.pos-g.pos).normalized().orthogonal()
-        if g.hp<=5 and gap<80 and g.market.has_stock(): press(KEY_F)
+        cast_if_hurt(gap)
         await step(move,gap<reach+3,move!=Vector2.ZERO and (g.hop>0 or g.buffer>0))
         if g.mode=="lost": break
     if not g.room_clear() or g.hp<=0: await fail("channel fight")

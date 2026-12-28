@@ -72,7 +72,7 @@ func restore(cast):
         # Prior builds had no echo, brace or spring in the player state.
         for seat in state[2]:
             if seat.size()!=2: return null
-            seat.append(Wire.fields(p.actors[0].skills,Wire.SKILLS))
+            seat.append(Wire.fields(p.actors[0].skills,Wire.SKILLS.slice(0,-1)))
     Wire.upgrade_readers(state)
     if not Wire.restore(p,state): return null
     var g=p.actors[0]

@@ -124,6 +124,255 @@ func snap(id):
     await RenderingServer.frame_post_draw
     assert(root.get_texture().get_image().save_png("res://../work/kin-"+id+".png")==OK)
 
+func training():
+    scene.start(4856,false)
+    var g=scene.game
+    g.change_form(2)
+    assert(g.level==1 and not g.special())
+    var first=g.pace()
+    g.market.charges=[1,1]
+    g.action(KEY_F)
+    assert(not g.skills.pulling(g) and g.market.charges==[1,1])
+    # Use real defeats and switch while a shot is still airborne.
+    var f=g.active[0]
+    f.hp=1
+    g.weapon=g.Abilities.WAND
+    g.aim=Vector2.RIGHT
+    f.pos=g.pos+Vector2(20,0)
+    g.Abilities.launch(g,2)
+    g.change_form(3)
+    for i in 5: g.effects(DT)
+    assert(f.hp==0 and g.xp==0 and g.skills.training[g.REEFCLAW]==1)
+    g.action(KEY_L)
+    assert(g.guard>0 and not g.bolts)
+    g.change_form(2)
+    for r in g.cave.path.slice(1,-1):
+        g.enter_room(r)
+        for enemy in g.active:
+            if enemy.elite: continue
+            var before=g.skills.training[g.body()]
+            for i in 5:
+                if enemy.hp<=0: break
+                g.hit(enemy,100,0)
+            assert(g.skills.training[g.body()]==mini(before+1,15))
+            if before==4: assert(g.level==1 and g.xp==5)
+            if before==5: assert(g.level==2 and is_equal_approx(g.pace(),first*1.05))
+            if before==13: assert(not g.special() and g.xp==8)
+        if g.special(): break
+    assert(g.level==3 and g.special() and is_equal_approx(g.pace(),first*1.1))
+    g.change_form(3)
+    assert(g.level==1 and not g.bombs())
+    var target=g.active[0]
+    target.elite=false
+    target.hp=12
+    target.max_hp=12
+    g.hit(target,20,0,Vector2.RIGHT,g.Hit.SHOT,true,g.REEFCLAW)
+    assert(target.hp==6) # Level 3 shot still has its higher damage cap.
+    g.change_form(2)
+    g.shift_cd=0
+    g.load_floor()
+    assert(g.level==3 and g.skills.training[g.REEFCLAW]==15)
+    print("PASS shape XP, airborne credit, capped speed and independent unlocks")
+
+func unlocks():
+    # Test both sides of the final XP boundary, including the passive upgrades.
+    for id in Run.FORMS.size():
+        for unlocked in [false,true]:
+            var g=Run.new(scene.cast,4856,false)
+            g.skills.begin_run()
+            g.forms=[0,1,2,3]
+            g.variants=g.variant_for(id)
+            g.change_form((id-1)%3+1 if id else 0)
+            g.skills.earn(id,14+int(unlocked))
+            assert(g.body()==id and g.special()==unlocked)
+            var f=g.active[0]
+            f.hp=40
+            f.max_hp=40
+            f.pos=g.pos
+            g.awake=true
+            g.recharge=.6
+            match id:
+                0,2:
+                    f.pos.x+=32
+                    g.guard=.46
+                    g.counter_contact()
+                    assert((g.recharge==0 if id==0 else f.recoil.x>0)==unlocked)
+                1,4,7:
+                    g.ability()
+                    g.body_contact(f)
+                    assert(f.hp<40) # Core dive is always available.
+                    if id==1: assert((g.recharge==0)==unlocked)
+                    if id==4: assert((f.get("snare",0)>0)==unlocked)
+                    if id==7: assert(g.bolts.size()==(2 if unlocked else 0))
+                3: assert((g.shot(0).get("targets",1)==3)==unlocked)
+                5:
+                    f.pos.x+=96
+                    g.face=Vector2.RIGHT
+                    g.action(KEY_F)
+                    assert(g.skills.pulling(g)==unlocked)
+                6:
+                    g.parry()
+                    assert((g.guard==0)==unlocked and g.bolts.size()==int(unlocked))
+                8:
+                    g.dash=.12
+                    g.body_contact(f)
+                    assert((f.hp<40)==unlocked)
+                9: assert(g.shot(0).get("spores",false)==unlocked)
+    print("PASS level three unlocks for all ten bodies")
+
+func solo_save():
+    var g=Run.new(scene.cast,4856,false).with_regions(true,true,true,true)
+    g.roll_forms()
+    g.forms=[0,1,2,3]
+    g.skills.begin_run()
+    g.change_form(2)
+    assert(g.skills.earn(g.REEFCLAW,15))
+    assert(not g.skills.earn(g.REEFCLAW,2) and g.skills.training[g.REEFCLAW]==15)
+    g.skills.earn(g.THORNBUD,8)
+    var book=preload("res://game/checkpoints.gd").new()
+    book.prefix="user://kinship-test-%d-"%OS.get_process_id()
+    book.begin(g,"Normal")
+    g.skills.earn(g.THORNBUD,7)
+    book.load_files()
+    for name in ["journal","run"]:
+        assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(book.prefix+name))==OK)
+    assert(book.slot and book.valid_snapshot(book.slot.current))
+    var restored=book.restore(scene.cast)
+    assert(restored.level==3 and restored.special() and restored.body()==g.REEFCLAW)
+    restored.change_form(3)
+    assert(restored.level==2 and restored.xp==2 and not restored.bombs())
+    book.slot.current.training[0]=16
+    assert(not book.valid_snapshot(book.slot.current))
+    print("PASS independent shape progress across a solo campaign save and reload")
+
+func shared_skills():
+    var p=Party.new(scene.cast,4826,true,2)
+    p.enable_kinship()
+    p.bonds=[5,6]
+    for i in 2:
+        p.equip(i)
+        p.actors[i].change_form(i+2)
+    var a=p.actors[0]
+    var b=p.actors[1]
+    var f=a.active[0]
+    f.hp=1
+    a.hit(f,20,0)
+    assert(a.skills.training[5]==1 and b.skills.training[6]==1 and b.skills.training[5]==0)
+    a.skills.earn(5,14)
+    b.skills.earn(6,14)
+    a.enter_room(a.cave.vault)
+    b.position_in_room(a.checkpoint,false)
+    var guard=a.active.back()
+    b.pos=guard.pos-Vector2(180,0)
+    b.hit(guard,4,3,Vector2.RIGHT,b.Hit.SHOT)
+    assert(guard.seat==1 and guard.mark==b.pos and guard.hp==guard.max_hp)
+    var save=Slot.new()
+    assert(save.begin(p))
+    var copy=save.restore(scene.cast)
+    assert(copy and copy.actors[0].level==3 and copy.actors[1].bombs())
+    for g in p.actors: g.enter_room(0)
+    a.pos=Vector2(100,128)
+    b.pos=a.pos
+    a.face=Vector2.LEFT
+    p.step([{actions=[KEY_F]},{actions=[KEY_L]}])
+    assert(a.skills.pulling(a) and a.bolts.size()==1,str([a.notice,a.pos,a.skills.pad,a.skills.lifetime,a.bolts.size(),b.notice]))
+    var client=Party.new(scene.cast,4826,true,2)
+    assert(Protocol.restore(client,bytes_to_var(var_to_bytes(Protocol.snapshot(p)))))
+    assert(client.actors[0].skills.pulling(client.actors[0]))
+    assert(client.actors[1].bombs() and client.actors[1].bolts[0].shooter==1)
+    print("PASS co-op skill ownership, targeted counter, replication and cold restore")
+
+func specialists(top):
+    scene.start(4856,top)
+    var g=scene.game
+    assert(g.body(2)==g.REEFCLAW and g.body(3)==g.THORNBUD)
+    g.skills.earn(g.REEFCLAW,g.skills.THIRD)
+    g.change_form(2)
+    g.market.charges=[2,2]
+    g.action(KEY_V)
+    assert(not g.market.cast(g) and g.market.selected==0)
+    var start=g.pos
+    var f=g.active[0]
+    if top: f.pos=start+Vector2(112,0)
+    var pad=scene.pad
+    pad.select(0)
+    var event=InputEventJoypadMotion.new()
+    event.device=0
+    event.axis=JOY_AXIS_TRIGGER_LEFT
+    event.axis_value=1
+    g.action(pad.handle(event,"play"))
+    assert(pad.handle(event,"play")==0 and g.skills.pulling(g))
+    event.axis_value=0
+    pad.handle(event,"play")
+    var anchor=g.skills.pad
+    assert(g.ability_cd>0 and g.market.charges==[2,2])
+    if not top: assert(anchor.y==g.cave.ladders[0][0].position.y)
+    g.action(KEY_L)
+    assert(not g.guard)
+    for i in 24:
+        g.step(Vector2.ZERO,false,DT)
+        if i==3: await snap("hook-"+str(top))
+        if top: assert(g.cave.walkable(0,g.pos))
+        else: assert(g.cave.clear_body(0,g.pos))
+    assert(not g.skills.pulling(g) and g.pos.distance_to(anchor)<1 and g.ground,str([anchor,g.pos]))
+    g.mode="pause"
+    await snap("hook-pause-"+str(top))
+    scene.start(4856,top)
+    g=scene.game
+    g.skills.earn(g.THORNBUD,g.skills.THIRD)
+    g.change_form(3)
+    f=g.active[0]
+    g.pos=Vector2(195,128 if top else g.cave.ground_y(0,195))
+    f.pos=g.pos+Vector2(80,0)
+    var near=f.duplicate(true)
+    near.pos+=Vector2.RIGHT*17
+    var far=f.duplicate(true)
+    far.pos+=Vector2.RIGHT*78
+    g.active=[f,near,far]
+    var button=InputEventJoypadButton.new()
+    button.device=0
+    button.button_index=JOY_BUTTON_B
+    button.pressed=true
+    g.action(pad.handle(button,"play"))
+    pad.select(-1)
+    g.action(KEY_K)
+    assert(g.ability_cd>1 and not g.guard and g.bolts.size()==1 and g.skills.lifetime>0)
+    for i in 40:
+        g.effects(DT)
+        if i==11: await snap("bomb-"+str(top))
+    assert(not g.bolts and f.hp<f.max_hp and near.hp<near.max_hp and far.hp==far.max_hp)
+    assert(g.flashes.size()==1)
+    g.mode="pause"
+    await snap("bomb-pause-"+str(top))
+    print("PASS bomb radius, grapple landing, controller inputs and shared cooldown / overhead ",top)
+
+func ledge_counter():
+    scene.start(4826,false)
+    var g=scene.game
+    g.enter_room(g.cave.vault)
+    var f=g.active.back()
+    assert(f.elite)
+    g.active=[f]
+    # From the shelf, the downward ray of a Thorn fan reaches the warden.
+    var shelf=g.cave.ladders[g.checkpoint][7]
+    g.pos=Vector2(shelf.end.x-6,shelf.position.y)
+    f.pos=g.cave.footing(g.checkpoint,680)
+    g.weapon=g.FAN
+    g.market.upgrades[g.market.FLIGHT]=2
+    g.aim=Vector2.RIGHT
+    g.Abilities.launch(g,g.weapon_power())
+    for i in 65: g.effects(DT)
+    assert(f.state=="windup" and f.pattern=="Brand" and f.mark==g.pos and f.hp==f.max_hp,str([f.state,g.pos,f.pos]))
+    for i in 20: g.step(Vector2.ZERO,false,DT)
+    await snap("retaliate")
+    g.hit(f,99,3,Vector2.RIGHT,g.Hit.SHOT)
+    assert(f.hp==f.max_hp and f.clock>0)
+    for i in 65: g.step(Vector2.ZERO,false,DT)
+    assert(g.hp<g.max_hp and f.stun>0)
+    g.hit(f,2,3,Vector2.RIGHT,g.Hit.SHOT)
+    assert(f.hp<f.max_hp)
+    print("PASS Thorn fan across ledges draws one marked counter before ranged damage")
+
 func opening_fight(top):
     scene.start(4826,top)
     var g=scene.game
@@ -491,7 +740,13 @@ func run():
     await physics_frame
     routes()
     bodies()
+    training()
+    unlocks()
+    solo_save()
+    shared_skills()
+    await ledge_counter()
     for top in [false,true]:
+        await specialists(top)
         await opening_fight(top)
         await passage(top)
         await smithy(top)

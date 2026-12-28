@@ -22,7 +22,7 @@ func _physics_process(_dt):
     if not view or not view.party: return false
     var g=view.game
     if g.depth==2:
-        assert(g.top and g.forms.size()==2 and g.level==2)
+        assert(g.top and g.forms.size()==2 and g.level==1 and g.skills.training[0]==3)
         print("PASS independent seat ",view.seat," tick ",view.party.tick," corrections ",view.client.corrections.size())
         view.client.socket.close()
         return true

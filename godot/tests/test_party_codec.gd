@@ -19,6 +19,7 @@ func run():
     state[1].pop_back() # No shared quest marks.
     for seat in state[2]:
         seat[0].pop_back() # No dialogue page.
+        seat[1].pop_back() # No caster identity.
         seat.pop_back()
         seat[0].pop_back()
     slot.memory=var_to_bytes([Wire.PREVIOUS,4826,true,Wire.layout(actor,true),state,

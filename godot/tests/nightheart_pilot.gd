@@ -16,7 +16,7 @@ static func controls(g,f):
     if cutting:
         move=dir if gap>range_px or dir.dot(g.face)<.84 else Vector2.ZERO
         if wind and gap<28: move=-dir
-        if wind and gap<70 and g.market.has_stock(): actions.append(KEY_F)
+        if wind and gap<70 and g.body()!=g.REEFCLAW and g.market.has_stock(): actions.append(KEY_F)
     elif f.pattern=="Rush" and (wind or strike):
         var arrival=(left if wind else 0.0)-delta.dot(f.aim)/g.Combat.HEART_SPEED[g.Combat.phase(f)-1]
         move=Vector2.ZERO
@@ -38,6 +38,13 @@ static func controls(g,f):
         move=dir if gap>40 and gap<105 else Vector2.ZERO
     elif wind and f.pattern=="Flare":
         move=Vector2.RIGHT if f.mark.x<200 else Vector2.LEFT
+        # Use the other side of the safe ring if the eye blocks our path.
+        if not g.top and absf(f.pos.x-f.mark.x)<90:
+            var away=signf(f.mark.x-f.pos.x)
+            var landing=f.mark.x+away*58
+            var room=g.cave.rooms[g.checkpoint]
+            if away and room.position.x+16<landing and landing<room.end.x-16:
+                move=Vector2.RIGHT*away
         if g.pos.distance_to(f.mark)>54: move=Vector2.ZERO
     if f.pattern!="Rush" and g.invincible<.06 and g.dodge_time<.06 and g.guard<=0:
         for b in g.bolts:

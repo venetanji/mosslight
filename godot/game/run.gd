@@ -12,8 +12,9 @@ const Travel=preload("res://game/travel.gd")
 const Abilities=preload("res://game/abilities.gd")
 const FORMS=["Slime","Duskwing","Ironhorn","Morel","Moonveil","Reefclaw","Thornbud",
     "Storm Gull","Briar Boar","Spore Toad"]
+const SPECIAL_NAMES=["Dash reset","Dive reset","Repel","Pierce","Snare","Grapple","Bomb","Gusts","Ram","Roots"]
 const TRAITS=["{parry} Block to refresh dash","Dive hit / Quick recovery","{parry} Repel nearby foes","Pierce up to three",
-    "Air jump / Snaring dive","{parry} Wide reflection / Armor","Short spore volley",
+    "Air jump / Snaring dive","{cast} Grapple / No spells","{parry} Bomb / No parry",
     "Dive fires twin gusts","{dash} Ram through enemies","Spore burst roots packs"]
 const STORM_GULL=7
 const BRIAR_BOAR=8
@@ -27,7 +28,7 @@ const KINDS=["slime","bat","beetle","cap","moth","crab","bud"]
 const PARTS=["","Wing","Horn","Spore"]
 const BOSSES=["","Vesper","Cairn","Queen Morella","Rimeheart","Kilnhorn"]
 const LAST_FLOOR=5
-enum Hit { OTHER, MELEE, POGO, SHOT }
+enum Hit { OTHER, MELEE, POGO, SHOT, SPELL }
 const World=preload("res://game/world.gd")
 const Frame=World.Frame
 var world
@@ -84,8 +85,10 @@ var seat=0
 var reserves=[-1,-1,-1,-1]
 var hp=6
 var max_hp=6
-var xp=0
-var level=1
+var xp=0:
+    get: return skills.progress(body()) if skills.training else xp
+var level=1:
+    get: return skills.tier(body()) if skills.training else level
 var bag=[0,0,0,0]
 var gear=[0]
 var weapon=0
@@ -208,7 +211,8 @@ var shuffled=false
 var lanterns=false
 var groves
 var crossing_ready=false
-var skills=preload("res://game/form_skills.gd").new()
+const FormSkills=preload("res://game/form_skills.gd")
+var skills=FormSkills.new()
 
 func _init(packs,number,overhead,classic=false,host=null):
     world=host.world if host else World.new()
@@ -248,6 +252,19 @@ static func animation_pack(id):
 func body(family=form):
     return body_id(family,variants)
 
+func next_cost():
+    if not skills.training: return 3
+    return skills.SECOND if level==1 else skills.THIRD-skills.SECOND
+
+func progress_fraction():
+    return float(xp)/next_cost()
+
+func special():
+    return not skills.training or level==3
+
+func bombs():
+    return body()==THORNBUD and special()
+
 func form_name(family=form):
     return FORMS[body(family)]
 
@@ -268,7 +285,9 @@ func load_floor():
     if interactive: groves=Groves.new(cave,world_seed)
     other_cave=null
     if districts: Ecology.populate(cave)
-    if world.kin: Kinship.populate(cave,world_seed)
+    if world.kin:
+        if not skills.training: skills.begin_run()
+        Kinship.populate(cave,world_seed)
     summit_loot.clear()
     wing_loot.clear()
     rng.seed=world_seed+depth*677
@@ -413,7 +432,10 @@ func position_in_room(room,setup):
         for f in cave.foes:
             if f.room!=room: continue
             f.erase("snare")
-            if room not in visited: f.rank=Combat.rank_for(f,level,world_seed)
+            if room not in visited:
+                # Room difficulty must not drop by shifting before a door.
+                var rank_level=1+(depth-1)*3+skills.training.max()/3 if skills.training else level
+                f.rank=Combat.rank_for(f,rank_level,world_seed)
             active.append(f)
         if room not in visited: visited.append(room)
     pos=cave.spawn(room)
@@ -683,6 +705,7 @@ func action(key):
             else:
                 change_form(forms[(forms.find(form)+1)%forms.size()])
         KEY_V:
+            if body()==REEFCLAW: return
             var previous=market.selected
             market.cycle()
             if previous!=market.selected:
@@ -691,7 +714,10 @@ func action(key):
             else:
                 tell("No other spell" if market.has_stock() else "Buy spells at the market")
         KEY_F:
-            if not market.has_stock(): tell("Buy spells at the market")
+            if body()==REEFCLAW:
+                if special(): skills.grapple(self)
+                else: tell("Grapple at level 3")
+            elif not market.has_stock(): tell("Buy spells at the market")
             else: market.cast(self)
         KEY_K: ability()
         KEY_ENTER: use_door()
@@ -705,6 +731,9 @@ func prime_crossing(kind):
 
 func parry():
     if ability_cd>0 or dash>0: return
+    if bombs():
+        Abilities.bomb(self)
+        return
     prime_crossing(2)
     if checkpoint==Cavern.BOSS and active[0].pattern=="Bloom" and active[0].state=="windup" and (form==2 or (form==0 and 2 not in forms)):
         guard=Combat.BLOOM_GUARD
@@ -733,7 +762,7 @@ func ability():
     dive=.29
     ability_cd=1.05
     dive_dir=face
-    if body()==STORM_GULL: Abilities.gusts(self)
+    if body()==STORM_GULL and special(): Abilities.gusts(self)
     invincible=maxf(invincible,dive)
     sound.emit("dive")
 
@@ -754,7 +783,8 @@ func health(family):
     return capacity(family) if reserves[family]<0 else mini(capacity(family),reserves[family])
 
 func pace():
-    return Kinship.PACE[body()] if world.kin else 100
+    var base=Kinship.PACE[body()] if world.kin else 100
+    return base*(1+.05*(level-1)) if skills.training else base
 
 func change_form(next):
     if world.kin:
@@ -767,7 +797,8 @@ func change_form(next):
     guard=0
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
-    if world.kin: tell(form_name(),.8)
+    if skills.training: tell("%s / LV %d"%[form_name(),level],.8)
+    elif world.kin: tell(form_name(),.8)
     else: tell(form_name())
     sound.emit("shift")
 
@@ -853,7 +884,7 @@ func advance_actor(dir,attacking,dt,jump_held,dash_held):
     guard=maxf(0,guard-dt)
     dive=maxf(0,dive-dt)
     ability_cd=maxf(0,ability_cd-dt)
-    if districts: skills.tick(self,dt)
+    if districts or skills.pulling(self): skills.tick(self,dt)
     hop=maxf(0,hop-dt)
     if recovery_time>0:
         recovery_time=maxf(0,recovery_time-dt)
@@ -933,6 +964,8 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     kick=maxf(0,kick-dt)
     wall_grace=maxf(0,wall_grace-dt)
     var jumping=buffer>0 and stagger<=0
+    if skills.pulling(self) and (jumping or dash_buffer>0 or hurt>0): skills.lifetime=0
+    var pulling=skills.pulling(self) and dt>0
     if districts and skills.anchored(self):
         dir=Vector2.ZERO
         recoil=Vector2.ZERO
@@ -981,6 +1014,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         ground=hop<=0
         speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*(107*pace()*.01) if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
+        if pulling: speed=skills.pull_velocity(self,dt)
         if groves and groves.inside and groves.step_at(checkpoint)==groves.OPEN:
             # A quiet eddy at the flower gives the player time to gather it.
             if pos.x>groves.origin.x+320 and pos.x<groves.bloom(self).x:
@@ -1034,6 +1068,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         var walk=136*pace()*.01
         speed.x=move_toward(speed.x,dir.x*walk,dt*(2100 if ground else 2250))
         if absf(speed.x)>walk: speed.x=dir.x*walk
+    if pulling: speed=skills.pull_velocity(self,dt)
     var prev=pos
     # Resolve the sides before the head and feet. Even a dive moves less
     # than one 16 px cell per tick, so an entire tile cannot be skipped.
@@ -1059,6 +1094,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
         pos.y=Cavern.FLOOR_Y+(head.y+1)*16+Cavern.BODY.y
         speed.y=0
         jump_time=-1
+    if pulling and not skills.pulling(self): speed=Vector2.ZERO
     var floor_y=cave.landing(checkpoint,prev,pos,world.crumbling)
     ground=floor_y!=-INF
     if ground:
@@ -1262,13 +1298,17 @@ func weapon_cooldown(index):
     return Abilities.recovery(index,market.upgrades[market.HASTE])
 
 func level_bonus():
+    if skills.training: return [0,0,1,3][level]
     return mini(3,floori((level-1)/3.0))
 
 func weapon_power(index=weapon):
     return Abilities.power_at(index,level_bonus())
 
 func fires_shot(index=weapon):
-    return Abilities.shot(index,body())!=null
+    return shot(index)!=null
+
+func shot(index):
+    return Abilities.shot(index,body(),special())
 
 func swing(dt):
     if pogoing():
@@ -1327,6 +1367,7 @@ func damage(n,kind,incoming=Vector2.ZERO,source=""):
         return
     if trial==Cavern.CLEAN: trial=-1
     var taken=Combat.damage(n,kind,form)
+    if skills.pulling(self): skills.lifetime=0
     var loss=mini(hp,ceili(taken*.5) if form==2 else taken)
     last_hit="%s  -%d HP"%[source,loss] if source else ""
     hit_caption_time=1.15 if source else 0.0
@@ -1365,9 +1406,21 @@ func damage(n,kind,incoming=Vector2.ZERO,source=""):
                 ground=false
                 jump_time=-1
 
-func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true):
+func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true,used=-1):
     if not targetable(f): return
     if world.kin and player_hit: Kinship.provoke(self,f)
+    # A shot from a perch must start an exchange. Hold the guard until
+    # the marked blast resolves, then allow a ranged punish during stun.
+    if f.elite and player_hit and source in [Hit.SHOT,Hit.SPELL] and f.stun<=0 and Combat.out_of_reach(self,f):
+        if f.state=="idle" and (not Ecology.applies(self) or Ecology.available(self)):
+            awake=true
+            f.seat=seat
+            start_tell(f,true)
+        f.feedback=""
+        f.feedback_time=.36
+        impact(f.pos-Vector2(0,14),f.pos.direction_to(pos),"d7a6ff")
+        sound.emit("block")
+        return
     var shield=f.boss and f.stun<=0
     if incoming!=Vector2.ZERO:
         var push=Vector2.UP if not top and incoming.x==0 and incoming.y<0 else push_direction(incoming)
@@ -1391,7 +1444,9 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true):
     # Aerial targets are exposed overhead. A beetle's shell yields to a pogo.
     if not f.boss and ((top and f.kind==1) or (f.kind==2 and pogoing())): power+=1
     var typed=Combat.damage(power,kind,f.kind)
-    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,level_bonus()==3,source!=Hit.OTHER,f.elite,depth)
+    # Apply the firing body's damage limits even if we shifted before impact.
+    var peak=skills.tier(used)==3 if skills.training and used>=0 else level_bonus()==3
+    var dealt=typed if f.boss else Combat.pack_damage(typed,f.max_hp,peak,source not in [Hit.OTHER,Hit.SPELL],f.elite,depth)
     if Combat.crowned_fox(f) and f.stun<=0:
         dealt=ceili(dealt*.5)
         f.recoil=Vector2.ZERO
@@ -1437,15 +1492,15 @@ func hit(f,power,kind,incoming=Vector2.ZERO,source=Hit.OTHER,player_hit=true):
         f.trial_bonus=trial_met()
         trial=-1
     credited.emit(f)
-    grant_credit(f)
+    grant_credit(f,used)
 
 func share_shatter(scorer):
     var death=scorer.deaths.back().duplicate()
     death.start=elapsed
     deaths.append(death)
 
-func grant_credit(f):
-    var fallen=world.symbiosis and hp<=0
+func grant_credit(f,used=-1):
+    var fallen=world.party and hp<=0
     if defeated():
         bolts.clear()
         if checkpoint==cave.vault:
@@ -1453,14 +1508,25 @@ func grant_credit(f):
             grow_heart()
             rest()
             sound.emit("bell")
-    xp+=3 if f.boss else 2 if f.elite else 1
-    if xp>=3:
-        level+=1
-        xp-=3
+    var amount=3 if f.boss else 2 if f.elite else 1
+    var promoted=false
+    if used<0: used=body()
+    if skills.training:
+        if not fallen: promoted=skills.earn(used,amount)
+    else:
+        xp+=amount
+        if xp>=3:
+            level+=1
+            xp-=3
+            promoted=true
+    if promoted:
         grow_heart()
         hp=mini(max_hp,hp+2)
         sound.emit("feather")
-        tell("Level %d"%level)
+        if skills.training:
+            var reward=" / "+SPECIAL_NAMES[used] if skills.tier(used)==3 else ""
+            tell("%s / LV %d"%[FORMS[used],skills.tier(used)]+reward,1.8)
+        else: tell("Level %d"%level)
     if f.boss:
         cleared=true
         if world.symbiosis:
@@ -1485,7 +1551,7 @@ func grant_credit(f):
         if parts:
             bag[f.kind]+=parts
             drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
-            if timeout<=0 or not notice.begins_with("Level"):
+            if not promoted and (timeout<=0 or not notice.begins_with("Level")):
                 tell("+%d"%parts,1.15,f.kind)
     if checkpoint==cave.vault and defeated():
         tell("+1 max HP")
@@ -1500,10 +1566,14 @@ func grant_credit(f):
     if cave.west and defeated(): cave.west.reward(self)
     if fallen: hp=0
 
-func start_tell(f):
+func start_tell(f,retaliate=false):
     var habitat=Ecology.applies(self)
+    if retaliate:
+        f.pattern="Brand"
+        f.mark=pos
+        f.aim=f.pos.direction_to(pos)
     # Boars keep their charge even in districts with ranged attack rules.
-    if habitat and not Combat.briar_boar(f):
+    elif habitat and not Combat.briar_boar(f):
         Ecology.plan(self,f)
     else:
         if f.combo.is_empty():
@@ -1711,6 +1781,7 @@ func monster(f,dt,players=[]):
     f.phase+=dt*(12 if velocity.length()>0 else 7)
 
 func counter_contact():
+    if not special(): return
     if body()==0 and recharge>0:
         recharge=0
         burst(pos,"8affe3",8)
@@ -1779,15 +1850,15 @@ func body_contact(f):
         if f not in struck:
             struck.append(f)
             hit(f,2+level_bonus(),1,dive_dir)
-            if body()==1 and (not f.boss or f.stun>0):
+            if body()==1 and special() and (not f.boss or f.stun>0):
                 recharge=0
                 ability_cd=minf(ability_cd,.52)
                 burst(pos,"85ecff",8)
-            if body()==MOONVEIL and f.hp>0 and not f.boss and not f.elite:
+            if body()==MOONVEIL and special() and f.hp>0 and not f.boss and not f.elite:
                 f.snare=maxf(f.get("snare",0.0),1.1)
                 burst(f.pos,"c5adff",8)
         return
-    if dash>0 and body()==BRIAR_BOAR:
+    if dash>0 and body()==BRIAR_BOAR and special():
         if f not in rammed:
             rammed.append(f)
             hit(f,3+level_bonus(),2,dash_dir)
@@ -1819,6 +1890,11 @@ func effects(dt,targets=[]):
     for b in bolts.duplicate():
         if bolts.is_empty(): break
         b.ttl-=dt
+        var shooter=self
+        if world.team and b.has("shooter"): shooter=world.team.get_ref().actors[b.shooter]
+        if b.get("bomb",false):
+            Abilities.tick_bomb(shooter,b,dt)
+            continue
         b.pos+=b.vel*dt
         if b.ttl<=0 or Combat.bolt_blocked(self,b.pos):
             bolts.erase(b)
@@ -1834,7 +1910,8 @@ func effects(dt,targets=[]):
                     blocked_hit=true
                     if actor.body()==0: actor.counter_contact()
                     b.owner=null
-                    if world.kin: b.shooter=actor.seat
+                    if world.party: b.shooter=actor.seat
+                    b.used=actor.body()
                     b.vel=-b.vel
                     actor.impact(b.pos,-b.vel.normalized(),"8affe3")
                     actor.sound.emit("block")
@@ -1854,9 +1931,7 @@ func effects(dt,targets=[]):
                     b.targets-=1
                     burst(b.pos,"e1fc89",5)
                 else: bolts.erase(b)
-                var shooter=self
-                if world.team and b.has("shooter"): shooter=world.team.get_ref().actors[b.shooter]
-                shooter.hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER,b.owner==null)
+                shooter.hit(f,b.power,b.kind,b.vel,Hit.SHOT if "struck" in b else Hit.OTHER,b.owner==null,b.get("used",-1))
                 if b.get("spores",false): Abilities.spore_burst(shooter,b)
                 if not pierce or bolts.is_empty(): break
     visual_effects(dt)

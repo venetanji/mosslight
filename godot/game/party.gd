@@ -29,6 +29,7 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
     a.roll_forms()
     actors=[a]
     a.world.party=true
+    a.world.team=weakref(self)
     for i in range(1,count):
         var b=a.room_partner()
         b.variants=a.variants
@@ -39,6 +40,7 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
         b.interactive=a.interactive
         b.groves=a.groves
     for i in count:
+        actors[i].skills.begin_run()
         actors[i].seat=i
         actors[i].story_changed.connect(record_story.bind(i))
         actors[i].credited.connect(credit_others.bind(i))
@@ -47,7 +49,6 @@ func _init(cast,number,top,version=IDs.EXPANDED,count=2):
 func enable_kinship():
     var g=actors[0]
     g.world.kin=true
-    g.world.team=weakref(self)
     g.Kinship.populate(g.cave,g.world_seed)
 
 func record_story(payout,seat):

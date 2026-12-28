@@ -134,7 +134,9 @@ func combat(p,g):
     view.pad.held.clear()
     if f.hp<=0:
         if delta.length()>15: view.pad.stick=delta.normalized()
-        elif p.ready[seat]<0 and p.tick%12<3: view.command(KEY_ENTER)
+        elif g.hp>0 and p.ready[seat]<0 and p.tick%12<3:
+            # A surviving teammate must explicitly offer to carry the fallen.
+            view.command(KEY_C if p.seats(true).size()<p.seats().size() else KEY_ENTER)
         return false
     if f.has("heart"):
         var controls=preload("res://tests/nightheart_pilot.gd").controls(g,f)

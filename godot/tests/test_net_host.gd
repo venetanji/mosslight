@@ -57,7 +57,7 @@ func _physics_process(dt):
         if p.tick%180==0: print("Guardian ",a.active[0].hp," hp ",a.hp," ",b.hp," ready ",p.ready," pos ",a.pos," ",b.pos)
     else:
         assert(a.depth==2 and b.depth==2 and a.top and b.top and p.transitions==2)
-        assert(a.level==2 and b.level==2 and a.xp==0 and b.xp==0 and a.forms==b.forms)
+        assert(a.level==1 and b.level==1 and a.skills.training[0]==3 and b.skills.training[0]==3 and a.forms==b.forms)
         assert(exposure>=2 and frozen_frames>=10)
         print("PASS live reconnect during guardian stagger / frames ",frozen_frames)
         finish=Time.get_ticks_msec()

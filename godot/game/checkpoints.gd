@@ -107,6 +107,7 @@ func valid_snapshot(s):
     if not s is Dictionary or not s.get("lights",0) is int: return false
     if s.get("lights",0)<0 or s.get("lights",0)>=Run.Lanterns.LIMIT: return false
     if not valid_anchor(s.get("anchor")): return false
+    if not Run.FormSkills.valid_training(s.get("training",[])): return false
     var cave=recipe_cave(s.anchor[0])
     if slot.get("generator") in FloorIds.PUZZLES:
         var groves=preload("res://game/groves.gd").new(cave,slot.seed)
@@ -130,6 +131,7 @@ func valid_snapshot(s):
 func snapshot(g,anchor,heal=false):
     var s={anchor=anchor,lights=g.world.lights,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
+    if g.skills.training: s.training=g.skills.training
     if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
         if g.checkpoint==Run.Cavern.BOSS and g.active[0].has("heart") and not g.cleared: s.heart=true
@@ -159,6 +161,7 @@ func restore(cast):
         g.load_floor()
     if g.groves: g.groves.state=s.groves.duplicate()
     for key in PLAYER: g[key]=s[key]
+    g.skills.training=s.get("training",[])
     for key in ["keys","selected","charges"]: g.market[key]=s[key]
     if "upgrades" in s: g.market.upgrades=s.upgrades
     for room in s.summit: g.summit_loot[room]=true

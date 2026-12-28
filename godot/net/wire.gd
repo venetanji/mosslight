@@ -3,10 +3,10 @@ extends RefCounted
 # Host -> player uses plain variants over an authenticated channel. Never
 # decode variants from players. Player -> host is a tiny ASCII grammar.
 # The clients must draw the host’s full charge lane and moving Eclipse beams.
-const PROTOCOL="ml-duo-9"
+const PROTOCOL="ml-duo-10"
 const BUILD="ml-duo-4"
 const GROVE_BUILD="ml-duo-3"
-const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time"]
+const SKILLS=["echo","lifted","pad","lifetime","boosting","float_time","training"]
 const PREVIOUS="ml-duo-2"
 const IDs=preload("res://game/floor_ids.gd")
 const Groves=preload("res://game/groves.gd")
@@ -25,7 +25,7 @@ const ACTOR=[
     "cooldown","recovery","ability_cd","guard","dash_window","dive","dive_dir","vaults",
     "door_cooldown","deaths","flashes","drops","sparks","crossing_ready","page"]
 const MARKET=["keys","charges","upgrades","selected","upgrading","_remaining","_spell",
-    "_kind","_power","_swings","_cuts","_radius","_center","_slashes"]
+    "_kind","_power","_swings","_cuts","_radius","_center","_slashes","_caster"]
 const SHARED=["summit_loot","wing_loot","visited","spike_reward","awake","trial",
     "trial_time","blocked_hit","hazard_clock","cleared","lights"]
 const PARTY=["tick","transitions","ready","rescue","votes","paused","ended"]
@@ -77,9 +77,15 @@ static func snapshot(p):
         g.groves.state if g.groves else {},p.revision]
     return [fields(p,PARTY),fields(g.world,SHARED),seats,g.active,shots,g.cave.food[g.checkpoint],sites]
 
-static func upgrade_readers(state):
+static func upgrade_readers(state,shared_keys=false):
     # Old checkpoints predate the per-seat page and shared quest marks.
     if not state is Array or state.size()<3 or not state[1] is Array or not state[2] is Array: return
+    for seat in state[2]:
+        if not seat is Array or seat.size()!=3: continue
+        if seat[1] is Array and seat[1].size()==MARKET.size()-1-int(shared_keys):
+            seat[1].append(-1)
+        if seat[2] is Array and seat[2].size()==SKILLS.size()-1:
+            seat[2].append([])
     if state[1].size()!=SHARED.size()-1: return
     state[1].append(0)
     for seat in state[2]:
@@ -103,11 +109,14 @@ static func restore(p,state):
     for i in p.actors.size():
         var actor=p.actors[i]
         if state[2][i].size()!=3 or state[2][i][2].size()!=SKILLS.size(): return false
+        if not actor.FormSkills.valid_training(state[2][i][2][-1]): return false
         apply_fields(actor.skills,SKILLS,state[2][i][2])
         if not state[2][i][0] is Array or state[2][i][0].size()!=ACTOR.size(): return false
         if state[2][i][0][-1] not in range(-3,3): return false
         apply_fields(actor,ACTOR,state[2][i][0])
-        apply_fields(actor.market,MARKET,state[2][i][1])
+        var market=state[2][i][1]
+        if not market is Array or market.size()!=MARKET.size() or market[-1] not in range(-1,actor.FORMS.size()): return false
+        apply_fields(actor.market,MARKET,market)
     if g.checkpoint!=previous_room: g.market.stall.spot=null
     if g.cave.stage!=g.depth or g.cave.top!=g.top:
         g.cave=g.Cavern.new(g.world_seed,g.depth,g.top,false,g.regional,g.districts)

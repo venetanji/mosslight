@@ -103,6 +103,17 @@ static func bolt_speed(depth,f=null):
     if f and f.has("heart"): return 180+10*phase(f)
     return 102+depth*13
 
+static func out_of_reach(g,f):
+    if g.pos.distance_to(f.pos)>144: return true
+    if g.top: return not clear_line(g,f.pos,g.pos)
+    return absf(g.pos.y-f.pos.y)>32 or g.cave.next_lip(f.room,f.pos.x,g.pos.x)!=INF
+
+static func clear_line(g,a,b):
+    var steps=ceili(a.distance_to(b)/4)
+    for i in range(1,steps):
+        if bolt_blocked(g,a.lerp(b,float(i)/steps)): return false
+    return true
+
 static func bolt_blocked(g,p):
     return not g.cave.walkable(g.checkpoint,p) if g.top else g.cave.rock(g.checkpoint,p-Vector2(0,10))
 

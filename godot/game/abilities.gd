@@ -40,20 +40,22 @@ static func recovery(index,haste):
 static func contact(animation,frame):
     return Actions.in_window(animation,int(frame),"hit")
 
-static func shot(index,body):
+static func shot(index,body,unlocked=true):
     # Explicit weapon patterns still take precedence over innate shots.
+    if body in [3,SPORE_TOAD] and not unlocked: return WEAPONS[index].get("shot",DART)
     if body==SPORE_TOAD: return WEAPONS[index].get("shot",POD)
     if body==THORNBUD: return WEAPONS[index].get("shot",SPREAD)
     return WEAPONS[index].get("shot",MOREL_DART if body==3 else null)
 
 # All darts retain the same ledger as the blade, even after a weapon swap.
 static func launch(g,power):
-    var projectile=shot(g.weapon,g.body())
+    var projectile=g.shot(g.weapon)
     var speed=projectile.speed*(1.0+FLIGHT_STEP*g.market.upgrades[g.market.FLIGHT])
     for angle in projectile.angles:
         g.bolts.append({pos=g.pos,vel=g.aim.rotated(angle)*speed,ttl=projectile.life,
             owner=null,kind=projectile.kind,power=power,struck=g.struck,targets=projectile.get("targets",1)})
-        if g.world.kin: g.bolts.back().shooter=g.seat
+        g.bolts.back().used=g.body()
+        if g.world.party: g.bolts.back().shooter=g.seat
         if projectile.get("spores",false): g.bolts.back().spores=true
 
 static func gusts(g):
@@ -62,7 +64,43 @@ static func gusts(g):
     for side in [-1,1]:
         g.bolts.append({pos=g.pos,vel=g.dive_dir*side*300,ttl=.5,owner=null,kind=1,
             power=1+g.level_bonus(),struck=targets,gust=true})
-        if g.world.kin: g.bolts.back().shooter=g.seat
+        g.bolts.back().used=g.body()
+        if g.world.party: g.bolts.back().shooter=g.seat
+
+const BOMB_RECOVERY=1.8
+const FUSE=.56
+
+static func bomb(g):
+    if not g.bombs() or g.hurt>0 or g.guard>0 or g.ability_cd>0: return
+    if g.ground and g.districts: g.skills.sprout(g)
+    g.awake=true
+    g.ability_cd=BOMB_RECOVERY
+    var throw_speed=g.face*166
+    if not g.top: throw_speed.y=-108
+    g.bolts.append({bomb=true,pos=g.pos,vel=throw_speed,ttl=FUSE,owner=null,
+        shooter=g.seat,used=g.body(),power=3+g.level_bonus(),kind=3})
+    g.sound.emit("wand")
+
+# One short lob, one explosion. Stop at the last clear point so the
+# blast cannot leak through a wall, even when the fuse ends on impact.
+static func tick_bomb(g,b,dt):
+    if not g.top: b.vel.y+=390*dt
+    var next=b.pos+b.vel*dt
+    var explode=g.Combat.bolt_blocked(g,next) or b.ttl<=0
+    if not explode:
+        b.pos=next
+        for f in g.active:
+            if g.targetable(f) and b.pos.distance_to(f.pos)<12*f.scale+4:
+                explode=true
+                break
+    if not explode: return
+    g.bolts.erase(b)
+    g.flashes.append({pattern="Spores",pos=b.pos-Vector2(0,10),age=0.0})
+    g.sound.emit("shatter")
+    for f in g.active:
+        if not g.targetable(f) or f.pos.distance_to(b.pos)>SPORE_RADIUS: continue
+        if not g.Combat.clear_line(g,b.pos,f.pos): continue
+        g.hit(f,b.power,3,f.pos-b.pos,g.Hit.SHOT,true,b.used)
 
 static func spore_burst(g,b):
     g.flashes.append({pattern="Spores",pos=b.pos,age=0.0})
@@ -71,7 +109,7 @@ static func spore_burst(g,b):
         if not f.boss and not f.elite: f.snare=maxf(f.get("snare",0.0),.85)
         if f in b.struck: continue
         b.struck.append(f)
-        g.hit(f,maxi(1,b.power/2),3,f.pos-b.pos,g.Hit.SHOT)
+        g.hit(f,maxi(1,b.power/2),3,f.pos-b.pos,g.Hit.SHOT,true,b.used)
 
 # Side cuts follow a strip, overhead cuts a half disc. Return a zero vector
 # for a miss or the direction of the push for a connected swing.

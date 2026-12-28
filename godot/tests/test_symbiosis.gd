@@ -237,6 +237,7 @@ func rivals():
             clear_at(p,0,g.cave.shrines[0][0])
             p.step([{bond=[1,0,7]},{bond=[1,0,8]},{bond=[1,0,9]},{}])
             assert(p.bonds==[7,8,9,0])
+            for i in 3: p.actors[i].skills.earn(p.bonds[i],p.actors[i].skills.THIRD)
             var boar=p.actors[1]
             var toad=p.actors[2]
             var copy=Party.new([],number,top,4)
@@ -278,14 +279,14 @@ func rivals():
                 pack[1].pos=toad.pos+Vector2(30,0)
                 g.effects(0,p.actors)
                 for enemy in pack: assert(enemy.hp<enemy.max_hp and enemy.snare>0)
-                assert(g.flashes.back().pattern=="Spores" and not f.has("snare"))
+                assert(toad.flashes.back().pattern=="Spores" and not f.has("snare"))
                 f.state="windup"
                 f.pattern=second.front()
                 assert(wire.restore(copy,bytes_to_var(var_to_bytes(wire.snapshot(p)))))
                 assert(copy.actors.map(func(a):return a.body())==[7,8,9,0])
                 var replica=copy.actors[3]
                 assert(replica.active[f.slot].rival==f.rival and replica.active[f.slot].hp==damaged)
-                assert(copy.actors[0].flashes.back().pattern=="Spores")
+                assert(copy.actors[2].flashes.back().pattern=="Spores")
                 f.pattern="Brand"
                 f.mark=replica.pos
                 f.clock=0

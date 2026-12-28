@@ -21,17 +21,18 @@ static func shot_name(shot):
 
 # Describe the actual attack chosen by Abilities.shot, including overrides.
 static func synergy(g,i):
-    var innate=g.Abilities.shot(0,g.body())
-    var shot=g.Abilities.shot(i,g.body())
+    var innate=g.shot(0)
+    var shot=g.shot(i)
     if shot:
         if not innate: return shot_name(shot)+" / Ranged Spore hit"
         if innate!=shot: return shot_name(shot)+" replaces "+shot_name(innate)
         return "Keeps "+shot_name(shot)+" / Spore damage"
     if not i: return "Whip uses your form's type"
+    if g.body()==g.REEFCLAW: return "Armor / No spells"
     if i==g.Abilities.MAUL: return "Nova + Bloom 1 roots normal foes"
     if g.form==2: return "Half damage taken / Round up"
     if g.form==1: return "Long dash to close the gap"
-    return "Parry to refresh your dash"
+    return "Parry to refresh your dash" if g.special() else "LV3 Dash reset"
 
 static func matchup(g,i):
     var kind=g.attack_type(i)
@@ -117,7 +118,7 @@ static func forge(v):
     v.box(divider+11,188,width,1,LINE)
     v.label_at(mid,198,g.form_name()+" / LV "+str(g.level),v.GOLD,1,true)
     v.label_at(mid,212,synergy(g,i),v.IVORY,1,true)
-    var shot=g.Abilities.shot(i,g.body())
+    var shot=g.shot(i)
     if shot:
         var speed=shot.speed*(1.0+g.Abilities.FLIGHT_STEP*g.market.upgrades[g.market.FLIGHT])
         v.label_at(mid,225,"Shot %d px/s / 1 hit per foe"%roundi(speed),v.DIM,1,true)
@@ -181,17 +182,21 @@ static func profile(v,x,y):
     v.weapon_art(g.weapon,right+27,y+21,45)
     v.label_at(x+56,y+10,g.form_name(),v.AQUA)
     v.label_at(right+54,y+10,w.name,w.color)
-    var skill=["{parry} Dash reset","{skill} Dive","{parry} Repel","{attack} Pierce","{jump} Air jump","{parry} Reflect",
-        "{attack} Volley","{skill} Gusts","{dash} Ram","{attack} Roots"][g.body()]
-    if g.form==3 and g.districts: skill="{parry} Jump pad"
-    v.label_at(x+56,y+24,skill,v.DIM)
-    var shot=g.Abilities.shot(g.weapon,g.body())
+    var id=g.body()
+    var action=["parry","skill","parry","attack","skill","cast","parry","skill","dash","attack"][id]
+    var prefix="{"+action+"} " if g.special() else "LV3 "
+    v.label_at(x+56,y+24,prefix+g.SPECIAL_NAMES[id],v.GOLD if g.special() else v.DIM)
+    if g.skills.training:
+        for n in 3:
+            v.box(x+12+n*10,y+35,8,3,v.GOLD if n<g.level else LINE)
+        meter(v,x+56,y+35,92,g.progress_fraction(),v.AQUA,g.next_cost())
+    var shot=g.shot(g.weapon)
     var effect=["Form type","Fast cut","Long thrust","Dart","Both sides","Heavy push","Triple shot"][g.weapon]
     if shot: effect="Piercing" if shot.get("targets",1)>1 else shot_name(shot)
     v.label_at(right+54,y+24,effect,v.DIM)
     var left=x+6
     row(v,left,y+43,"heart","Health",float(g.hp)/g.max_hp,"ff807f",g.max_hp)
-    row(v,left,y+58,"stride","Move",g.pace()/120.0,v.AQUA)
+    row(v,left,y+58,"stride","Move",g.pace()/130.0,v.AQUA)
     if g.world.kin: reserves(v,left,y+72)
     else:
         for n in g.forms.size():
@@ -236,6 +241,10 @@ static func pause(v):
     var rows=[["{move} Move","{jump} Jump","{dash} Dash","{door} Use"],
         ["{attack} Strike","{parry} Parry","{form} Form","{skill} Dive" if g.form==1 else "{weapon} Weapon"],
         ["{fuse} Forge","{cast} Cast","{swap} Swap","{mute} "+("Unmute" if v.score.muted else "Mute")]]
+    if g.bombs(): rows[1][1]="{parry} Bomb"
+    if g.body()==g.REEFCLAW:
+        rows[2][1]="{cast} Grapple" if g.special() else "{cast} LV3"
+        rows[2][2]="No spells"
     for row in rows.size():
         for col in 4: v.label_at(161+col*82,232+row*17,rows[row][col],v.IVORY)
     v.box(158,281,324,1,LINE)

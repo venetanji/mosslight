@@ -53,11 +53,15 @@ Even a Hard defeat leaves these notes in camp. New runs still start with the usu
 
 Start as Slime. Each of the first three guardians grants one body from its family. Solo and duo campaigns draw three bodies from the seed, for **27 lineups**. Continue, retry and save transfers preserve a solo draw. Earned bodies gather at the title camp, even after a Hard defeat. Practice echoes stay at the spring.
 
+Each body starts at level 1 in a new campaign. Keep using the same body to unlock its special at level 3. Switching preserves progress. Pause to see the active body's level, XP and special. Slime learns to refresh its dash on a successful parry. The other nine bodies learn the moves below.
+
 | Guardian | Family | First form | Second form | Third form |
 | --- | --- | --- | --- | --- |
 | Vesper | Wing | Duskwing refreshes dash and cuts remaining ability cooldown to 0.52 seconds or less on a damaging dive. | Moonveil snares ordinary enemies hit by a dive for 1.1 seconds. | Storm Gull shoots gusts ahead and behind on every dive. A gust and the dive can both hit. |
-| Cairn | Horn | Ironhorn repels ordinary foes within 56 pixels on a contact, Rush or Slam block in the first 0.12 seconds of normal guard. | Reefclaw reflects bolts within 32 pixels while guarding. | Briar Boar rams and shoves each enemy once per dash. Holding sprint after the dash ends leaves you vulnerable. |
-| Queen Morella | Spore | Morel fires a long dart through up to three enemies in a line. | Thornbud fires a short three-way volley with one hit per target. | Spore Toad fires a pod that bursts on impact, damages nearby enemies and roots ordinary foes within 54 pixels for 0.85 seconds. |
+| Cairn | Horn | Ironhorn repels ordinary foes within 56 pixels on a contact, Rush or Slam block in the first 0.12 seconds of normal guard. | Reefclaw grapples with **LT / L2 / F**. It can guard and reflect from the start, but cannot cast spells at any level. | Briar Boar rams and shoves each enemy once per dash. Holding sprint after the dash ends leaves you vulnerable. |
+| Queen Morella | Spore | Morel fires a long dart through up to three enemies in a line. | Thornbud trades parry for a bomb on **B / ○ / L**. It keeps its short three-way volley. | Spore Toad fires a pod that bursts on impact, damages nearby enemies and roots ordinary foes within 54 pixels for 0.85 seconds. |
+
+Reefclaw pulls toward a ledge, foe or wall ahead within 128 pixels. Watch for spikes and contact damage. Pulling and guarding share a 1.2 second cooldown. Jump or dash to let go. Thornbud's bomb explodes on impact or after 0.56 seconds. The blast reaches 54 pixels and stops at walls. Throwing from the ground still plants a jump sprout. Wait 1.8 seconds between throws.
 
 Each family shares its traversal skills and guardian counters. Star wand and Thorn fan keep their own shot patterns. Press **E**, **R1** or **RB** to cycle forms. In [Symbiosis](symbiosis-playtest.md), each player chooses a distinct body at a cleared crystal.
 
@@ -210,7 +214,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 
 Touching a regular enemy costs one heart. Running into a crowned enemy or hitting either at dash or sprint speed costs two before armor. A hit interrupts your attack, knocks you back and staggers you for about 83 milliseconds. Release dash to sprint again. Jump over enemies, parry, or use Duskwing’s dive to cut through them. Guardians only hurt you with their attacks.
 
-Every form can parry. Slime refreshes its dash when it blocks contact, Rush, Slam or a projectile. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn and Reefclaw hold their guard for 0.46 seconds and need 1.2 seconds between guards.
+Every form except level 3 Thornbud can parry. At level 3, Slime refreshes its dash when it blocks contact, Rush, Slam or a projectile. Tap **○**, **B** or **L** just before contact to knock a regular enemy back or reflect a projectile. Slime, Duskwing and Morel have a 0.18-second window and a 0.75-second cooldown. Ironhorn and Reefclaw hold their guard for 0.46 seconds and need 1.2 seconds between guards.
 
 As Duskwing or Moonveil, hold dash and tap attack to dive, even mid-sprint. You can also hold attack and squeeze dash. The dive hits each enemy once with Wing damage and shares a cooldown with parry. Holding both buttons won’t repeat the dive.
 
@@ -346,7 +350,9 @@ Lantern moths weave through the air and fire a fan of shots. Crystal crabs rush 
 
 Watch wings fold, claws rise and petals open before an attack. Moving rows of darts, bats or seeds show where Rush, Bolt and Fan will go. Step outside the rising shards before a Slam. The first room starts with a single opponent. An amber chevron points toward the nearest offscreen foe. Attack sequences get longer on later floors, and the new variants can chain attacks from the first floor. Try leading one into the other's charge or shot.
 
-At level 3, one enemy in each new room gets a gold lightning bolt. More join every three levels. At level 9, one of the faster enemies gets two coral bolts. Another gets promoted every six levels. A room keeps its ranks through a level-up, a return visit or a shrine shift. Guardian timing follows the floor and phase.
+Faster enemies carry a gold lightning bolt. The fastest carry two coral bolts. Deeper floors and the XP of your most practiced shape increase the number of fast enemies. A room keeps its ranks through a level-up, a return visit or a shrine shift. Guardian timing follows the floor and phase.
+
+A miniboss can block shots from a distant ledge or across a wall and mark your position for a blast. Move outside the circle, then shoot during its recovery. Moving close also gets past this defense.
 
 ![Ordinary, one-bolt and two-bolt enemies](../preview/tempo.png)
 
@@ -373,7 +379,7 @@ Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox,
 
 **Base hit** includes your current level before enemy defenses and weaknesses. Reach measures the melee swing in pixels. Cooldown includes Haste. Mint arrows show an improvement over the equipped weapon and coral arrows show a tradeoff. Switching weapons keeps the current cooldown.
 
-The whip takes the attack type of your form. Other weapons set their own melee type. Morel adds a piercing shot, Thornbud fires a spread, and Spore Toad adds a rooting burst. Star wand and Thorn fan use their own pattern instead. Shots deal Spore damage. The blade and its shots can hit a given enemy only once per swing. Gale twins cut both ways on horizontal swings. Sun maul increases knockback and lets Nova root ordinary foes with at least one Bloom upgrade.
+The whip takes the attack type of your form. Other weapons set their own melee type. Thornbud fires a spread. At level 3, Morel's dart pierces and Spore Toad's pod bursts and roots nearby foes. Star wand and Thorn fan use their own pattern instead. Shots deal Spore damage. The blade and its shots can hit a given enemy only once per swing. Gale twins cut both ways on horizontal swings. Sun maul increases knockback and lets Nova root ordinary foes with at least one Bloom upgrade.
 
 | Weapon | Parts | Level 1 hit | Recovery | Attack type |
 | --- | --- | ---: | ---: | --- |
@@ -385,17 +391,25 @@ The whip takes the attack type of your form. Other weapons set their own melee t
 | Sun maul | Two horns | 4 | 1030 ms | Horn |
 | Thorn fan | Two spores | 2 | 1180 ms | Spore |
 
-Ordinary monsters have 7 to 10 HP on the first three floors, 12 to 14 on the fourth and 15 to 17 on the fifth. You reach full weapon power at level 10. Charges and projectiles get faster with each descent.
+Ordinary monsters have 7 to 10 HP on the first three floors, 12 to 14 on the fourth and 15 to 17 on the fifth. You reach full weapon power at level 3. Charges and projectiles get faster with each descent.
 
 | Weapon hits to defeat a fresh monster | Neutral or weak | Resisted |
 | --- | --- | --- |
-| Before level 10 | 3–5 | 3–5 |
-| Level 10 and up, floors 1–3 | 2 | 3 |
-| Level 10 and up, floors 4–5 | 3–4 | 3–4 |
+| Levels 1–2 | 3–5 | 3–5 |
+| Level 3, floors 1–3 | 2 | 3 |
+| Level 3, floors 4–5 | 3–4 | 3–4 |
 
 The game applies the matchup first, then limits damage per weapon hit to keep fights in these ranges. A swing and its projectile can hit separate enemies. Each monster takes damage only once per swing. Spells and friendly fire can deal smaller amounts. Guardians use their own health and phase rules.
 
-Every regular defeat grants one XP. Three XP raise the level, restore up to two hearts and increase maximum health up to ten hearts plus vault rewards. Damage increases every three levels up to a bonus of three. Floating hearts restore two HP.
+An ordinary defeat grants 1 XP, a miniboss 2 and a guardian 3. The body that launched the killing attack earns the XP, even if you shift before impact. Living teammates earn the same amount on their current body. Passing peacefully gives no kill XP.
+
+| Body level | Total XP | Movement speed | Base hit bonus |
+| --- | ---: | ---: | ---: |
+| 1 | 0 | Base | 0 |
+| 2 | 6 | +5% | +1 |
+| 3 · Special unlocked | 15 | +10% | +3 |
+
+Level 3 is the cap. Earlier campaign saves retain their shared XP track. Leveling restores up to two hearts and raises maximum health up to ten hearts plus vault rewards. Floating hearts restore two HP.
 
 ## Break a boss shield
 

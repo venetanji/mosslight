@@ -122,7 +122,7 @@ func restore(cast,which="checkpoint"):
         var base=g.cave.foes[i]
         if not f is Dictionary or f.get("room")!=base.room or f.get("slot")!=base.slot: return null
         if f.has("seat") and f.seat not in range(owners.size()): return null
-    Protocol.Wire.upgrade_readers(data[2])
+    Protocol.Wire.upgrade_readers(data[2],true)
     if not Protocol.restore(p,data[2]) or g.checkpoint!=data[3]: return null
     if Protocol.layout(p)!=data[1]: return null
     g.cave.foes=data[7]

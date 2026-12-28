@@ -12,6 +12,8 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 Run `./play.sh --kin --seed=4826` for solo practice or add `--duo` for split screen. These sessions start with one body per family and leave campaign saves alone. Add `--top` to begin overhead. The first creature wears a violet crown and attacks even its own kin. Switch to its counter with **E** or a shoulder button. At the first stone record, match the residents to hear their story without fighting. The guards at the first forge will fight any shape.
 
+Try `./play.sh --kin --seed=4856` for Reefclaw and Thornbud. Train each body separately. Six XP earns level 2 and another nine unlocks the level 3 special. Each level adds 5% of base movement speed. At level 3, **LT / F** pulls Reefclaw to a nearby anchor and **B / L** throws a Thornbud bomb. Reefclaw cannot cast spells. Thornbud trades its parry for bombs at level 3.
+
 - Each body keeps its wounds and has its own maximum hearts and walking speed. Zero hearts in the active body ends your life, even if another body is healthy. In co-op a teammate can revive you. Fruit heals the current body. A full heal restores them all.
 - A mint heart means friendly, amber eyes mean hostile, and a red exclamation mark means you have drawn extra attention or broken the pack’s trust. In family settlements one matching player can lead teammates in Slime form. Only the player who hits a resident loses the pack’s trust. They remember even if you change back. Outside settlements each player needs their own disguise.
 - A violet crown marks someone bound to Nightshade. Some packs have all fallen. In others, you can fight the bound without turning their free kin against you. Watch where your blows land. Defeat the realm’s ruler to free the surviving bound. Try the north bank beyond the western fork on seed 4826.
@@ -87,7 +89,7 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 
 The first room teaches movement and combat one action at a time. Pause in the starting area to skip or replay the basics. After that, watch for a single button above nearby doors and guardians.
 
-Starting at level 3, a gold lightning bolt marks faster enemies. Watch for two coral bolts from level 9. [Compare weapons in the forge](docs/guide.md#compare-weapons) to find the right reach, attack speed and damage type for the next fight.
+A gold lightning bolt marks faster enemies. Watch for two coral bolts as you train your shapes and descend deeper. [Compare weapons in the forge](docs/guide.md#compare-weapons) to find the right reach, attack speed and damage type for the next fight.
 
 Melee hits briefly freeze the action and push fighters apart. A purple spark means the guardian blocked your hit. Listen for a monster’s call as it prepares to attack. Each attack has its own sound. The Wingblade alternates sweeping and rising cuts. Defeated enemies shed pieces of their shells, wings or caps as you absorb them. If you dissolve, press Enter, ✕ or A to retry on Easy or Normal. Hard ends the run.
 

@@ -95,6 +95,9 @@ func update(v):
             if g.groves and g.groves.inside: state.grove=true
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared
             state.dive=g.form==1
+            state.bomb=g.bombs()
+            state.hook=g.body()==g.REEFCLAW
+            state.locked=state.hook and not g.special()
             var cue=v.interaction()
             state.hint=cue[0] if cue else v.intro_action()
             if state.hint=="door":

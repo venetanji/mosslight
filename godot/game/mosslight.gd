@@ -306,6 +306,7 @@ func start(number,top):
     elif "--districts" in OS.get_cmdline_user_args(): next.with_regions(true)
     elif "--regions" in OS.get_cmdline_user_args(): next.with_regions()
     elif "--routes" in OS.get_cmdline_user_args(): next.with_routes()
+    if not next.skills.training and next.checkpoint!=Cavern.BOSS: next.skills.begin_run()
     bind_game(next)
     if direct and next.districts and "--lesson" in OS.get_cmdline_user_args():
         intro=false
@@ -374,6 +375,7 @@ func fresh_seed():
 func new_run(difficulty):
     var next=Run.new(cast,fresh_seed(),false).with_regions(true,true,true,true)
     next.roll_forms()
+    next.skills.begin_run()
     book.begin(next,difficulty)
     bind_game(next)
 
@@ -1880,6 +1882,8 @@ func monster(f):
         if f.state=="open" and not f.has("heart"): dazed_stars(f,p)
     elif f.elite:
         elite_mark(f,q)
+        if f.feedback_time>0 and f.feedback.is_empty():
+            effect(7,p-Vector2(0,15),visual_time*12,1.6,0,Color("c6b1ff"))
         if Combat.crowned_fox(f):
             if wind: fx.guardian_cue(self,game,f,p,origin)
             var open=f.stun>0
@@ -1929,6 +1933,20 @@ func damage_mark(f,anchor):
     plain(left,y,f.feedback,tint,1)
 
 func hero_trails(p,g=game):
+    if g.skills.pulling(g):
+        var start=p-Vector2(0,10)
+        var tip=(g.skills.pad-origin).round()
+        draw_line(start,tip,Color(INK),3)
+        draw_line(start,tip,Color(AQUA),1)
+        for i in range(5,int(start.distance_to(tip)),7):
+            var link=start.move_toward(tip,i).round()
+            box(link.x-1,link.y-1,3,3,"428d96")
+            box(link.x-1,link.y-1,2,1,IVORY)
+        glow(tip,16,"7cf5ff77")
+        for s in [-1,1]:
+            box(tip.x+3*s-1,tip.y-3,2,6,AQUA)
+            box(tip.x+2*s-1,tip.y+2,3,2,IVORY)
+        box(tip.x-1,tip.y+3,3,2,GOLD)
     if g.sprinting:
         for i in range(5):
             var u=fposmod(visual_time*3.7+i*.39,1.0)
@@ -2008,7 +2026,8 @@ func hero():
         box(p.x-10,p.y+6,20*(1-g.cooldown/g.recovery),1,GOLD)
     if g.ability_cd>0:
         box(p.x-11,p.y+8,22,3,INK)
-        box(p.x-10,p.y+9,20*(1-g.ability_cd/1.2),1,AQUA)
+        var span=Run.Abilities.BOMB_RECOVERY if body==Run.THORNBUD else 1.2
+        box(p.x-10,p.y+9,20*maxf(0,1-g.ability_cd/span),1,AQUA)
     if g.guard>0:
         effect(7,p-Vector2(0,12),frame,1.55)
         if body==Run.REEFCLAW:
@@ -2129,6 +2148,19 @@ func world():
         icon(0,p)
     for b in g.bolts:
         var p=display_position(b)-origin-Vector2(0,10)
+        if b.get("bomb",false):
+            p=p.round()
+            var hot=b.ttl<.18 and int(visual_time*18)%2
+            glow(p,22,"ff9f5077")
+            box(p.x-5,p.y-4,11,9,INK)
+            box(p.x-3,p.y-6,7,13,INK)
+            box(p.x-4,p.y-3,9,7,"7a356b")
+            box(p.x-3,p.y-4,7,7,IVORY if hot else "e35672")
+            box(p.x-2,p.y-3,3,2,"ffdda0")
+            box(p.x-1,p.y-6,4,3,"85d45b")
+            box(p.x+2,p.y-8,2,3,GOLD)
+            box(p.x+3,p.y-9,2,2,IVORY)
+            continue
         if b.get("gust",false):
             effect(6,p,visual_time*18,1.15,b.vel.angle(),Color("96ecff"))
             continue
@@ -2310,7 +2342,7 @@ func hud():
             if not g.trial_met(): task="Time up"
             if g.trial_seconds()<6: tint="ff957b"
         elif g.trial==Cavern.PARRY:
-            task="{parry} Block a hit"
+            task="{form} Change to block" if g.bombs() else "{parry} Block a hit"
             if g.blocked_hit:
                 task="Blocked"
                 tint=AQUA
@@ -2325,9 +2357,12 @@ func hud():
     box(7,7,width+6,16,"071024c0")
     for i in range(g.max_hp):
         icon(0 if i<g.hp else 1,Vector2(11+i*spacing,10))
-    for i in range(3):
-        var step=floori(width/3.0)
-        box(11+i*step,19,step-2,2,AQUA if i<g.xp else "344362")
+    var count=g.next_cost()
+    for i in count:
+        var start=floori(width*i/float(count))
+        var end=floori(width*(i+1)/float(count))
+        var tint=GOLD if g.skills.training and g.level==3 else AQUA
+        box(11+start,19,end-start-1,2,tint if i<g.xp else "344362")
     if g.gear.size()>1 and (not touch.browser or g.checkpoint!=Cavern.BOSS):
         var center=width+31
         box(center-17,7,35,16,"071024da")

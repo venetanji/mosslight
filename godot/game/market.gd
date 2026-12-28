@@ -28,6 +28,7 @@ var _remaining=0.0
 var _spell=NOVA
 var _kind=0
 var _power=0
+var _caster=-1
 var _swings=0
 var _cuts=0
 var _radius=0
@@ -143,6 +144,7 @@ func targets(g,radius):
     return foes
 
 func cast(g):
+    if g.body()==g.REEFCLAW: return false
     if g.mode!="play" or _remaining>0 or g.recovery_time>0 or g.hit_pause>0 or g.hurt>0: return false
     var spell=SPELLS[selected]
     if charges[selected]<spell.cost: return false
@@ -155,6 +157,7 @@ func cast(g):
     _spell=selected
     _remaining=spell.recovery
     _kind=g.attack_type()
+    _caster=g.body()
     charges[selected]-=spell.cost
     if charges[selected]==0: cycle()
     _center=g.pos-Vector2(0,10)
@@ -162,7 +165,7 @@ func cast(g):
     if spell.effect=="burst":
         g.burst(_center,HUES[2],18)
         for f in foes:
-            g.hit(f,spell.power+g.level_bonus()+upgrades[BLOOM],_kind,f.pos-g.pos)
+            g.hit(f,spell.power+g.level_bonus()+upgrades[BLOOM],_kind,f.pos-g.pos,g.Hit.SPELL)
             Abilities.snare(f,spell.snare,g.weapon,upgrades[BLOOM])
     else:
         _swings=0
@@ -181,7 +184,7 @@ func strike(g,foes):
         if f.pos.distance_squared_to(g.pos)<target.pos.distance_squared_to(g.pos): target=f
     var angle=SPELLS[_spell].angles[_swings-1]
     _slashes.append({at=target.pos-Vector2(0,11*target.scale),angle=angle,time=_remaining})
-    g.hit(target,_power,_kind,target.pos-g.pos)
+    g.hit(target,_power,_kind,target.pos-g.pos,g.Hit.SPELL,true,_caster)
     g.sound.emit("blade")
 
 func step(g,dt):
@@ -303,10 +306,11 @@ func glyph(v,i,x,y,size=1):
                 v.box(x+bit*size,y+row*size,size,size,HUES[i])
 
 func hud(v):
-    if not keys and not has_stock(): return
+    var show_spells=has_stock() and v.game.body()!=v.game.REEFCLAW
+    if not keys and not show_spells: return
     var x=10
     var y=40
-    if has_stock():
+    if show_spells:
         # Keep the reserve visible so swapping never needs a menu.
         for slot in [selected,1-selected]:
             if charges[slot]<=0: continue

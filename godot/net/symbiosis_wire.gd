@@ -2,8 +2,8 @@ extends RefCounted
 
 const Wire=preload("res://net/wire.gd")
 const Party=preload("res://game/symbiosis.gd")
-# Require matching Nightheart warnings. Saved expeditions remain compatible.
-const BUILD="ml-symbiosis-6"
+# The host sends per-body XP with movement skills. Saved expeditions remain compatible.
+const BUILD="ml-symbiosis-7"
 const LAYOUT="ml-symbiosis-1"
 const PUBLIC=["present","bonds","offer","receipts","previews","gates","encounter","proposal",
     "deadline","helping","ratchet","outcome","retry_used","difficulty"]

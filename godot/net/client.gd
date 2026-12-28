@@ -158,7 +158,7 @@ func predict(frame):
         if action in [KEY_SHIFT,KEY_SPACE]: g.action(action)
     for key in ["dash","recharge","guard","dive"]:
         g.set(key,maxf(0,g.get(key)-party.DT))
-    if g.districts: g.skills.tick(g,party.DT)
+    if g.districts or g.skills.pulling(g): g.skills.tick(g,party.DT)
     g.hop=maxf(0,g.hop-party.DT)
     if not frame.dash: g.release_dash=false
     if g.held_direction!=Vector2.ZERO and frame.move.normalized().dot(g.held_direction)<.9:

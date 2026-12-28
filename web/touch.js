@@ -18,6 +18,8 @@
     attack:'M4 20L18 6L20 4M8 16L5 13M8 16L11 19M11 10L18 3H21V6L14 13',
     jump:'M5 12L12 5L19 12M12 6V21M7 19H3M21 19H17',
     dash:'M6 5L13 12L6 19M13 5L20 12L13 19M2 12H6',
+    bomb:'M11 6A8 8 0 1 0 18 10L20 7L16 3L13 6ZM16 4L19 2L22 4M6 13L9 10',
+    hook:'M12 2V16M6 9H18M4 13V15A8 8 0 0 0 20 15V13M4 13L7 16M20 13L17 16',
     parry:'M4 6L12 3L20 6V12L18 16L12 21L6 16L4 12ZM12 7V16',
     door:'M5 20V4H18V20M3 21H21M13 12H15',
     cast:'M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9ZM4 2V6M2 4H6',
@@ -199,7 +201,11 @@
     panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
     key('door').querySelector('span').textContent = s.use || 'Use';
-    key('cast').querySelector('span').textContent = s.spell ? 'Cast '+s.spell : 'Cast';
+    key('swap').hidden = s.hook;
+    key('cast').querySelector('path').setAttribute('d', s.hook ? icons.hook : icons.cast);
+    key('parry').querySelector('path').setAttribute('d', s.bomb ? icons.bomb : icons.parry);
+    key('parry').querySelector('span').textContent = s.bomb ? 'Bomb' : 'Parry';
+    key('cast').querySelector('span').textContent = s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell ? 'Cast '+s.spell : 'Cast';
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';
     for (const target of panel.querySelectorAll('.hint')) target.classList.remove('hint');
     if (s.hint) (s.hint === 'move' ? stick : key(s.hint)).classList.add('hint');
