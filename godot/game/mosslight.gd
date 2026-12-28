@@ -1392,6 +1392,7 @@ func minimap(paused=false):
         game.market.glyph(self,1,place.x-3,place.y-4)
         if not paused and trader==game.checkpoint:
             var text="Market" if game.room_clear() else "Market closed"
+            if game.world.kin and game.room_clear(): text="Market / Forge"
             var width=maxf(size.x,text.length()*6+8)
             box(VIEW.x-4-width,6+size.y,width,12,"060b1cc9")
             label_at(VIEW.x-4-width*.5,8+size.y,text,GOLD,1,true)
@@ -1775,7 +1776,17 @@ func monster(f):
         if f.pattern=="Crown": blast_zone(f,Combat.CROWN_INNER,Combat.CROWN_OUTER)
         if f.pattern=="Flare": blast_zone(f,Combat.FLARE_INNER,Combat.FLARE_OUTER)
     if p.x< -160 or p.x>VIEW.x+160 or p.y< -100 or p.y>VIEW.y+160: return
-    var tint=cover.tint(false,p.y,f.flash>.05,motion.LIGHT.get(f.native,1.0))
+    var bound=Run.Kinship.bound(game,f)
+    var tint=cover.tint(false,p.y,f.flash>.05,motion.LIGHT.get(f.native,1.0),bound)
+    if bound and f.state!="burrow":
+        var core=p-Vector2(0,14*f.scale)
+        glow(core,28*f.scale,"9d40ff69")
+        for i in 4:
+            var t=fposmod(visual_time*.72+f.slot*.43+i*.25,1.0)
+            var side=1 if i%2 else -1
+            var x=core.x+side*(9+sin(t*5+i)*5)*f.scale
+            var y=core.y+(12-31*t)*f.scale
+            box(x,y,2,2,Color("df8aff",sin(PI*t)))
     if f.state=="burrow":
         digging(f,p,tint)
         return
@@ -2195,6 +2206,7 @@ func boss_hud(f):
     var tint=AQUA if broken else "d4afff"
     box(x,5,184,20,"070e20ed")
     label_at(x+49,8,"Nightheart" if f.has("heart") else Run.BOSSES[f.guardian],IVORY,1,true)
+    if game.world.kin and not f.has("heart"): attitude_icon(Run.Kinship.BOUND,x+9,11)
     box(x+5,18,88,4,"461f42")
     var phase=Combat.phase(f)
     box(x+5,18,88.0*f.hp/f.max_hp,4,["ff6275","ff9456","ffd05e","fff1ac"][phase-1])
@@ -2232,6 +2244,11 @@ func interaction():
         if action in ["Enter","Back"]: return ["door",g.groves.portal(g)-Vector2(0,43)]
         if action: return ["door",g.pos-Vector2(0,52)]
         if g.groves.inside: return []
+    if g.world.kin and g.at_forge():
+        var trade=g.market.near(g)
+        var spot=g.market.position(g) if trade else Run.Lanterns.spot(g)
+        var caption=" Trade" if trade else " Read"
+        return ["door",spot-Vector2(0,55 if trade else 67),caption+"  {fuse} Forge"]
     if g.market.near(g): return ["door",g.market.position(g)-Vector2(0,50)]
     if Run.Lanterns.near(g):
         return ["door",Run.Lanterns.spot(g)-Vector2(0,67)," Speak" if g.checkpoint==0 else " Read"]
@@ -2262,7 +2279,7 @@ func show_control(action,anchor,caption=""):
     var msg="{"+action+"}"+caption
     if touch.browser:
         caption=touch.use_label(game) if action=="door" else touch.LABELS[action]
-        msg=caption
+        msg=caption+" / Forge" if action=="door" and game.world.kin and game.at_forge() else caption
     var half=ceilf(label_width(label_parts(msg))*.5)+4
     var x=clampf(p.x,half,VIEW.x-half)
     var y=clampf(p.y+roundf(1.5*sin(game.elapsed*4)),11,VIEW.y-13)
@@ -2368,6 +2385,8 @@ func nearest_foe():
 
 # Eight-pixel marks share the part icons' grid and the lettering's baseline.
 const MARKS={
+    "anvil":[0,31,255,126,28,24,60,126],
+    "bound":[0,129,153,219,255,126,0,126],
     "kin":[0,102,255,255,126,60,24,0],
     "hostile":[0,0,129,195,231,102,0,0],
     "hunting":[60,60,60,24,24,0,24,24],
@@ -2391,9 +2410,19 @@ func mark(id,x,y,col):
         for bit in range(8):
             if bits&(128>>bit): box(x+bit,y+row,1,1,col)
 
+func forge_sign(p):
+    if not game.world.kin or game.at_forge(): return
+    var x=roundi(p.x)
+    var y=roundi(p.y)
+    box(x-7,y-5,14,10,INK)
+    box(x-5,y-7,10,14,INK)
+    box(x-5,y-6,10,1,"d38e56")
+    box(x-5,y+5,10,1,"d38e56")
+    mark("anvil",x-4,y-4,GOLD)
+
 func attitude_icon(state,x,y):
-    var id=["kin","hostile","hunting"][state]
-    var tint=[AQUA,GOLD,"ff655c"][state]
+    var id=["kin","hostile","hunting","bound"][state]
+    var tint=[AQUA,GOLD,"ff655c","e3a0ff"][state]
     x=roundi(x)-4
     y=roundi(y)-4
     for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:

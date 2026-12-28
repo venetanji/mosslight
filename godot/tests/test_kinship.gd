@@ -15,6 +15,10 @@ func routes():
     var peaceful=0
     var on_path=0
     var road=0
+    var ordinary=0
+    var empty=0
+    var bound_rooms=0
+    var divided_rooms=0
     for number in [1002,4826,4833,7134]:
         var g=Run.new(scene.cast,number,false)
         g.world.kin=true
@@ -25,21 +29,49 @@ func routes():
                 g.depth=floor_number
                 g.load_floor()
             var c=g.cave
+            var whole=false
+            var divided=false
             for room in c.grid.size():
                 g.enter_room(room)
                 var f=g.active[0]
                 g.change_form(f.kind)
                 total+=1
                 if room in c.path: road+=1
+                var bound=g.active.filter(func(other):return g.Kinship.bound(g,other))
+                var parts=0
+                for other in g.active:
+                    if other.boss: continue
+                    var amount=g.Kinship.parts(g,other)
+                    parts+=amount
+                    if other.elite: assert(amount==3)
+                    else:
+                        ordinary+=1
+                        if amount==0: empty+=1
+                if room==c.path[2]: assert(parts>=2)
                 if f.has("settlement"):
-                    assert(g.room_clear() and not g.defeated())
+                    assert(g.room_clear()==bound.is_empty() and not g.defeated())
                     if room in c.locks: assert(f.kind==c.locks[room])
+                    if bound.size()==g.active.size():
+                        whole=true
+                        bound_rooms+=1
+                    elif bound:
+                        divided=true
+                        divided_rooms+=1
+                        assert(g.friendly(g.active.back()))
+                    if bound:
+                        assert(not g.friendly(bound[0]))
+                        g.cleared=true
+                        assert(g.room_clear() and g.friendly(bound[0]))
+                        g.cleared=false
                 if room in c.champions or room in c.rivals or room==c.BOSS: assert(not g.room_clear())
                 if g.room_clear():
                     peaceful+=1
                     if room in c.path: on_path+=1
                 g.change_form(0)
                 assert(not g.room_clear())
+            assert(whole and divided)
+    assert(empty>ordinary*.19 and empty<ordinary*.31)
+    print("PASS loot ",empty," empty / ",ordinary," ordinary, corrupted packs ",bound_rooms," full / ",divided_rooms," mixed")
     print("PASS peaceful rooms with all families unlocked ",peaceful,"/",total," / main path ",on_path,"/",road)
 
 func bodies():
@@ -146,6 +178,89 @@ func passage(top):
     assert(not g.room_clear() and not g.friendly(g.active[0]))
     print("PASS story with living pack, exit, betrayal and guardian / overhead ",top)
 
+func smithy(top):
+    var g=Run.new(scene.cast,4826,top)
+    g.world.kin=true
+    g.with_regions(true,true,true,true)
+    g.forms=[0,1,2,3]
+    var c=g.cave
+    scene.bind_game(g)
+    g.bag=[0,1,1,0]
+    g.action(KEY_X)
+    g.fuse(1)
+    assert(g.mode=="play" and not g.can_fuse(1) and g.gear==[0] and g.bag==[0,1,1,0])
+    g.bag=[0,0,0,0]
+    g.enter_room(c.path[2])
+    for f in g.active:
+        for i in 3: g.hit(f,100,0)
+    g.deaths.clear()
+    g.drops.clear()
+    g.particles.clear()
+    assert(g.bag[1]+g.bag[2]+g.bag[3]>=2)
+    g.pos=g.market.position(g)-Vector2(52,0)
+    await snap("smith-"+str(top))
+    g.pos=g.market.position(g)
+    g.ground=true
+    g.timeout=0
+    assert(g.at_forge() and "Forge" in scene.interaction()[2])
+    await snap("market-"+str(top))
+    g.action(KEY_X)
+    assert(g.mode=="forge")
+    for i in range(1,7):
+        if g.can_fuse(i):
+            g.fuse(i)
+            break
+    assert(g.gear.size()==2 and g.mode=="play")
+    g.enter_room(0)
+    g.action(KEY_Q)
+    assert(g.weapon==0)
+    g.enter_room(c.west.hollows.back())
+    for f in g.active:
+        for i in 3: g.hit(f,100,0)
+    g.deaths.clear()
+    g.drops.clear()
+    g.particles.clear()
+    g.pos=g.Lanterns.spot(g)
+    g.timeout=0
+    assert(g.at_forge())
+    await snap("kiln-"+str(top))
+    g.action(KEY_X)
+    assert(g.mode=="forge")
+    g.action(KEY_X)
+    g.action(KEY_ENTER)
+    assert(g.mode=="talk")
+    g.action(KEY_X)
+    for r in c.west.north:
+        g.enter_room(r)
+        if not g.active.any(func(f):return f.get("bound",false)): continue
+        if g.active.all(func(f):return f.get("bound",false)): continue
+        var f=g.active[0]
+        var neighbor=g.active.back()
+        g.change_form(f.kind)
+        g.timeout=0
+        g.pos=f.pos-Vector2(44,0)
+        neighbor.pos=f.pos+Vector2(42,0)
+        assert(g.Kinship.attitude(g,f)==g.Kinship.BOUND and g.friendly(neighbor))
+        await snap("bound-"+str(top))
+        for i in 3: g.hit(f,100,0)
+        assert(g.room_clear() and g.friendly(neighbor) and not g.defeated())
+        # Defeat the sovereign through the final damage event. A surviving
+        # pack in a different room must become approachable on backtracking.
+        var pack=c.foes.filter(func(other):return other.hp>0 and other.has("bound"))[0]
+        assert(g.Kinship.bound(g,pack))
+        g.enter_room(c.BOSS)
+        var king=g.active[0]
+        king.stun=1
+        king.hp=1
+        g.hit(king,1,0)
+        assert(g.cleared)
+        g.enter_room(pack.room)
+        g.change_form(pack.kind)
+        assert(not g.Kinship.bound(g,pack) and g.friendly(pack))
+        print("PASS mixed pack, crown release, first forge, remote lockout and kiln ",top)
+        return
+    assert(false,"Expected a mixed bank")
+
 func group(count):
     var p=Party.new(scene.cast,4826,true,count)
     p.enable_kinship()
@@ -160,6 +275,44 @@ func group(count):
             g.change_form(kind)
         g.enter_room(room)
     return p
+
+func shared_forge():
+    var p=group(4)
+    var a=p.actors[0]
+    var b=p.actors[1]
+    for g in p.actors: g.enter_room(a.cave.path[2])
+    for f in a.active:
+        var count=a.drops.size()
+        for i in 3: b.hit(f,100,0)
+        assert(a.drops.size()==count+a.Kinship.parts(a,f))
+        for g in p.actors: assert(g.bag==a.bag and g.drops.size()==a.drops.size() and g.level==a.level)
+    var ledger=a.bag.duplicate()
+    var site=a.market.position(a)
+    for g in p.actors: g.pos=site
+    b.pos=site+Vector2(45,0)
+    p.step([{actions=[KEY_X]},{actions=[KEY_X]},{},{}])
+    assert(a.mode=="forge" and b.mode=="play")
+    var recipe=0
+    for i in range(1,7):
+        if a.can_fuse(i):
+            recipe=i
+            break
+    assert(recipe)
+    if recipe>3: p.step([{actions=[KEY_E]},{},{},{}])
+    p.step([{actions=[KEY_1+(recipe-1)%3]},{},{},{}])
+    assert(a.weapon==recipe and a.mode=="play" and b.bag==ledger and b.gear==[0])
+    var mixed=a.cave.west.north.filter(func(r):
+        return a.cave.foes.any(func(f):return f.room==r and f.has("bound")) and a.cave.foes.any(func(f):return f.room==r and not f.has("bound")))
+    assert(mixed)
+    for g in p.actors: g.enter_room(mixed[0])
+    var save=Slot.new()
+    assert(save.begin(p))
+    var copy=save.restore(scene.cast)
+    assert(copy and copy.actors[0].weapon==recipe and copy.actors[1].bag==ledger)
+    for g in copy.actors:
+        assert(g.Kinship.attitude(g,g.active[0])==g.Kinship.BOUND)
+        assert(g.friendly(g.active.back()) and not g.room_clear())
+    print("PASS four-seat loot, forge range, personal cost and corruption after restore")
 
 func coop():
     var p=group(2)
@@ -295,8 +448,11 @@ func run():
     await physics_frame
     routes()
     bodies()
-    for top in [false,true]: await passage(top)
+    for top in [false,true]:
+        await passage(top)
+        await smithy(top)
     coop()
+    shared_forge()
     passage_vote()
     scene.score.silence()
     scene.queue_free()

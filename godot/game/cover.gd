@@ -67,8 +67,11 @@ func paint(view):
     mask.render_target_update_mode=SubViewport.UPDATE_ONCE
     stamps.clear()
 
-func tint(player,feet,flash,light=1.0):
+func tint(player,feet,flash,light=1.0,bound=false):
     var brightness=2.5 if flash else light
+    # The shader uses signed brightness for the violet palette while
+    # preserving the depth mask, animation blend and hit flash.
+    if bound: return Color(5 if active else 6,roundf(feet)+128,-brightness)
     if not active: return Color(brightness,brightness,brightness)
     # Values above ordinary flash brightness identify bodies in the canvas
     # shader. Anchor to feet even when the body is airborne.

@@ -37,7 +37,12 @@ void fragment() {
             COLOR.rgb *= pose.gba;
         } else {
             COLOR.a *= pose.a;
-            COLOR.rgb *= pose.b;
+            if (pose.b < 0.0) {
+                float light = max(COLOR.r, max(COLOR.g, COLOR.b));
+                vec3 shade = mix(vec3(0.44, 0.15, 0.85), vec3(1.0, 0.61, 1.0), smoothstep(0.4, 0.95, light));
+                COLOR.rgb = mix(COLOR.rgb, light * shade, 0.83);
+            }
+            COLOR.rgb *= abs(pose.b);
             if (pose.r < 6.0) {
                 vec2 depth = round(texture(scenery_depth, SCREEN_UV).rg * 255.0);
                 if (depth.x * 256.0 + depth.y > pose.g) {

@@ -253,6 +253,7 @@ func draw(v):
     var g=v.game
     if present(g) and position(g)!=null:
         var p=(position(g)-v.origin).round()
+        if g.world.kin: v.forge_sign(p-Vector2(0,50))
         v.shadow(p,19)
         var lamp=p+Vector2(13,-14)
         v.glow(lamp,46,"ff96446e")

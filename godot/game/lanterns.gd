@@ -25,6 +25,19 @@ const MARGINS=[
     "Someone has drawn two little wings in the margin. At dusk we counted shadows on the wall. Tonight we counted one more. We saved you a place.",
     "The stone is worn smooth at shoulder height. Here we stood, horn against horn, while the young crossed the river on our backs.",
     "A ring of mushrooms grows from the letters. We knew you by your footsteps. All the way down the bank our roots were telling us you had come home."]
+# Keep each request tied to a person who resisted the crown.
+const WITNESSES=[
+    "Nightshade took our king. Now his voice comes out of my sister's mouth. See that violet crown? She used to sing.",
+    "When the king called, half my passengers stepped into the river. I rowed all night to bring the others home.",
+    "I made five crowns for five realms. Nightshade grew through every jewel socket. I would have shut my forge, but a slime brought me a wing.",
+    "A violet crown grew between my son's ears. The day you free our king, I want him to come home to an orchard.",
+    "Our king still knocks twice before he enters. Then the root inside him speaks. I keep the gate for those two knocks."]
+const WITNESS_REPLIES=[
+    "She taught me two notes the king could never sing. Ring them for the ones still hiding. Break his crown and the bound will hear us too.",
+    "The ones who could still say their names paid me in secrets. I tell them to the water so the river won't forget.",
+    "It was mine. I lost it when the forge caught fire. The slime flew with it, then asked for a blade. I lit the kiln again.",
+    "We planted it for the bats. My son would leave his window open to hear them eat.",
+    "If I hear those two knocks again, I shall lift the bar. Even if it takes both hands."]
 const GREET=[
     "Hold still. A little bell is ringing inside you. My sister wore one just like it when we climbed the well.",
     "This river has two faces. Turn your head and a waterfall becomes a path. My ferry has been moored to the wrong face for years.",
@@ -162,6 +175,14 @@ static func heading(g,r=g.checkpoint):
         LAST: return TITLES[4]
     return "Votive kiln"
 
+static func witness(g,line):
+    if g.cave.boss_kind==3 and g.depth<=3:
+        return line.replace("king","queen").replace("his voice","her voice").replace("his crown","her crown")
+    return line
+
+static func reply(g):
+    return witness(g,WITNESS_REPLIES[g.depth-1]) if g.world.kin else ANSWERS[g.depth-1]
+
 static func pages(g):
     var i=g.depth-1
     var s=site(g)
@@ -170,10 +191,10 @@ static func pages(g):
             if marked(g,KILN): return [FINISH[i]]
             var task="Ring the north and south bells "+("beyond the western spring." if g.lanterns else "at the far ends of the west banks.")
             if i==1: task+=" North from above. South from the side."
-            if i==2: task+=" Bring a forged weapon."
+            if i==2: task+=" Forge a weapon at the market or kiln." if g.world.kin else " Bring a forged weapon."
             if i==3: task+=" First, claim a bloom from any puzzle grove."
             if i==4: task+=" Wear a borrowed shape."
-            return [GREET[i],task,"Light the kiln "+("west of the crossing" if g.lanterns else "at the spring")+". Your gift will be "+PRIZES[i]+"."]
+            return [witness(g,WITNESSES[i]) if g.world.kin else GREET[i],task,"Light the kiln "+("west of the crossing" if g.lanterns else "at the spring")+". Your gift will be "+PRIZES[i]+"."]
         RECORD:
             if g.world.kin and g.active.any(func(f): return f.hp>0 and g.friendly(f)):
                 return RECORDS[i]+[MARGINS[g.active[0].kind-1]]

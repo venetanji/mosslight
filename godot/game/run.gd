@@ -268,7 +268,7 @@ func load_floor():
     if interactive: groves=Groves.new(cave,world_seed)
     other_cave=null
     if districts: Ecology.populate(cave)
-    if world.kin: Kinship.populate(cave)
+    if world.kin: Kinship.populate(cave,world_seed)
     summit_loot.clear()
     wing_loot.clear()
     rng.seed=world_seed+depth*677
@@ -666,6 +666,9 @@ func action(key):
         KEY_J:
             attack_buffer=.14
         KEY_X:
+            if world.kin and not at_forge():
+                tell("Forge at a market or kiln")
+                return
             forge_page=0
             mode="forge"
         KEY_Q:
@@ -768,16 +771,23 @@ func change_form(next):
     else: tell(form_name())
     sound.emit("shift")
 
+func at_forge():
+    if not ground or hp<=0 or recovery_time>0 or (groves and groves.inside): return false
+    if market.near(self): return true
+    return Lanterns.site(self)==Lanterns.KILN and Lanterns.near(self)
+
 func forge_index(row):
     return row+3*forge_page if row else 0
 
 func can_fuse(index):
+    if world.kin and not at_forge(): return false
     var parts=WEAPONS[index].parts
     for part in parts:
         if bag[part]<parts.count(part): return false
     return index not in gear
 
 func fuse(index):
+    if world.kin and (mode!="forge" or not at_forge()): return
     if not can_fuse(index) and index not in gear:
         sound.emit("hurt")
         return
@@ -1458,11 +1468,11 @@ func grant_credit(f):
         elif depth<=3:
             if not f.kind in forms: forms.append(f.kind)
             change_form(f.kind)
-            tell(form_name()+" absorbed",1.6)
+            tell(form_name()+(" / Crown broken" if world.kin else " absorbed"),1.6)
         elif depth<LAST_FLOOR:
             market.charges[1]+=2
             market.selected=1
-            tell("Flurry +2",1.6)
+            tell("Crown broken / Flurry +2" if world.kin else "Flurry +2",1.6)
         bolts.clear()
         rest()
         guardian_defeated.emit()
@@ -1471,11 +1481,12 @@ func grant_credit(f):
             completed.emit()
             tell("Nightheart released")
     else:
-        var parts=3 if f.elite else 1
-        bag[f.kind]+=parts
-        drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
-        if timeout<=0 or not notice.begins_with("Level"):
-            tell("+%d"%parts,1.15,f.kind)
+        var parts=Kinship.parts(self,f)
+        if parts:
+            bag[f.kind]+=parts
+            drops.append({pos=f.pos-Vector2(0,16),part=f.kind,ttl=.72})
+            if timeout<=0 or not notice.begins_with("Level"):
+                tell("+%d"%parts,1.15,f.kind)
     if checkpoint==cave.vault and defeated():
         tell("+1 max HP")
     if trial>=0 and defeated():

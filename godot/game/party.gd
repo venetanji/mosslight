@@ -48,7 +48,7 @@ func enable_kinship():
     var g=actors[0]
     g.world.kin=true
     g.world.team=weakref(self)
-    g.Kinship.populate(g.cave)
+    g.Kinship.populate(g.cave,g.world_seed)
 
 func record_story(payout,seat):
     revision+=1
@@ -271,7 +271,7 @@ func step(inputs):
                             if revision==start_revision: g.groves.use(g)
                         elif g.market.near(g) or Run.Lanterns.near(g): g.use_door()
                         else: ready[i]=destination(g)
-                elif action!=KEY_X or g.room_clear(): g.action(action)
+                elif action!=KEY_X or g.world.kin or g.room_clear(): g.action(action)
         if ready[i]!=destination(g) or aiding: ready[i]=-1
         var frame=Run.Frame.new(data.get("move",Vector2.ZERO),data.get("attack",false),data.get("jump",false),data.get("dash",false))
         frames.append(Run.Frame.new() if healing else frame)

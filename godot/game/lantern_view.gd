@@ -70,6 +70,7 @@ static func draw(v):
         Camp.companion(v,L.BODIES[g.depth-1],-1 if g.pos.x<p.x else 1,p,v.visual_time+v.reading_time)
         glint(v,p-Vector2(0,45+sin(v.visual_time*3)*2),4,MINT if L.marked(g,s) else AMBER)
     else: pillar(v,p,s,L.marked(g,s))
+    if g.world.kin and s==L.KILN: v.forge_sign(p-Vector2(0,65))
     if not v.fx.reduced:
         for j in 6:
             var t=fposmod((v.visual_time+v.reading_time)*.44+j*.17,1)
@@ -104,7 +105,7 @@ static func dialogue(v):
     var pages=L.pages(g)
     if not pages: return
     var ask=g.page<0
-    var message=L.ANSWERS[i] if ask else pages[mini(g.page,pages.size()-1)]
+    var message=L.reply(g) if ask else pages[mini(g.page,pages.size()-1)]
     var w=mini(v.VIEW.x-24,490)
     var x=(v.VIEW.x-w)/2
     var y=193 if g.pos.y-v.origin.y<215 else 40

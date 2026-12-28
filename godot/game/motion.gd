@@ -143,7 +143,7 @@ func draw(view,id,frame,p,direction,ratio,tint,sink=0.0):
     # masks enemies, 4 masks players, and 6 carries unmasked brightness.
     var fraction=frame-floorf(frame)
     if fraction>0 and view.material:
-        if tint.r in [4.0,5.0]: tint.r+=minf(.99,fraction)
+        if tint.r in [4.0,5.0,6.0]: tint.r+=minf(.99,fraction)
         elif tint.r==tint.g and tint.g==tint.b: tint=Color(6+minf(.99,fraction),0,tint.r,tint.a)
     if style_c:
         # Snap the art to world pixels while leaving simulation coordinates intact.

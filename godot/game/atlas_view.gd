@@ -23,11 +23,13 @@ static func terrain(v,m,room):
     var g=v.game
     var c=g.cave
     if room==c.BOSS: return "Floor gate" if g.cleared else "Guardian arena"
+    if g.world.kin and c.site_info(room).role=="market": return "Market / Forge"
     if room==g.market.room_for(c): return "Market / Spells and vault keys"
     if room==c.vault: return "Hidden vault"
     var story=g.Lanterns.site(g,room)
     if story:
         var label=g.Lanterns.heading(g,room)
+        if g.world.kin and story==g.Lanterns.KILN: label+=" / Forge"
         if g.Lanterns.marked(g,story): label+=" / "+("Lit" if story==g.Lanterns.KILN else "Visited")
         else: label+=" / "+("Speak" if story==g.Lanterns.KEEPER else "Read")
         return label

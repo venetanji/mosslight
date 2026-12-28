@@ -57,6 +57,8 @@ func tick(actors,frames,dt,participating=[]):
         var actor=actors[i]
         assert(actor.world==self and actor.checkpoint==actors[0].checkpoint)
         assert(i==0 or actor!=actors[0])
+        # A partner can break cover while a player is using the smithy.
+        if kin and actor.mode=="forge" and not actor.at_forge(): actor.mode="play"
         if actor.mode!="play": continue
         var frame=frames[i]
         var status=actor.advance_actor(frame.direction,frame.attacking,dt,frame.jumping,frame.sprinting)

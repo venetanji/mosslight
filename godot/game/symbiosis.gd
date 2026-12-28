@@ -441,7 +441,7 @@ func step(inputs):
                 elif g.market.near(g): g.mode="shop"
                 elif Run.Lanterns.near(g): Run.Lanterns.begin(g)
                 else: consent(i,false)
-            elif key!=KEY_X or g.room_clear(): g.action(key)
+            elif key!=KEY_X or g.world.kin or g.room_clear(): g.action(key)
         if data.get("carry",false) and KEY_ENTER not in data.get("actions",[]): consent(i,true)
         frames[i]=Run.Frame.new(data.get("move",Vector2.ZERO),data.get("attack",false),
             data.get("jump",false),data.get("dash",false))

@@ -202,11 +202,11 @@ static func profile(v,x,y):
     row(v,right+6,y+58,"reach","Reach",w.reach/68.0,"92d5ff")
     row(v,right+6,y+73,"tempo","Rate",fastest/g.weapon_cooldown(g.weapon),"d3afff")
     if g.world.kin:
-        var offset=x+5
-        for state in 3:
+        var offset=x+4
+        for state in 4:
             v.attitude_icon(state,offset,y+105)
-            v.label_at(offset+9,y+101,["Kin","Hostile","Hunt"][state],v.IVORY)
-            offset+=[42,66,48][state]
+            v.label_at(offset+7,y+101,["Kin","Foe","Hunt","Bound"][state],v.IVORY)
+            offset+=[35,35,41,0][state]
     else:
         v.label_at(x+6,y+101,"{attack} Strike   {dash} Sprint",v.DIM)
     v.label_at(right+6,y+101,"Matchup",v.DIM)
