@@ -643,12 +643,21 @@ func camera_axis(focus,lo,hi,span):
 func camera_focus():
     return game.pos
 
+const SIDE_ROCK=2*Cavern.CELL
+
+# Reveal the bedrock beyond the last walkable cell on both sides.
+# The boss arena stays centered so both climbing walls remain in shot.
+func side_camera_x(focus,room):
+    var border=0 if game.checkpoint==Cavern.BOSS else SIDE_ROCK
+    return camera_axis(focus,room.position.x-border,room.end.x+border,VIEW.x)
+
 func target_camera():
     var focus=camera_focus()
     var room=game.cave.rooms[game.checkpoint]
     if game.groves and game.groves.inside:
-        return Vector2(camera_axis(focus.x,room.position.x,room.end.x,VIEW.x),
-            game.groves.origin.y-VIEW.y*.5-(0 if game.top else 54))
+        var center=game.groves.origin.y-VIEW.y*.5
+        if game.top: return Vector2(camera_axis(focus.x,room.position.x,room.end.x,VIEW.x),center)
+        return Vector2(side_camera_x(focus.x,room),center-54)
     if game.in_gallery():
         var hall=game.cave.gallery
         return Vector2(camera_axis(focus.x,hall.position.x-8,hall.end.x+8,VIEW.x),
@@ -657,7 +666,7 @@ func target_camera():
         if game.checkpoint==game.cave.passage: room.end.y=game.cave.gallery.position.y-64
         return Vector2(camera_axis(focus.x,room.position.x-10,room.end.x+10,VIEW.x),
             camera_axis(focus.y-14,room.position.y-48,room.end.y+20,VIEW.y))
-    var x=camera_axis(focus.x,0,room.end.x,VIEW.x)
+    var x=side_camera_x(focus.x,room)
     # The arena fits in one shot. Keep the floor and enemy tells in frame
     # even when a player chains kicks up to the roof.
     if game.checkpoint==Cavern.BOSS: return Vector2(x,room.end.y-VIEW.y+80)
@@ -1013,7 +1022,7 @@ func metal_teeth(rect,secured):
 # Bake tiles and contact shadows into one texture per room entry.
 func refresh_floor():
     var room=game.cave.rooms[game.checkpoint]
-    var margin=((VIEW-room.size)*.5).max(Vector2(10,48))+Vector2(32,48)
+    var margin=((VIEW-room.size)*.5).max(Vector2(10,48))+Vector2(SIDE_ROCK,48)
     var bounds=room.grow_individual(margin.x,margin.y,margin.x,margin.y)
     floor_cache.size=Vector2i(bounds.size.ceil())
     floor_layer.position=-bounds.position

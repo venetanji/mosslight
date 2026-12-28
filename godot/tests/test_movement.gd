@@ -177,6 +177,35 @@ func crossing(depth,weapon):
     g.step(Vector2.ZERO,false,DT)
     assert(g.bag==[0,1,1,1])
 
+func check_room_ends():
+    var room=g.cave.rooms[g.checkpoint]
+    var width=scene.VIEW.x
+    g.pos.x=room.position.x+Cavern.SIDE_MARGIN
+    var left=scene.target_camera().x
+    g.pos.x=room.end.x-Cavern.SIDE_MARGIN
+    var right=scene.target_camera().x+width
+    # Even after a screen shake, show at least one solid column on either side.
+    assert(left<=room.position.x-Cavern.CELL-2 and right>=room.end.x+Cavern.CELL+2)
+    assert(left>=-scene.floor_layer.position.x and right<=scene.floor_cache.size.x-scene.floor_layer.position.x)
+
+func room_ends():
+    fresh()
+    g.with_regions(true,true,true,true)
+    var original=scene.VIEW
+    for size in [original,scene.touch.SIZE]:
+        scene.VIEW=size
+        for room in g.cave.grid.size():
+            if room==Cavern.BOSS: continue
+            g.enter_room(room)
+            check_room_ends()
+        g.enter_room(g.groves.sites.keys()[0])
+        g.groves.toggle_space(g)
+        g.groves.arrive(g)
+        check_room_ends()
+        g.groves.toggle_space(g)
+    scene.VIEW=original
+    print("PASS platform room ends and grove walls at desktop and touch widths")
+
 func arena_walls():
     for depth in range(1,scene.Run.LAST_FLOOR+1):
         fresh(depth)
@@ -471,6 +500,7 @@ func run():
         DirAccess.make_dir_recursive_absolute(out)
     check_jumps()
     held_dash()
+    room_ends()
     arena_walls()
     traversal()
     liquid_crossings()
