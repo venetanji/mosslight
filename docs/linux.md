@@ -37,7 +37,7 @@ You can continue a v0.2.1 game. After you save with this version, older builds c
 
 **Symbiosis Beta** is a one-floor expedition for 2–4 people on the same trusted network. Use matching co-op builds on all devices. The Windows test build opens directly to the LAN browser. Extract the entire ZIP and run `Mosslight.exe`. Select a nearby lobby and press Enter to join, or press N for solo play. If you updated from v0.3.2, install v0.4.0 and return to the picker to load the new menu. Steam is optional.
 
-1. Press **Y**, **Triangle** or **N** at the version picker. Choose **Host here** on one device. Set the player count to the exact size of your group. Choose the difficulty and home network with Left and Right, then **Open lobby**.
+1. Press **Y**, **Triangle** or **N** at the version picker. Choose **Host game** on one device. Set the player count to the exact size of your group. Choose the difficulty and home network with Left and Right, then **Open lobby**.
 2. On the other devices open **LAN co-op** and select the host. Compare the LAN ID with the host screen and select **Request**. If it never appears, choose **Find by IP** and enter the address shown under the host's roster. Left and Right select a number. Up and Down change it.
 3. Compare the request number and LAN ID on both screens. The host should accept only matching requests from people in the group. Repeat for each guest, then everyone presses **A** or **Enter** to ready up. Open a new lobby if the five-minute joining window expires.
 4. Press **RB** at a cleared crystal to browse forms and **A** to bond. Gather at doors and press **Y** together. Hold **Y** beside a fallen teammate for two seconds to revive them. At a clear exit, D-pad Up or **C** proposes carrying a fallen player. [More controls and tactics](symbiosis-playtest.md#first-expedition)
@@ -47,6 +47,12 @@ The host must stay in the game. Everyone can vote to pause with Menu or **P**. W
 Discovery uses UDP 38443. The host listens on the selected private address on TCP 8443 for gameplay and UDP 8443 for direct lookup. Local firewalls or guest Wi-Fi can block connections. Use a trusted network that permits traffic between players. Keep these ports off the public internet.
 
 ### Paired dedicated servers
+
+With a configured hosting provider, open **Host game** and use **Location** to choose this device or your paired server. Set players and difficulty, then select **Open lobby**. The launcher starts the server and joins automatically. Approve matching guest requests in the game. Leaving as host ends the lobby.
+
+The optional Linux provider is a local executable set by the launcher through `MOSS_LAN_PROVIDER`. It receives seat count, difficulty and protocol build as separate arguments. It writes `OPEN <invite>`, `GUEST <number>` and `CLEAR <number>` to a private pipe and accepts `YES <number>`, `NO <number>` or `STOP`. Close the lobby on EOF too. Keep machine credentials outside the game. Discovery packets cannot choose the executable.
+
+A provider can publish `_mosslight._tcp` and the link-local alias `mosslight-host.local` during a lobby. Alongside LAN broadcasts, the browser tries this alias when its list is empty. It waits for a valid game response before listing a server.
 
 A preconfigured server can appear as a named host. Choose **Join when ready** to wait for your invite. B or Esc cancels automatic joining.
 

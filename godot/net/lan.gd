@@ -6,12 +6,17 @@ const BUILD=preload("res://net/symbiosis_wire.gd").BUILD
 const PORT=38443
 const TTL=4200
 const MANUAL="Advanced"
-const HERE="Host here"
+const HERE="Host game"
 const FIND="Find by IP"
 const QUERY_SIZE=1200
 var query=PacketPeerUDP.new()
 var looking=""
 var next_query=0
+# Optional link-local alias for dedicated servers. Resolve asynchronously,
+# then request a normal lobby announcement. DNS alone never creates a room.
+const ALIAS="mosslight-host.local"
+var resolver=-1
+var next_resolve=0
 var local_ip=""
 var last_reply=0
 const NAME="mosslight.local"
@@ -26,6 +31,7 @@ var saved=""
 var title=""
 var manager=""
 var can_host=false
+var provider=""
 var access="wait"
 var next_read=0
 var folder=""
@@ -96,7 +102,10 @@ func browse(directory):
             saved=fields[0]
             title=fields[1].left(14)
             if fields.size()==3 and fields[2].is_valid_identifier(): manager=fields[2].left(12)
-    can_host=OS.get_environment("MOSS_LAN_HOST")=="1"
+    if saved and OS.get_name()=="Linux":
+        var program=OS.get_environment("MOSS_LAN_PROVIDER")
+        if program.is_absolute_path() and FileAccess.file_exists(program): provider=program
+    can_host=not provider and OS.get_environment("MOSS_LAN_HOST")=="1"
     refresh_access()
     # Ask once every two seconds as well as listening for announcements.
     # Some networks only admit a direct response to a client's own query.
@@ -125,8 +134,32 @@ func receive(ip,bytes,now):
         if not pem.begins_with("-----BEGIN CERTIFICATE-----\n") or not pem.ends_with("-----END CERTIFICATE-----\n") or pem.count("-----")!=4: return
     rooms[address]={free=free,total=int(fields[3]),seen=now,cert=pem,label=label}
 
+func close_browser():
+    if resolver>=0:
+        IP.erase_resolve_item(resolver)
+        resolver=-1
+    query.close()
+    udp.close()
+
+func poll_alias(now):
+    if resolver<0:
+        if now<next_resolve: return
+        next_resolve=now+3000
+        IP.clear_cache(ALIAS)
+        resolver=IP.resolve_hostname_queue_item(ALIAS,IP.TYPE_IPV4)
+        return
+    var status=IP.get_resolve_item_status(resolver)
+    if status==IP.RESOLVER_STATUS_WAITING: return
+    if status==IP.RESOLVER_STATUS_DONE:
+        var address=IP.get_resolve_item_address(resolver)
+        if private_ip(address) and query.set_dest_address(address,8443)==OK:
+            query.put_packet(lookup_packet())
+    IP.erase_resolve_item(resolver)
+    resolver=-1
+
 func poll(now):
     if query.is_bound():
+        if not looking and rooms.is_empty(): poll_alias(now)
         if now>=next_query:
             if query.set_dest_address(looking if looking else "255.255.255.255",8443)==OK:
                 query.put_packet(lookup_packet())
@@ -145,10 +178,13 @@ func poll(now):
         next_read=now+350
         refresh_access()
 
+func show_saved():
+    return saved and (not provider or access in ["join","rejoin"])
+
 func entries():
     var items=rooms.keys()
     items.erase(saved)
-    if saved: items.push_front(saved)
+    if show_saved(): items.push_front(saved)
     items.append(HERE)
     items.append(FIND)
     items.append(MANUAL)

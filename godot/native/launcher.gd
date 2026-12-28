@@ -30,6 +30,7 @@ var lan
 var room=""
 var listening=false
 var waiting=false
+var starting_host
 var setup=false
 var finding=false
 var digits=[]
@@ -151,6 +152,7 @@ func toggle_lan():
     message=""
     tone.play()
     if lan:
+        lan.close_browser()
         lan=null
         return
     lan=Lan.new()
@@ -205,8 +207,32 @@ func adjust(index,direction=1):
     elif index==2: choices[2]=posmod(choices[2]+direction,addresses.size())
     tone.play()
 
+func remote_selected():
+    return lan.provider and addresses and addresses[choices[2]]==lan.saved
+
+func cancel_start(reason=""):
+    if starting_host: starting_host.close()
+    starting_host=null
+    busy=""
+    message=reason
+
+func poll_start():
+    if not starting_host.update():
+        cancel_start("Host unavailable. Check power or lobby.")
+    elif starting_host.invite:
+        var host=starting_host
+        starting_host=null
+        connect_target({host=host,title=lan.title,url="wss://"+lan.saved,
+            ca=lan.folder.path_join("host.crt"),invite=host.invite})
+
 func open_host():
     if busy: return
+    if remote_selected():
+        busy="Starting "+lan.title+"..."
+        starting_host=preload("res://native/paired_host.gd").new()
+        if not starting_host.start(lan,choices[0],LEVELS[choices[1]]):
+            cancel_start("Could not start "+lan.title+".")
+        return
     busy="Starting lobby..."
     await RenderingServer.frame_post_draw
     var packs=[]
@@ -249,6 +275,11 @@ func choose():
             return
         if room==Lan.HERE:
             addresses=Array(IP.get_local_addresses()).filter(Lan.private_ip)
+            # Put home Wi-Fi ahead of container bridges by default.
+            addresses.sort_custom(func(a,b): return a.begins_with("192.168.") and not b.begins_with("192.168."))
+            if lan.provider:
+                addresses.push_front(lan.saved)
+                choices[1]=0
             if not addresses:
                 message="Connect to home Wi-Fi or Ethernet first."
                 return
@@ -355,10 +386,16 @@ func back():
     else: get_tree().quit()
 
 func _exit_tree():
+    if lan: lan.close_browser()
+    if starting_host: starting_host.close()
     listing.cancel_request()
     if downloading: cancel()
 
 func _input(event):
+    if starting_host:
+        if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode==KEY_X) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_B) or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and Rect2(195,307,105,30).has_point(event.position)):
+            cancel_start()
+        return
     if busy: return
     var key=0
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -420,6 +457,10 @@ func play_solo():
 
 func _process(delta):
     age+=delta
+    if starting_host:
+        poll_start()
+        queue_redraw()
+        return
     if lan:
         var empty=lan.rooms.is_empty()
         var old=lan.access
@@ -440,7 +481,7 @@ func _process(delta):
             waiting=false
             choose()
             return
-        if not setup and not finding and not lan.saved and empty and lan.rooms and room==Lan.HERE:
+        if not setup and not finding and not lan.show_saved() and empty and lan.rooms and room==Lan.HERE:
             room=lan.entries().front()
             message=""
         align_rooms()
@@ -563,15 +604,17 @@ func lan_card():
     if standalone and room==Lan.HERE and not lan.rooms:
         return ["Looking for games" if listening else "Discovery unavailable",
             "Open a lobby on the same network." if listening else "Try Find by IP below.",
-            "Or choose Host here to start one.","Host"]
-    if not lan.saved and room==Lan.HERE:
-        return ["Host here","2 to 4 players on your home network.","Start a one-floor expedition.","Host"]
-    if not lan.saved and room in lan.rooms and lan.rooms[room].cert:
+            "Or choose Host game to start one.","Host"]
+    if lan.provider and room==Lan.HERE:
+        return ["Host game","Choose this device or "+lan.title+".","2 to 4 players on your home network.","Host"]
+    if not lan.show_saved() and room==Lan.HERE:
+        return ["Host game","2 to 4 players on your home network.","Start a one-floor expedition.","Host"]
+    if not lan.show_saved() and room in lan.rooms and lan.rooms[room].cert:
         var target=lan.target(room)
         if target.invite!="request": return [target.title,"Your seat is saved.","Rejoin this expedition.","Rejoin"]
         if not lan.rooms[room].free: return [target.title,"Game in progress.","No open seats.",""]
         return [target.title,"Join this expedition.","The host will confirm your request.","Join"]
-    if not lan.saved:
+    if not lan.show_saved():
         return ["Find a party","Searching for nearby hosts..." if listening else "Discovery unavailable","Choose a server or use Advanced.",""]
     var live=lan.rooms.get(lan.saved)
     match lan.access:
@@ -593,10 +636,13 @@ func lan_card():
 
 func draw_setup():
     foliage.frame(self,40,103,314,191,true)
-    label_at(62,119,"Host here",IVORY,2)
-    label_at(62,143,"Private LAN / Host stays in game",GOLD)
-    var labels=["Players","Difficulty","Network","Open lobby"]
-    var values=[str(choices[0]),LEVELS[choices[1]],addresses[choices[2]],""]
+    label_at(62,119,"Host game",IVORY,2)
+    label_at(62,143,"Dedicated server" if remote_selected() else "Private LAN / Host stays in game",GOLD)
+    var labels=["Players","Difficulty","Location" if lan.provider else "Network","Open lobby"]
+    var location=addresses[choices[2]]
+    if remote_selected(): location=lan.title
+    elif lan.provider: location="This device" if choices[2]==1 else "Local "+location
+    var values=[str(choices[0]),LEVELS[choices[1]],location,""]
     for i in 4:
         var y=160+25*i
         if option==i:
@@ -608,7 +654,9 @@ func draw_setup():
             label_at(325-value.length()*6,y+3,value,GOLD if option==i else DIM)
             actions.append([Rect2(55,y-3,282,21),adjust.bind(i)])
         else: actions.append([Rect2(55,y-3,282,21),open_host])
-    label_at(62,266,busy if busy else message if message else "Choose a trusted home network.",GOLD if message else DIM)
+    var guide="Start on "+lan.title+" and join automatically." if remote_selected() else "Choose a trusted home network."
+    label_at(62,266,busy if busy else message if message else guide,GOLD if message else DIM)
+    if starting_host: hint(203,"back","Cancel",cancel_start)
     if not busy:
         hint(44,"confirm","Host" if option==3 else "Change",choose)
         hint(203,"back","Back",back)
@@ -635,18 +683,18 @@ func draw_lan():
     var items=lan.entries()
     var card=lan_card()
     var active=room==lan.saved
-    var ready=lan.access in ["join","rejoin"] or (not lan.saved and room in lan.rooms and lan.rooms[room].free>0)
+    var ready=lan.access in ["join","rejoin"] or (not lan.show_saved() and room in lan.rooms and lan.rooms[room].free>0)
     foliage.frame(self,38,144,304,78,active)
     var x=61
     if active:
         label_at(49,162,">",GOLD)
         actions.append([Rect2(38,144,304,78),choose])
-    elif lan.saved: actions.append([Rect2(38,144,304,78),pick_room.bind(lan.saved)])
+    elif lan.show_saved(): actions.append([Rect2(38,144,304,78),pick_room.bind(lan.saved)])
     label_at(x,159,card[0],AQUA if ready else IVORY,2 if card[0].length()<=20 else 1)
     foliage.signal_bars(self,304,160,ready or lan.rooms.has(lan.saved),age)
     label_at(x,184,busy if busy else message if message else card[1],AQUA if ready else GOLD)
     label_at(x,199,"Joining automatically when ready." if waiting else card[2],"c2ddd4")
-    var skip=int(not lan.saved.is_empty())
+    var skip=int(lan.show_saved())
     var start=clampi(items.find(room)-1,skip,maxi(skip,items.size()-2))
     for i in range(start,mini(start+2,items.size())):
         var id=items[i]

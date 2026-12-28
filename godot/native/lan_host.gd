@@ -70,3 +70,7 @@ func update():
     tick()
     if ids[0] and not party.ended: lan.announce(self,Time.get_ticks_msec())
     return not failed and (boundary.launched or not boundary.owners.has("") or Time.get_ticks_msec()<expires)
+
+func close():
+    lan.udp.close()
+    socket.close()

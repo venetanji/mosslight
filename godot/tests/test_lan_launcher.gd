@@ -24,6 +24,7 @@ func run():
     picker.library=Releases.new(path)
     picker.offline=true
     OS.unset_environment("MOSS_LAN_HOST")
+    OS.unset_environment("MOSS_LAN_PROVIDER")
     OS.set_environment("MOSS_LAN_DIR",path)
     root.add_child(picker)
     picker.pad.select(99)
@@ -99,6 +100,31 @@ func run():
     await picker.tone.finished
     picker.queue_free()
     await process_frame
+    if OS.get_name()=="Linux":
+        # A managed server appears as a location, never a second Host action.
+        OS.set_environment("MOSS_LAN_PROVIDER",OS.get_executable_path())
+        var managed=load("res://native/launcher.tscn").instantiate()
+        managed.library=Releases.new(path)
+        managed.offline=true
+        root.add_child(managed)
+        managed.pad.select(99)
+        press(managed,JOY_BUTTON_Y)
+        assert(managed.room==Lan.HERE and not managed.lan.show_saved())
+        press(managed,JOY_BUTTON_A)
+        assert(managed.setup and managed.remote_selected() and managed.option==3)
+        assert(managed.choices[0]==2 and managed.choices[1]==0)
+        if managed.addresses.size()>1:
+            press(managed,JOY_BUTTON_DPAD_UP)
+            press(managed,JOY_BUTTON_DPAD_RIGHT)
+            assert(not managed.remote_selected())
+            press(managed,JOY_BUTTON_DPAD_LEFT)
+            assert(managed.remote_selected())
+        press(managed,JOY_BUTTON_B)
+        await managed.tone.finished
+        managed.queue_free()
+        await process_frame
+        OS.unset_environment("MOSS_LAN_PROVIDER")
+        print("PASS host location and paired controller navigation")
     DirAccess.remove_absolute(path.path_join("server"))
     DirAccess.remove_absolute(path)
     OS.unset_environment("MOSS_LAN_DIR")

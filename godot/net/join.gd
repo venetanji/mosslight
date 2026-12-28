@@ -200,8 +200,7 @@ func _exit_tree():
     score.silence()
     if client: client.stop("Leaving")
     if local_host:
-        local_host.lan.udp.close()
-        local_host.socket.close()
+        local_host.close()
     if browser_pause:
         art_browser.removeEventListener("blur",browser_pause)
         art_browser.document.removeEventListener("visibilitychange",browser_pause)
