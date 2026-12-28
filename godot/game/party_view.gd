@@ -157,6 +157,10 @@ func _draw():
         fx.backdrop.hide()
         ending.draw(self,party)
         return
+    if party.paused and game.mode in ["play","down"]:
+        world()
+        Loadout.party_pause(self)
+        return
     if game.mode=="down": world()
     else: super._draw()
     if game.mode in ["talk","forge","shop"]:
@@ -195,6 +199,7 @@ func _draw():
 
 func target_marker(f,q):
     if f.has("heart"): q.y-=51
+    if game.world.kin and Run.Kinship.ordinary(f): q.x+=-14 if q.x>VIEW.x-25 else 14
     if f.has("rival"): q+=Vector2(-44 if q.x>VIEW.x-55 else 39,-6)
     label_at(q.x,q.y-48,"P%d"%(f.seat+1),COLORS[f.seat],1,true)
 

@@ -43,11 +43,17 @@ static func friendly(g,f):
         if not g.world.symbiosis or team.present[guide.seat]: return true
     return false
 
+enum { KIN, HOSTILE, HUNTING }
+
+static func attitude(g,f):
+    if friendly(g,f): return KIN
+    if f.get("anger",0) & (1<<g.seat) or threat(g,f): return HUNTING
+    return HOSTILE
+
 static func provoke(g,f):
     if not ordinary(f): return
     var mask=1<<g.seat
     if f.get("anger",0) & mask: return
-    if friendly(g,f): g.tell(g.PARTS[f.kind]+" / Disguise broken")
     for other in g.active:
         if other.kind==f.kind and ordinary(other):
             other.anger=other.get("anger",0) | mask

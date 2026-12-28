@@ -101,7 +101,30 @@ func passage(top):
     var f=g.active[0]
     g.pos=f.pos-Vector2(28,0)
     g.timeout=0
+    assert(g.Kinship.attitude(g,f)==g.Kinship.KIN)
     await snap("kin-"+str(top))
+    if "--frames" in OS.get_cmdline_user_args():
+        g.mode="pause"
+        await snap("pause-"+str(top))
+        scene.touch.browser=true
+        scene.VIEW=scene.touch.SIZE
+        root.content_scale_size=Vector2i(scene.VIEW)
+        for child in scene.get_children():
+            if child is CanvasItem: child.queue_redraw()
+        await snap("touch-"+str(top))
+        scene.touch.browser=null
+        scene.VIEW=Run.Cavern.VIEW
+        root.content_scale_size=Vector2i(scene.VIEW)
+        for child in scene.get_children():
+            if child is CanvasItem: child.queue_redraw()
+        g.mode="play"
+        g.change_form(0)
+        g.timeout=0
+        await snap("hostile-"+str(top))
+        g.change_form(g.Combat.WEAK[f.kind])
+        g.timeout=0
+        await snap("hunt-"+str(top))
+        g.change_form(f.kind)
     g.pos=f.pos
     g.awake=true
     for i in 12: g.step(Vector2.ZERO,false,DT)
@@ -217,6 +240,8 @@ func passage_vote():
     assert(g.Kinship.target(enemy,four.actors)==neutral)
     counter.weapon=g.Combat.WEAK[enemy.kind]
     assert(g.Kinship.target(enemy,four.actors)==counter)
+    assert(g.Kinship.attitude(neutral,enemy)==g.Kinship.HOSTILE)
+    assert(g.Kinship.attitude(counter,enemy)==g.Kinship.HUNTING)
     print("PASS peaceful consent, roster changes and weapon counter priority")
 
 func couch():
@@ -241,11 +266,19 @@ func couch():
         duo._physics_process(DT)
         if f.has("anger"): break
     assert(not a.friendly(f) and b.friendly(f) and not b.room_clear())
+    assert(a.Kinship.attitude(a,f)==a.Kinship.HUNTING and b.Kinship.attitude(b,f)==b.Kinship.KIN)
     if "--frames" in OS.get_cmdline_user_args():
         await process_frame
         await process_frame
         await RenderingServer.frame_post_draw
         assert(root.get_texture().get_image().save_png("res://../work/kin-couch.png")==OK)
+        duo.party.step([{actions=[KEY_P]},{actions=[KEY_P]}])
+        assert(duo.party.paused)
+        for view in duo.views: view.queue_redraw()
+        await process_frame
+        await process_frame
+        await RenderingServer.frame_post_draw
+        assert(root.get_texture().get_image().save_png("res://../work/kin-couch-pause.png")==OK)
     for view in duo.views: view.score.silence()
     duo.queue_free()
     await process_frame

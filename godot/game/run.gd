@@ -474,9 +474,6 @@ func position_in_room(room,setup):
         if room==cave.west.challenge and not room_clear() and districts:
             label="Warden / "+label
         if label: tell(label,2.0)
-    if world.kin and active and active[0].has("settlement") and not defeated():
-        var family=PARTS[active[0].kind]
-        tell(family+" / Lead slimes through as kin" if world.party else family+" / Match the pack to pass",2.2)
     room_entered.emit()
 
 func targetable(f):
@@ -767,8 +764,7 @@ func change_form(next):
     guard=0
     form=next
     burst(pos-Vector2(0,10),"bcff91",26)
-    if world.kin:
-        tell("%s  %d/%d HP  /  %d%% speed"%[form_name(),hp,max_hp,pace()])
+    if world.kin: tell(form_name(),.8)
     else: tell(form_name())
     sound.emit("shift")
 

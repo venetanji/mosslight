@@ -133,35 +133,106 @@ static func forge(v):
     if v.touch.browser: help="Tap a weapon to preview it"
     v.label_at(x+w/2,292,help,v.AQUA,1,true)
 
+# One scale per stat across equipment. A longer rate bar means faster recovery.
+static func meter(v,x,y,width,value,color,steps=8):
+    var fill=clampi(roundi(value*width),0,width)
+    v.box(x,y,width,6,"294051")
+    if fill:
+        v.box(x,y,fill,6,color)
+        v.box(x,y+4,fill,2,"07102455")
+    for k in range(1,steps): v.box(x+roundi(k*width/float(steps)),y,1,6,"0b1b28")
+
+static func reserves(v,x,y):
+    var g=v.game
+    for family in g.forms:
+        var tint=g.Combat.TINT[family]
+        v.box(x,y,36,12,"071024df")
+        v.part_icon(family,x+2,y+2)
+        meter(v,x+13,y+3,20,float(g.health(family))/g.capacity(family),tint,4)
+        if family==g.form: v.box(x+1,y+11,34,1,tint)
+        x+=37
+
+static func row(v,x,y,id,title,value,color,steps=8):
+    if id=="heart": v.icon(0,Vector2(x,y))
+    else: v.mark(id,x,y,color)
+    v.label_at(x+13,y,title,v.IVORY)
+    meter(v,x+58,y+1,88,value,color,steps)
+
+static func affinities(v,x,y):
+    var g=v.game
+    var kind=g.attack_type()
+    v.part_icon(kind,x,y)
+    if not kind:
+        v.label_at(x+15,y,"=",v.DIM)
+        for i in 3: v.part_icon(i+1,x+32+i*15,y)
+        return
+    v.mark("up",x+22,y,v.AQUA)
+    v.part_icon(g.Combat.WEAK.find(kind),x+34,y)
+    v.mark("down",x+56,y,LOW)
+    v.part_icon(g.Combat.RESISTS.find(kind),x+68,y)
+
+static func profile(v,x,y):
+    var g=v.game
+    var w=g.WEAPONS[g.weapon]
+    var right=x+166
+    v.box(x,y,158,90,"0b1b28")
+    v.box(right,y,158,90,"0b1b28")
+    CAMP.companion(v,g.body(),1,Vector2(x+25,y+37),v.visual_time)
+    v.weapon_art(g.weapon,right+27,y+21,45)
+    v.label_at(x+56,y+10,g.form_name(),v.AQUA)
+    v.label_at(right+54,y+10,w.name,w.color)
+    var skill=["{parry} Dash reset","{skill} Dive","{parry} Repel","{attack} Pierce","{jump} Air jump","{parry} Reflect",
+        "{attack} Volley","{skill} Gusts","{dash} Ram","{attack} Roots"][g.body()]
+    if g.form==3 and g.districts: skill="{parry} Jump pad"
+    v.label_at(x+56,y+24,skill,v.DIM)
+    var shot=g.Abilities.shot(g.weapon,g.body())
+    var effect=["Form type","Fast cut","Long thrust","Dart","Both sides","Heavy push","Triple shot"][g.weapon]
+    if shot: effect="Piercing" if shot.get("targets",1)>1 else shot_name(shot)
+    v.label_at(right+54,y+24,effect,v.DIM)
+    var left=x+6
+    row(v,left,y+43,"heart","Health",float(g.hp)/g.max_hp,"ff807f",g.max_hp)
+    row(v,left,y+58,"stride","Move",g.pace()/120.0,v.AQUA)
+    if g.world.kin: reserves(v,left,y+72)
+    else:
+        for n in g.forms.size():
+            v.part_icon(g.forms[n],left+n*18,y+74)
+            if g.form==g.forms[n]: v.box(left+n*18,y+84,8,1,v.AQUA)
+    var fastest=g.Abilities.recovery(g.TWINS,g.market.MAX_RANK)
+    row(v,right+6,y+43,"hit","Power",g.weapon_power()/7.0,v.GOLD,7)
+    row(v,right+6,y+58,"reach","Reach",w.reach/68.0,"92d5ff")
+    row(v,right+6,y+73,"tempo","Rate",fastest/g.weapon_cooldown(g.weapon),"d3afff")
+    if g.world.kin:
+        var offset=x+5
+        for state in 3:
+            v.attitude_icon(state,offset,y+105)
+            v.label_at(offset+9,y+101,["Kin","Hostile","Hunt"][state],v.IVORY)
+            offset+=[42,66,48][state]
+    else:
+        v.label_at(x+6,y+101,"{attack} Strike   {dash} Sprint",v.DIM)
+    v.label_at(right+6,y+101,"Matchup",v.DIM)
+    affinities(v,right+67,y+101)
+
+static func party_pause(v):
+    var x=v.VIEW.x/2
+    v.box(0,0,v.VIEW.x,v.VIEW.y,"05091ba5")
+    v.moss.frame(v,x-179,84,358,188)
+    v.label_at(x-160,103,"Paused",v.AQUA,2)
+    v.label_at(x,107,"P%d"%(v.seat+1),v.COLORS[v.seat],1,true)
+    v.label_at(x+86,107,"{pause} Resume",v.IVORY)
+    profile(v,x-162,130)
+
 static func pause(v):
     var g=v.game
-    var i=g.weapon
-    var w=g.WEAPONS[i]
     v.moss.frame(v,141,29,358,293)
     v.label_at(160,48,"Paused",v.AQUA,2)
     v.label_at(251,52,"%02d / %s   LV %d   Seed %d"%[g.depth,g.region_name(),g.level,g.world_seed],v.GOLD)
     v.box(158,72,324,1,LINE)
-    CAMP.companion(v,g.body(),1,Vector2(185,120),v.visual_time)
-    v.label_at(214,83,g.form_name()+"  /  "+w.name,w.color)
-    v.label_at(214,98,"Guard to grow a jump pad" if g.form==3 and g.districts else g.TRAITS[g.body()],v.AQUA)
-    v.label_at(214,113,synergy(g,i),v.IVORY)
-    v.box(158,130,324,32,"0b1b28")
-    stats(v,i,158,135,324)
-    v.label_at(320,170,g.Combat.TYPES[g.attack_type()]+" melee   /   "+matchup(g,i),v.DIM,1,true)
-    var foe=v.nearest_foe()
-    var tip="Hold {attack} to keep striking     Hold {dash} to sprint"
-    if foe and foe.kind:
-        var types=g.Combat.TYPES
-        tip="Nearest foe / Use "+types[g.Combat.WEAK[foe.kind]]+"    Resists "+types[g.Combat.RESISTS[foe.kind]]
-    if g.world.kin:
-        tip="%d%% speed   /   %s"%[g.pace(),"Kin let you pass until struck" if not foe else "Counter types draw pursuit"]
-    if g.checkpoint==g.Cavern.BOSS and not g.cleared: tip=g.lesson()
-    elif v.can_teach(): tip="{view} "+("Skip basics" if v.intro else "Replay basics")
-    v.label_at(320,186,tip,v.IVORY,1,true)
+    profile(v,158,78)
     v.box(158,201,324,1,LINE)
     var quest=L.objective(g)
-    if quest: v.label_at(320,211,"Lamps %d/5   "%L.complete_count(g)+quest,v.GOLD,1,true)
-    else: v.label_at(320,211,"{door} Interact at doors and crystals",v.GOLD,1,true)
+    if g.checkpoint==g.Cavern.BOSS and not g.cleared: quest=g.lesson()
+    elif v.can_teach(): quest="{view} "+("Skip basics" if v.intro else "Replay basics")
+    if quest: v.label_at(320,211,quest,v.GOLD,1,true)
     var rows=[["{move} Move","{jump} Jump","{dash} Dash","{door} Use"],
         ["{attack} Strike","{parry} Parry","{form} Form","{skill} Dive" if g.form==1 else "{weapon} Weapon"],
         ["{fuse} Forge","{cast} Cast","{swap} Swap","{mute} "+("Unmute" if v.score.muted else "Mute")]]

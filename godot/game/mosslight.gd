@@ -292,7 +292,7 @@ func start(number,top):
         next.roll_forms()
         next.forms=[0,1,2,3]
         next.change_form(next.active[0].kind)
-        next.tell("Kin / {form} Change shape   Attacks break trust",3.5)
+        next.tell("{form} Change shape",1.8)
     elif "--forms" in OS.get_cmdline_user_args():
         # A direct launch never attaches the campaign save callbacks.
         next.with_regions(true,true,true)
@@ -1842,7 +1842,8 @@ func monster(f):
         sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
     var q=p-Vector2(0,h)
     if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
-    if game.active.size()>1 and not game.friendly(f):
+    var show_attitude=game.world.kin and Run.Kinship.ordinary(f)
+    if game.active.size()>1 and not show_attitude:
         var near=true
         for other in game.active:
             if game.targetable(other) and not game.friendly(other) and other.pos.distance_to(game.pos)<f.pos.distance_to(game.pos): near=false
@@ -1869,17 +1870,13 @@ func monster(f):
                     var spark=center+Vector2.from_angle(visual_time*2+j*TAU/5)*26
                     box(spark.x-1,spark.y-1,3,3,GOLD)
             label_at(q.x,q.y-15,"Open" if open else "Armor",AQUA if open else GOLD,1,true)
-    elif game.friendly(f):
-        box(q.x-13,q.y-13,26,12,"09252be0")
-        label_at(q.x,q.y-11,"Kin",AQUA,1,true)
-    elif game.world.kin and f.hp==f.max_hp and not wind:
-        var text=Run.PARTS[f.kind]
-        var size=6*text.length()+6
-        box(q.x-size/2,q.y-13,size,12,"0b1324de")
-        label_at(q.x,q.y-11,text,Combat.TINT[f.kind],1,true)
-    elif f.hp<f.max_hp:
-        box(q.x-11,q.y,22,4,INK)
-        box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
+    else:
+        var attitude=Run.Kinship.attitude(game,f) if show_attitude else -1
+        if attitude>=0:
+            attitude_icon(attitude,clampf(q.x,6,VIEW.x-6),maxf(7,q.y-(14 if wind else 8)))
+        if f.hp<f.max_hp and attitude!=Run.Kinship.KIN:
+            box(q.x-11,q.y,22,4,INK)
+            box(q.x-10,q.y+1,20.0*f.hp/f.max_hp,2,"ff6665")
     if wind and not f.boss and f.pattern not in Combat.TRIAL:
         glow(p-Vector2(0,15),36,"fc413672")
         var y=maxf(24,q.y-6)
@@ -2320,15 +2317,7 @@ func hud():
             box(x+6+i,16-i,1,1,"ff8767")
     g.skills.draw(self,g)
     if g.world.kin and g.timeout<=0 and g.hit_caption_time<=0 and not g.skills.lesson(g):
-        var compact=g.trial>=0 or g.checkpoint==Cavern.BOSS
-        var x=11
-        for family in g.forms:
-            var text="%s %d/%d"%[Run.PARTS[family] if family else "Slime",g.health(family),g.capacity(family)]
-            if compact: text="%s %d"%[["S","W","H","Sp"][family],g.health(family)]
-            var size=label_width(label_parts(text))+8
-            box(x-4,23,size,13,"071024c0")
-            label_at(x,26,text,AQUA if g.form==family else IVORY)
-            x+=size+1
+        Loadout.reserves(self,7,24)
     if g.timeout>0:
         if g.notice_part:
             part_icon(g.notice_part,11,26)
@@ -2379,6 +2368,11 @@ func nearest_foe():
 
 # Eight-pixel marks share the part icons' grid and the lettering's baseline.
 const MARKS={
+    "kin":[0,102,255,255,126,60,24,0],
+    "hostile":[0,0,129,195,231,102,0,0],
+    "hunting":[60,60,60,24,24,0,24,24],
+    "stride":[3,7,14,60,120,224,192,108],
+    "tempo":[0,68,102,51,51,102,68,0],
     "hit":[3,7,14,92,120,48,88,128],
     "reach":[0,0,36,66,255,66,36,0],
     "speed":[14,28,56,126,28,24,48,32],
@@ -2396,6 +2390,15 @@ func mark(id,x,y,col):
         var bits=rows[row]
         for bit in range(8):
             if bits&(128>>bit): box(x+bit,y+row,1,1,col)
+
+func attitude_icon(state,x,y):
+    var id=["kin","hostile","hunting"][state]
+    var tint=[AQUA,GOLD,"ff655c"][state]
+    x=roundi(x)-4
+    y=roundi(y)-4
+    for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+        mark(id,x+d.x,y+d.y,INK)
+    mark(id,x,y,tint)
 
 func part_icon(kind,x,y):
     if kind: icon(kind+1,Vector2(x,y))
@@ -2446,23 +2449,21 @@ func menu():
 func touch_pause():
     var g=game
     panel(12,12,376,336)
-    label_at(200,29,"Paused",AQUA,2,true)
-    label_at(200,59,"%s  /  LV %d  /  Seed %d"%[g.region_name(),g.level,g.world_seed],GOLD,1,true)
-    label_at(200,85,g.form_name()+"  /  "+Run.TRAITS[g.body()],IVORY,1,true)
-    label_at(200,100,g.WEAPONS[g.weapon].name+" / "+Loadout.synergy(g,g.weapon),AQUA,1,true)
-    Loadout.stats(self,g.weapon,34,116,332)
-    box(34,146,332,1,"334964")
-    label_at(103,164,"Map %d/%d"%[g.visited.size(),g.cave.grid.size()],AQUA,1,true)
-    draw_set_transform(Vector2(-463,100))
+    label_at(35,27,"Paused",AQUA,2)
+    label_at(120,31,g.region_name(),GOLD)
+    Loadout.profile(self,38,54)
+    box(34,169,332,1,"334964")
+    label_at(103,181,"Map %d/%d"%[g.visited.size(),g.cave.grid.size()],AQUA,1,true)
+    draw_set_transform(Vector2(-463,108))
     minimap(true)
     draw_set_transform(Vector2.ZERO)
-    map_legend(213,161)
-    box(34,278,332,1,"334964")
+    map_legend(213,179)
+    label_at(103,273,"LV %d   Seed %d"%[g.level,g.world_seed],DIM,1,true)
+    box(34,294,332,1,"334964")
     if g.checkpoint==Cavern.BOSS and not g.cleared:
-        label_at(200,304,g.lesson(),GOLD,1,true)
+        label_at(200,314,g.lesson(),GOLD,1,true)
     else:
-        label_at(200,297,Loadout.matchup(g,g.weapon),IVORY,1,true)
-        label_at(200,316,Run.Lanterns.objective(g),GOLD,1,true)
+        label_at(200,314,Run.Lanterns.objective(g),GOLD,1,true)
 
 func _draw():
     if title.page:
