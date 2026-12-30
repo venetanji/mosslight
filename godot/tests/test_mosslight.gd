@@ -279,7 +279,11 @@ func defend():
             continue
         if gap<19 and mob.flash<.03: danger=true
         if mob.state=="windup" and mob.wind-mob.clock<.07:
-            if gap<(65 if mob.pattern=="Slam" else 30): danger=true
+            # Brand and the rings detonate at the painted mark. A monster
+            # can stand outside melee range while the player is in the blast.
+            if mob.pattern in g.Combat.BLASTS:
+                if g.Combat.in_blast(mob.pattern,g.pos.distance_to(mob.mark)): danger=true
+            elif gap<(65 if mob.pattern=="Slam" else 30): danger=true
         if mob.state=="strike" and mob.pattern=="Rush" and gap<39 and mob.clock<.31: danger=true
     if danger:
         if g.ability_cd<=0: press(KEY_L)
