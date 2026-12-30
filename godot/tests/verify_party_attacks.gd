@@ -88,6 +88,55 @@ func run():
         print("PASS distinct regional forms on observer, overhead ",top)
         view.draws=0
         print("PASS seven visible remote weapons, overhead ",top)
+        await monster_shots(view,server,replica)
     view.queue_free()
     await process_frame
     quit()
+
+# Hold the background, position and regional palette constant. The silhouette
+# alone must identify each enemy family, even without trails or glow.
+func monster_shots(view,server,replica):
+    var g=server.actors[0]
+    var f=g.active[0]
+    var point=Vector2(322,132)
+    var region=Rect2i(312,122,21,21)
+    f.native=0
+    f.combo=["Bolt"]
+    g.start_tell(f)
+    g.release(f)
+    var shot=g.bolts.back()
+    shot.pos=view.cam+point+Vector2(0,10)
+    shot.vel=Vector2.LEFT*120
+    shot.ttl=g.Combat.BOLT_LIFE-.3
+    var original=view.fx.reduced
+    for reduced in [true,false]:
+        view.fx.reduced=reduced
+        g.bolts=[]
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        var poses=[(await capture(view,false)).get_region(region).get_data()]
+        g.bolts=[shot]
+        for kind in 4:
+            f.kind=kind
+            shot.kind=kind
+            assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+            var pic=await capture(view,false)
+            var pixels=pic.get_region(region).get_data()
+            assert(pixels not in poses)
+            poses.append(pixels)
+        # With the clock frozen the trail must hold still. Age the shot
+        # without moving its center and check that the trail animates.
+        if not reduced:
+            var tail=Rect2i(332,120,24,24)
+            var last=(await capture(view,false)).get_region(tail).get_data()
+            assert((await capture(view,false)).get_region(tail).get_data()==last)
+            shot.ttl-=.12
+            assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+            assert((await capture(view,false)).get_region(tail).get_data()!=last)
+        # A parried bullet must stop displaying as hostile immediately.
+        shot.owner=null
+        assert(Wire.restore(replica,bytes_to_var(var_to_bytes(Wire.snapshot(server)))))
+        var reflected=await capture(view,false)
+        assert(reflected.get_region(region).get_data() not in poses)
+        shot.owner=f
+    view.fx.reduced=original
+    print("PASS four enemy shots and reflection on observer, overhead ",g.top)

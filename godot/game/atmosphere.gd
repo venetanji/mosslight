@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Combat=preload("res://game/combat.gd")
+const AttackArt=preload("res://game/attack_art.gd")
 const Travel=preload("res://game/travel.gd")
 var VIEW=preload("res://game/cavern.gd").VIEW
 const PANEL=Vector2(512,288)
@@ -325,6 +326,8 @@ func release(v,g,cam):
         var p=burst.pos-cam
         var tint=Color(1,1,1,1-smoothstep(.14,.34,age))
         var frame=minf(5.999,t*6)
+        if not reduced and burst.pattern!="Spores":
+            AttackArt.impact(v,burst.pattern,p,t)
         if burst.pattern=="Spores":
             var radius=g.Abilities.SPORE_RADIUS*sqrt(clampf(t,0,1))
             v.draw_arc(p,radius,0,TAU,40,Color("b0f779",tint.a),1)
@@ -335,6 +338,12 @@ func release(v,g,cam):
             for j in range(16):
                 var q=Vector2(13+j*25,g.Cavern.FLOOR_Y-12)-cam
                 v.effect(1,q+Vector2(0,sin(j+t*7)*4),frame+j,1.6,0,tint)
+                if not reduced:
+                    for i in 3:
+                        var u=clampf(t*1.2-i*.1,0,1)
+                        var at=q+Vector2(8*i-8,12-Combat.PULSE_HEIGHT*sin(PI*u))
+                        v.box(at.x,at.y,2,4,Color(AttackArt.ICE,1-u))
+                        AttackArt.star(v,at,1,Color(AttackArt.LIGHT,1-u))
         elif burst.pattern in Combat.BURST_RADIUS:
             var radius=Combat.BURST_RADIUS[burst.pattern]
             v.draw_circle(p,radius,Color(1,.34,.08,tint.a*.32))

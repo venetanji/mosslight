@@ -2,6 +2,7 @@ extends "res://game/pixel_ui.gd"
 
 const Run=preload("res://game/run.gd")
 const Combat=preload("res://game/combat.gd")
+const AttackArt=preload("res://game/attack_art.gd")
 const Cavern=preload("res://game/cavern.gd")
 var VIEW=Cavern.VIEW
 const Pack=preload("res://pack.gd")
@@ -1725,6 +1726,9 @@ func blast_zone(f,inner,outer):
         draw_circle(center,outer,hot)
     for radius in ([inner,outer] if ring else [outer]):
         draw_arc(center,radius,0,TAU,65,Color(1,.53,.27,alpha),2)
+    if not charging and not fx.reduced:
+        AttackArt.eruption(self,center,inner,outer,progress,AttackArt.hue(f))
+        return
     # Embers close over the dangerous band. The inner circle stays clear.
     for j in range(24 if ring else 12):
         var angle=j*TAU/(24 if ring else 12)+.35*progress
@@ -1843,9 +1847,6 @@ func monster(f):
         if f.stun<=0:
             effect(7,center,visual_time*10,2.2,0,Color("d69cffcf"))
     if wind: fx.warning(self,game,f,p,origin)
-    if f.state=="strike" and f.pattern=="Rush":
-        for j in range(1,4):
-            effect(6,p-f.aim*10*j-Vector2(0,10),visual_time*18,.82-j*.13,f.aim.angle(),Color(1,.62,.5,1-.3*(j-1)))
     var h=[0,34,25,32,36,30,37][f.sprite]*f.scale
     if f.has("heart"):
         h=92
@@ -1865,6 +1866,11 @@ func monster(f):
         sheet_for(f.native).draw(self,f.native,pose,at,motion.face(f),f.scale,tint)
     else:
         sprite(f.sprite,f.skin,f.aim,p,move,frame,f.scale,tint,f.slot*.17)
+    if f.state=="strike" and f.pattern=="Rush":
+        if fx.reduced: effect(6,p-f.aim*10-Vector2(0,10),clock*18,.8,f.aim.angle())
+        else: AttackArt.rush(self,f,p,clock)
+    if not fx.reduced and (wind or f.state=="strike") and f.pattern in ["Bolt","Fan","Volley"]:
+        AttackArt.cast(self,f,p,clock)
     var q=p-Vector2(0,h)
     if p.x<0 or p.x>VIEW.x or p.y<0 or p.y>VIEW.y+40: return
     var show_attitude=game.world.kin and Run.Kinship.ordinary(f)
@@ -2150,6 +2156,9 @@ func world():
         glow(p+Vector2(4,4),19,"ff4664ae")
         icon(0,p)
     for b in g.bolts:
+        if b.owner!=null:
+            AttackArt.bolt(self,b,fx.reduced)
+            continue
         var p=display_position(b)-origin-Vector2(0,10)
         if b.get("bomb",false):
             p=p.round()
@@ -2171,11 +2180,8 @@ func world():
             glow(p,25,"99ff6099")
             effect(8,p,visual_time*16,1,b.vel.angle(),Color("b6ff77"))
             continue
-        glow(p,20,"ef65cbb0" if b.owner==null else "ff512dd0")
-        effect(0 if b.owner==null else b.kind,p,visual_time*16,1,b.vel.angle())
-        if b.owner!=null and b.owner.boss:
-            draw_arc(p,8,0,TAU,17,Color("ffaf57"),2)
-            box(p.x-2,p.y-2,4,4,IVORY)
+        glow(p,20,"ef65cbb0")
+        effect(0,p,visual_time*16,1,b.vel.angle())
     for part in g.particles:
         draw_rect(Rect2((display_position(part)-origin).round(),Vector2(2,2)),part.color)
     for item in g.drops: icon(item.part+1,item.pos-origin-Vector2(4,4))
