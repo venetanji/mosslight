@@ -28,6 +28,23 @@ Reuse **Use** for rescue, travel and confirmation so the phone needs no extra ac
 
 Cloudflare Pages can host the browser build. Route a secure WebSocket endpoint to a small always-on machine running the headless server. A temporary Cloudflare Tunnel works for a supervised test and lasts only while its origin and tunnel are running. Measure server memory, bandwidth per pair and connection latency before choosing production capacity.
 
+## Browser invites via WebRTC (investigation)
+
+For a casual game, try **Host online → Share link → Join**. One player runs the existing 60 Hz [Symbiosis host](../godot/net/symbiosis_host.gd). Each guest connects only to that player. Keep the existing [dedicated LAN host](symbiosis-playtest.md) for long sessions. [A browser can pause a hidden game](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html#background-processing), and the party loses its simulation if the host leaves.
+
+A small signaling service would exchange short-lived room invites, offers, answers and network candidates. STUN helps peers discover a direct route. [ICE generally prefers direct routes](https://www.rfc-editor.org/rfc/rfc8445.html#section-5.1.2.2), with [TURN](https://webrtc.org/getting-started/turn-server) available to relay traffic for individual guests who need it. The relay can reserve resources during setup even when gameplay goes direct. Use expiring relay credentials. Start with browsers since [Godot requires a separate WebRTC extension for native builds](https://docs.godotengine.org/en/stable/tutorials/networking/webrtc.html).
+
+### Local evidence at `38b720c`
+
+* Two Chromium peers on one computer using the Godot 4.8 web template exchanged a reliable launch message and received 30 of 30 sends of a 9,000-byte four-player state at 20 Hz on an unordered channel with retries disabled. This isolated test used local signaling.
+* Sampling the [four-player floor replay](../godot/tests/test_symbiosis_floor.gd) every third tick gave 7,245 packets for one guest, averaging 8,895 bytes and peaking at 11,176. At 20 Hz, three similar guests would need about 4.27 Mbps of host upload for snapshots alone. Offline zlib level 1 averaged 1,749 bytes, or about 0.84 Mbps across three guests. These estimates exclude transport overhead and do not measure compression time on a handheld.
+
+### First playable test
+
+1. Separate the transport from [client state handling](../godot/net/client.gd). Keep joins, ordered inputs, transitions, acknowledgments and resyncs reliable. Give lobby changes their own sequence because the simulation tick can stay fixed during pause.
+2. Send compressed, size-limited [snapshots](../godot/net/symbiosis_wire.gd) on the unordered channel. Reject stale epochs and ticks before updating local state. Send oversized resyncs in bounded chunks over the reliable channel.
+3. Play a floor on two separate networks, first directly and then forcing TURN. Verify the selected path, input latency, lost packets, backgrounding, reconnect, revival and a guardian gate. Measure upload and relay traffic again at four seats before deciding on hosting costs.
+
 ## Delivery and checks
 
 | Milestone | Move on when |
