@@ -187,12 +187,21 @@ with sync_playwright() as p:
     wait_for("pause",lambda img: mint(img,(158,46,238,65))>200)
     # With no ambient cue in this paused opening, the music slider alone
     # must silence the final Web Audio signal and restore the looping track.
-    for _ in range(10):
-        page.keyboard.press("ArrowLeft")
+    # Wait for each input to reach the game before sending the next.
+    # An empty Web Audio buffer alone cannot confirm a slider position.
+    def sweep_music(key):
+        for _ in range(10):
+            previous = page.evaluate("localStorage.getItem('mosslight-settings')")
+            page.keyboard.press(key)
+            page.wait_for_function("p => localStorage.getItem('mosslight-settings') !== p",
+                                   arg=previous, timeout=5000)
+
+    sweep_music("ArrowLeft")
+    wait_for("music-off", lambda img: img.getpixel((32,121)) == (51,73,100))
     page.wait_for_function("audioPeak() < 0.00001", timeout=8000)
-    for _ in range(10):
-        page.keyboard.press("ArrowRight")
-    page.wait_for_function("audioPeak() > 0.001", timeout=10000)
+    sweep_music("ArrowRight")
+    wait_for("music-full", lambda img: mint(img,(30,120,118,123)) == 88*3)
+    page.wait_for_function("audioPeak() > 0.001", timeout=15000)
     print("PASS pause mixer Web Audio output and recovery")
     pause_rect=canvas.bounding_box()
     for height in (720,360,2160,1080):
