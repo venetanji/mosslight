@@ -264,6 +264,45 @@ func solo_save():
     assert(not book.valid_snapshot(book.slot.current))
     print("PASS independent shape progress across a solo campaign save and reload")
 
+func solo_disguise():
+    # Resume a shared-health campaign on the original two-bank map.
+    var g=Run.new(scene.cast,4826,false).with_regions(true,true,true)
+    g.forms=[0,1,2,3]
+    g.level=3
+    g.xp=1
+    g.hp=4
+    var book=preload("res://game/checkpoints.gd").new()
+    book.prefix="user://kinship-test-%d-"%OS.get_process_id()
+    book.begin(g,"Normal")
+    book.load_files()
+    g=book.restore(scene.cast)
+    assert(g.world.kin and g.hp==4 and g.level==2 and g.xp==1)
+    var family=g.cave.order[0]
+    g.change_form(family)
+    g.enter_room(g.cave.path[1])
+    assert(g.room_clear() and not g.defeated())
+    var f=g.active[0]
+    assert(g.friendly(f))
+    g.hp-=1
+    g.hit(f,1,0)
+    assert(not g.room_clear())
+    book.boundary(g)
+    book.load_files()
+    for name in ["journal","run"]:
+        assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(book.prefix+name))==OK)
+    var restored=book.restore(scene.cast)
+    assert(restored.form==family and restored.hp==g.hp and restored.max_hp==g.max_hp)
+    assert(restored.Kinship.attitude(restored,restored.active[0])==restored.Kinship.HUNTING)
+    restored.change_form(0)
+    assert(restored.hp==4)
+    restored.change_form(family)
+    assert(restored.hp==g.hp and not restored.room_clear())
+    var healed=book.snapshot(restored,book.slot.current.anchor,true)
+    assert(healed.hp==g.max_hp and healed.reserves==[-1,-1,-1,-1])
+    book.slot.current.reserves[0]=0
+    assert(not book.valid_snapshot(book.slot.current))
+    print("PASS solo health, training and provoked packs across migration and reload")
+
 func shared_skills():
     var p=Party.new(scene.cast,4826,true,2)
     p.enable_kinship()
@@ -802,6 +841,7 @@ func run():
     training()
     unlocks()
     solo_save()
+    solo_disguise()
     shared_skills()
     await ledge_counter()
     for top in [false,true]:

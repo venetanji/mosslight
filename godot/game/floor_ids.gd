@@ -54,6 +54,11 @@ func encode(slot):
         s.visited=s.visited.map(func(i): return rooms[i])
         s.foes={}
         for i in range(foes.size()): s.foes[foes[i]]=[s.dead[i],s.rank[i]]
+        if "anger" in s:
+            var provoked=[]
+            for i in foes.size():
+                if s.anger[i]: provoked.append(foes[i])
+            s.anger=provoked
         s.erase("dead")
         s.erase("rank")
         s.collected=[]
@@ -84,6 +89,17 @@ func decode(saved):
         if not s.get("foes") is Dictionary or s.foes.size()!=foes.size(): return false
         s.dead=[]
         s.rank=[]
+        if "anger" in s:
+            if not s.anger is Array or s.anger.size()>foes.size(): return false
+            var anger=[]
+            anger.resize(foes.size())
+            anger.fill(0)
+            for id in s.anger:
+                if not id is String: return false
+                var index=foes.find(id)
+                if index<0 or anger[index]: return false
+                anger[index]=1
+            s.anger=anger
         for id in foes:
             var state=s.foes.get(id)
             if not state is Array or state.size()!=2: return false

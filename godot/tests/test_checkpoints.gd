@@ -397,7 +397,7 @@ func composed():
     h.new_run("Normal")
     unlock()
     var g=h.game
-    assert(g.interactive and h.book.slot.generator=="lanterns-1")
+    assert(g.interactive and g.world.kin and g.forms==[0] and h.book.slot.generator=="lanterns-1")
     for depth in [1,3,5]:
         if depth!=1:
             g.depth=depth

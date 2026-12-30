@@ -218,15 +218,8 @@ with sync_playwright() as p:
     page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=first, timeout=5000)
     shifted = save()
     tap("forge")
-    screen("forge")
-    tap("3")
-    page.wait_for_selector('[data-key="3"].primary')
-    fit(320, 568)
-    page.screenshot(path=out/"forge.png")
-    tap("form")
-    page.wait_for_selector('button:has-text("Gale twins")')
-    tap("back")
     screen("play")
+    assert save() == shifted
     fit(844, 390)
     screen("pause")
     tap("pause")
@@ -295,23 +288,49 @@ with sync_playwright() as p:
     tap("door")
     page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=shifted, timeout=5000)
     campaign = save()
+    page.goto(url.split("?")[0]+"?demo=market&mobile=1", timeout=90000)
+    screen("play")
+    tap("forge")
+    screen("forge")
+    tap("3")
+    page.wait_for_selector('[data-key="3"].primary')
+    fit(320, 568)
+    page.screenshot(path=out/"forge.png")
+    tap("form")
+    page.wait_for_selector('button:has-text("Gale twins")')
+    tap("back")
+    screen("play")
+    fit(390, 844)
+    assert save() == campaign
     page.goto(url.split("?")[0]+"?demo=stone&top=1&mobile=1", timeout=90000)
     screen("play")
-    for label in ("Push", "Push", "Push", "Gather"):
-        dispatch("touchStart", point("#stick", 1, .85))
-        action = page.locator('[data-key="door"].hint', has_text=label)
-        # At full speed the bloom is in reach for less than half a second.
-        # Check every animation frame so locator polling cannot skip it.
-        page.wait_for_function("""label => {
+    # Push is only available in the green window. Under software rendering
+    # a tap can arrive a frame late. Retry on the next pass of the needle.
+    pushes = 0
+    stick = point("#stick", 1, .85)
+    button = point('[data-key="door"]', 2)
+    for _ in range(12):
+        dispatch("touchStart", stick)
+        label = page.wait_for_function("""() => {
             const button = document.querySelector('[data-key="door"].hint');
-            return button && button.textContent.includes(label);
-        }""", arg=label, polling="raf", timeout=10000)
-        dispatch("touchEnd")
+            if (!button) return false;
+            return ["Push","Gather"].find(label => button.textContent.includes(label));
+        }""", polling="raf", timeout=10000).json_value()
         if label == "Gather":
-            # Give the current time to settle before tapping the bloom.
+            dispatch("touchEnd")
+            assert pushes >= 3
             page.wait_for_timeout(2000)
-        action.tap(timeout=5000)
+            page.locator('[data-key="door"].hint', has_text="Gather").tap(timeout=5000)
+        else:
+            # Reach over with a second finger while still against the press.
+            dispatch("touchStart", stick, button)
+            dispatch("touchEnd")
+            pushes += 1
         page.wait_for_selector('[data-key="door"]:has-text("Use")', timeout=5000)
+        if label == "Gather":
+            break
+    else:
+        raise AssertionError("Three timed pushes did not open the bloom gate")
     assert save() == campaign
     print("PASS touch pushes, bloom and isolated grove practice")
     assert not errors, errors[:10]

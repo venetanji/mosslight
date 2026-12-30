@@ -53,7 +53,11 @@ Even a Hard defeat leaves these notes in camp. New runs still start with the usu
 
 Start as Slime. Each of the first three guardians grants one body from its family. Solo and duo campaigns draw three bodies from the seed, for **27 lineups**. Continue, retry and save transfers preserve a solo draw. Earned bodies gather at the title camp, even after a Hard defeat. Practice echoes stay at the spring.
 
-Each body starts at level 1 in a new campaign. Keep using the same body to unlock its special at level 3. Switching preserves progress. Pause to see the active body's level, XP and special. Slime learns to refresh its dash on a successful parry. The other nine bodies learn the moves below.
+In solo play, press **RB / R1 / E** to change shape after the first guardian. Every shape has its own health and base speed. Switching back restores the wounds you left it with. Fruit heals the active shape and a full rest heals every shape. Losing the last heart of your current shape costs a life, even if another shape is healthy.
+
+Match a creature’s family and watch for a mint heart. You can talk and pass through while the whole room is friendly. Hit a resident and the pack remembers you, even after you switch or reload a checkpoint. Amber eyes warn of a foe. A red exclamation mark means you’re being hunted. A violet crown marks a creature bound to Nightshade until you defeat the floor guardian. Avoid clipping friendly neighbors when fighting the bound.
+
+Each body starts at level 1 in a new campaign. Earn 6 XP to reach level 2 and another 9 XP for level 3. Each level adds 5% of base speed. Keep using the same body to unlock its special at level 3. Switching preserves progress. Pause to see the active body's level, XP and special. Slime learns to refresh its dash on a successful parry. The other nine bodies learn the moves below.
 
 | Guardian | Family | First form | Second form | Third form |
 | --- | --- | --- | --- | --- |
@@ -375,7 +379,7 @@ A mint up chevron beside a damage number means you hit a weakness. A coral down 
 
 ## Compare weapons
 
-Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Move up or down to preview a recipe. Press **E** or either shoulder to switch between mixed and matching parts. A lock shows what you still need. Confirm with **Enter**, **✕** or **A** to forge and equip. Re-equipping a weapon is free. **Q** and **1 / 2 / 3** still equip or forge directly on the keyboard.
+In solo play, clear the area and stand by the gold anvil at a market or votive kiln. Open the Forge with **Create** or the touchpad on PlayStation, **View** on Xbox, or **X** on the keyboard. Move up or down to preview a recipe. Press **E** or either shoulder to switch between mixed and matching parts. A lock shows what you still need. Confirm with **Enter**, **✕** or **A** to forge and equip. Re-equipping a weapon is free. Press **1 / 2 / 3** inside the Forge for a recipe. Use **Q** or the left shoulder to cycle owned weapons anywhere.
 
 ![Forge showing the ingredients and a Morel's Wingblade preview](../preview/forge.png)
 

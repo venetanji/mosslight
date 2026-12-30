@@ -8,7 +8,9 @@ You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a 
 
 **The Long Night** · Meet five keepers, recover the voices in the well and face the Nightheart. [Start a lantern quest](docs/guide.md#voices-in-the-well) or [host a LAN expedition for 2–4 players](docs/linux.md#lan-co-op) in the Linux and SteamOS co-op beta.
 
-## Kinship playtest
+## Kinship in solo play
+
+Choose **New Run** or **Continue**. The first three guardians each give you a new form. Press **RB / R1 / E** to switch. Match the family at the next stone record and look for a mint heart before you put away your weapon. The practice commands below let you try these abilities immediately.
 
 Run `./play.sh --kin --seed=4826` for solo practice or add `--duo` for split screen. These sessions start with one body per family and leave campaign saves alone. Add `--top` to begin overhead. The first creature wears a violet crown and attacks even its own kin. Switch to its counter with **E** or a shoulder button. At the first stone record, match the residents to hear their story without fighting. The guards at the first forge will fight any shape.
 

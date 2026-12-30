@@ -47,9 +47,9 @@ def slime(image, rect):
     return sum(n for n,(r,g,b) in image.crop(rect).getcolors(10000)
                if r<130 and g>200 and 72<b<g-24)>60
 
-# Screen-space feet for the six starting banks at 640x360. The shrine
-# returns the player twelve pixels to the right of the original spawn.
-starts = [(96,200), (112,280), (160,280), (84,232), (178,200), (112,280)]
+# Side cameras expose two 16px bedrock cells before the first bank.
+# The shrine returns the player twelve pixels to the right of spawn.
+starts = [(x+32,y) for x,y in [(96,200), (112,280), (160,280), (84,232), (178,200), (112,280)]]
 
 def starter(image, offset=0):
     return any(slime(image,(x+offset-16,y-34,x+offset+16,y+2)) for x,y in starts)
@@ -228,7 +228,8 @@ with sync_playwright() as p:
     shifted, current_journal = saves()
     assert shifted and shifted != first and current_journal == journal, "Shrine checkpoint wasn't committed"
     page.keyboard.press("x")
-    wait_for("fusion",lambda img: mint(img,(70,56,150,84))>200)
+    page.wait_for_timeout(450)
+    wait_for("field",playing)
     page.reload(timeout=90000)
     page.wait_for_selector("#status",state="detached",timeout=90000)
     page.set_viewport_size({"width":720,"height":475})
@@ -240,6 +241,16 @@ with sync_playwright() as p:
     page.wait_for_timeout(1300)
     page.keyboard.press("Enter")
     wait_for("returning",lambda img: playing(img) and starter(img,12) and not move_prompt(img))
+    returned = saves()
+    assert returned[0] != shifted and returned[1] == journal
+    page.set_viewport_size({"width":1920,"height":1080})
+    page.goto(url.split("?")[0]+"?demo=market",timeout=90000)
+    page.wait_for_selector("#status",state="detached",timeout=90000)
+    canvas.focus()
+    wait_for("market",playing)
+    page.keyboard.press("x")
+    wait_for("fusion",lambda img: mint(img,(70,56,150,84))>200)
+    assert saves()==returned
     assert not errors, errors[:10]
     browser.close()
     print("PASS versioned pack, title, journal, difficulty, 360p through 4K, 1080p fullscreen, audio, mute, pause, tutorial, view change, fusion and compact Continue after reload",url)

@@ -109,6 +109,11 @@ func valid_snapshot(s):
     if not valid_anchor(s.get("anchor")): return false
     if not Run.FormSkills.valid_training(s.get("training",[])): return false
     var cave=recipe_cave(s.anchor[0])
+    if "reserves" in s:
+        if not s.reserves is Array or s.reserves.size()!=4: return false
+        for hp in s.reserves:
+            if not hp is int or hp==0 or hp< -1 or hp>100: return false
+    if "anger" in s and not numbers(s.anger,cave.foes.size(),1): return false
     if slot.get("generator") in FloorIds.PUZZLES:
         var groves=preload("res://game/groves.gd").new(cave,slot.seed)
         if not groves.valid(s.get("groves")): return false
@@ -132,6 +137,9 @@ func snapshot(g,anchor,heal=false):
     var s={anchor=anchor,lights=g.world.lights,keys=g.market.keys,charges=g.market.charges,selected=g.market.selected,upgrades=g.market.upgrades,
         summit=g.summit_loot.keys(),wing=g.wing_loot.keys(),eaten=[],dead=[],rank=[]}
     if g.skills.training: s.training=g.skills.training
+    if g.world.kin:
+        s.reserves=[-1,-1,-1,-1] if heal else g.reserves
+        s.anger=g.cave.foes.map(func(f): return f.get("anger",0) & 1)
     if g.groves: s.groves=g.groves.state
     if anchor[1]==g.checkpoint:
         if g.checkpoint==Run.Cavern.BOSS and g.active[0].has("heart") and not g.cleared: s.heart=true
@@ -152,6 +160,9 @@ func restore(cast):
     var g=Run.new(cast,slot.seed,s.anchor[0],classic_floor())
     g.world.lights=s.get("lights",0)
     g.variants=slot.get("variants",0)
+    # Use the same population stream as a new run. Earlier map recipes
+    # keep their original encounter rules and checkpoint identities.
+    g.world.kin=slot.get("generator") in FloorIds.MIXED
     if slot.get("generator") in FloorIds.REGIONS:
         g.with_regions(slot.generator in FloorIds.DISTRICT_RECIPES,
             slot.generator in FloorIds.PUZZLES,slot.generator in FloorIds.MIXED,slot.generator==FloorIds.LANTERNS)
@@ -162,6 +173,19 @@ func restore(cast):
     if g.groves: g.groves.state=s.groves.duplicate()
     for key in PLAYER: g[key]=s[key]
     g.skills.training=s.get("training",[])
+    if g.world.kin:
+        if "reserves" in s:
+            g.reserves=s.reserves
+        else:
+            # The previous campaign stored only the shared bar. Preserve
+            # missing hearts on the active shape and start the others full.
+            var bonus=Run.Kinship.HEARTS[g.body()]
+            g.max_hp=maxi(1,g.max_hp+bonus)
+            g.hp=clampi(g.hp+bonus,1,g.max_hp)
+        if not g.skills.training:
+            var earned=clampi((g.level-1)*3+g.xp,0,g.skills.THIRD)
+            g.skills.begin_run()
+            for family in g.forms: g.skills.earn(g.body(family),earned)
     for key in ["keys","selected","charges"]: g.market[key]=s[key]
     if "upgrades" in s: g.market.upgrades=s.upgrades
     for room in s.summit: g.summit_loot[room]=true
@@ -170,6 +194,7 @@ func restore(cast):
     for i in range(g.cave.foes.size()):
         var f=g.cave.foes[i]
         f.rank=s.rank[i]
+        if g.world.kin and "anger" in s and s.anger[i]: f.anger=1
         if s.dead[i]: f.hp=0
     if s.get("heart",false): Run.Combat.awaken(g.cave.foes.back(),false)
     g.checkpoint=s.anchor[1]

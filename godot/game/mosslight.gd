@@ -374,9 +374,10 @@ func fresh_seed():
     return fallback if fallback>=0 else number
 
 func new_run(difficulty):
-    var next=Run.new(cast,fresh_seed(),false).with_regions(true,true,true,true)
+    var next=Run.new(cast,fresh_seed(),false)
+    next.world.kin=true
+    next.with_regions(true,true,true,true)
     next.roll_forms()
-    next.skills.begin_run()
     book.begin(next,difficulty)
     bind_game(next)
 
