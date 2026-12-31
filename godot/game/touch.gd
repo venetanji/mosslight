@@ -40,8 +40,10 @@ func use_label(g):
 # rim generates a press. Returning inside RESET arms the next stroke.
 const DEAD=.16
 const WALK=.66
-const RIM=.76
-const TAP_RIM=.71
+const JUMP_RIM=.76
+const TAP_JUMP_RIM=.71
+# Leave room for full-speed steering, even on the initial touch.
+const DASH_RIM=.93
 const RESET=.57
 var strength=1.0
 var rim=""
@@ -86,7 +88,7 @@ func in_shaft(g):
 
 func steer(v,point):
     var distance=point.length()
-    var threshold=RIM if contact else TAP_RIM
+    var jump_threshold=JUMP_RIM if contact else TAP_JUMP_RIM
     contact=true
     if distance<DEAD:
         release_stick()
@@ -112,7 +114,7 @@ func steer(v,point):
     var side=signf(unit.x) if absf(unit.x)>.30 else 0.0
     var grip=v.game.wall_grace>0 and not top
     var kick=grip and side==-v.game.last_wall and (arc!=side or rim!="jump") and absf(unit.x)>=.46
-    var jump=launch and (not jumped or kick) and distance>=threshold
+    var jump=launch and (not jumped or kick) and distance>=jump_threshold
     if jump:
         arc=side
         if grip or in_shaft(v.game): dashed=true
@@ -121,7 +123,7 @@ func steer(v,point):
         # The player decides when to cross to the other side.
         side=v.game.last_wall
     var diagonal=launch and absf(unit.x)>=.53 and distance>=1.03 and not grip and not in_shaft(v.game)
-    var dash=not dashed and distance>=threshold and (top or diagonal or (not jumped and not launch and absf(unit.y)<.58))
+    var dash=not dashed and distance>=DASH_RIM and (top or diagonal or (not jumped and not launch and absf(unit.y)<.58))
     if dash:
         dashed=true
         rim="dash"

@@ -82,7 +82,7 @@ func run():
     drag(.4,0)
     await ticks(4)
     var slow=g.speed.x
-    drag(.74,0)
+    drag(.89,0)
     await ticks(5)
     assert(slow>0 and slow<g.speed.x and not g.sprinting and g.dash<=0)
     drag(.35,-.96)
@@ -213,12 +213,27 @@ func check_spell_buttons():
     print("PASS spell selection, automatic switch, depletion, hook and proximity forge")
 
 func check_strokes():
+    for top in [false,true]:
+        view.start(4826,false)
+        view.game.top=top
+        prepare()
+        point(1,phone.center,false)
+        step()
+        point(1,phone.center+Vector2.RIGHT*phone.radius*.86)
+        step()
+        drag(.91,0)
+        step()
+        assert(view.touch.strength==1.0 and not view.touch.dashed and view.game.dash<=0)
+        drag(.95,0)
+        step()
+        assert(view.touch.dashed and view.game.dash>0)
+    print("PASS full-speed taps and drags below the dash rim in both views")
     for side in [-1,1]:
         for roll in [false,true]:
             view.start(4826,false)
             prepare()
             if roll:
-                drag(.79*side,0)
+                drag(.96*side,0)
                 step()
                 assert(view.game.dash>0 and view.game.ground)
                 drag(0,-.93)
