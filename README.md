@@ -71,6 +71,8 @@ Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through tur
 
 Build the phone preview with `tools/build.sh`. Run `python3 play_web.py --wifi <interface-address/prefix> <port>` and open the printed address on the same Wi-Fi network. Append `?mobile=1` to force touch controls. Use `?mobile=1&demo=walls` for wall practice or `?mobile=1&demo=spikes` to add moving hazards. The server shares only the exported game. Stop it with Ctrl+C.
 
+For an ARM64 Android phone, run `tools/build_android.sh` with Godot 4.8, JDK 17 and the Android SDK. Set `JAVA_HOME` and `ANDROID_HOME` if needed. Install Platform 36, Build Tools 36.1.0, Platform Tools and the latest Command-line Tools. The script uses the release template and signs `work/android/Mosslight.apk` with a local playtest key. Use `adb install -r work/android/Mosslight.apk` to keep the playtest save on updates. Keep the key in `$XDG_DATA_HOME/mosslight/android-playtest` (normally under `~/.local/share`) private. Browser saves stay separate.
+
 The [iOS playtest workflow](.github/workflows/ios.yml) exports the native game on Linux, then builds the device app using Xcode 27. The Intel simulator job uses Xcode 26 for the x86_64 Godot template. On Linux with Godot 4.8 installed, `tools/build_ios.sh` creates `work/Mosslight-Xcode.zip`. Open the extracted project in Xcode 27 to select a signing team and a unique bundle ID for your device. The unsigned device build needs signing before installation.
 
 **With a keyboard or gamepad**, click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.

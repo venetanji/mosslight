@@ -13,6 +13,9 @@ URL = ("https://github.com/godotengine/godot/releases/download/"
 ARCHIVE = "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78"
 # Inclusive ranges start at local ZIP headers. Pin the range AND the member.
 PINS = {
+    "android": ("android_release.apk", 120123576, 222186133,
+                "b7405ef4c47048c8c5e6aeded8c9edbfc4cd6bba4374573acbad34ccd8b4dbdb",
+                "6318a9e7dc145a42da13f5223402efc3012dac2bafab33844ffcf4b876e34e48"),
     "ios": ("ios.zip", 433034746, 626015089,
             "12ccb41590faef4cf2b7399c6bba68fc3d32f1eda3fdb620664200f2d1b4ad02",
             "03c70ecf0ae27885ca93ce942e74dd4c0d5f7354370f7fa2152ba68c24174d1e"),

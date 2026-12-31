@@ -62,7 +62,7 @@ func interrupt():
 
 func resize():
     var bounds=Rect2(Vector2.ZERO,get_viewport_rect().size)
-    if OS.get_name()=="iOS":
+    if OS.get_name() in ["iOS","Android"]:
         var safe=Rect2(DisplayServer.get_display_safe_area())
         if safe.has_area(): bounds=bounds.intersection(safe)
     if not bounds.has_area(): return
