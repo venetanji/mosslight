@@ -39,8 +39,6 @@ html.mobile {
 }
 .mobile button.symbol {flex:0 0 44px;background:transparent;border:none;box-shadow:none;color:var(--mint)}
 .mobile .symbol span {position:absolute;clip-path:inset(50%);white-space:nowrap}
-.mobile svg {width:22px;height:22px;stroke-width:2.2;stroke-linejoin:bevel;pointer-events:none}
-.mobile [data-key=pause] svg {stroke-width:4}
 .mobile button.primary,.mobile [data-key=attack] {
   background:linear-gradient(#235d5d,#154243); border-color:#60ccb0; color:var(--mint);
 }
@@ -68,7 +66,6 @@ html.mobile {
 .mobile aside[data-page=play] {grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:14px}
 .mobile #belt button,.mobile #actions button {flex:1;flex-direction:column;font-size:12px;letter-spacing:.4px}
 .mobile #belt button {min-width:0;padding:3px 1px;height:clamp(48px,7.5dvh,66px);font-size:11px;background:#0c1a29}
-.mobile #belt svg {width:19px;height:19px;color:#99c4d0}
 .mobile #deck {display:grid;grid-template-columns:43% 1fr;gap:4%;align-items:center}
 .mobile #stick {
   position:absolute;z-index:1;display:grid;place-items:center;aspect-ratio:1;
@@ -82,26 +79,13 @@ html.mobile {
 }
 .mobile #stick i {z-index:1;width:100%;aspect-ratio:1;background-position:right center;pointer-events:none}
 .mobile #stick.pressed {opacity:1}
-.mobile #stick div {position:absolute;display:grid;place-items:center;width:19%;height:19%;pointer-events:none;filter:drop-shadow(0 1px 1px #03101b) drop-shadow(0 -1px 1px #03101b)}
-.mobile #stick svg {width:76%;height:76%;stroke-width:2.7}
-.mobile #stick .north {top:1%}
-.mobile #stick[data-view=side] .north::before,.mobile #stick[data-view=side] .north::after {
-  content:"";position:absolute;width:24%;height:24%;top:59%;left:-108%;border-top:2px solid #a8e5ff;border-left:2px solid #a8e5ff;
-}
-.mobile #stick[data-view=side] .north::after {left:auto;right:-108%;transform:scaleX(-1)}
-.mobile #stick[data-shaft=true] .north::before,.mobile #stick[data-shaft=true] .north::after {border-color:var(--gold)}
-.mobile #stick .east {right:1%;color:var(--mint)}
-.mobile #stick .west {left:1%;transform:rotate(180deg);color:var(--mint)}
-.mobile #stick .south {bottom:1%;transform:rotate(180deg);color:#91b4cb}
-.mobile #stick[data-view=top] div {color:var(--mint)}
-.mobile #stick[data-cue=jump] .north,.mobile #stick[data-cue=dash] div {color:var(--gold);filter:drop-shadow(0 0 4px #ffcb70)}
-.mobile #stick[data-rim=jump] {box-shadow:0 -4px 13px #7ed4ff99,inset 0 0 0 2px #aceaff}
+.mobile #stick[data-shaft=true] {box-shadow:0 -5px 14px #ffcb70aa}
+.mobile #stick[data-cue=jump],.mobile #stick[data-rim=jump] {box-shadow:0 -4px 13px #7ed4ff99,inset 0 0 0 2px #aceaff}
 .mobile #stick[data-rim=dash] {box-shadow:0 0 14px #7fffd977,inset 0 0 0 2px #7fffd9}
 .mobile #actions {display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:9px;height:min(100%,280px)}
 .mobile #actions button {border-radius:16px;gap:3px;min-width:0}
 .mobile [data-key=cast] span,.mobile [data-key=swap] span {white-space:pre-line}
 .mobile #belt [data-key=swap] span {line-height:1.05}
-.mobile #actions svg {width:26px;height:26px}
 .mobile [data-key=cast] {color:#c7b5ff}
 .mobile [data-key=jump] {color:#a7ddff;border-color:#578fbb;background:linear-gradient(#234262,#172f49)}
 .mobile .hint,.mobile #stick.hint {border-color:var(--gold);box-shadow:0 0 11px #e7b04f57,inset 0 0 0 1px var(--gold)}
@@ -111,7 +95,6 @@ html.mobile {
   .mobile main {width:min(100%,460px)}
   .mobile aside {padding:7px 10px 10px}
   .mobile aside[data-page=play],.mobile .menu,.mobile #actions {gap:7px}
-  .mobile #actions svg {width:20px;height:20px}
   .mobile #actions button {gap:1px;padding:2px}
 }
 @media (orientation:landscape) and (min-width:540px) {
@@ -214,28 +197,37 @@ html.mobile {
 }
 .mobile #belt {left:var(--space)}
 .mobile main[data-scene=play] #bar {right:var(--space)}
-.mobile main[data-scene=play] button {
-  background:linear-gradient(#163b34de,#091a20e6);border:2px solid #538875;
-  border-radius:9px;box-shadow:inset 0 2px #a5db8833,0 3px #030f18b3;
-  color:#d6f5d6;text-shadow:0 1px #041118;
+/* Use the same 16px icons and 9-slice rim as the Godot phone scene.
+   Only paint beyond the target. Neighbouring touches stay independent. */
+.mobile main:not(.title-board) button {
+  isolation:isolate;border:0;background:none;box-shadow:none;min-width:0;
+  color:#e2f6ce;text-shadow:0 1px #041118;
 }
-/* Pixel moss, hanging roots and a tiny amber fruit. */
-.mobile button:not([data-key=sound])::before {
-  content:"";position:absolute;left:4px;top:-4px;width:3px;height:3px;background:#bce778;
-  box-shadow:3px 0 #8dc966,6px -3px #78b85f,9px 0 #bce778,12px 0 #5f9846,
-    15px 0 #599453,0 3px #518f45,3px 3px #2c6c47,6px 3px #4e9652,
-    -3px 3px #88c363,-3px 6px #4c9650,-6px 9px #4f8856,-6px 12px #367251,
-    -3px 12px #7ab855,-6px 15px #49834d,-6px 18px #ffc672;
-  pointer-events:none;
+.mobile main:not(.title-board) button::before {
+  content:"";position:absolute;inset:-3px;z-index:-2;pointer-events:none;
+  border:16px solid transparent;border-image:url(moss-key.png) 16 fill;image-rendering:pixelated;
 }
-.mobile button:nth-child(even)::before {
-  left:auto;right:5px;transform:scaleX(-1);top:-3px;
+.mobile main:not(.title-board) button:nth-child(even)::before {transform:scaleX(-1)}
+.mobile main:not(.title-board) button:is(.primary,.pressed,.hint,[data-key=attack])::after {
+  content:"";position:absolute;inset:6px;z-index:-1;pointer-events:none;
+  background:#14483e;box-shadow:inset 0 0 0 1px #88ffda;
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),
+                    calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
 }
+.mobile main:not(.title-board) button.hint {color:var(--gold)}
+.mobile main:not(.title-board) button.hint::after {background:#5c391b;box-shadow:inset 0 0 0 1px var(--gold)}
+.mobile main:not(.title-board) button.pressed {color:white}
+.mobile main:not(.title-board) button.pressed::after {background:#287d69;box-shadow:inset 0 0 0 1px white}
+.mobile .emblem {
+  display:block;flex:none;pointer-events:none;width:26px;aspect-ratio:1;
+  background:url(emblems.png) calc(var(--tile)*100% / 15) center / 1600% 100% no-repeat;
+  image-rendering:pixelated;
+}
+.mobile #actions .emblem {width:46%}
 .mobile #belt button,.mobile main[data-scene=play] .symbol {
   width:clamp(44px,11vw,51px);flex:none;height:45px;min-width:44px;
 }
 .mobile #belt button span {position:absolute;clip-path:inset(50%);white-space:nowrap}
-.mobile #belt svg,.mobile main[data-scene=play] .symbol svg {width:22px;height:22px;color:#c9eab5}
 /* Place Strike under the resting thumb, Jump below, Parry outside. */
 .mobile #actions {
   position:absolute;right:var(--space);bottom:var(--low);z-index:1;
@@ -244,21 +236,18 @@ html.mobile {
 .mobile #actions button {
   position:absolute;pointer-events:auto;left:calc(var(--x) * var(--reach));top:calc(var(--y) * var(--reach));
   width:calc(var(--d) * var(--reach));height:calc(var(--d) * var(--reach));
-  border-radius:35%;gap:2px;font-size:min(16px,calc((var(--d) * var(--reach) - 10px) / (var(--letters,5) * .6)));
+  border-radius:35%;gap:2px;font-size:min(16px,calc((var(--d) * var(--reach) - 14px) / (var(--letters,5) * .6)));
   padding:2px;letter-spacing:0;line-height:1;white-space:nowrap;
 }
-.mobile #actions svg {width:44%;height:44%}
 .mobile #actions [data-key=door] {--x:.09;--y:.12;--d:.68}
 .mobile #actions [data-key=cast] {--x:1.04;--y:.17;--d:.68;color:#dfbfff}
 .mobile #actions [data-key=parry] {--x:1.12;--y:1.07;--d:.76}
 .mobile #actions [data-key=jump] {--x:.57;--y:2.07;--d:.9;color:#a8e5ff;font-size:min(18px,calc(var(--reach) * .23))}
 .mobile #actions [data-key=attack] {
   --x:0;--y:.94;--d:1;font-size:min(18px,calc(var(--reach) * .22));
-  background:linear-gradient(#337855ea,#144239ed);color:#beffd8;border-color:#9edf91;
+  color:#beffd8;
 }
-.mobile #actions button.hint,.mobile #stick.hint {color:var(--gold);border-color:var(--gold);box-shadow:0 0 11px #ffbd5a99}
-.mobile main[data-scene=play] button.pressed {background:#99f5b4;color:#0a2320;text-shadow:none}
-.mobile main[data-scene=play] button.pressed svg {color:#0a2320}
+.mobile #stick.hint {color:var(--gold);border-color:var(--gold);box-shadow:0 0 11px #ffbd5a99}
 .mobile #tip {display:none}
 .mobile main[data-scene=atlas] #bar {display:none}
 .mobile aside[data-page=atlas] {

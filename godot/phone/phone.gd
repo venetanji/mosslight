@@ -27,14 +27,12 @@ var radius=80.0
 var landscape=false
 var caption=""
 const PixelUI=preload("res://game/pixel_ui.gd")
-var icons={}
-var moss_rng=RandomNumberGenerator.new()
+const EMBLEMS=preload("res://phone/emblems.png")
+var key_frame=StyleBoxTexture.new()
 
 func _ready():
-    for id in view.touch.ICONS:
-        var svg='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="%s" stroke="white" stroke-width="2" fill="none"/></svg>'%view.touch.ICONS[id]
-        var image=Image.new()
-        if image.load_svg_from_string(svg,3.0)==OK: icons[id]=ImageTexture.create_from_image(image)
+    key_frame.texture=preload("res://phone/moss-key.png")
+    for side in 4: key_frame.set_texture_margin(side,16)
     display.size=Vector2i(FIELD)
     display.disable_3d=true
     display.audio_listener_enable_2d=true
@@ -334,10 +332,18 @@ func board_row(id,item,active):
         label(detail,state.save,INK if active else GOLD,13)
     label(text,item[1],color,22 if home else 18)
 
-func sprig(p,side,length):
-    view.moss.garden.cushion(self,p+Vector2(side*6,0),moss_rng,true)
-    view.moss.garden.cushion(self,p+Vector2(side*14,0),moss_rng,true)
-    view.moss.vine(self,p.x,p.y,length,side)
+func emblem(id):
+    if id=="sound" and state.muted: return "muted"
+    if id=="cast" and state.hook: return "hook"
+    if id=="parry" and state.bomb: return "bomb"
+    return id
+
+# Step the corners in two-pixel increments inside the moss lip.
+func inset(r,color):
+    draw_rect(r.grow_individual(-6,0,-6,0),color)
+    draw_rect(r.grow_individual(-3,-2,-3,-2),color)
+    draw_rect(r.grow_individual(-1,-4,-1,-4),color)
+    draw_rect(r.grow_individual(0,-6,0,-6),color)
 
 func button(id,item):
     var r=item[0]
@@ -345,35 +351,28 @@ func button(id,item):
     if board.has_area():
         board_row(id,item,active)
         return
+    var playing=state.page=="play"
+    var action=playing and r.position.y>header.end.y
     var hint=id==state.get("hint")
-    var edge=GOLD if hint else MINT if item[2] else Color("53876d")
-    var ink=INK if active else GOLD if hint else MINT if item[2] else Color("d2edc5")
-    var fill=MINT if active else Color("14463cea") if item[2] else Color("0b2228db")
-    var play=state.page=="play"
-    var action=play and r.position.y>header.end.y
-    var cut=roundi(r.size.x*.25) if action else 5
-    for i in 2:
-        var part=r.grow(-i*2)
-        var c=cut-i
-        var col=edge if not i else fill
-        var x=part.position.x
-        var y=part.position.y
-        var w=part.size.x
-        var h=part.size.y
-        draw_colored_polygon(PackedVector2Array([Vector2(x+c,y),Vector2(x+w-c,y),
-            Vector2(x+w,y+c),Vector2(x+w,y+h-c),Vector2(x+w-c,y+h),
-            Vector2(x+c,y+h),Vector2(x,y+h-c),Vector2(x,y+c)]),col)
-    var side=1 if controls.keys().find(id)%2==0 else -1
-    sprig(Vector2(r.get_center().x-side*(r.size.x*.5-cut),r.position.y+1).round(),side,11 if action else 7)
-    var icon="hook" if play and id=="cast" and state.hook else "bomb" if play and id=="parry" and state.bomb else id
-    if play and icon in icons:
-        var dim=roundi(r.size.x*.42) if action else 24
-        var at=r.get_center()-Vector2(dim*.5,dim*.5+(9 if action else 0))
-        draw_texture_rect(icons[icon],Rect2(at.round(),Vector2.ONE*dim),false,ink)
+    var ink=GOLD if hint else MINT if item[2] else Color("e2f6ce")
+    # Nine-slice the moss outside the touch area so labels keep their width.
+    var frame=Rect2(r.position.round(),r.size.round()).grow(3)
+    if active: frame.position.y+=2
+    draw_style_box(key_frame,frame)
+    var face=frame.grow(-9)
+    if active or hint or item[2]:
+        var tint=Color("287d69") if active else Color("5c391b") if hint else Color("14483e")
+        inset(face,Color.WHITE if active else ink)
+        inset(face.grow(-1),tint)
+    if playing or id=="sound":
+        var dim=roundi(r.size.x*.44) if action else 26
+        var at=frame.get_center()-Vector2(dim*.5,dim*.5+(9 if action else 0))
+        var tile=view.touch.ICONS[emblem(id)]
+        draw_texture_rect_region(EMBLEMS,Rect2(at.round(),Vector2.ONE*dim),Rect2(tile*16,0,16,16))
         if action:
-            var row=Rect2(r.position.x+2,r.get_center().y+dim*.5-9,r.size.x-4,18)
+            var row=Rect2(r.position.x+4,frame.get_center().y+dim*.5-9,r.size.x-8,18)
             label(row,item[1],ink,18 if id in ["attack","jump"] else 16)
-    else: label(r,item[1],ink,18)
+    else: label(frame.grow(-5),item[1],ink,18)
 
 func stick_sprite(frame,at,r,tint):
     var cell=STICK.get_height()
@@ -381,31 +380,17 @@ func stick_sprite(frame,at,r,tint):
     draw_texture_rect_region(STICK,Rect2((at-size*.5).round(),size),
         Rect2(frame*cell,0,cell,cell),tint)
 
-func marker(a,b,color,width):
-    draw_line(a,b,INK,width+3,true)
-    draw_line(a,b,color,width,true)
-
 func draw_stick():
     var pressed="stick" in fingers.values()
     stick_sprite(0,center,radius,Color.WHITE if pressed else Color("ffffffdf"))
     var cue=state.get("hint","")
     for i in 4:
         var angle=i*PI*.5
-        var color=MINT if state.top or i%2==0 else Color("a8e5ff")
         if state.rim=="dash" or cue in ["move","dash"] or (i==3 and (state.rim=="jump" or cue=="jump")):
-            color=GOLD
-            draw_arc(center,radius*.94,angle-.42,angle+.42,16,color,2,true)
-        var tip=center+Vector2.from_angle(angle)*radius*.84
-        var arm=Vector2(-8,7).rotated(angle)
-        var other=Vector2(-8,-7).rotated(angle)
-        marker(tip+arm,tip,color,3)
-        marker(tip+other,tip,color,3)
-    if not state.top:
+            glow(center+Vector2.from_angle(angle)*radius*.77,21,"ffca638c")
+    if state.shaft:
         for side in [-1,1]:
-            var tip=center+Vector2(.49*side,-.64)*radius
-            var c=GOLD if state.shaft else Color("a8e5ff")
-            marker(tip+Vector2(-7*side,0),tip,c,2)
-            marker(tip+Vector2(0,7),tip,c,2)
+            glow(center+Vector2(.49*side,-.64)*radius,14,"ffc16dbc")
     var at=center+knob*radius*.58
     stick_sprite(1,at,radius,Color.WHITE if pressed else Color("ddeddf"))
 
@@ -413,7 +398,6 @@ func _draw():
     draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),INK)
     if not state: return
     draw_texture_rect(display.get_texture(),field,false)
-    moss_rng.seed=578
     if state.page not in ["play","atlas"]:
         draw_rect(field,EDGE,false,1)
         if board.has_area():

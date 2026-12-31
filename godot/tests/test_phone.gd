@@ -61,6 +61,10 @@ func run():
     await ticks(115)
     assert(phone.state.page=="play" and not view.game.top)
     assert(not phone.controls.has("dash"))
+    assert(phone.EMBLEMS.get_width()==16*view.touch.ICONS.size())
+    assert(phone.key_frame.texture.get_size()==Vector2(48,48))
+    for id in phone.controls:
+        assert(phone.emblem(id) in view.touch.ICONS)
     var strike=phone.controls.attack[0]
     var hop=phone.controls.jump[0]
     # Measure real travel in layout units as well as normalized gestures.

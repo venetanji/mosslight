@@ -146,6 +146,12 @@ with sync_playwright() as p:
     assert page.locator("#stick").bounding_box()["width"] < 135
     assert page.locator("#stick i").evaluate("el => getComputedStyle(el).backgroundImage.includes('thumbstick.png')")
     assert page.locator('#actions [data-key="attack"]').evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 16")
+    assert page.locator("#stick svg").count() == 0
+    assert page.locator("button[data-key]:visible").evaluate_all("""buttons => buttons.every(btn => {
+        const icon = btn.querySelector(".emblem");
+        return icon && getComputedStyle(icon).backgroundImage.includes("emblems.png") &&
+            getComputedStyle(btn,"::before").borderImageSource.includes("moss-key.png");
+    })""")
     assert page.locator("#art").count() == 0
     page.screenshot(path=out/"play.png")
     page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)

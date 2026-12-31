@@ -6,8 +6,8 @@ python3 tools/export_template.py web
 godot --headless --path godot --import >work/import.log 2>&1
 godot --headless --path godot --export-release Web ../build/index.html >work/export.log 2>&1
 if grep -E 'SCRIPT ERROR|ERROR:' work/{import,export}.log; then exit 1; fi
-cp web/touch.js web/touch.css web/mosslight.ttf web/moss-board.png godot/phone/thumbstick.png build/
-for sprite in thumbstick.png moss-board.png; do
+cp web/touch.js web/touch.css web/mosslight.ttf web/moss-board.png godot/phone/{thumbstick,emblems,moss-key}.png build/
+for sprite in thumbstick.png moss-board.png emblems.png moss-key.png; do
     version=$(sha256sum "build/$sprite" | cut -c1-16)
     sed -i "s/$sprite/$sprite?v=$version/g" build/touch.css
 done

@@ -15,7 +15,7 @@
   const fingers = new Map();
   let stick, direction, state = {};
   let icons;
-  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icons[name] + '"/></svg>';
+  const icon = name => '<i class="emblem" aria-hidden="true" style="--tile:'+icons[name]+'"></i>';
   const button = (key, text, style='', symbol='') =>
     '<button data-key="'+key+'" class="'+style+'">'+(symbol ? icon(symbol) : '')+'<span>'+text+'</span></button>';
   const primary = (key, text) => button(key,text,'primary');
@@ -183,8 +183,7 @@
       panel.innerHTML = '<div id="belt">'+control('forge','Forge')+control('weapon','Weapon')+
         control('form','Form')+control('swap','Swap')+control('skill','Dive')+'</div>'+
         '<div id="tip"></div><div id="deck"><div id="stick" role="group" aria-label="Move and aim"><i></i>'+
-        '<div class="north">'+icon('jump')+'</div><div class="west">'+icon('dash')+'</div>'+
-        '<div class="east">'+icon('dash')+'</div><div class="south">'+icon('jump')+'</div></div>'+
+        '</div>'+
         '<div id="actions">'+control('door','Use')+control('cast','Cast')+
         control('parry','Parry')+control('jump','Jump')+control('attack','Strike')+'</div></div>';
       stick = panel.querySelector('#stick');
@@ -214,8 +213,8 @@
     };
     label('door', s.use || 'Use');
     key('swap').hidden = s.hook;
-    key('cast').querySelector('path').setAttribute('d', s.hook ? icons.hook : icons.cast);
-    key('parry').querySelector('path').setAttribute('d', s.bomb ? icons.bomb : icons.parry);
+    key('cast').querySelector('.emblem').style.setProperty('--tile',s.hook ? icons.hook : icons.cast);
+    key('parry').querySelector('.emblem').style.setProperty('--tile',s.bomb ? icons.bomb : icons.parry);
     key('parry').querySelector('span').textContent = s.bomb ? 'Bomb' : 'Parry';
     label('cast', s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell || 'Cast');
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';

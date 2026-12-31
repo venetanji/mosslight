@@ -5,24 +5,10 @@ signal mixer_pressed(point)
 # The platform owns pointer capture. Drain press edges even for taps that
 # start and finish in one tick. Held actions never depend on keyboard focus.
 # One set of paths for browser and native touch controls.
+# Each index addresses one 16px tile of phone/emblems.png on both clients.
 const ICONS={
-    "attack":"M4 20L18 6L20 4M8 16L5 13M8 16L11 19M11 10L18 3H21V6L14 13",
-    "jump":"M5 12L12 5L19 12M12 6V21M7 19H3M21 19H17",
-    "dash":"M6 5L13 12L6 19M13 5L20 12L13 19M2 12H6",
-    "bomb":"M11 6A8 8 0 1 0 18 10L20 7L16 3L13 6ZM16 4L19 2L22 4M6 13L9 10",
-    "hook":"M12 2V16M6 9H18M4 13V15A8 8 0 0 0 20 15V13M4 13L7 16M20 13L17 16",
-    "parry":"M4 6L12 3L20 6V12L18 16L12 21L6 16L4 12ZM12 7V16",
-    "door":"M5 20V4H18V20M3 21H21M13 12H15",
-    "cast":"M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9ZM4 2V6M2 4H6",
-    "weapon":"M3 20L12 11M9 8L16 15M12 8L18 2H22V6L16 12M5 16L8 19",
-    "form":"M3 17L5 11L8 7H16L19 11L21 17L17 20H7ZM9 12V14M15 12V14M8 3H16",
-    "swap":"M3 8H20L15 3M21 16H4L9 21",
-    "forge":"M3 6L10 3L14 7L10 11ZM10 9L20 19M4 14L10 20M3 21H13",
-    "atlas":"M2 5L8 2L16 5L22 2V19L16 22L8 19L2 22ZM8 2V19M16 5V22",
-    "pause":"M8 5V19M16 5V19",
-    "skill":"M5 6L18 19M18 8V19H7M3 11L9 17",
-    "sound":"M3 10H6L11 5V19L6 14H3ZM15 9L17 12L15 15M19 5L22 12L19 19",
-    "muted":"M3 10H6L11 5V19L6 14H3ZM16 9L22 15M22 9L16 15",
+    "attack":0,"jump":1,"bomb":2,"hook":3,"parry":4,"door":5,"cast":6,"weapon":7,
+    "form":8,"swap":9,"forge":10,"atlas":11,"pause":12,"skill":13,"sound":14,"muted":15
 }
 const SIZE=Vector2(400,360)
 const KEYS={
