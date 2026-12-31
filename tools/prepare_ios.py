@@ -1,8 +1,8 @@
 """Finish the generated Godot project before Xcode signs the app."""
 from pathlib import Path
 import re
-import shutil
-import subprocess
+
+from PIL import Image
 
 project = Path("work/ios/Mosslight.xcodeproj/project.pbxproj")
 text = project.read_text().replace("DEVELOPMENT_TEAM = UNSIGNED00;", 'DEVELOPMENT_TEAM = "";')
@@ -26,4 +26,6 @@ project.write_text(text)
 
 # The Godot icon is opaque, but its PNG includes an alpha channel.
 icon = project.parent.parent / "Mosslight/Images.xcassets/AppIcon.appiconset/Icon-1024.png"
-subprocess.run([shutil.which("magick") or "convert", str(icon), "-alpha", "off", "PNG24:" + str(icon)], check=True)
+with Image.open(icon) as source:
+    opaque = source.convert("RGB")
+opaque.save(icon)
