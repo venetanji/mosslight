@@ -7,6 +7,7 @@ const GOLD=Color("ffca74")
 const PAPER=Color("d3e8f1")
 const EDGE=Color("365769")
 const INK=Color("080f1e")
+const STICK=preload("res://phone/thumbstick.png")
 const FIELD=Vector2(400,360)
 var display=SubViewport.new()
 var view=preload("res://game/mosslight.tscn").instantiate()
@@ -19,6 +20,7 @@ var left=Rect2()
 var right=Rect2()
 var header=Rect2()
 var menu=Rect2()
+var board=Rect2()
 var center=Vector2.ZERO
 var knob=Vector2.ZERO
 var radius=80.0
@@ -69,6 +71,7 @@ func resize():
     var wide=bounds.size.x>bounds.size.y
     if landscape!=wide: interrupt()
     landscape=wide
+    board=Rect2()
     if state.get("page") in ["play","atlas"]:
         var unit=bounds.size.y/408.0 if wide else bounds.size.x/400.0
         # Snap the game texture to whole device pixels when that keeps
@@ -88,18 +91,33 @@ func resize():
         var low=clampf(size.y*.05,14,27) if wide else clampf(size.y*.14,54,134)
         var reach=minf(88,(size.y-low-100)/3.0) if wide else clampf((size.x-210)/1.9,75,88)
         right=Rect2(size-Vector2(14,low)-Vector2(1.9,3)*reach,Vector2(1.9,3)*reach)
-        radius=minf(85,(right.position.x-19)/2.1)
-        center=Vector2(radius+15,size.y-radius-low)
+        # Keep the thumb rest in place while shortening the stroke to the rim.
+        var rest=minf(85,(right.position.x-19)/2.1)
+        center=Vector2(rest+15,size.y-rest-low)
+        radius=roundf(rest*.78)
         menu=Rect2(9,size.y-(61 if wide else 105),size.x-18,52 if wide else 97)
     else:
         display.size=Vector2i(FIELD)
         if view.VIEW!=FIELD: view.resize_touch(FIELD)
-        var design=Vector2(836,384) if wide else Vector2(400,728)
+        var design=Vector2(848 if not state.has("region") else 836,384) if wide else Vector2(400,728)
         var ratio=minf(bounds.size.x/design.x,bounds.size.y/design.y)
         var area=(bounds.size/ratio).min(Vector2(992,414) if wide else Vector2(428,886))
         scale=Vector2.ONE*ratio
         position=(bounds.get_center()-area*ratio*.5).round()
-        if wide:
+        if not state.has("region"):
+            # Share a baseline and top edge with the animated title. On tall
+            # phones center the pair instead of stretching the button rows.
+            if wide:
+                var origin=((area-Vector2(824,360))*.5).round()
+                field=Rect2(origin,FIELD)
+                board=Rect2(origin+Vector2(424,0),FIELD)
+            else:
+                var height=minf(360,area.y-414)
+                var origin=((area-Vector2(400,388+height))*.5).round()
+                field=Rect2(origin,FIELD)
+                board=Rect2(origin+Vector2(6,388),Vector2(388,height))
+            menu=board.grow_individual(-20,-22,-20,-18)
+        elif wide:
             field=Rect2(Vector2(0,(area.y-360)*.5),FIELD)
             header=Rect2(412,0,area.x-424,52)
             menu=Rect2(416,60,area.x-432,area.y-74)
@@ -179,7 +197,6 @@ func layout():
         "home":
             if s.has("save"):
                 items.append(["row0","Continue",true])
-                caption=s.save
             items.append_array([["row1","New run",not s.has("save")],["row2","Camp journal"],["row3","Settings"]])
             columns=1
         "difficulty":
@@ -291,6 +308,32 @@ func label(rect,text,color=PAPER,px=15):
 func box(x,y,w,h,color):
     draw_rect(Rect2(x,y,w,h),Color(color))
 
+func glow(p,r,color):
+    draw_texture_rect(view.art.light,Rect2(p-Vector2.ONE*r,Vector2.ONE*2*r),false,Color(color))
+
+func board_row(id,item,active):
+    var r=item[0]
+    var home=state.page=="home"
+    var focus=item[2]
+    var color=INK if active else MINT if focus else Color("fff1c4")
+    var fill=MINT if active else Color("17434d") if focus else Color("102f37")
+    draw_rect(r,fill)
+    box(r.position.x,r.end.y-1,r.size.x,1,"37655a" if focus else "1a4045")
+    if home and focus:
+        for side in [-1,1]:
+            var p=(r.get_center()+Vector2(side*(r.size.x*.5-20),0)).round()
+            glow(p,15,"ffc56b60")
+            for i in range(-4,5):
+                var span=4-absi(i)
+                box(p.x-span,p.y+i,span*2+1,1,INK if active else GOLD)
+    var text=r
+    if home and id=="row0":
+        text.position.y-=10
+        var detail=r
+        detail.position.y+=14
+        label(detail,state.save,INK if active else GOLD,13)
+    label(text,item[1],color,22 if home else 18)
+
 func sprig(p,side,length):
     view.moss.garden.cushion(self,p+Vector2(side*6,0),moss_rng,true)
     view.moss.garden.cushion(self,p+Vector2(side*14,0),moss_rng,true)
@@ -299,6 +342,9 @@ func sprig(p,side,length):
 func button(id,item):
     var r=item[0]
     var active=id in fingers.values()
+    if board.has_area():
+        board_row(id,item,active)
+        return
     var hint=id==state.get("hint")
     var edge=GOLD if hint else MINT if item[2] else Color("53876d")
     var ink=INK if active else GOLD if hint else MINT if item[2] else Color("d2edc5")
@@ -321,13 +367,47 @@ func button(id,item):
     sprig(Vector2(r.get_center().x-side*(r.size.x*.5-cut),r.position.y+1).round(),side,11 if action else 7)
     var icon="hook" if play and id=="cast" and state.hook else "bomb" if play and id=="parry" and state.bomb else id
     if play and icon in icons:
-        var dim=roundi(r.size.x*.44) if action else 24
-        var at=r.get_center()-Vector2(dim*.5,dim*.5+(8 if action else 0))
+        var dim=roundi(r.size.x*.42) if action else 24
+        var at=r.get_center()-Vector2(dim*.5,dim*.5+(9 if action else 0))
         draw_texture_rect(icons[icon],Rect2(at.round(),Vector2.ONE*dim),false,ink)
         if action:
-            var row=Rect2(r.position.x,r.get_center().y+dim*.5-7,r.size.x,18)
-            label(row,item[1],ink,12 if id in ["attack","jump"] else 10)
-    else: label(r,item[1],ink)
+            var row=Rect2(r.position.x+2,r.get_center().y+dim*.5-9,r.size.x-4,18)
+            label(row,item[1],ink,18 if id in ["attack","jump"] else 16)
+    else: label(r,item[1],ink,18)
+
+func stick_sprite(frame,at,r,tint):
+    var cell=STICK.get_height()
+    var size=Vector2.ONE*r*2
+    draw_texture_rect_region(STICK,Rect2((at-size*.5).round(),size),
+        Rect2(frame*cell,0,cell,cell),tint)
+
+func marker(a,b,color,width):
+    draw_line(a,b,INK,width+3,true)
+    draw_line(a,b,color,width,true)
+
+func draw_stick():
+    var pressed="stick" in fingers.values()
+    stick_sprite(0,center,radius,Color.WHITE if pressed else Color("ffffffdf"))
+    var cue=state.get("hint","")
+    for i in 4:
+        var angle=i*PI*.5
+        var color=MINT if state.top or i%2==0 else Color("a8e5ff")
+        if state.rim=="dash" or cue in ["move","dash"] or (i==3 and (state.rim=="jump" or cue=="jump")):
+            color=GOLD
+            draw_arc(center,radius*.94,angle-.42,angle+.42,16,color,2,true)
+        var tip=center+Vector2.from_angle(angle)*radius*.84
+        var arm=Vector2(-8,7).rotated(angle)
+        var other=Vector2(-8,-7).rotated(angle)
+        marker(tip+arm,tip,color,3)
+        marker(tip+other,tip,color,3)
+    if not state.top:
+        for side in [-1,1]:
+            var tip=center+Vector2(.49*side,-.64)*radius
+            var c=GOLD if state.shaft else Color("a8e5ff")
+            marker(tip+Vector2(-7*side,0),tip,c,2)
+            marker(tip+Vector2(0,7),tip,c,2)
+    var at=center+knob*radius*.58
+    stick_sprite(1,at,radius,Color.WHITE if pressed else Color("ddeddf"))
 
 func _draw():
     draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),INK)
@@ -336,30 +416,14 @@ func _draw():
     moss_rng.seed=578
     if state.page not in ["play","atlas"]:
         draw_rect(field,EDGE,false,1)
-        var heading=header
-        if state.has("region"): heading.size.x-=52
-        label(heading,state.get("region","Mosslight"),MINT,14)
+        if board.has_area():
+            view.moss.frame(self,board.position.x,board.position.y,board.size.x,board.size.y)
+        else:
+            var heading=header
+            heading.size.x-=52
+            label(heading,state.region,MINT,14)
     if state.page=="play":
-        draw_circle(center,radius,Color("0a232bc0"))
-        draw_circle(center,radius*.57,Color("0b182580"))
-        draw_circle(center,radius*.57,EDGE,false,2,true)
-        for side in [-1,1]:
-            sprig((center+Vector2(side*.69,-.72)*radius).round(),side,15)
-        var cue=state.get("hint","")
-        for i in 4:
-            var angle=i*PI*.5
-            var color=MINT if state.top or i%2==0 else Color("9bcaff")
-            if state.rim=="dash" or cue in ["move","dash"] or (i==3 and (state.rim=="jump" or cue=="jump")): color=GOLD
-            draw_arc(center,radius-2,angle-.70,angle+.70,24,color,3,true)
-            var tip=center+Vector2.from_angle(angle)*(radius-10)
-            for sign_y in [-1,1]: draw_line(tip,tip+Vector2(-9,sign_y*8).rotated(angle),color,3,true)
-        if not state.top:
-            for side in [-1,1]:
-                var tip=center+Vector2(.52*side,-.69)*radius
-                var c=GOLD if state.shaft else Color("a8e5ff")
-                draw_line(tip,tip+Vector2(-8*side,0),c,2)
-                draw_line(tip,tip+Vector2(0,8),c,2)
-        draw_circle(center+knob*radius*.64,radius*.33,MINT if "stick" in fingers.values() else Color("346174"),true,-1,true)
+        draw_stick()
         if not landscape and field.size.y>=580:
             label(Rect2(0,(field.size.y+right.end.y)*.5-14,field.size.x,28),caption,PAPER,12)
     elif caption: label(Rect2(menu.position,Vector2(menu.size.x,24)),caption,GOLD,14)

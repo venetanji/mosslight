@@ -111,6 +111,13 @@ with sync_playwright() as p:
     """)
     page.goto(url, timeout=90000)
     screen("home")
+    assert "Mosslight" not in page.locator("#bar").inner_text()
+    for width, height in [(568, 320), (844, 390)]:
+        fit(width, height)
+        art = page.locator("section").bounding_box()
+        board = page.locator("aside").bounding_box()
+        assert abs(art["y"]-board["y"]) < 1 and abs(art["height"]-board["height"]) < 1
+    fit(390, 844)
     assert page.locator("canvas").evaluate("n => [n.width,n.height]") == [800, 720]
     tap("row2")
     screen("journal")
@@ -136,6 +143,9 @@ with sync_playwright() as p:
     assert first
     for size in [(320, 568), (360, 740), (430, 932), (390, 844)]:
         fit(*size)
+    assert page.locator("#stick").bounding_box()["width"] < 135
+    assert page.locator("#stick i").evaluate("el => getComputedStyle(el).backgroundImage.includes('thumbstick.png')")
+    assert page.locator('#actions [data-key="attack"]').evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 16")
     assert page.locator("#art").count() == 0
     page.screenshot(path=out/"play.png")
     page.wait_for_function("window.gameAudio?.state === 'running'", timeout=5000)

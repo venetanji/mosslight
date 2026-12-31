@@ -43,6 +43,10 @@ func run():
     if phone.state.page=="opening": tap("confirm")
     await ticks(20)
     assert(phone.state.page=="home" and not view.book.slot)
+    assert(phone.board.has_area() and not phone.board.intersects(phone.field))
+    if phone.landscape:
+        assert(phone.board.position.y==phone.field.position.y and phone.board.end.y==phone.field.end.y)
+    for item in phone.controls.values(): assert(phone.board.encloses(item[0]))
     await snap("native-home")
     tap("row1")
     await ticks(4)
@@ -59,6 +63,9 @@ func run():
     assert(not phone.controls.has("dash"))
     var strike=phone.controls.attack[0]
     var hop=phone.controls.jump[0]
+    # Measure real travel in layout units as well as normalized gestures.
+    assert(phone.radius<=67 and phone.center.x+phone.radius*1.1<phone.right.position.x)
+    assert(phone.STICK.get_width()==2*phone.STICK.get_height())
     assert(strike.end.y<hop.position.y and strike.size.x>hop.size.x)
     for name in phone.controls:
         var r=phone.controls[name][0]

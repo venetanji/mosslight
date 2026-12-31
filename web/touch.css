@@ -2,10 +2,10 @@ html.mobile {
   --gold:#ffcf79; --mint:#93ffda; --edge:#345267; --ink:#080f1e;
   --height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   --width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
-  background:#070e1b; overscroll-behavior:none;
+  background:#070e1b; overscroll-behavior:none;overflow:clip;
 }
 .mobile body {
-  height:100dvh; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none;
+  height:100dvh; overflow:clip; touch-action:none; user-select:none; -webkit-user-select:none;
   -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:radial-gradient(ellipse at 50% 60%,#143443,transparent 70%),var(--ink);
@@ -35,7 +35,7 @@ html.mobile {
   min-height:44px; border:2px solid #538875;border-radius:7px;
   background:linear-gradient(#163b34ed,#091a20ef);color:#d6f5d6;
   box-shadow:inset 0 2px #a5db8833,0 3px #030f18b3;text-shadow:0 1px #041118;
-  font:15px Mosslight,monospace; text-transform:uppercase; letter-spacing:1px;
+  font:18px Mosslight,monospace; text-transform:uppercase; letter-spacing:1px;
 }
 .mobile button.symbol {flex:0 0 44px;background:transparent;border:none;box-shadow:none;color:var(--mint)}
 .mobile .symbol span {position:absolute;clip-path:inset(50%);white-space:nowrap}
@@ -71,21 +71,18 @@ html.mobile {
 .mobile #belt svg {width:19px;height:19px;color:#99c4d0}
 .mobile #deck {display:grid;grid-template-columns:43% 1fr;gap:4%;align-items:center}
 .mobile #stick {
-  position:relative; width:100%; aspect-ratio:1; border-radius:50%; display:grid; place-items:center;
-  touch-action:none; color:#a6cfed; isolation:isolate;
-  background:radial-gradient(circle,#122438 44%,#38626b 45%,#0c1b2b 46% 61%,transparent 62%),
-    conic-gradient(from -52deg,#254761 104deg,#0a1422 104deg 113deg,#15524f 113deg 171deg,
-      #102435 171deg 293deg,#15524f 293deg 351deg,#0a1422 351deg);
-  box-shadow:inset 0 0 0 2px #436071,0 4px 0 #040a14;
+  position:absolute;z-index:1;display:grid;place-items:center;aspect-ratio:1;
+  touch-action:none;color:#a6cfed;isolation:isolate;border-radius:50%;
+  /* Shorten travel without moving the resting thumb. */
+  width:calc(var(--pad) * .78);left:calc(var(--space) + var(--pad) * .11);
+  bottom:calc(var(--low) + var(--pad) * .11);opacity:.88;
 }
-.mobile #stick[data-view=top] {
-  background:radial-gradient(circle,#122438 44%,#38626b 45%,#0c1b2b 46% 61%,#15524f 62%);
+.mobile #stick,.mobile #stick i {
+  background:url(thumbstick.png) left center / 200% 100% no-repeat;image-rendering:pixelated;
 }
-.mobile #stick i {
-  z-index:1; width:34%; aspect-ratio:1; border:2px solid #6dacaf; border-radius:50%;
-  background:radial-gradient(circle at 50% 28%,#356372,#193745); box-shadow:0 4px 0 #07101b,inset 0 2px #76cfcd55;
-}
-.mobile #stick div {position:absolute;display:grid;place-items:center;width:19%;height:19%;pointer-events:none}
+.mobile #stick i {z-index:1;width:100%;aspect-ratio:1;background-position:right center;pointer-events:none}
+.mobile #stick.pressed {opacity:1}
+.mobile #stick div {position:absolute;display:grid;place-items:center;width:19%;height:19%;pointer-events:none;filter:drop-shadow(0 1px 1px #03101b) drop-shadow(0 -1px 1px #03101b)}
 .mobile #stick svg {width:76%;height:76%;stroke-width:2.7}
 .mobile #stick .north {top:1%}
 .mobile #stick[data-view=side] .north::before,.mobile #stick[data-view=side] .north::after {
@@ -104,12 +101,11 @@ html.mobile {
 .mobile #actions button {border-radius:16px;gap:3px;min-width:0}
 .mobile [data-key=cast] span,.mobile [data-key=swap] span {white-space:pre-line}
 .mobile #belt [data-key=swap] span {line-height:1.05}
-.mobile #actions [data-key=cast] span {max-width:8ch;line-height:1.05}
 .mobile #actions svg {width:26px;height:26px}
 .mobile [data-key=cast] {color:#c7b5ff}
 .mobile [data-key=jump] {color:#a7ddff;border-color:#578fbb;background:linear-gradient(#234262,#172f49)}
 .mobile .hint,.mobile #stick.hint {border-color:var(--gold);box-shadow:0 0 11px #e7b04f57,inset 0 0 0 1px var(--gold)}
-.mobile button:active,.mobile button.pressed,.mobile #stick.pressed i {background:var(--mint);color:var(--ink);box-shadow:none}
+.mobile button:active,.mobile button.pressed {background:var(--mint);color:var(--ink);box-shadow:none}
 .mobile button[hidden] {display:none}
 @media (max-height:700px) {
   .mobile main {width:min(100%,460px)}
@@ -117,7 +113,6 @@ html.mobile {
   .mobile aside[data-page=play],.mobile .menu,.mobile #actions {gap:7px}
   .mobile #actions svg {width:20px;height:20px}
   .mobile #actions button {gap:1px;padding:2px}
-  .mobile #actions [data-key=cast] span {font-size:10px}
 }
 @media (orientation:landscape) and (min-width:540px) {
   .mobile main {width:min(100%,1080px);grid-template-columns:52% 48%;grid-template-rows:46px 1fr}
@@ -143,6 +138,61 @@ html.mobile {
   .mobile .menu button {padding:3px}
 }
 
+
+/* Match the native title's artwork and moss frame. The border is a
+   transparent render of game/moss_frame.gd, with unscaled corners. */
+.mobile main.title-board {
+  width:min(400px,calc(var(--width) - 18px),calc((var(--height) - 272px) * 10 / 9));
+  height:auto;grid-template-rows:auto auto;gap:20px;
+}
+.mobile .title-board section {grid-area:1/1;width:100%}
+.mobile .title-board #bar {
+  grid-area:1/1;align-self:end;justify-self:start;z-index:2;padding:0 10px;
+}
+.mobile .title-board #bar a {text-shadow:0 2px 2px #020819}
+.mobile .title-board aside {
+  grid-area:2/1;position:relative;isolation:isolate;padding:14px 16px;
+  height:clamp(228px,calc(var(--height) * .41),360px);
+}
+.mobile .title-board aside::before {
+  content:"";position:absolute;z-index:-1;inset:-24px -12px -12px;pointer-events:none;
+  border:solid transparent;border-width:74px 102px 40px;
+  border-image:url(moss-board.png) 74 102 40 fill;image-rendering:pixelated;
+}
+.mobile .title-board .menu {gap:6px}
+.mobile .title-board .menu button {
+  color:#fff1c4;background:#102f37;border:none;border-radius:0;box-shadow:inset 0 -1px #1a4045;
+  min-height:clamp(44px,7.6dvh,70px);padding:3px;letter-spacing:0;
+}
+.mobile .title-board .menu button::before {content:none}
+.mobile .title-board .menu .primary {background:#17434d;color:var(--mint)}
+.mobile .title-board .menu .primary small {color:var(--gold)}
+.mobile .title-board [data-page=home] .primary::before,
+.mobile .title-board [data-page=home] .primary::after {
+  content:"";position:absolute;top:calc(50% - 3px);left:15px;right:auto;
+  width:7px;height:7px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 10px #ffc56b99;
+}
+.mobile .title-board [data-page=home] .primary::after {left:auto;right:15px}
+.mobile .title-board .menu button.pressed {background:var(--mint);color:var(--ink)}
+.mobile .title-board .menu button.pressed small {color:inherit}
+@media (orientation:landscape) and (min-width:540px) {
+  .mobile main.title-board {
+    width:min(824px,calc(var(--width) - 24px),calc((var(--height) - 32px) * 20 / 9 + 20px));
+    grid-template-columns:1fr 1fr;grid-template-rows:auto;
+  }
+  .mobile .title-board aside {grid-area:1/2;height:auto;min-width:0;min-height:0;contain:size}
+  .mobile .title-board aside[data-page=home] .menu button {
+    min-height:clamp(44px,min(8.25vw,18dvh),70px);font-size:clamp(16px,2.55vw,22px);
+  }
+}
+@media (max-height:570px), (max-width:365px) {
+  .mobile .title-board aside {padding:12px 14px}
+  .mobile .title-board .menu button {font-size:15px}
+  .mobile .title-board .menu .choices button,.mobile .title-board .menu .row button {font-size:12px}
+  .mobile .title-board .menu button small {font-size:10px;line-height:1.15;margin-top:2px}
+  .mobile .title-board [data-page=difficulty] .menu {gap:4px}
+  .mobile .title-board [data-page=difficulty] button {padding:1px}
+}
 
 /* In combat and on the chart, the canvas owns the entire safe area.
    Only real targets intercept touches. The gaps show the moving cave. */
@@ -186,16 +236,6 @@ html.mobile {
 }
 .mobile #belt button span {position:absolute;clip-path:inset(50%);white-space:nowrap}
 .mobile #belt svg,.mobile main[data-scene=play] .symbol svg {width:22px;height:22px;color:#c9eab5}
-.mobile #stick {
-  position:absolute;z-index:1;left:var(--space);bottom:var(--low);width:var(--pad);
-  box-shadow:inset 0 0 0 2px #6ba87f,0 0 0 3px #061f1bbb,0 4px 16px #0008;
-  opacity:.82;
-}
-.mobile #stick::after {
-  content:"";position:absolute;inset:-4px;pointer-events:none;border-radius:50%;
-  border:4px dotted #95c860;mask-image:conic-gradient(transparent 5%,black 11% 16%,transparent 21% 34%,black 40% 46%,transparent 52% 74%,black 80% 94%,transparent 97%);
-}
-.mobile #stick.pressed {opacity:.96}
 /* Place Strike under the resting thumb, Jump below, Parry outside. */
 .mobile #actions {
   position:absolute;right:var(--space);bottom:var(--low);z-index:1;
@@ -204,15 +244,16 @@ html.mobile {
 .mobile #actions button {
   position:absolute;pointer-events:auto;left:calc(var(--x) * var(--reach));top:calc(var(--y) * var(--reach));
   width:calc(var(--d) * var(--reach));height:calc(var(--d) * var(--reach));
-  border-radius:35%;gap:2px;font-size:clamp(9px,calc(var(--reach) * .13),12px);padding:2px;
+  border-radius:35%;gap:2px;font-size:min(16px,calc((var(--d) * var(--reach) - 10px) / (var(--letters,5) * .6)));
+  padding:2px;letter-spacing:0;line-height:1;white-space:nowrap;
 }
-.mobile #actions svg {width:46%;height:46%}
+.mobile #actions svg {width:44%;height:44%}
 .mobile #actions [data-key=door] {--x:.09;--y:.12;--d:.68}
 .mobile #actions [data-key=cast] {--x:1.04;--y:.17;--d:.68;color:#dfbfff}
 .mobile #actions [data-key=parry] {--x:1.12;--y:1.07;--d:.76}
-.mobile #actions [data-key=jump] {--x:.57;--y:2.07;--d:.9;color:#a8e5ff;font-size:12px}
+.mobile #actions [data-key=jump] {--x:.57;--y:2.07;--d:.9;color:#a8e5ff;font-size:min(18px,calc(var(--reach) * .23))}
 .mobile #actions [data-key=attack] {
-  --x:0;--y:.94;--d:1;font-size:12px;
+  --x:0;--y:.94;--d:1;font-size:min(18px,calc(var(--reach) * .22));
   background:linear-gradient(#337855ea,#144239ed);color:#beffd8;border-color:#9edf91;
 }
 .mobile #actions button.hint,.mobile #stick.hint {color:var(--gold);border-color:var(--gold);box-shadow:0 0 11px #ffbd5a99}

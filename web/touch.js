@@ -41,7 +41,8 @@
     const next = '@'+Math.round(100*x)+','+Math.round(100*y);
     if (next !== direction) inputs.push(next);
     direction = next;
-    const scale = 91/Math.max(1,distance);
+    // Both sprites share a pixel grid. Travel 58% of the pad radius.
+    const scale = 29/Math.max(1,distance);
     stick.firstElementChild.style.transform = 'translate('+x*scale+'%,'+y*scale+'%)';
   }
 
@@ -165,11 +166,12 @@
     if (change || state.top !== s.top) clear();
     state = s;
     main.dataset.scene = panel.dataset.page = s.page;
+    main.classList.toggle("title-board", !s.region);
     if (change) resizeField();
     if (updateBar) bar.innerHTML = s.page==='play' ?
         button('atlas','Map','symbol','atlas')+button('pause','Pause','symbol','pause') :
         s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound') :
-        '<strong>Mosslight</strong><a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener">Field guide</a>';
+        '<a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener">Field guide</a>';
     if (s.page !== 'play') {
       stick = null;
       panel.innerHTML = '<div class="menu">'+menu(s)+'</div>';
@@ -204,12 +206,18 @@
       (s.top ? 'Rim to dash  ·  Jump to hop' : 'Flick ↖ or ↗ for a dash jump');
     panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
-    key('door').querySelector('span').textContent = s.use || 'Use';
+    // Fit even the longest spell and interaction names in their circle.
+    const label = (name, text) => {
+      const el = key(name);
+      el.querySelector('span').textContent = text;
+      el.style.setProperty('--letters', text.length);
+    };
+    label('door', s.use || 'Use');
     key('swap').hidden = s.hook;
     key('cast').querySelector('path').setAttribute('d', s.hook ? icons.hook : icons.cast);
     key('parry').querySelector('path').setAttribute('d', s.bomb ? icons.bomb : icons.parry);
     key('parry').querySelector('span').textContent = s.bomb ? 'Bomb' : 'Parry';
-    key('cast').querySelector('span').textContent = s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell ? 'Cast '+s.spell : 'Cast';
+    label('cast', s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell || 'Cast');
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';
     for (const target of panel.querySelectorAll('.hint')) target.classList.remove('hint');
     stick.dataset.cue = s.hint || '';
