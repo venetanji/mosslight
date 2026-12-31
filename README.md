@@ -1,6 +1,6 @@
 # Mosslight
 
-[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Two-player setup](docs/linux.md#two-players) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
+[**Play in your browser**](https://venetanji.github.io/mosslight/) · [**iOS beta on TestFlight**](https://testflight.apple.com/join/8D3zW3jh) · [**Download for Linux**](https://github.com/venetanji/mosslight/releases/latest/download/Mosslight-linux-x86_64.zip) · [SteamOS setup](docs/linux.md) · [Field guide](docs/guide.md) · [Development plan](docs/development-plan.md) · [Two-player setup](docs/linux.md#two-players) · [Builds and tests](https://github.com/venetanji/mosslight/actions/workflows/pages.yml)
 
 You wake up as a slime with a whip and six hearts. Defeat a monster to absorb a wing, horn or spore. Fuse them into a blade, then face the guardian that can teach you to fly.
 

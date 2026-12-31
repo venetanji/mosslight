@@ -6,6 +6,7 @@
   const canvas = document.querySelector('canvas');
   canvas.setAttribute('aria-label', 'Mosslight game with touch controls');
   const main = document.querySelector('main');
+  const betaLink = document.getElementById('ios-beta');
   const panel = document.createElement('aside');
   const bar = document.createElement('div');
   bar.id = 'bar';
@@ -171,6 +172,8 @@
     if (updateBar) bar.innerHTML = s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound')+
         (s.page==='play' ? button('pause','Pause','symbol','pause') : '') :
         '<strong>Mosslight</strong><a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener">Field guide</a>';
+    // Reuse the desktop link in the title bar, away from game controls.
+    if (updateBar && s.page === 'home' && !s.region) bar.querySelector('strong').replaceWith(betaLink);
     if (s.page !== 'play') {
       stick = null;
       const mapButton = s.page === 'pause' ? button('confirm','Map') : '';

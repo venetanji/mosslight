@@ -108,6 +108,8 @@ with sync_playwright() as p:
     page.route("**/index.pck*",verify_pack,times=1)
     page.goto(url,timeout=90000)
     assert page.title()=="Mosslight"
+    beta = page.locator("nav #ios-beta")
+    assert beta.is_visible() and beta.get_attribute("href").startswith("https://testflight.apple.com/join/")
     page.wait_for_selector("#status",state="detached",timeout=90000)
     assert len(checked)==1, checked
     status,pack_url,version=checked[0]

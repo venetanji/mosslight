@@ -34,14 +34,19 @@
     #status {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;
        font:bold 15px monospace;letter-spacing:2px;color:#97ffda;text-align:center;background:#080e1b}
     progress {accent-color:#71f1c7;height:9px;width:180px}
-    @media(max-width:840px){main {width:98vw} header {padding:0 8px} nav {gap:12px}
+    @media(max-width:840px),(max-height:530px) and (min-height:471px){main {width:98vw} header {padding:0 8px} nav {gap:12px}
       nav a,button {font-size:0;gap:0} h1 {font-size:18px} .shortcut {display:none}}
     @media(max-width:420px){nav {gap:8px} h1 {font-size:15px;letter-spacing:1px;gap:5px}
       h1 img{width:32px;height:32px} select {font-size:12px}}
     @media(max-height:470px) and (orientation:landscape){header{display:none}main{width:min(100vw,177.7778dvh)}}
+    #ios-beta {color:#97ffda;white-space:nowrap;font-size:14px;gap:7px;min-height:44px}
+    #ios-beta:hover,#ios-beta:focus-visible {color:#ffcf79}
+    #ios-beta:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+    .mobile #bar #ios-beta {color:var(--mint);margin-right:auto;text-transform:none;font-size:13px}
     .mobile #bar {gap:3px;padding:0 8px}
     .mobile #bar strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-    @media(max-width:600px){nav a,.shortcut {display:none}}
+    @media(max-width:600px){nav a:not(#ios-beta),.shortcut {display:none}}
+    @media(max-width:400px){nav #ios-beta {font-size:0;gap:0;min-width:32px;justify-content:center}}
   </style>
   <link rel="stylesheet" href="touch.css">
 </head>
@@ -50,6 +55,8 @@
   <header>
     <h1><img alt="" width="42" height="42" src="index.icon.png">Mosslight</h1>
     <nav>
+      <a id="ios-beta" href="https://testflight.apple.com/join/8D3zW3jh" target="_blank" rel="noopener" title="Mosslight: Nightshade on TestFlight" aria-label="iOS beta on TestFlight">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="1" width="10" height="18" rx="2"/><path d="M8 16h4M8 4h4"/></svg>iOS beta</a>
       <span class="shortcut"><kbd>P</kbd> Pause</span>
       <a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener" title="Field guide">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 1 4V16Q6 14 10 17Q14 14 19 16V4Q14 2 10 5V17"/></svg>Field guide</a>
