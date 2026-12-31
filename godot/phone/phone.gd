@@ -24,7 +24,7 @@ var knob=Vector2.ZERO
 var radius=80.0
 var landscape=false
 var caption=""
-var font=preload("res://phone/mosslight.ttf")
+const PixelUI=preload("res://game/pixel_ui.gd")
 var icons={}
 var moss_rng=RandomNumberGenerator.new()
 
@@ -71,6 +71,11 @@ func resize():
     landscape=wide
     if state.get("page") in ["play","atlas"]:
         var unit=bounds.size.y/408.0 if wide else bounds.size.x/400.0
+        # Snap the game texture to whole device pixels when that keeps
+        # the intended phone framing and leaves both thumb zones clear.
+        var snapped=roundf(unit)
+        if snapped>=1 and absf(snapped-unit)<=.16*unit and minf(bounds.size.x,bounds.size.y)>=352*snapped:
+            unit=snapped
         var size=(bounds.size/unit).round()
         scale=Vector2.ONE*unit
         position=bounds.position
@@ -148,7 +153,8 @@ func layout():
             var belt=[["forge","Forge"],["weapon","Weapon"],["form","Form"]]
             if not s.hook: belt.append(["swap","Swap"])
             if s.dive: belt.append(["skill","Dive"])
-            grid(Rect2(left.position,Vector2(52*belt.size()-7,44)),belt,belt.size())
+            var width=minf(52*belt.size()-7,controls.atlas[0].position.x-left.position.x-6)
+            grid(Rect2(left.position,Vector2(width,44)),belt,belt.size())
             var spell="LV3 Hook" if s.locked else "Grapple" if s.hook else s.get("spell","Cast")
             grid(right,[["door",s.get("use","Use")],["cast",spell],["dash","Dash"],
                 ["parry","Bomb" if s.bomb else "Parry"],["jump","Hop" if s.top else "Jump"],["attack","Strike",true]],2)
@@ -259,9 +265,16 @@ func _input(event):
     queue_redraw()
 
 func label(rect,text,color=PAPER,px=15):
-    var title=str(text).to_upper()
-    while px>10 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>rect.size.x-6: px-=1
-    draw_string(font,Vector2(rect.position.x,rect.get_center().y+px*.36),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,color)
+    var title=str(text)
+    if not title: return
+    # Cancel the safe-area transform for text only. Every pixel in the
+    # game's 5x7 lettering now occupies an integer block on the panel.
+    var available=floori((rect.size.x-6)*scale.x/(6*title.length()))
+    var zoom=maxi(1,mini(available,roundi(px*scale.y/10)))
+    var corner=(rect.get_center()*scale-Vector2(3*title.length(),4)*zoom).round()
+    draw_set_transform(Vector2.ZERO,0,Vector2.ONE/scale)
+    PixelUI.bitmap(self,view.art.type,corner.x,corner.y,title,color,zoom)
+    draw_set_transform(Vector2.ZERO)
 
 func box(x,y,w,h,color):
     draw_rect(Rect2(x,y,w,h),Color(color))

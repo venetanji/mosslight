@@ -1,4 +1,4 @@
-"""Rebuild the shared web and iOS menu font from the HUD glyph sheet.
+"""Rebuild the web menu font from the HUD glyph sheet.
 
 Run from the project root with uv run --with pillow --with fonttools --with skia-pathops tools/phone_font.py.
 """
@@ -53,4 +53,4 @@ font.setupPost()
 removeOverlaps(font.font)
 font.font["head"].created = font.font["head"].modified = 3850070400
 font.font.recalcTimestamp = False
-font.save(Path("godot/phone/mosslight.ttf"))
+font.save(Path("web/mosslight.ttf"))

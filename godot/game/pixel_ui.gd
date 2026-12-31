@@ -53,13 +53,16 @@ func label_at(x,y,msg,col=IVORY,zoom=1,center=false):
             left+=int(part.size.x)*zoom
 
 func plain(left,y,msg,col,zoom):
+    bitmap(self,art.type,left,y,msg,col,zoom)
+
+static func bitmap(layer,sheet,left,y,msg,col,zoom):
     for ch in msg.to_upper():
         if ch!=" ":
             var src=Rect2((ch.unicode_at(0)-32)*6,0,6,8)
             var p=Vector2(left,roundi(y))
             var sz=Vector2(6,8)*zoom
-            draw_texture_rect_region(art.type,Rect2(p+Vector2(0,zoom),sz),src,Color(INK))
-            draw_texture_rect_region(art.type,Rect2(p,sz),src,Color(col))
+            layer.draw_texture_rect_region(sheet,Rect2(p+Vector2(0,zoom),sz),src,Color(INK))
+            layer.draw_texture_rect_region(sheet,Rect2(p,sz),src,Color(col))
         left+=6*zoom
 
 func panel(x,y,w,h):

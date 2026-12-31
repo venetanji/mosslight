@@ -6,7 +6,7 @@ python3 tools/export_template.py web
 godot --headless --path godot --import >work/import.log 2>&1
 godot --headless --path godot --export-release Web ../build/index.html >work/export.log 2>&1
 if grep -E 'SCRIPT ERROR|ERROR:' work/{import,export}.log; then exit 1; fi
-cp web/touch.js web/touch.css godot/phone/mosslight.ttf build/
+cp web/touch.js web/touch.css web/mosslight.ttf build/
 cp THIRD_PARTY_NOTICES.md docs/godot-copyright.txt build/
 test -s build/index.wasm && test -s build/index.pck && grep -q 'Loading Mosslight' build/index.html
 

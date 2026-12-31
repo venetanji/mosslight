@@ -42,10 +42,11 @@ if grep -E 'SCRIPT ERROR|ERROR:' "$out"/{import,export}.log; then exit 1; fi
 zip -q -j "$out/unsigned.apk" THIRD_PARTY_NOTICES.md docs/godot-copyright.txt
 zipalign -P 16 -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 apksigner sign --ks "$keys/playtest.p12" --ks-pass "file:$keys/password" --v4-signing-enabled false \
-    --out "$out/Mosslight.apk" "$out/aligned.apk"
-apksigner verify --verbose "$out/Mosslight.apk"
-zipalign -P 16 -c 4 "$out/Mosslight.apk"
-aapt dump badging "$out/Mosslight.apk" >"$out/badging.txt"
+    --out "$out/signed.apk" "$out/aligned.apk"
+apksigner verify --verbose "$out/signed.apk"
+zipalign -P 16 -c 4 "$out/signed.apk"
+aapt dump badging "$out/signed.apk" >"$out/badging.txt"
 grep -E "^package:|^native-code:|^launchable-activity:" "$out/badging.txt"
+mv "$out/signed.apk" "$out/Mosslight.apk"
 rm "$out/unsigned.apk" "$out/aligned.apk"
 echo "Built work/android/Mosslight.apk"

@@ -1420,7 +1420,7 @@ func minimap(paused=false):
     # viewport it fits beside the controls, otherwise tuck it beneath.
     var inset=Vector2.ZERO
     if not paused and phone_field():
-        inset=Vector2(-178,0) if VIEW.x>=780 else Vector2(0,112)
+        inset=Vector2(-154,0) if VIEW.x>=620 else Vector2(0,112)
         gap=(Vector2(128,64)/fit).min(Vector2(18,16)).floor()
     var size=span*gap+Vector2(17,17)
     var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)+inset
