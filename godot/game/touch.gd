@@ -197,8 +197,11 @@ func read(v):
         elif event in KEYS:
             if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
             if event in ["attack","dash","jump","door"]:
+                # Jump is also a second, independent button press while
+                # the left thumb is still holding the first leap.
+                if buttons.has(event): continue
                 buttons[event]=true
-                if held.has(event): continue
+                if held.has(event) and event!="jump": continue
                 held[event]=true
             if page(v)=="forge" and event in ["weapon","1","2","3"]:
                 v.pad.choice=0 if event=="weapon" else int(event)

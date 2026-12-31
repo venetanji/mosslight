@@ -158,6 +158,20 @@ func check_strokes():
             step()
             assert(view.game.dash>0 and view.game.dash_dir.x==side and view.game.speed.y<0)
     print("PASS one-stroke diagonal and dash then jump in both directions")
+    view.start(4826,false)
+    prepare()
+    var wing=view.game
+    wing.form=1
+    drag(0,-.95)
+    for frame in 17: step()
+    assert(wing.jumped==1 and view.touch.held.has("jump"))
+    tap("jump")
+    step()
+    assert(wing.jumped==2 and wing.speed.y<0 and view.touch.held.has("jump"))
+    point(1,phone.center,false)
+    step()
+    assert(not view.touch.held.has("jump"))
+    print("PASS wing double jump from held stick plus right thumb tap")
     for depth in [1,2,3]:
         view.wall_floor=depth
         view.start_walls(4826)
