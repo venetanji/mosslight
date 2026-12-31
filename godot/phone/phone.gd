@@ -108,7 +108,6 @@ func drain():
 
 func render(json):
     var next=JSON.parse_string(json)
-    if state.get("page")!="home" and next.page=="home": print("Mosslight touch ready")
     var changed=next.page!=state.get("page")
     if changed or next.get("top")!=state.get("top"): clear()
     state=next

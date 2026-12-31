@@ -1,11 +1,12 @@
 """Rebuild the shared web and iOS menu font from the HUD glyph sheet.
 
-Run from the project root with uv run --with pillow --with fonttools tools/phone_font.py.
+Run from the project root with uv run --with pillow --with fonttools --with skia-pathops tools/phone_font.py.
 """
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 from PIL import Image
 
 sheet = Image.open("godot/game/type.png").getchannel("A")
@@ -48,6 +49,8 @@ font.setupNameTable({"familyName": "Mosslight", "styleName": "Regular",
                      "fullName": "Mosslight Regular", "psName": "Mosslight-Regular"})
 font.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
 font.setupPost()
+# Unite adjacent rows so subpixel text rendering cannot show hairline seams.
+removeOverlaps(font.font)
 font.font["head"].created = font.font["head"].modified = 3850070400
 font.font.recalcTimestamp = False
 font.save(Path("godot/phone/mosslight.ttf"))

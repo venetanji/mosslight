@@ -42,7 +42,7 @@ jobs:
             arch: arm64
           - sdk: iphonesimulator
             platform: iOS Simulator
-            runner: macos-26-intel
+            runner: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -68,7 +68,10 @@ jobs:
       - name: Boot iPhone while the simulator libraries compile
         if: matrix.sdk == 'iphonesimulator'
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in os for d in ds if d["name"].startswith("iPhone")))')
+          # The smaller iOS 18 device leaves room for software rendering on Intel.
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if ".iOS-18-" in os for d in ds if d["name"].startswith("iPhone SE")))')
           echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
       - name: Build matching simulator accessibility library
@@ -111,15 +114,33 @@ jobs:
             sleep 5
           done
           xcrun simctl launch --console "$id" io.github.venetanji.mosslight >play.log 2>&1 &
-          for i in {1..45}; do
-            if grep -q 'Mosslight touch ready' play.log; then break; fi
-            sleep 1
+          # Release builds can buffer stdout until exit. Look for the glowing
+          # slime above the green menu, including on a slow cold boot.
+          cat > check.swift <<'SWIFT'
+          import AppKit
+          let image = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: "iPhone.png")))!
+          let w = image.pixelsWide, h = image.pixelsHigh
+          var slime = 0, menu = 0
+          for y in stride(from: 0, to: h, by: 5) {
+              for x in stride(from: w/3, to: 2*w/3, by: 5) {
+                  guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                  let (r,g,b) = (color.redComponent, color.greenComponent, color.blueComponent)
+                  if y < h/2 && g > 0.75 && g-r > 0.21 && b > 0.40 { slime += 1 }
+                  if y > h/2 && g > 0.23 && g-r > 0.12 && b > 0.18 { menu += 1 }
+              }
+          }
+          print("Slime and menu samples", slime, menu)
+          exit(slime > 35 && menu > 100 ? 0 : 1)
+          SWIFT
+          xcrun swiftc check.swift -o check
+          for attempt in {1..12}; do
+            sleep 6
+            xcrun simctl io "$id" screenshot iPhone.png
+            if ./check; then break; fi
           done
-          sleep 2
           cat play.log
-          xcrun simctl io "$id" screenshot iPhone.png
           if grep -E 'SCRIPT ERROR|ERROR:' play.log; then exit 1; fi
-          grep -q 'Mosslight touch ready' play.log
+          ./check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && matrix.sdk == 'iphonesimulator'
         with:

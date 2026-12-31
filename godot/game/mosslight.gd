@@ -1416,8 +1416,14 @@ func minimap(paused=false):
         span=bounds.size
     var fit=span.max(Vector2.ONE)
     var gap=Vector2(minf(34,88/fit.x),54/fit.y).floor() if paused else (Vector2(160,90)/fit).min(Vector2(20,18)).floor()
+    # Keep the route clear of the equipment and map buttons. In a wide
+    # viewport it fits beside the controls, otherwise tuck it beneath.
+    var inset=Vector2.ZERO
+    if not paused and phone_field():
+        inset=Vector2(-178,0) if VIEW.x>=780 else Vector2(0,112)
+        gap=(Vector2(128,64)/fit).min(Vector2(18,16)).floor()
     var size=span*gap+Vector2(17,17)
-    var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)
+    var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)+inset
     if not paused:
         box(start.x-8,start.y-8,size.x,size.y,"060b1cc9")
         for dx in [-8,size.x-9]:
@@ -1457,8 +1463,8 @@ func minimap(paused=false):
             var text="Market" if game.room_clear() else "Market closed"
             if game.world.kin and game.room_clear(): text="Market / Forge"
             var width=maxf(size.x,text.length()*6+8)
-            box(VIEW.x-4-width,6+size.y,width,12,"060b1cc9")
-            label_at(VIEW.x-4-width*.5,8+size.y,text,GOLD,1,true)
+            box(VIEW.x-4-width+inset.x,6+size.y+inset.y,width,12,"060b1cc9")
+            label_at(VIEW.x-4-width*.5+inset.x,8+size.y+inset.y,text,GOLD,1,true)
             size.y+=12
     if c.west:
         for i in game.visited:
@@ -1468,7 +1474,7 @@ func minimap(paused=false):
             elif i==c.west.outpost: game.market.glyph(self,1,site.x-3,site.y-4)
             elif i in c.west.prizes: game.market.glyph(self,2+c.west.prizes[i],site.x-3,site.y-4)
     current_room_mark(here)
-    if not paused: exit_beacon(next,VIEW.x-size.x-16,size.y+16)
+    if not paused: exit_beacon(next,VIEW.x-size.x-16+inset.x,size.y+16+inset.y)
 
 func exit_beacon(next,map_left,map_bottom):
     if next<0 or (game.groves and game.groves.inside): return

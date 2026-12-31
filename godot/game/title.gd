@@ -19,7 +19,7 @@ var camp=preload("res://game/camp.gd").new()
 var companions=[]
 const CampView=preload("res://game/camp_view.gd")
 var launcher=OS.has_feature("native_release") and "--play" in OS.get_cmdline_user_args()
-var logo=load("res://native/logo.png") if OS.has_feature("native_release") else null
+const LOGO=preload("res://native/logo.png")
 
 func count(book):
     return [book.journal.size(),camp.creatures.size(),camp.recipes.size(),camp.records_read.size()][tab]
@@ -124,12 +124,8 @@ func draw(v):
         pool.draw(v,p)
         return
     draw_light(v,p,lit)
-    if logo:
-        var appear=smoothstep(1.1,1.95,age)
-        v.draw_texture_rect(logo,Rect2(173,roundi(26-10*appear),294,84),false,Color(1,1,1,appear))
-    else:
-        var title="Mosslight".left(clampi(int((age-1.25)*12),0,9))
-        v.label_at(185,61,title,v.AQUA,5)
+    var appear=smoothstep(1.1,1.95,age)
+    v.draw_texture_rect(LOGO,Rect2(173,roundi(26-10*appear),294,84),false,Color(1,1,1,appear))
     if page in ["settings","restore"]:
         settings.draw(v)
         return
@@ -177,6 +173,6 @@ func draw(v):
     elif OS.has_feature("lan_browser"): hint+="    {back} LAN games"
     elif launcher: hint+="    {back} Versions"
     v.label_at(320,326,hint,v.IVORY,1,true)
-    if logo and page=="home":
+    if page=="home":
         v.label_at(12,342,v.get_tree().get_meta("mosslight_version",""),v.DIM)
     if book.write_failed: v.label_at(320,345,"Local save failed",v.GOLD,1,true)

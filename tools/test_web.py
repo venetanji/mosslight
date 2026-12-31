@@ -122,7 +122,13 @@ with sync_playwright() as p:
 
     canvas.focus()
     def title_menu(name):
-        wait_for(name,lambda img: mint(img,(180,59,465,105))>900 and mint(img,(220,135,420,226))>100)
+        # The shared illustrated logo has a gold underline below mint lettering.
+        def ready(img):
+            stripe = img.crop((187,83,454,92)).getcolors(3000)
+            gold = sum(n for n,(r,g,b) in stripe if r>195 and g>126 and b<135)
+            return (gold>175 and mint(img,(180,18,465,98))>350 and
+                    mint(img,(220,135,420,226))>100)
+        wait_for(name,ready)
         page.wait_for_timeout(450)
 
     title_menu("title")
