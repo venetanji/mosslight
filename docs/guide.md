@@ -126,9 +126,9 @@ The cave and map fill the screen in portrait and landscape. Tap the folded map b
 - **Strike down** by jumping, rolling your left thumb down and tapping Strike with your right. For an upward strike, aim up inside the rim. To drop through a shelf, hold down and tap the separate Jump button.
 - **Overhead**, the entire stick steers. The rim dashes in any direction. Use Jump for a hop.
 - Hold Strike to keep attacking. Tap Parry just before impact. Wing forms have a separate Dive button.
-- Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
-- Tap Forge, tap a weapon to preview it, then tap Forge or Equip to confirm. Twin parts switches to recipes that use two matching parts. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
-- Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
+- Tap the gold-outlined arch to shift at a shrine, enter a door or trade with the merchant.
+- The hammer appears within reach of a merchant or votive kiln. Tap it, choose a weapon to preview, then tap Forge or Equip to confirm. Twin parts switches to recipes that use two matching parts. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
+- Tap the mint burst for Nova or pink slashes for Flurry. The number counts casts left for that spell. At zero the other spell takes over, or the button dims if both are empty. The paired arrows swap spells when both have charges. The upper strip also lets you cycle weapons and forms.
 - Pause at the top right for equipment, checkpoint, title and sound. Tap the speaker to mute or unmute.
 
 <img src="../preview/portrait.png" width="300" alt="Dewfall in portrait with the stick highlighted, action buttons and equipment strip">

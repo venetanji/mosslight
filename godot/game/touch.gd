@@ -8,7 +8,8 @@ signal mixer_pressed(point)
 # Each index addresses one 16px tile of phone/emblems.png on both clients.
 const ICONS={
     "attack":0,"jump":1,"bomb":2,"hook":3,"parry":4,"door":5,"cast":6,"weapon":7,
-    "form":8,"swap":9,"forge":10,"atlas":11,"pause":12,"skill":13,"sound":14,"muted":15
+    "form":8,"swap":9,"forge":10,"atlas":11,"pause":12,"skill":13,"sound":14,"muted":15,
+    "nova":16,"flurry":17
 }
 const SIZE=Vector2(400,360)
 const KEYS={
@@ -247,7 +248,13 @@ func update(v):
             state.hint=cue[0] if cue else v.intro_action()
             if state.hint=="door":
                 state.use=use_label(g)
-            if m.has_stock(): state.spell="%s %d"%[m.NAMES[2+m.selected],m.charges[m.selected]]
+            state.forge=g.at_forge()
+            state.cast_icon="hook" if state.hook else "cast"
+            if not state.hook:
+                state.casts=floori(float(m.charges[m.selected])/m.SPELLS[m.selected].cost)
+                if state.casts:
+                    state.spell=m.NAMES[2+m.selected]
+                    state.cast_icon="nova" if m.selected==m.NOVA else "flurry"
         if g.mode=="pause":
             state.reduced=v.fx.reduced
             if v.can_teach(): state.basics="Skip basics" if v.intro else "Replay basics"

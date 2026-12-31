@@ -180,13 +180,16 @@
     }
     // Keep captured buttons in place when a prompt, form or spell changes.
     if (change) {
-      panel.innerHTML = '<div id="belt">'+control('forge','Forge')+control('weapon','Weapon')+
-        control('form','Form')+control('swap','Swap')+control('skill','Dive')+'</div>'+
+      panel.innerHTML = '<div id="belt">'+control('weapon','Weapon')+
+        control('form','Form')+control('swap','Swap')+control('skill','Dive')+control('forge','Forge')+'</div>'+
         '<div id="tip"></div><div id="deck"><div id="stick" role="group" aria-label="Move and aim"><i></i>'+
         '</div>'+
         '<div id="actions">'+control('door','Use')+control('cast','Cast')+
         control('parry','Parry')+control('jump','Jump')+control('attack','Strike')+'</div></div>';
       stick = panel.querySelector('#stick');
+      const count = document.createElement('b');
+      count.setAttribute('aria-hidden','true');
+      panel.querySelector('[data-key=cast]').append(count);
     }
     const key = name => panel.querySelector('[data-key="'+name+'"]');
     stick.dataset.view = s.top ? 'top' : 'side';
@@ -205,18 +208,22 @@
       (s.top ? 'Rim to dash  ·  Jump to hop' : 'Flick ↖ or ↗ for a dash jump');
     panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
-    // Fit even the longest spell and interaction names in their circle.
-    const label = (name, text) => {
-      const el = key(name);
-      el.querySelector('span').textContent = text;
-      el.style.setProperty('--letters', text.length);
-    };
-    label('door', s.use || 'Use');
+    key('forge').hidden = !s.forge;
     key('swap').hidden = s.hook;
-    key('cast').querySelector('.emblem').style.setProperty('--tile',s.hook ? icons.hook : icons.cast);
+    key('swap').disabled = !s.reserve;
+    // Keep the names available to screen readers while displaying just the art.
+    key('door').querySelector('span').textContent = s.use || 'Use';
+    key('jump').querySelector('span').textContent = s.top ? 'Hop' : 'Jump';
+    const cast = key('cast');
+    cast.disabled = s.casts === 0;
+    cast.classList.toggle('locked-hook',s.locked);
+    cast.querySelector('.emblem').style.setProperty('--tile',icons[s.cast_icon]);
+    cast.querySelector('b').hidden = s.hook;
+    cast.querySelector('b').textContent = s.hook ? '' : s.casts;
+    cast.querySelector('span').textContent = s.hook ? (s.locked ? 'Grapple at level 3' : 'Grapple') :
+      s.casts ? 'Cast '+s.spell+', '+s.casts+' remaining' : 'No spells';
     key('parry').querySelector('.emblem').style.setProperty('--tile',s.bomb ? icons.bomb : icons.parry);
     key('parry').querySelector('span').textContent = s.bomb ? 'Bomb' : 'Parry';
-    label('cast', s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell || 'Cast');
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';
     for (const target of panel.querySelectorAll('.hint')) target.classList.remove('hint');
     stick.dataset.cue = s.hint || '';

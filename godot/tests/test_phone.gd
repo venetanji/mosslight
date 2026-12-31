@@ -134,6 +134,7 @@ func run():
     print("PASS phone title, movement, down-cut, dash strike, cancellation, atlas and pause")
     view.set_physics_process(false)
     view.direct=true
+    await check_spell_buttons()
     check_strokes()
     view.score.silence()
     phone.queue_free()
@@ -153,6 +154,63 @@ func prepare():
     view.touch.update(view)
     step()
     point(1,phone.center)
+
+func check_spell_buttons():
+    view.start(4826,false)
+    var g=view.game
+    var market=g.market
+    phone.clear()
+    view.touch.reset()
+    view.touch.update(view)
+    view.touch.read(view)
+    assert(not phone.controls.has("forge") and phone.unavailable("cast"))
+    tap("cast")
+    assert(phone.events.is_empty() and not phone.fingers)
+    g.enter_room(g.cave.path[1])
+    var foe=g.active.front()
+    foe.hp=40
+    foe.max_hp=40
+    foe.pos=g.pos+Vector2(16,0)
+    market.charges=[1,2]
+    market.selected=market.NOVA
+    view.touch.update(view)
+    assert(phone.state.casts==1 and phone.emblem("cast")=="nova")
+    tap("swap")
+    view.touch.read(view)
+    view.touch.update(view)
+    assert(phone.state.casts==2 and phone.emblem("cast")=="flurry")
+    await snap("native-flurry")
+    tap("swap")
+    view.touch.read(view)
+    view.touch.update(view)
+    tap("cast")
+    view.touch.read(view)
+    view.touch.update(view)
+    assert(market.charges==[0,2] and phone.state.casts==2 and phone.emblem("cast")=="flurry")
+    assert(phone.unavailable("swap"))
+    for count in [1,0]:
+        market.step(g,1)
+        tap("cast")
+        view.touch.read(view)
+        view.touch.update(view)
+        assert(phone.state.casts==count)
+    assert(phone.unavailable("cast"))
+    g.variants=g.variant_for(g.REEFCLAW)
+    g.form=2
+    view.touch.update(view)
+    assert(phone.emblem("cast")=="hook" and not phone.state.has("casts") and not phone.unavailable("cast"))
+    g.form=0
+    g.enter_room(market.room_for(g.cave))
+    for f in g.active: f.hp=0
+    g.pos=market.position(g)
+    g.ground=true
+    view.touch.update(view)
+    assert(phone.controls.has("forge"))
+    var weapon=phone.controls.weapon[0]
+    g.pos.x+=48
+    view.touch.update(view)
+    assert(not phone.controls.has("forge") and phone.controls.weapon[0]==weapon)
+    print("PASS spell selection, automatic switch, depletion, hook and proximity forge")
 
 func check_strokes():
     for side in [-1,1]:

@@ -154,10 +154,10 @@ func grid(rect,items,columns):
         key(item[0],item[1],Rect2(x,start+floorf(float(i)/columns)*(height+7),width,height),item.size()>2 and item[2])
 
 # Offsets are multiples of the strike diameter, matching web/touch.css.
-func action_key(id,text,x,y,diameter):
+func action_key(id,x,y,diameter):
     var unit=right.size.y/3.0
     var pos=(right.position+unit*Vector2(x,y)).round()
-    key(id,text,Rect2(pos,Vector2.ONE*roundi(diameter*unit)),id=="attack")
+    key(id,"",Rect2(pos,Vector2.ONE*roundi(diameter*unit)),id=="attack")
 
 func layout():
     controls.clear()
@@ -175,17 +175,17 @@ func layout():
     var columns=2
     match s.page:
         "play":
-            var belt=[["forge","Forge"],["weapon","Weapon"],["form","Form"]]
+            var belt=[["weapon","Weapon"],["form","Form"]]
             if not s.hook: belt.append(["swap","Swap"])
             if s.dive: belt.append(["skill","Dive"])
+            if s.forge: belt.append(["forge","Forge"])
             var width=minf(52*belt.size()-7,controls.atlas[0].position.x-left.position.x-6)
             grid(Rect2(left.position,Vector2(width,44)),belt,belt.size())
-            var spell="LV3 Hook" if s.locked else "Grapple" if s.hook else s.get("spell","Cast")
-            action_key("door",s.get("use","Use"),.09,.12,.68)
-            action_key("cast",spell,1.04,.17,.68)
-            action_key("attack","Strike",0,.94,1)
-            action_key("parry","Bomb" if s.bomb else "Parry",1.12,1.07,.76)
-            action_key("jump","Hop" if s.top else "Jump",.57,2.07,.9)
+            action_key("door",.09,.12,.68)
+            action_key("cast",1.04,.17,.68)
+            action_key("attack",0,.94,1)
+            action_key("parry",1.12,1.07,.76)
+            action_key("jump",.57,2.07,.9)
             caption="Outer rim to dash" if s.top else "Flick diagonally up for a dash jump"
             if s.shaft: caption="Roll across the top to kick off a wall"
             return
@@ -277,7 +277,7 @@ func _input(event):
                 if controls[name][0].has_point(p):
                     target=name
                     break
-        if not target or target in fingers.values(): return
+        if not target or target in fingers.values() or unavailable(target): return
         fingers[id]=target
         if target=="stick": steer(p)
         elif playing or target=="sound": events.append(target)
@@ -332,9 +332,14 @@ func board_row(id,item,active):
         label(detail,state.save,INK if active else GOLD,13)
     label(text,item[1],color,22 if home else 18)
 
+func unavailable(id):
+    if state.page!="play": return false
+    if id=="cast": return state.get("casts",-1)==0
+    return id=="swap" and not state.has("reserve")
+
 func emblem(id):
     if id=="sound" and state.muted: return "muted"
-    if id=="cast" and state.hook: return "hook"
+    if id=="cast": return state.cast_icon
     if id=="parry" and state.bomb: return "bomb"
     return id
 
@@ -347,7 +352,7 @@ func inset(r,color):
 
 func button(id,item):
     var r=item[0]
-    var active=id in fingers.values()
+    var active=id in fingers.values() and not unavailable(id)
     if board.has_area():
         board_row(id,item,active)
         return
@@ -365,13 +370,20 @@ func button(id,item):
         inset(face,Color.WHITE if active else ink)
         inset(face.grow(-1),tint)
     if playing or id=="sound":
-        var dim=roundi(r.size.x*.44) if action else 26
-        var at=frame.get_center()-Vector2(dim*.5,dim*.5+(9 if action else 0))
+        var dim=roundi(r.size.x*.56) if action else 26
+        var at=frame.get_center()-Vector2.ONE*dim*.5
         var tile=view.touch.ICONS[emblem(id)]
-        draw_texture_rect_region(EMBLEMS,Rect2(at.round(),Vector2.ONE*dim),Rect2(tile*16,0,16,16))
-        if action:
-            var row=Rect2(r.position.x+4,frame.get_center().y+dim*.5-9,r.size.x-8,18)
-            label(row,item[1],ink,18 if id in ["attack","jump"] else 16)
+        var faded=unavailable(id) or (id=="cast" and state.locked)
+        var tint=Color("9aa5b08c") if faded else Color.WHITE
+        draw_texture_rect_region(EMBLEMS,Rect2(at.round(),Vector2.ONE*dim),Rect2(tile*16,0,16,16),tint)
+        if id=="cast" and state.has("casts"):
+            var count=str(int(state.casts))
+            var size=Vector2(maxi(19,10*count.length()+6),18)
+            var badge=Rect2(frame.end-size-Vector2(3,3),size)
+            var color=Color("9baaba") if faded else GOLD
+            draw_rect(badge,INK)
+            draw_rect(badge,color,false,1)
+            label(badge,count,color,16)
     else: label(frame.grow(-5),item[1],ink,18)
 
 func stick_sprite(frame,at,r,tint):

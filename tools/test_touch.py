@@ -145,7 +145,11 @@ with sync_playwright() as p:
         fit(*size)
     assert page.locator("#stick").bounding_box()["width"] < 135
     assert page.locator("#stick i").evaluate("el => getComputedStyle(el).backgroundImage.includes('thumbstick.png')")
-    assert page.locator('#actions [data-key="attack"]').evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 16")
+    assert page.locator("#actions button span").evaluate_all(
+        "labels => labels.length === 5 && labels.every(el => getComputedStyle(el).clipPath !== 'none')")
+    assert page.locator('[data-key="forge"]').is_hidden()
+    assert page.locator('[data-key="cast"]').is_disabled()
+    assert page.locator('[data-key="cast"] b').text_content() == "0"
     assert page.locator("#stick svg").count() == 0
     assert page.locator("button[data-key]:visible").evaluate_all("""buttons => buttons.every(btn => {
         const icon = btn.querySelector(".emblem");
@@ -239,7 +243,7 @@ with sync_playwright() as p:
     tap("door")
     page.wait_for_function("s => localStorage.getItem('mosslight-run') !== s", arg=first, timeout=5000)
     shifted = save()
-    tap("forge")
+    assert page.locator('[data-key="forge"]').is_hidden()
     screen("play")
     assert save() == shifted
     fit(844, 390)
