@@ -137,7 +137,9 @@ html.mobile {
   .mobile main:has(aside[data-page=play]) #bar {grid-column:3;grid-row:1}
   .mobile aside[data-page=play],.mobile #deck {display:contents}
   .mobile #belt {grid-column:1;grid-row:1;flex-wrap:wrap;align-self:start;justify-content:center;padding:5px}
-  .mobile #belt button {height:44px;flex:1 1 29%;max-width:78px}
+  .mobile #belt button {height:44px;flex:1 1 29%;max-width:96px;min-width:44px}
   .mobile #stick {grid-column:1;grid-row:2;width:min(90%,calc(var(--height) - 118px),210px);place-self:end center;margin-bottom:14px}
   .mobile #actions {grid-column:3;grid-row:2;width:94%;place-self:center;max-width:248px;height:min(91%,270px);gap:6px}
+  .mobile #belt:has(button[hidden]) button {flex-basis:43%}
+  .mobile #belt button span {max-width:100%;overflow-wrap:anywhere}
 }

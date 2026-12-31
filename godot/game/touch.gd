@@ -34,10 +34,12 @@ func use_label(g):
 const DEAD=.16
 const WALK=.66
 const RIM=.90
+const TAP_RIM=.78
 const RESET=.64
 var strength=1.0
 var rim=""
 var armed=true
+var contact=false
 var buttons={}
 var flick=Vector2.ZERO
 
@@ -55,14 +57,18 @@ func release_stick():
     move=Vector2.ZERO
     strength=1.0
     armed=true
+    contact=false
     rim=""
     sync_button("jump")
     sync_button("dash")
 
 func steer(v,point):
     var distance=point.length()
+    var threshold=RIM if contact else TAP_RIM
+    contact=true
     if distance<DEAD:
         release_stick()
+        contact=true
         return
     var top=v.game.top
     var unit=point/distance
@@ -73,7 +79,7 @@ func steer(v,point):
     if distance<=RESET or (rim=="jump" and unit.y>-.28) or (rim=="dash" and not top and absf(unit.y)>.75):
         rim=""
     var edge=""
-    if armed and distance>=RIM:
+    if armed and distance>=threshold:
         if not top and unit.y<=-.60: edge="jump"
         elif top or absf(unit.y)<=.48: edge="dash"
         if edge:

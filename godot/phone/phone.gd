@@ -136,7 +136,7 @@ func layout():
             if not s.hook: belt.append(["swap","Swap"])
             if s.dive: belt.append(["skill","Dive"])
             var belt_area=Rect2(left.position,Vector2(left.size.x,111 if landscape else 54))
-            grid(belt_area,belt,3 if landscape else belt.size())
+            grid(belt_area,belt,(2 if belt.size()==4 else 3) if landscape else belt.size())
             var spell="LV3 Hook" if s.locked else "Grapple" if s.hook else s.get("spell","Cast")
             grid(right,[["door",s.get("use","Use")],["cast",spell],["dash","Dash"],
                 ["parry","Bomb" if s.bomb else "Parry"],["jump","Hop" if s.top else "Jump"],["attack","Strike",true]],2)
