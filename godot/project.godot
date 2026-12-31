@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Mosslight"
 run/main_scene="res://game/mosslight.tscn"
+run/main_scene.phone="res://phone/phone.tscn"
 run/main_scene.lan_browser="res://native/launcher.tscn"
 run/main_scene.native_release="res://native/boot.tscn"
 config/icon="res://icon.png"
@@ -10,6 +11,7 @@ boot_splash/bg_color=Color(0.025, 0.05, 0.105, 1)
 boot_splash/show_image=false
 
 [display]
+window/handheld/orientation=6
 window/size/viewport_width=640
 window/size/viewport_height=360
 window/size/window_width_override=1280
@@ -18,6 +20,7 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

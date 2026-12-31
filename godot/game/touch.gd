@@ -2,7 +2,7 @@ extends RefCounted
 
 signal mixer_pressed(point)
 
-# The browser owns pointer capture. Drain press edges even for taps that
+# The platform owns pointer capture. Drain press edges even for taps that
 # start and finish in one tick. Held actions never depend on keyboard focus.
 const SIZE=Vector2(400,360)
 const KEYS={
@@ -29,17 +29,95 @@ func use_label(g):
     if g.market.near(g): return "Trade"
     return "Shift" if g.shrine_index()>=0 else "Enter"
 
+# Coordinates are fractions of the outer radius. Only crossing the
+# rim generates a press. Rolling between sectors must not spend a dodge.
+const DEAD=.16
+const WALK=.66
+const RIM=.90
+const RESET=.64
+var strength=1.0
+var rim=""
+var armed=true
+var buttons={}
+var flick=Vector2.ZERO
+
+func reset():
+    held.clear()
+    buttons.clear()
+    release_stick()
+    flick=Vector2.ZERO
+
+func sync_button(action):
+    if action==rim or buttons.has(action): held[action]=true
+    else: held.erase(action)
+
+func release_stick():
+    move=Vector2.ZERO
+    strength=1.0
+    armed=true
+    rim=""
+    sync_button("jump")
+    sync_button("dash")
+
+func steer(v,point):
+    var distance=point.length()
+    if distance<DEAD:
+        release_stick()
+        return
+    var top=v.game.top
+    var unit=point/distance
+    strength=clampf((distance-DEAD)/(WALK-DEAD),.16,1.0)
+    if distance<=RESET: armed=true
+    # Carry a jump into diagonal steering. Release the lift when the
+    # thumb rolls horizontally, without starting a dash on that arc.
+    if distance<=RESET or (rim=="jump" and unit.y>-.28) or (rim=="dash" and not top and absf(unit.y)>.75):
+        rim=""
+    var edge=""
+    if armed and distance>=RIM:
+        if not top and unit.y<=-.60: edge="jump"
+        elif top or absf(unit.y)<=.48: edge="dash"
+        if edge:
+            armed=false
+            rim=edge
+    if top:
+        move=unit
+    else:
+        var side=signf(unit.x) if absf(unit.x)>.30 else 0.0
+        # Lift leaves a normal forward cut available. A shorter upward
+        # stroke aims high, and rolling below centre aims a down-cut.
+        var vertical=signf(unit.y) if absf(unit.y)>.48 and rim!="jump" else 0.0
+        move=Vector2(side,vertical).normalized()
+    sync_button("jump")
+    sync_button("dash")
+    if edge:
+        flick=move
+        if not buttons.has(edge): v.command(KEYS[edge])
+
 func read(v):
+    if flick!=Vector2.ZERO:
+        flick=Vector2.ZERO
+        move=Vector2.ZERO
+    if previous.get("page")=="play" and (page(v)!="play" or previous.get("top")!=v.game.top):
+        reset()
+        browser.drain()
+        return
     var events=browser.drain()
     if not events: return
     for event in events.split(" ",false):
         if event=="clear":
-            move=Vector2.ZERO
-            held.clear()
-        elif event.begins_with("@"):
-            move=Vector2(int(event[1])-1,int(event[2])-1).normalized()
+            reset()
+        elif event.begins_with("@") and page(v)=="play":
+            var xy=event.substr(1).split(",")
+            if xy.size()==2: steer(v,Vector2(float(xy[0]),float(xy[1]))/100.0)
+        elif event=="neutral":
+            release_stick()
+        elif event=="cancel":
+            release_stick()
+            flick=Vector2.ZERO
         elif event.begins_with("-"):
-            held.erase(event.substr(1))
+            var action=event.substr(1)
+            buttons.erase(action)
+            sync_button(action)
         elif event.begins_with("mix,") and page(v)=="pause":
             var coords=event.split(",")
             mixer_pressed.emit(Vector2(float(coords[1]),float(coords[2]))*SIZE)
@@ -49,7 +127,10 @@ func read(v):
             v.command(KEY_ENTER)
         elif event in KEYS:
             if event=="attack" and not v.title.page and v.game.mode=="play": v.game.cut_buffer=move.y
-            if event in ["attack","dash","jump","door"]: held[event]=true
+            if event in ["attack","dash","jump","door"]:
+                buttons[event]=true
+                if held.has(event): continue
+                held[event]=true
             if page(v)=="forge" and event in ["weapon","1","2","3"]:
                 v.pad.choice=0 if event=="weapon" else int(event)
                 v.queue_redraw()
@@ -59,9 +140,12 @@ func read(v):
             elif event=="forge": v.pad.choice=1
             if key: v.command(key)
         if page(v)!=previous.get("page",""):
-            held.clear()
-            move=Vector2.ZERO
+            reset()
             break
+    # A fast tap can begin and end in one tick. Keep the facing for
+    # that tick only, while still giving a released jump its short arc.
+    if move==Vector2.ZERO: move=flick
+    else: flick=Vector2.ZERO
 
 func update(v):
     var state={page=page(v)}
@@ -92,6 +176,7 @@ func update(v):
             state.zoom=v.atlas.zoom+1
         if g.mode=="play":
             state.top=g.top
+            state.rim=rim
             if g.groves and g.groves.inside: state.grove=true
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared
             state.dive=g.form==1

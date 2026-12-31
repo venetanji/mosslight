@@ -630,6 +630,7 @@ func _physics_process(dt):
         return
     input_lock=maxf(0,input_lock-dt)
     var move=Vector2(axis(KEY_RIGHT,KEY_D)-axis(KEY_LEFT,KEY_A),axis(KEY_DOWN,KEY_S)-axis(KEY_UP,KEY_W))
+    game.walk_strength=touch.strength if move==Vector2.ZERO and touch.move!=Vector2.ZERO else 1.0
     if move==Vector2.ZERO: move=touch.move
     if move==Vector2.ZERO:
         move=pad.movement()

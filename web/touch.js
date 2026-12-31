@@ -52,11 +52,12 @@
     const x = (e.clientX-rect.left)/rect.width*2-1;
     const y = (e.clientY-rect.top)/rect.height*2-1;
     const distance = Math.hypot(x,y);
-    const axis = value => distance < .18 || Math.abs(value) < distance*.38 ? 1 : 1+Math.sign(value);
-    const next = '@'+axis(x)+axis(y);
+    // Preserve radius and angle. The shared game code owns thresholds,
+    // press edges and release timing on both the web and native phones.
+    const next = '@'+Math.round(100*x)+','+Math.round(100*y);
     if (next !== direction) inputs.push(next);
     direction = next;
-    const scale = 70/Math.max(1,distance);
+    const scale = 91/Math.max(1,distance);
     stick.firstElementChild.style.transform = 'translate('+x*scale+'%,'+y*scale+'%)';
   }
 
@@ -100,7 +101,7 @@
     } else if (target === stick) {
       direction = '';
       stick.firstElementChild.style.transform = '';
-      inputs.push('@11');
+      inputs.push(e.type === 'pointerup' ? 'neutral' : 'cancel');
     } else inputs.push('-'+target.dataset.key);
   }
   for (const name of ['pointerup','pointercancel','lostpointercapture']) main.addEventListener(name,release);
@@ -165,7 +166,7 @@
     const s = JSON.parse(json);
     const change = state.page !== s.page;
     const updateBar = change || state.region !== s.region || state.muted !== s.muted;
-    if (change) clear();
+    if (change || state.top !== s.top) clear();
     state = s;
     panel.dataset.page = s.page;
     if (updateBar) bar.innerHTML = s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound')+
@@ -182,14 +183,19 @@
     if (change) {
       panel.innerHTML = '<div id="belt">'+control('forge','Forge')+control('weapon','Weapon')+
         control('form','Form')+control('swap','Swap')+control('skill','Dive')+'</div>'+
-        '<div id="tip"></div><div id="deck"><div id="stick" role="group" aria-label="Move and aim"><i></i></div>'+
+        '<div id="tip"></div><div id="deck"><div id="stick" role="group" aria-label="Move and aim"><i></i>'+
+        '<div class="north">'+icon('jump')+'</div><div class="west">'+icon('dash')+'</div>'+
+        '<div class="east">'+icon('dash')+'</div><div class="south">'+icon('jump')+'</div></div>'+
         '<div id="actions">'+control('door','Use')+control('cast','Cast')+
         control('dash','Dash')+control('parry','Parry')+control('jump','Jump')+control('attack','Strike')+'</div></div>';
       stick = panel.querySelector('#stick');
     }
     const key = name => panel.querySelector('[data-key="'+name+'"]');
-    const tips = {move:'Drag the stick to move', jump:'Hold Jump to leap higher', attack:'Hold Strike to keep attacking',
-      dash:'Hold Dash to sprint', door:s.use==='Shift' ? 'Shift between views at the shrine' : 'Tap '+s.use+' to interact',
+    stick.dataset.view = s.top ? 'top' : 'side';
+    stick.dataset.rim = s.rim;
+    stick.setAttribute('aria-label', s.top ? 'Move, outer rim to dash' : 'Move, up to jump, sides to dash, down to aim');
+    const tips = {move:'Slide gently to walk', jump:'Push to the top rim and hold to jump', attack:'Hold Strike to keep attacking',
+      dash:'Push to the rim to dash', door:s.use==='Shift' ? 'Shift between views at the shrine' : 'Tap '+s.use+' to interact',
       parry:'Parry just before impact', form:'Change your form', skill:'Dive through the target'};
     if (s.boss) {
       tips.attack = 'Strike while the shield flashes';
@@ -197,7 +203,7 @@
       tips.jump = 'Jump over the shockwave';
     }
     const fallback = s.grove ? 'Move close to light up the action button' :
-      (s.top ? 'Aim with the stick as you strike' : 'Aim up or down as you strike');
+      (s.top ? 'Rim to dash  ·  Jump to hop' : '↑ Jump   ‹‹ Dash ››   ↓ Aim down');
     panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
     key('door').querySelector('span').textContent = s.use || 'Use';
@@ -208,7 +214,8 @@
     key('cast').querySelector('span').textContent = s.locked ? 'LV3 Hook' : s.hook ? 'Grapple' : s.spell ? 'Cast '+s.spell : 'Cast';
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';
     for (const target of panel.querySelectorAll('.hint')) target.classList.remove('hint');
-    if (s.hint) (s.hint === 'move' ? stick : key(s.hint)).classList.add('hint');
+    stick.dataset.cue = s.hint || '';
+    if (s.hint) (s.hint === 'move' ? stick : key(s.hint))?.classList.add('hint');
   }
   window.mosslightTouch = {render, drain:() => inputs.length ? inputs.splice(0).join(' ') : ''};
 })();

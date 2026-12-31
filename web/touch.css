@@ -59,18 +59,30 @@ html.mobile {
 .mobile #belt svg {width:19px;height:19px;color:#99c4d0}
 .mobile #deck {display:grid;grid-template-columns:43% 1fr;gap:4%;align-items:center}
 .mobile #stick {
-  position:relative; width:96%;aspect-ratio:1; border:2px solid #446377;border-radius:50%;display:grid;
-  place-items:center; background:radial-gradient(circle,#132537 36%,#233d4d 37%,#0d1c2b 39%,#070e1a 71%);
-  box-shadow:0 0 0 5px #08111e,inset 0 0 0 4px #172e3b;
+  position:relative; width:100%; aspect-ratio:1; border-radius:50%; display:grid; place-items:center;
+  touch-action:none; color:#a6cfed; isolation:isolate;
+  background:radial-gradient(circle,#122438 44%,#38626b 45%,#0c1b2b 46% 61%,transparent 62%),
+    conic-gradient(from -52deg,#254761 104deg,#0a1422 104deg 113deg,#15524f 113deg 171deg,
+      #102435 171deg 293deg,#15524f 293deg 351deg,#0a1422 351deg);
+  box-shadow:inset 0 0 0 2px #436071,0 4px 0 #040a14;
 }
-.mobile #stick::before,.mobile #stick::after {
-  content:'';position:absolute;background:#6c9ca9;inset:8% 45%;clip-path:polygon(50% 0,100% 6%,0 6%,50% 0,50% 100%,0 94%,100% 94%,50% 100%);
+.mobile #stick[data-view=top] {
+  background:radial-gradient(circle,#122438 44%,#38626b 45%,#0c1b2b 46% 61%,#15524f 62%);
 }
-.mobile #stick::after {transform:rotate(90deg)}
 .mobile #stick i {
-  z-index:1; width:42%; aspect-ratio:1; border:2px solid #6dacaf;border-radius:50%;
+  z-index:1; width:34%; aspect-ratio:1; border:2px solid #6dacaf; border-radius:50%;
   background:radial-gradient(circle at 50% 28%,#356372,#193745); box-shadow:0 4px 0 #07101b,inset 0 2px #76cfcd55;
 }
+.mobile #stick div {position:absolute;display:grid;place-items:center;width:19%;height:19%;pointer-events:none}
+.mobile #stick svg {width:76%;height:76%;stroke-width:2.7}
+.mobile #stick .north {top:1%}
+.mobile #stick .east {right:1%;color:var(--mint)}
+.mobile #stick .west {left:1%;transform:rotate(180deg);color:var(--mint)}
+.mobile #stick .south {bottom:1%;transform:rotate(180deg);color:#91b4cb}
+.mobile #stick[data-view=top] div {color:var(--mint)}
+.mobile #stick[data-cue=jump] .north,.mobile #stick[data-cue=dash] div {color:var(--gold);filter:drop-shadow(0 0 4px #ffcb70)}
+.mobile #stick[data-rim=jump] {box-shadow:0 -4px 13px #7ed4ff99,inset 0 0 0 2px #aceaff}
+.mobile #stick[data-rim=dash] {box-shadow:0 0 14px #7fffd977,inset 0 0 0 2px #7fffd9}
 .mobile #actions {display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:9px;height:min(100%,280px)}
 .mobile #actions button {border-radius:16px;gap:3px;min-width:0}
 .mobile [data-key=cast] span,.mobile [data-key=swap] span {white-space:pre-line}
@@ -101,7 +113,7 @@ html.mobile {
 }
 
 .mobile #tip {display:none}
-@media (min-height:750px) and (max-aspect-ratio: 1/2), (min-height:930px) {
+@media (min-height:735px) and (orientation:portrait) {
   .mobile aside[data-page=play] {grid-template-rows:auto auto minmax(0,1fr)}
   .mobile #tip {
     display:flex;align-items:center;gap:10px;justify-content:center;min-height:16px;
@@ -113,4 +125,19 @@ html.mobile {
   .mobile .menu {gap:6px}
   .mobile .menu button small {font-size:11px;margin-top:1px}
   .mobile .menu button {padding:3px}
+}
+
+/* Keep the action under the right thumb and the stick under the left. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:600px) {
+  .mobile main:has(aside[data-page=play]) {
+    --field:min(49%,calc((var(--height) - 6px)*10/9));
+    grid-template-columns:1fr var(--field) 1fr; grid-template-rows:50px minmax(0,1fr);
+  }
+  .mobile main:has(aside[data-page=play]) section {grid-column:2;grid-row:1/3}
+  .mobile main:has(aside[data-page=play]) #bar {grid-column:3;grid-row:1}
+  .mobile aside[data-page=play],.mobile #deck {display:contents}
+  .mobile #belt {grid-column:1;grid-row:1;flex-wrap:wrap;align-self:start;justify-content:center;padding:5px}
+  .mobile #belt button {height:44px;flex:1 1 29%;max-width:78px}
+  .mobile #stick {grid-column:1;grid-row:2;width:min(90%,calc(var(--height) - 118px),210px);place-self:end center;margin-bottom:14px}
+  .mobile #actions {grid-column:3;grid-row:2;width:94%;place-self:center;max-width:248px;height:min(91%,270px);gap:6px}
 }

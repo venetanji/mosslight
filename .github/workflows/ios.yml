@@ -1,0 +1,80 @@
+name: iOS playtest
+on:
+  push:
+    branches: [playtest/mobile-radial]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Export Godot 4.8 for Xcode
+        run: |
+          mkdir -p work/bin
+          curl -fsSL --retry 3 -o work/editor.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  work/editor.zip" | sha256sum -c -
+          unzip -q work/editor.zip -d work/bin
+          mv work/bin/Godot_v4.8-stable_linux.x86_64 work/bin/godot
+          PATH="$PWD/work/bin:$PATH" tools/build_ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Mosslight-Xcode
+          path: work/Mosslight-Xcode.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  compile:
+    needs: export
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Mosslight-Xcode
+      - name: Build unsigned iPhone app and simulator app
+        run: |
+          unzip -q Mosslight-Xcode.zip
+          for sdk in iphoneos iphonesimulator; do
+            destination=iOS
+            if [[ "$sdk" == iphonesimulator ]]; then destination="iOS Simulator"; fi
+            xcodebuild -quiet -project Mosslight.xcodeproj -scheme Mosslight -configuration Release \
+              -destination "generic/platform=$destination" -derivedDataPath "$PWD/out" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
+            app="out/Build/Products/Release-$sdk/Mosslight.app"
+            test -x "$app/Mosslight"
+            test -s "$app/Mosslight.pck"
+            cp THIRD_PARTY_NOTICES.md godot-copyright.txt "$app/"
+            ditto -c -k --keepParent "$app" "Mosslight-$sdk.zip"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Mosslight-iOS-unsigned
+          path: |
+            Mosslight-iphoneos.zip
+            Mosslight-iphonesimulator.zip
+          compression-level: 0
+          retention-days: 7
+      - name: Launch on an iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in os for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" out/Build/Products/Release-iphonesimulator/Mosslight.app
+          xcrun simctl launch --stdout=/tmp/mosslight.log --stderr=/tmp/mosslight-err.log "$id" io.github.venetanji.mosslight
+          sleep 16
+          xcrun simctl io "$id" screenshot iPhone.png
+          cat /tmp/mosslight*.log
+          if grep -E 'SCRIPT ERROR|ERROR:' /tmp/mosslight*.log; then exit 1; fi
+          grep -q 'Mosslight touch ready' /tmp/mosslight*.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: iPhone-screen
+          path: iPhone.png
+          retention-days: 7

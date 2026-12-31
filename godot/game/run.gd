@@ -126,6 +126,7 @@ var impact_time=0.0
 var impact_point=Vector2.ZERO
 var cut_buffer=0.0
 var dash_buffer=0.0
+var walk_strength=1.0
 const HOP_TIME=.42
 var hop=0.0
 var pool_grace=0.0
@@ -1030,7 +1031,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
             sound.emit("leap")
         elif jumping and districts: skills.flap(self)
         ground=hop<=0
-        speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*(107*pace()*.01) if moving else Vector2.ZERO
+        speed=dash_dir*DASH_SPEED if dash>0 or sprinting else face*(107*pace()*.01*walk_strength) if moving else Vector2.ZERO
         if dive>0: speed=dive_dir*405
         if pulling: speed=skills.pull_velocity(self,dt)
         if groves and groves.inside and groves.step_at(checkpoint)==groves.OPEN:
@@ -1083,7 +1084,7 @@ func move(dir,dt,jump_held=false,dash_held=false,diving=false):
     elif dash>0 or sprinting: speed.x=dash_dir.x*DASH_SPEED
     elif dive>0: speed.x=dive_dir.x*405
     else:
-        var walk=136*pace()*.01
+        var walk=136*pace()*.01*walk_strength
         speed.x=move_toward(speed.x,dir.x*walk,dt*(2100 if ground else 2250))
         if absf(speed.x)>walk: speed.x=dir.x*walk
     if pulling: speed=skills.pull_velocity(self,dt)

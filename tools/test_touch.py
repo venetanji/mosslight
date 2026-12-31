@@ -183,12 +183,18 @@ with sync_playwright() as p:
     center = point("#stick", 1)
     dispatch("touchMove", center)
     page.wait_for_selector('[data-key="jump"].hint', timeout=5000)
-    jump = point('[data-key="jump"]', 2)
-    dispatch("touchStart", center, jump)
+    box = page.locator("#stick").bounding_box()
+    jump = dict(center, y=box["y"] + box["height"]*.03)
+    dispatch("touchMove", jump)
+    page.wait_for_selector('#stick[data-rim="jump"]')
     page.wait_for_selector('[data-key="attack"].hint', timeout=5000)
-    dispatch("touchStart", center, jump, point('[data-key="attack"]', 3))
+    # Roll into a down-cut without lifting the steering finger.
+    down = dict(center, y=box["y"] + box["height"]*.89)
+    dispatch("touchMove", down)
+    page.wait_for_selector('#stick[data-rim=""]')
+    dispatch("touchStart", down, point('[data-key="attack"]', 2))
     page.wait_for_selector('[data-key="attack"].pressed')
-    assert page.locator(".pressed").count() == 3
+    assert page.locator(".pressed").count() == 2
     dispatch("touchCancel")
     page.wait_for_selector(".pressed", state="detached")
     page.wait_for_selector('[data-key="attack"].hint', state="detached", timeout=5000)

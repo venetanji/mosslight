@@ -214,8 +214,7 @@ func release_controls():
     extra={}
     edges.clear()
     pad.select(pad.device)
-    touch.held.clear()
-    touch.move=Vector2.ZERO
+    touch.reset()
     if touch.browser: touch.browser.drain()
     wait_release=true
 
