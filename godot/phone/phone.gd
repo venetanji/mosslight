@@ -84,9 +84,12 @@ func resize():
         if view.VIEW!=size: view.resize_touch(size)
         header=Rect2(8,50,size.x-16,46)
         left=Rect2(10,50,253,44)
-        right=Rect2(size.x-157,size.y-225,143,199)
-        radius=85
-        center=Vector2(radius+15,size.y-radius-26)
+        # The thumb rests on Strike. Leave a grip below both hands in portrait.
+        var low=clampf(size.y*.05,14,27) if wide else clampf(size.y*.14,54,134)
+        var reach=minf(88,(size.y-low-100)/3.0) if wide else clampf((size.x-210)/1.9,75,88)
+        right=Rect2(size-Vector2(14,low)-Vector2(1.9,3)*reach,Vector2(1.9,3)*reach)
+        radius=minf(85,(right.position.x-19)/2.1)
+        center=Vector2(radius+15,size.y-radius-low)
         menu=Rect2(9,size.y-(61 if wide else 105),size.x-18,52 if wide else 97)
     else:
         display.size=Vector2i(FIELD)
@@ -134,6 +137,12 @@ func grid(rect,items,columns):
         if columns==2 and i==items.size()-1 and i%2==0: x+=(width+7)*.5
         key(item[0],item[1],Rect2(x,start+floorf(float(i)/columns)*(height+7),width,height),item.size()>2 and item[2])
 
+# Offsets are multiples of the strike diameter, matching web/touch.css.
+func action_key(id,text,x,y,diameter):
+    var unit=right.size.y/3.0
+    var pos=(right.position+unit*Vector2(x,y)).round()
+    key(id,text,Rect2(pos,Vector2.ONE*roundi(diameter*unit)),id=="attack")
+
 func layout():
     controls.clear()
     queue_redraw()
@@ -156,8 +165,11 @@ func layout():
             var width=minf(52*belt.size()-7,controls.atlas[0].position.x-left.position.x-6)
             grid(Rect2(left.position,Vector2(width,44)),belt,belt.size())
             var spell="LV3 Hook" if s.locked else "Grapple" if s.hook else s.get("spell","Cast")
-            grid(right,[["door",s.get("use","Use")],["cast",spell],["dash","Dash"],
-                ["parry","Bomb" if s.bomb else "Parry"],["jump","Hop" if s.top else "Jump"],["attack","Strike",true]],2)
+            action_key("door",s.get("use","Use"),.09,.12,.68)
+            action_key("cast",spell,1.04,.17,.68)
+            action_key("attack","Strike",0,.94,1)
+            action_key("parry","Bomb" if s.bomb else "Parry",1.12,1.07,.76)
+            action_key("jump","Hop" if s.top else "Jump",.57,2.07,.9)
             caption="Outer rim to dash" if s.top else "Flick diagonally up for a dash jump"
             if s.shaft: caption="Roll across the top to kick off a wall"
             return
@@ -293,7 +305,7 @@ func button(id,item):
     var fill=MINT if active else Color("14463cea") if item[2] else Color("0b2228db")
     var play=state.page=="play"
     var action=play and r.position.y>header.end.y
-    var cut=12 if action else 5
+    var cut=roundi(r.size.x*.25) if action else 5
     for i in 2:
         var part=r.grow(-i*2)
         var c=cut-i
@@ -309,8 +321,12 @@ func button(id,item):
     sprig(Vector2(r.get_center().x-side*(r.size.x*.5-cut),r.position.y+1).round(),side,11 if action else 7)
     var icon="hook" if play and id=="cast" and state.hook else "bomb" if play and id=="parry" and state.bomb else id
     if play and icon in icons:
-        draw_texture_rect(icons[icon],Rect2(r.get_center()-Vector2(12,19 if action else 12),Vector2(24,24)),false,ink)
-        if action: label(Rect2(r.position.x,r.get_center().y+5,r.size.x,18),item[1],ink,10)
+        var dim=roundi(r.size.x*.44) if action else 24
+        var at=r.get_center()-Vector2(dim*.5,dim*.5+(8 if action else 0))
+        draw_texture_rect(icons[icon],Rect2(at.round(),Vector2.ONE*dim),false,ink)
+        if action:
+            var row=Rect2(r.position.x,r.get_center().y+dim*.5-7,r.size.x,18)
+            label(row,item[1],ink,12 if id in ["attack","jump"] else 10)
     else: label(r,item[1],ink)
 
 func _draw():
@@ -333,7 +349,7 @@ func _draw():
         for i in 4:
             var angle=i*PI*.5
             var color=MINT if state.top or i%2==0 else Color("9bcaff")
-            if state.rim=="dash" or cue=="dash" or (i==3 and (state.rim=="jump" or cue=="jump")): color=GOLD
+            if state.rim=="dash" or cue in ["move","dash"] or (i==3 and (state.rim=="jump" or cue=="jump")): color=GOLD
             draw_arc(center,radius-2,angle-.70,angle+.70,24,color,3,true)
             var tip=center+Vector2.from_angle(angle)*(radius-10)
             for sign_y in [-1,1]: draw_line(tip,tip+Vector2(-9,sign_y*8).rotated(angle),color,3,true)
@@ -345,6 +361,6 @@ func _draw():
                 draw_line(tip,tip+Vector2(0,8),c,2)
         draw_circle(center+knob*radius*.64,radius*.33,MINT if "stick" in fingers.values() else Color("346174"),true,-1,true)
         if not landscape and field.size.y>=580:
-            label(Rect2(0,right.position.y-42,field.size.x,28),caption,PAPER,12)
+            label(Rect2(0,(field.size.y+right.end.y)*.5-14,field.size.x,28),caption,PAPER,12)
     elif caption: label(Rect2(menu.position,Vector2(menu.size.x,24)),caption,GOLD,14)
     for id in controls: button(id,controls[id])

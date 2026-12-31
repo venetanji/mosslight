@@ -114,6 +114,8 @@ jobs:
             sleep 5
           done
           xcrun simctl launch --console "$id" io.github.venetanji.mosslight >play.log 2>&1 &
+          console_pid=$!
+          trap 'kill "$console_pid" 2>/dev/null || true' EXIT
           # Release builds can buffer stdout until exit. Look for the glowing
           # slime above the green menu, including on a slow cold boot.
           cat > check.swift <<'SWIFT'

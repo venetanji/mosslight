@@ -56,6 +56,15 @@ func run():
     tap("confirm")
     await ticks(115)
     assert(phone.state.page=="play" and not view.game.top)
+    assert(not phone.controls.has("dash"))
+    var strike=phone.controls.attack[0]
+    var hop=phone.controls.jump[0]
+    assert(strike.end.y<hop.position.y and strike.size.x>hop.size.x)
+    for name in phone.controls:
+        var r=phone.controls[name][0]
+        assert(phone.field.encloses(r))
+        for other in phone.controls:
+            if other!=name: assert(not r.intersects(phone.controls[other][0]),str([name,other]))
     await snap("native-game")
     var g=view.game
     point(1,phone.center)

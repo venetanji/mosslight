@@ -184,7 +184,7 @@
         '<div class="north">'+icon('jump')+'</div><div class="west">'+icon('dash')+'</div>'+
         '<div class="east">'+icon('dash')+'</div><div class="south">'+icon('jump')+'</div></div>'+
         '<div id="actions">'+control('door','Use')+control('cast','Cast')+
-        control('dash','Dash')+control('parry','Parry')+control('jump','Jump')+control('attack','Strike')+'</div></div>';
+        control('parry','Parry')+control('jump','Jump')+control('attack','Strike')+'</div></div>';
       stick = panel.querySelector('#stick');
     }
     const key = name => panel.querySelector('[data-key="'+name+'"]');
@@ -213,7 +213,7 @@
     key('swap').querySelector('span').textContent = s.reserve ? 'Swap to '+s.reserve : 'Swap';
     for (const target of panel.querySelectorAll('.hint')) target.classList.remove('hint');
     stick.dataset.cue = s.hint || '';
-    if (s.hint) (s.hint === 'move' ? stick : key(s.hint))?.classList.add('hint');
+    if (s.hint) (['move','dash'].includes(s.hint) ? stick : key(s.hint))?.classList.add('hint');
   }
   window.mosslightTouch = {width:400, height:360, symbols:json => icons=JSON.parse(json), render, drain:() => inputs.length ? inputs.splice(0).join(' ') : ''};
   new ResizeObserver(resizeField).observe(main);

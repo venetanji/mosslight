@@ -119,12 +119,12 @@ Run `godot --fixed-fps 60 --headless --path godot --script res://tests/test_abil
 The cave and map fill the screen in portrait and landscape. Tap the folded map by Pause to open the floor chart. Rotate the phone or leave the game to pause. Your local browser preview, the public site and the iOS app each keep a separate save.
 
 - **Walk** by sliding out from the center. Small movements slow you down. You reach full walking speed about two thirds of the way out.
-- **Jump** in side view by tapping the upper arrow or pushing to the upper rim. Hold for height. Angle left or right to steer. Pull inward to prepare another jump.
+- **Jump** in side view by tapping the upper arrow or pushing to the upper rim. Hold for height. Angle left or right to steer. Pull inward to prepare another jump. You can also tap Jump below Strike for a second jump when your form allows it.
 - **Dash and attack** by pushing out to either side and tapping Strike with your other thumb. Hold the rim to sprint. Pull inside the thin circle and push out again for another dash once it has recharged.
 - **Dash jump** away by flicking diagonally up past the rim. You can also dash sideways and roll up without lifting your thumb. Hold up for more height.
-- **Climb a well** by pushing diagonally up toward one wall. Wait on the vines, then roll across the top of the stick toward the opposite wall when you want to kick. Keep the stick high as you steer over the lip. Diagonal jumps at a well skip the dash. Use the separate Dash button if needed.
+- **Climb a well** by pushing diagonally up toward one wall. Wait on the vines, then roll across the top of the stick toward the opposite wall when you want to kick. Keep the stick high as you steer over the lip. Diagonal jumps at a well skip the dash.
 - **Strike down** by jumping, rolling your left thumb down and tapping Strike with your right. For an upward strike, aim up inside the rim. To drop through a shelf, hold down and tap the separate Jump button.
-- **Overhead**, the entire stick steers. The rim dashes in any direction. Use Jump for a hop. The separate Jump and Dash buttons remain available in both views.
+- **Overhead**, the entire stick steers. The rim dashes in any direction. Use Jump for a hop.
 - Hold Strike to keep attacking. Tap Parry just before impact. Wing forms have a separate Dive button.
 - Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
 - Tap Forge, tap a weapon to preview it, then tap Forge or Equip to confirm. Twin parts switches to recipes that use two matching parts. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.

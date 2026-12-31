@@ -150,9 +150,9 @@ html.mobile {
   position:relative; width:var(--width);height:var(--height);display:block;isolation:isolate;
   --pad:clamp(126px,min(42vw,45dvh),190px);
   --space:clamp(9px,min(3.5vw,4dvh),36px);
-  --step:clamp(44px,min(15.5vw,16dvh),69px);
+  --reach:clamp(65px,calc((var(--height) - 112px) / 3),92px);
   --toolbar:clamp(43px,min(12vw,14dvh),57px);
-  --low:clamp(18px,5.5dvh,62px);
+  --low:clamp(14px,5dvh,28px);
 }
 .mobile main:is([data-scene=play],[data-scene=atlas]) section,
 .mobile main:is([data-scene=play],[data-scene=atlas]) canvas {
@@ -196,18 +196,25 @@ html.mobile {
   border:4px dotted #95c860;mask-image:conic-gradient(transparent 5%,black 11% 16%,transparent 21% 34%,black 40% 46%,transparent 52% 74%,black 80% 94%,transparent 97%);
 }
 .mobile #stick.pressed {opacity:.96}
+/* Place Strike under the resting thumb, Jump below, Parry outside. */
 .mobile #actions {
-  position:absolute;right:var(--space);bottom:var(--low);height:auto;z-index:1;
-  grid-template-rows:repeat(3,var(--step));grid-template-columns:repeat(2,var(--step));
-  gap:clamp(7px,1.4dvh,13px);
+  position:absolute;right:var(--space);bottom:var(--low);z-index:1;
+  display:block;width:calc(1.9 * var(--reach));height:calc(3 * var(--reach));pointer-events:none;
 }
-.mobile #actions button {border-radius:35%;gap:2px;font-size:clamp(9px,min(2.6vw,2.4dvh),12px);padding:3px}
-.mobile #actions button:nth-child(odd) {transform:translateY(-12%)}
-.mobile #actions svg {width:42%;height:42%}
-.mobile #actions [data-key=attack] {background:linear-gradient(#337855ea,#144239ed);color:#beffd8;border-color:#9edf91}
-.mobile #actions [data-key=cast] {color:#dfbfff}
-.mobile #actions [data-key=jump] {color:#a8e5ff}
-.mobile #actions [data-key=dash] {color:var(--mint)}
+.mobile #actions button {
+  position:absolute;pointer-events:auto;left:calc(var(--x) * var(--reach));top:calc(var(--y) * var(--reach));
+  width:calc(var(--d) * var(--reach));height:calc(var(--d) * var(--reach));
+  border-radius:35%;gap:2px;font-size:clamp(9px,calc(var(--reach) * .13),12px);padding:2px;
+}
+.mobile #actions svg {width:46%;height:46%}
+.mobile #actions [data-key=door] {--x:.09;--y:.12;--d:.68}
+.mobile #actions [data-key=cast] {--x:1.04;--y:.17;--d:.68;color:#dfbfff}
+.mobile #actions [data-key=parry] {--x:1.12;--y:1.07;--d:.76}
+.mobile #actions [data-key=jump] {--x:.57;--y:2.07;--d:.9;color:#a8e5ff;font-size:12px}
+.mobile #actions [data-key=attack] {
+  --x:0;--y:.94;--d:1;font-size:12px;
+  background:linear-gradient(#337855ea,#144239ed);color:#beffd8;border-color:#9edf91;
+}
 .mobile #actions button.hint,.mobile #stick.hint {color:var(--gold);border-color:var(--gold);box-shadow:0 0 11px #ffbd5a99}
 .mobile main[data-scene=play] button.pressed {background:#99f5b4;color:#0a2320;text-shadow:none}
 .mobile main[data-scene=play] button.pressed svg {color:#0a2320}
@@ -220,7 +227,11 @@ html.mobile {
 .mobile aside[data-page=atlas] .row {display:contents}
 .mobile aside[data-page=atlas] button {font-size:11px;letter-spacing:0;min-height:44px;flex:1;min-width:0;padding:2px}
 @media (orientation:portrait) {
-  .mobile main[data-scene=play] #tip {position:absolute;display:flex;bottom:calc(var(--low) + 3 * var(--step) + 44px);left:0;width:100%;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}
+  .mobile main[data-scene=play] {
+    --low:clamp(54px,14dvh,138px);
+    --reach:clamp(65px,21.5vw,96px);
+  }
+  .mobile main[data-scene=play] #tip {position:absolute;display:flex;bottom:calc(var(--low) * .5 - 8px);left:0;width:100%;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}
   .mobile aside[data-page=atlas] .menu {display:grid;grid-template-columns:repeat(6,1fr)}
   .mobile aside[data-page=atlas] button {grid-column:span 2}
   .mobile aside[data-page=atlas] button:nth-last-child(2):first-child,.mobile aside[data-page=atlas] .row:last-child button {grid-column:span 3}
