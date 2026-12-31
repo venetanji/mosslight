@@ -116,10 +116,14 @@ Run `godot --fixed-fps 60 --headless --path godot --script res://tests/test_abil
 
 ## Touch controls
 
-On a phone, hold the screen upright. The browser places the controls below the cave. Tap a menu choice directly. The [touch layout](https://venetanji.github.io/mosslight/?mobile=1) and [desktop layout](https://venetanji.github.io/mosslight/?mobile=0) share a checkpoint in the same browser on the same site. Rotating the phone or leaving the tab pauses combat.
+The mobile playtest works in either orientation. In portrait, both thumbs stay below the cave. In landscape, the field sits between your thumbs. Rotate the phone or leave the game to pause. Your local browser preview, the public site and the iOS app each keep a separate save.
 
-- Drag the left stick to move. Aim up or down as you strike. Hold down and tap Jump to drop through a shelf.
-- Hold Jump to leap higher. Tap Dash to dodge or keep holding to sprint. Hold Strike to keep attacking. Tap Parry just before impact. Both Wing forms get a separate Dive button.
+- **Walk** by sliding out from the center. Small movements slow you down. You reach full walking speed about two thirds of the way out.
+- **Jump** in side view by tapping the upper arrow or pushing to the upper rim. Hold for height. Angle left or right to steer. Pull inward to prepare another jump.
+- **Dash and attack** by pushing out to either side and tapping Strike with your other thumb. Hold the rim to sprint. Pull inside the thin circle and push out again for another dash once it has recharged.
+- **Strike down** by jumping, rolling your left thumb down and tapping Strike with your right. For an upward strike, aim up inside the rim. To drop through a shelf, hold down and tap the separate Jump button.
+- **Overhead**, the entire stick steers. The rim dashes in any direction. Use Jump for a hop. The separate Jump and Dash buttons remain available in both views.
+- Hold Strike to keep attacking. Tap Parry just before impact. Wing forms have a separate Dive button.
 - Follow the gold outline. Use changes to Shift at a shrine, Enter at a door and Trade at the merchant.
 - Tap Forge, tap a weapon to preview it, then tap Forge or Equip to confirm. Twin parts switches to recipes that use two matching parts. At the Market, tap Upgrades to spend parts on permanent boosts for the run. Dimmed choices are unavailable.
 - Tap Cast to use the spell shown on the button. Swap selects the other spell when you have both. The upper strip also lets you cycle weapons and forms.
