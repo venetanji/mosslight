@@ -14,9 +14,7 @@ godot --headless --path godot --export-release iOS ../work/ios/Mosslight.xcodepr
 }
 if grep -E 'SCRIPT ERROR|ERROR:' work/ios-{import,export}.log; then exit 1; fi
 test -s work/ios/Mosslight.pck
-# Godot validates a team ID even for project-only exports. Leave the
-# generated project unassigned so Xcode can select the actual signing team.
-sed -i 's/DEVELOPMENT_TEAM = UNSIGNED00;/DEVELOPMENT_TEAM = "";/g' work/ios/Mosslight.xcodeproj/project.pbxproj
+python3 tools/prepare_ios.py
 cp THIRD_PARTY_NOTICES.md docs/godot-copyright.txt work/ios/
 cd work/ios
 zip -q -r -1 ../Mosslight-Xcode.zip Mosslight Mosslight.pck Mosslight.xcodeproj Mosslight.xcframework \
