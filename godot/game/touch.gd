@@ -4,6 +4,26 @@ signal mixer_pressed(point)
 
 # The platform owns pointer capture. Drain press edges even for taps that
 # start and finish in one tick. Held actions never depend on keyboard focus.
+# One set of paths for browser and native touch controls.
+const ICONS={
+    "attack":"M4 20L18 6L20 4M8 16L5 13M8 16L11 19M11 10L18 3H21V6L14 13",
+    "jump":"M5 12L12 5L19 12M12 6V21M7 19H3M21 19H17",
+    "dash":"M6 5L13 12L6 19M13 5L20 12L13 19M2 12H6",
+    "bomb":"M11 6A8 8 0 1 0 18 10L20 7L16 3L13 6ZM16 4L19 2L22 4M6 13L9 10",
+    "hook":"M12 2V16M6 9H18M4 13V15A8 8 0 0 0 20 15V13M4 13L7 16M20 13L17 16",
+    "parry":"M4 6L12 3L20 6V12L18 16L12 21L6 16L4 12ZM12 7V16",
+    "door":"M5 20V4H18V20M3 21H21M13 12H15",
+    "cast":"M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9ZM4 2V6M2 4H6",
+    "weapon":"M3 20L12 11M9 8L16 15M12 8L18 2H22V6L16 12M5 16L8 19",
+    "form":"M3 17L5 11L8 7H16L19 11L21 17L17 20H7ZM9 12V14M15 12V14M8 3H16",
+    "swap":"M3 8H20L15 3M21 16H4L9 21",
+    "forge":"M3 6L10 3L14 7L10 11ZM10 9L20 19M4 14L10 20M3 21H13",
+    "atlas":"M2 5L8 2L16 5L22 2V19L16 22L8 19L2 22ZM8 2V19M16 5V22",
+    "pause":"M8 5V19M16 5V19",
+    "skill":"M5 6L18 19M18 8V19H7M3 11L9 17",
+    "sound":"M3 10H6L11 5V19L6 14H3ZM15 9L17 12L15 15M19 5L22 12L19 19",
+    "muted":"M3 10H6L11 5V19L6 14H3ZM16 9L22 15M22 9L16 15",
+}
 const SIZE=Vector2(400,360)
 const KEYS={
     "settings":KEY_O,"up":KEY_UP,"down":KEY_DOWN,"confirm":KEY_ENTER,"back":KEY_X,
@@ -30,15 +50,19 @@ func use_label(g):
     return "Shift" if g.shrine_index()>=0 else "Enter"
 
 # Coordinates are fractions of the outer radius. Only crossing the
-# rim generates a press. Rolling between sectors must not spend a dodge.
+# rim generates a press. Returning inside RESET arms the next stroke.
 const DEAD=.16
 const WALK=.66
-const RIM=.90
-const TAP_RIM=.78
-const RESET=.64
+const RIM=.76
+const TAP_RIM=.71
+const RESET=.57
 var strength=1.0
 var rim=""
-var armed=true
+var arc=0
+var jumped=false
+var dashed=false
+var carry=0.0
+var carry_ticks=0
 var contact=false
 var buttons={}
 var flick=Vector2.ZERO
@@ -56,11 +80,22 @@ func sync_button(action):
 func release_stick():
     move=Vector2.ZERO
     strength=1.0
-    armed=true
+    arc=0
+    jumped=false
+    dashed=false
+    carry_ticks=0
     contact=false
     rim=""
     sync_button("jump")
     sync_button("dash")
+
+# The launch shelf is 48 px below the mouth. Keep the diagonal jump
+# gesture free of dash here so players can choose their first grip.
+func in_shaft(g):
+    if g.top: return false
+    for shaft in g.cave.shafts.get(g.checkpoint,[]):
+        if shaft.grow_individual(0,0,0,52).has_point(g.pos): return true
+    return false
 
 func steer(v,point):
     var distance=point.length()
@@ -73,33 +108,58 @@ func steer(v,point):
     var top=v.game.top
     var unit=point/distance
     strength=clampf((distance-DEAD)/(WALK-DEAD),.16,1.0)
-    if distance<=RESET: armed=true
-    # Carry a jump into diagonal steering. Release the lift when the
-    # thumb rolls horizontally, without starting a dash on that arc.
-    if distance<=RESET or (rim=="jump" and unit.y>-.28) or (rim=="dash" and not top and absf(unit.y)>.75):
+    if distance<=RESET:
+        arc=0
+        carry_ticks=0
+        jumped=false
+        dashed=false
         rim=""
-    var edge=""
-    if armed and distance>=threshold:
-        if not top and unit.y<=-.60: edge="jump"
-        elif top or absf(unit.y)<=.48: edge="dash"
-        if edge:
-            armed=false
-            rim=edge
+    if rim=="jump" and unit.y>-.28: rim=""
+    if rim=="dash" and not top and absf(unit.y)>.72: rim=""
+    # Separate latches allow dash -> jump in one stroke. Keep the
+    # reverse arc safe for ordinary midair steering. A firm diagonal
+    # beyond the ring asks for both on the same simulation tick.
+    var launch=not top and unit.y<=-.58
+    # Only a new outward stroke or a deliberate reversal at a wall
+    # can kick. Holding a diagonal through contact never repeats.
+    var side=signf(unit.x) if absf(unit.x)>.30 else 0.0
+    var grip=v.game.wall_grace>0 and not top
+    var kick=grip and side==-v.game.last_wall and (arc!=side or rim!="jump") and absf(unit.x)>=.46
+    var jump=launch and (not jumped or kick) and distance>=threshold
+    if jump:
+        arc=side
+        if grip or in_shaft(v.game): dashed=true
+    elif grip and jumped and launch and distance>RESET and arc!=-v.game.last_wall:
+        # Maintain contact while the thumb rolls through twelve o'clock.
+        # The player decides when to cross to the other side.
+        side=v.game.last_wall
+    var diagonal=launch and absf(unit.x)>=.53 and distance>=1.03 and not grip and not in_shaft(v.game)
+    var dash=not dashed and distance>=threshold and (top or diagonal or (not jumped and not launch and absf(unit.y)<.58))
+    if dash:
+        dashed=true
+        rim="dash"
+        if not top:
+            carry=signf(unit.x)
+            carry_ticks=11
+    if jump or (diagonal and dash):
+        jumped=true
+        rim="jump"
     if top:
         move=unit
     else:
-        var side=signf(unit.x) if absf(unit.x)>.30 else 0.0
+        if jump and not side and carry_ticks>0: side=carry
         # Lift leaves a normal forward cut available. A shorter upward
         # stroke aims high, and rolling below centre aims a down-cut.
         var vertical=signf(unit.y) if absf(unit.y)>.48 and rim!="jump" else 0.0
         move=Vector2(side,vertical).normalized()
     sync_button("jump")
     sync_button("dash")
-    if edge:
-        flick=move
-        if not buttons.has(edge): v.command(KEYS[edge])
+    if jump or dash: flick=move
+    if dash and not buttons.has("dash"): v.command(KEY_SHIFT)
+    if jump and not buttons.has("jump"): v.command(KEY_SPACE)
 
 func read(v):
+    if carry_ticks>0: carry_ticks-=1
     if flick!=Vector2.ZERO:
         flick=Vector2.ZERO
         move=Vector2.ZERO
@@ -127,6 +187,9 @@ func read(v):
         elif event.begins_with("mix,") and page(v)=="pause":
             var coords=event.split(",")
             mixer_pressed.emit(Vector2(float(coords[1]),float(coords[2]))*SIZE)
+        elif event=="atlas" and page(v)=="play":
+            v.command(KEY_P)
+            if page(v)=="pause": v.command(KEY_ENTER)
         elif event.begins_with("row"):
             v.title.cursor=int(event.substr(3))
             v.title.lock=0
@@ -154,6 +217,7 @@ func read(v):
     else: flick=Vector2.ZERO
 
 func update(v):
+    if not previous and OS.has_feature("web"): browser.symbols(JSON.stringify(ICONS))
     var state={page=page(v)}
     if v.title.page:
         if v.book.slot:
@@ -183,6 +247,7 @@ func update(v):
         if g.mode=="play":
             state.top=g.top
             state.rim=rim
+            state.shaft=in_shaft(g)
             if g.groves and g.groves.inside: state.grove=true
             state.boss=g.checkpoint==g.cave.BOSS and not g.cleared
             state.dive=g.form==1
@@ -219,3 +284,6 @@ func update(v):
     if state!=previous:
         browser.render(JSON.stringify(state))
         previous=state
+    if OS.has_feature("web"):
+        var size=Vector2(browser.width,browser.height)
+        if size!=v.VIEW: v.resize_touch(size)

@@ -159,6 +159,12 @@ func _ready():
         direct=true
         intro=false
         start(number if seed_set else 1002,overhead)
+    elif art_browser and art_browser.pixelDemo in ["walls","spikes"]:
+        direct=true
+        intro_file=""
+        book.prefix="user://pixel-demo-"
+        wall_floor=1 if art_browser.pixelDemo=="walls" else 3
+        start_walls(4826)
     elif art_browser and art_browser.pixelDemo:
         intro_file=""
         book.prefix="user://pixel-demo-"
@@ -568,6 +574,7 @@ func command(k):
         return
     if game.mode=="pause" and k==KEY_ENTER:
         atlas.open(game,touch.browser)
+        if phone_field(): atlas.fit_phone(VIEW)
         queue_redraw()
         return
     if not direct and input_lock>0 and k in [KEY_ENTER,KEY_SPACE,KEY_X,KEY_ESCAPE]: return
@@ -640,6 +647,24 @@ func _physics_process(dt):
     remember_tick()
     advance(move,Input.is_key_pressed(KEY_J) or pad.attacking() or touch.held.has("attack"),dt,jump_held,dash_held)
 
+func resize_touch(size):
+    VIEW=size
+    if OS.has_feature("web"): get_window().content_scale_size=Vector2i(size)
+    cover.mask.size=Vector2i(size)
+    cover.previous.clear()
+    fx.VIEW=size
+    for layer in [fx.light,fx.backdrop]:
+        layer.size=size
+        layer.material.set_shader_parameter("view_size",size)
+    if game:
+        if game.mode=="atlas": atlas.fit_phone(size)
+        cam=target_camera()
+        previous_cam=cam
+    queue_redraw()
+
+func phone_field():
+    return touch.browser and VIEW!=touch.SIZE
+
 # Center short rooms, keeping both arena boundaries in view.
 func camera_axis(focus,lo,hi,span):
     if hi-lo<=span: return (lo+hi-span)*.5
@@ -653,12 +678,25 @@ const SIDE_ROCK=2*Cavern.CELL
 # Reveal the bedrock beyond the last walkable cell on both sides.
 # The boss arena stays centered so both climbing walls remain in shot.
 func side_camera_x(focus,room):
+    if phone_field() and VIEW.x>VIEW.y:
+        return camera_axis(focus,room.position.x-VIEW.x*.25,room.end.x+VIEW.x*.25,VIEW.x)
     var border=0 if game.checkpoint==Cavern.BOSS else SIDE_ROCK
     return camera_axis(focus,room.position.x-border,room.end.x+border,VIEW.x)
 
 func target_camera():
     var focus=camera_focus()
     var room=game.cave.rooms[game.checkpoint]
+    # Leave room beneath the actor for both thumbs, even near a wall.
+    if phone_field():
+        var portrait=VIEW.y>VIEW.x
+        var middle=VIEW.y*(.43 if portrait else .48)
+        var edge=VIEW.x*(.24 if not portrait else .09)
+        if game.in_gallery(): room=game.cave.gallery
+        if game.top:
+            return Vector2(camera_axis(focus.x,room.position.x-edge,room.end.x+edge,VIEW.x),focus.y-middle)
+        var x=side_camera_x(focus.x,room)
+        if game.checkpoint==Cavern.BOSS: return Vector2(x,room.end.y-(middle+99 if portrait else VIEW.y-66))
+        return Vector2(x,minf(focus.y-middle,room.end.y-middle-74))
     if game.groves and game.groves.inside:
         var center=game.groves.origin.y-VIEW.y*.5
         if game.top: return Vector2(camera_axis(focus.x,room.position.x,room.end.x,VIEW.x),center)
@@ -705,11 +743,22 @@ func region_id():
 func hue():
     return Color(Cavern.Regions.HUE[region_id()])
 
+func draw_floor_cache():
+    var p=-floor_layer.position-origin
+    if phone_field():
+        # The mobile camera can see past the cached rock around the room.
+        var end=p+Vector2(floor_cache.size)
+        if p.y>0: box(0,0,VIEW.x,p.y,"080e20")
+        if end.y<VIEW.y: box(0,end.y,VIEW.x,VIEW.y-end.y,"080e20")
+        if p.x>0: box(0,0,p.x,VIEW.y,"080e20")
+        if end.x<VIEW.x: box(end.x,0,VIEW.x-end.x,VIEW.y,"080e20")
+    draw_texture(floor_cache.get_texture(),p)
+
 func side_view():
     var c=game.cave
     # Stone covers the roots and hook pivots, including during a swing.
     landscape()
-    draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
+    draw_floor_cache()
     shaft_art()
     for r in c.ladders[game.checkpoint]+c.terraces[game.checkpoint]:
         var p=r.position-origin
@@ -1079,7 +1128,7 @@ func draw_floor():
     scenery.moss(floor_layer,game)
 
 func overhead():
-    draw_texture(floor_cache.get_texture(),-floor_layer.position-origin)
+    draw_floor_cache()
     if game.in_gallery():
         var r=game.cave.gallery
         var edge=r.position-origin
@@ -2283,7 +2332,7 @@ func boss_hud(f):
     var color=GOLD if f.pattern in Combat.TRIAL else "ff957b"
     var width=maxi(192,label_width(label_parts(hint))+66)
     var left=roundi(center-width*.5)
-    var y=VIEW.y-32
+    var y=VIEW.y-32 if not phone_field() else 45
     box(left,y,width,23,"070e20ed")
     label_at(left+23,y+6,f.pattern,color,1,true)
     box(left+46,y+4,1,12,"526785")
@@ -2364,7 +2413,7 @@ func hud():
         var text="Bonus  "+task
         var half=ceili(label_width(label_parts(text))*.5)+7
         var center=VIEW.x/2
-        var line=VIEW.y-24 if touch.browser else 22 if g.world.party else 7
+        var line=100 if phone_field() else VIEW.y-24 if touch.browser else 22 if g.world.party else 7
         box(center-half,line,half*2,16,"071024da")
         label_at(center,line+4,text,tint,1,true)
     var spacing=9 if touch.browser else 10

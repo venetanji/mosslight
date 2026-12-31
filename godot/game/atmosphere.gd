@@ -47,6 +47,7 @@ func update(g,cam,player,t):
         var rock=Vector2(variant%4,variant/4)*ROCK_SIZE
         # Keep the same framing on phones. The closer rock travels faster than the horizon.
         var shift=ratio-Vector2(.5,.5)
+        backdrop.material.set_shader_parameter("rock_panel",rock)
         rock+=(ROCK_SIZE-VIEW)*.5+shift*Vector2(248,112)
         offset=(PANEL-VIEW*PAN_SCALE)*.5+shift*Vector2(76,38)
         backdrop.material.set_shader_parameter("rock_origin",rock.round())

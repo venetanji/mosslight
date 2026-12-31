@@ -67,11 +67,11 @@ Clear the third room along the main route to meet the merchant. Trade spare part
 
 Tap **RT**, **R2** or **Shift** to dodge. Hold it to keep dash speed through turns and jumps. Only the initial burst gives you protection.
 
-**Two-thumb playtest** · Steer with the left stick. In side view, push to the upper rim to jump or the sides to dash. Hold for height or roll down and tap Strike to attack below you. Overhead, dash in any direction. [Touch controls](docs/guide.md#touch-controls)
+**Two-thumb playtest** · Steer with the left stick. In side view, push to the upper rim to jump or the sides to dash. Flick diagonally past the upper rim to dash jump. At a vine wall, roll across the top to kick when you choose. Overhead, dash in any direction. [Touch controls](docs/guide.md#touch-controls)
 
-Build the phone preview with `tools/build.sh`. Run `python3 play_web.py --wifi <interface-address/prefix> <port>` and open the printed address on the same Wi-Fi network. Append `?mobile=1` to force touch controls. The server shares only the exported game. Stop it with Ctrl+C.
+Build the phone preview with `tools/build.sh`. Run `python3 play_web.py --wifi <interface-address/prefix> <port>` and open the printed address on the same Wi-Fi network. Append `?mobile=1` to force touch controls. Use `?mobile=1&demo=walls` for wall practice or `?mobile=1&demo=spikes` to add moving hazards. The server shares only the exported game. Stop it with Ctrl+C.
 
-The [iOS playtest workflow](.github/workflows/ios.yml) exports the native game on Linux, then compiles the device and simulator apps on macOS. On Linux with Godot 4.8 installed, `tools/build_ios.sh` creates `work/Mosslight-Xcode.zip`. Open the extracted project in Xcode 26 to select a signing team and a unique bundle ID for your device. The unsigned device build needs signing before installation.
+The [iOS playtest workflow](.github/workflows/ios.yml) exports the native game on Linux, then builds the device app using Xcode 27. The Intel simulator job uses Xcode 26 for the x86_64 Godot template. On Linux with Godot 4.8 installed, `tools/build_ios.sh` creates `work/Mosslight-Xcode.zip`. Open the extracted project in Xcode 27 to select a signing team and a unique bundle ID for your device. The unsigned device build needs signing before installation.
 
 **With a keyboard or gamepad**, click the game for focus and audio. Press **M** to mute or unmute. Press **P** for help. On a controller, press **△** or **Y** to use a door or shrine. Press **F2** to cycle Auto, PlayStation and Xbox symbols.
 

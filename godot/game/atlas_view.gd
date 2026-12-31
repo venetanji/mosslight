@@ -132,7 +132,7 @@ static func draw(v,m):
     v.label_at(x+116,21,"%d/%d   Z%d"%[m.known.size(),m.ids.rooms.size(),m.zoom+1],v.DIM)
     var guide="Hints off" if m.guidance()=="Off" else m.guidance()+" / "+compass(v,m)
     v.label_at(v.VIEW.x-(103 if mobile else 129),20,guide,v.GOLD,1,true)
-    var y=232 if mobile else 270
+    var y=m.frame.end.y+10 if mobile else 270
     var name=Regions.NAMES[c.region(room)]
     v.label_at(x,y,name,Regions.HUE[c.region(room)],2)
     var tag="You" if m.cursor==m.here else "Room"
@@ -141,8 +141,11 @@ static func draw(v,m):
     v.label_at(x,y+23,terrain(v,m,room),v.IVORY)
     if g.groves: v.label_at(x,y+35,g.Lanterns.objective(g),v.GOLD)
     if mobile:
-        for i in KEY.size(): legend(v,i,Vector2(25+(i%4)*92,305+floori(i/4.0)*26))
-        v.label_at(200,280,"Drag to pan  /  Tap a room to select",v.DIM,1,true)
+        var wide=v.VIEW.x>v.VIEW.y
+        var start=Vector2(398,y+6) if wide else Vector2(25,y+65)
+        var spacing=(v.VIEW.x-start.x)/4
+        if not wide or spacing>73:
+            for i in KEY.size(): legend(v,i,start+Vector2((i%4)*spacing,floori(i/4.0)*21))
         return
     v.panel(446,52,176,251)
     v.label_at(464,66,"Map key",v.AQUA,2)

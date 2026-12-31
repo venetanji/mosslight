@@ -98,8 +98,93 @@ func run():
     tap("pause")
     await ticks(5)
     assert(phone.state.page=="play" and not view.touch.held)
-    print("PASS phone title, movement, down-cut, dash strike, cancellation and pause")
+    tap("atlas")
+    await ticks(4)
+    assert(phone.state.page=="atlas" and view.atlas.frame.size.x==view.VIEW.x-20)
+    tap("weapon")
+    await ticks(3)
+    assert(view.atlas.zoom==1)
+    await snap("native-atlas")
+    tap("back")
+    await ticks(4)
+    assert(phone.state.page=="pause")
+    tap("pause")
+    await ticks(4)
+    assert(phone.state.page=="play" and view.VIEW==phone.field.size)
+    print("PASS phone title, movement, down-cut, dash strike, cancellation, atlas and pause")
+    view.set_physics_process(false)
+    view.direct=true
+    check_strokes()
     view.score.silence()
     phone.queue_free()
     await process_frame
     quit()
+
+func step():
+    view.touch.read(view)
+    view.touch.update(view)
+    var t=view.touch
+    view.game.walk_strength=t.strength
+    view.game.step(t.move,false,1.0/60,t.held.has("jump"),t.held.has("dash"))
+
+func prepare():
+    phone.clear()
+    view.touch.reset()
+    view.touch.update(view)
+    step()
+    point(1,phone.center)
+
+func check_strokes():
+    for side in [-1,1]:
+        for roll in [false,true]:
+            view.start(4826,false)
+            prepare()
+            if roll:
+                drag(.79*side,0)
+                step()
+                assert(view.game.dash>0 and view.game.ground)
+                drag(0,-.93)
+            else:
+                drag(.8*side,-.8)
+            step()
+            assert(view.game.dash>0 and view.game.dash_dir.x==side and view.game.speed.y<0)
+    print("PASS one-stroke diagonal and dash then jump in both directions")
+    for depth in [1,2,3]:
+        view.wall_floor=depth
+        view.start_walls(4826)
+        prepare()
+        var g=view.game
+        var c=g.cave
+        var room=g.checkpoint
+        var shaft=c.shafts[room].front()
+        var exit_x=c.shafts[room][1].get_center().x if depth==3 else c.ridges[room].perch.x
+        var side=signf(exit_x-g.pos.x)
+        # As in test_chambers, time the start to the moving ball.
+        if room in c.rails:
+            var rail=c.rails[room][0]
+            for i in 210:
+                var angle=rail.speed*g.hazard_clock+rail.phase
+                if absf(sin(angle))<.045 and cos(angle)*side>0: break
+                step()
+        var health=g.hp
+        drag(side*.8,-.8)
+        var kicks=0
+        for i in 260:
+            if g.pos.y<=shaft.position.y:
+                drag(.64*signf(exit_x-g.pos.x),-.72)
+            elif g.wall and g.speed.y>=0:
+                assert(g.wall_lessons==kicks)
+                if depth==1 and kicks==0:
+                    # Hold against the wall, then pause in the middle of the arc.
+                    for j in 10: step()
+                    drag(0,-.93)
+                    for j in 9: step()
+                    assert(g.wall and not g.wall_lessons)
+                side=-g.wall
+                drag(side*.8,-.8)
+                kicks+=1
+            step()
+            assert(g.dash<=0 and g.hp==health,str([depth,i,g.pos,g.hp]))
+            if g.ground: break
+        assert(kicks>=2 and g.wall_lessons==kicks and g.ground and g.pos.y==shaft.position.y,str([depth,g.pos,kicks]))
+    print("PASS manual wall kicks, waiting on a grip, spikes and moving ball")

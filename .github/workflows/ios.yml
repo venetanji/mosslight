@@ -38,7 +38,7 @@ jobs:
         include:
           - sdk: iphoneos
             platform: iOS
-            runner: macos-26
+            runner: xcode-27
             arch: arm64
           - sdk: iphonesimulator
             platform: iOS Simulator
@@ -65,6 +65,12 @@ jobs:
           ref: 8b6ed37c20ed4c59390e253407983333053662ba
           path: accesskit-c
           persist-credentials: false
+      - name: Boot iPhone while the simulator libraries compile
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in os for d in ds if d["name"].startswith("iPhone")))')
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
       - name: Build matching simulator accessibility library
         if: matrix.sdk == 'iphonesimulator'
         run: |
@@ -74,6 +80,7 @@ jobs:
           xcodebuild -create-xcframework -library accesskit-c/target/x86_64-apple-ios/release/libaccesskit.a -output AccessKit.xcframework
       - name: Compile Mosslight
         run: |
+          xcodebuild -version
           xcodebuild -quiet -project Mosslight.xcodeproj -scheme Mosslight -configuration Release \
             -destination "generic/platform=$PLATFORM" -derivedDataPath "$PWD/out" ARCHS="$CPU" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
@@ -96,17 +103,21 @@ jobs:
       - name: Launch on an iPhone simulator
         if: matrix.sdk == 'iphonesimulator'
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in os for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl bootstatus "$id" -b
-          xcrun simctl install "$id" out/Build/Products/Release-iphonesimulator/Mosslight.app
+          id="$SIMULATOR_ID"
+          xcrun simctl list devices booted
+          app=out/Build/Products/Release-iphonesimulator/Mosslight.app
+          for attempt in {1..5}; do
+            if xcrun simctl install "$id" "$app"; then break; fi
+            sleep 5
+          done
           xcrun simctl launch --console "$id" io.github.venetanji.mosslight >play.log 2>&1 &
           for i in {1..45}; do
             if grep -q 'Mosslight touch ready' play.log; then break; fi
             sleep 1
           done
           sleep 2
-          xcrun simctl io "$id" screenshot iPhone.png
           cat play.log
+          xcrun simctl io "$id" screenshot iPhone.png
           if grep -E 'SCRIPT ERROR|ERROR:' play.log; then exit 1; fi
           grep -q 'Mosslight touch ready' play.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

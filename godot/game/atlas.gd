@@ -55,6 +55,12 @@ func open(g,mobile):
     finger=-1
     focus(here)
 
+func fit_phone(size):
+    var footer=246 if size.y>size.x else 136
+    frame=Rect2(10,43,size.x-20,size.y-43-footer)
+    finger=-1
+    focus(cursor)
+
 func focus(id):
     cursor=id
     var bounds=Rect2(known[here],Vector2.ZERO)

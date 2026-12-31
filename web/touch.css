@@ -13,7 +13,7 @@ html.mobile {
 .mobile main {
   width:min(100%,560px,calc(var(--height)*.62)); height:min(var(--height),1050px); display:grid;
   grid-template-rows:48px minmax(0,auto) 1fr; grid-template-columns:100%;
-  font:bold 14px ui-monospace,'Courier New',monospace;
+  font:15px Mosslight,monospace;
 }
 .mobile header {display:none}
 .mobile section {
@@ -32,9 +32,10 @@ html.mobile {
 .mobile aside {display:grid; min-height:0; padding:12px 14px max(12px,2dvh); align-content:center}
 .mobile button {
   position:relative; display:flex; gap:5px; justify-content:center; padding:5px;
-  min-height:44px; border:1px solid var(--edge); border-radius:8px; background:linear-gradient(#1b3448,#152337);
-  box-shadow:inset 0 2px #93bfff10,0 3px #040a14; color:#d0e3ed;
-  font:bold 14px ui-monospace,'Courier New',monospace; text-transform:uppercase; letter-spacing:1px;
+  min-height:44px; border:2px solid #538875;border-radius:7px;
+  background:linear-gradient(#163b34ed,#091a20ef);color:#d6f5d6;
+  box-shadow:inset 0 2px #a5db8833,0 3px #030f18b3;text-shadow:0 1px #041118;
+  font:15px Mosslight,monospace; text-transform:uppercase; letter-spacing:1px;
 }
 .mobile button.symbol {flex:0 0 44px;background:transparent;border:none;box-shadow:none;color:var(--mint)}
 .mobile .symbol span {position:absolute;clip-path:inset(50%);white-space:nowrap}
@@ -46,12 +47,23 @@ html.mobile {
 .mobile .menu {display:grid;gap:10px;width:min(100%,390px);justify-self:center;text-align:center}
 .mobile .menu b {color:var(--gold);letter-spacing:1px;text-transform:uppercase}
 .mobile .menu button {min-height:clamp(44px,7dvh,66px)}
-.mobile .menu small {display:block;font:500 13px/1.3 system-ui,sans-serif;letter-spacing:0;color:#c4d5e3;text-transform:none}
+.mobile .menu small {display:block;font:12px/1.35 Mosslight,monospace;letter-spacing:0;color:#c4d5e3;text-transform:none}
 .mobile .menu button small {margin-top:4px;font-size:12px}
 .mobile .choices {display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .mobile .row>* {flex:1}
-.mobile .choices button,.mobile .row button {font-size:12px}
-.mobile .danger {color:#ffa08e}
+.mobile .choices button,.mobile .row button {font-size:clamp(12px,3.4vw,14px)}
+.mobile .danger {color:#ffa08e;border-color:#9b5952}
+.mobile .menu button.primary {background:linear-gradient(#1d5948,#103934);border-color:#88ffda}
+.mobile .menu button.pressed {background:var(--mint);color:var(--ink);text-shadow:none}
+.mobile .menu button.pressed small {color:inherit}
+.mobile .menu button {flex-direction:column;gap:0}
+.mobile .menu b,.mobile #bar strong {font-weight:normal}
+.mobile #bar strong {text-shadow:0 2px #030f18}
+.mobile #bar a {color:#bbdf77}
+.mobile .menu .choices {gap:8px}
+.mobile .menu small {text-wrap:balance}
+.mobile .menu .row {gap:8px}
+.mobile aside[data-page=home] .menu {gap:9px}
 .mobile .locked {opacity:.54}
 .mobile aside[data-page=play] {grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:14px}
 .mobile #belt button,.mobile #actions button {flex:1;flex-direction:column;font-size:12px;letter-spacing:.4px}
@@ -76,6 +88,11 @@ html.mobile {
 .mobile #stick div {position:absolute;display:grid;place-items:center;width:19%;height:19%;pointer-events:none}
 .mobile #stick svg {width:76%;height:76%;stroke-width:2.7}
 .mobile #stick .north {top:1%}
+.mobile #stick[data-view=side] .north::before,.mobile #stick[data-view=side] .north::after {
+  content:"";position:absolute;width:24%;height:24%;top:59%;left:-108%;border-top:2px solid #a8e5ff;border-left:2px solid #a8e5ff;
+}
+.mobile #stick[data-view=side] .north::after {left:auto;right:-108%;transform:scaleX(-1)}
+.mobile #stick[data-shaft=true] .north::before,.mobile #stick[data-shaft=true] .north::after {border-color:var(--gold)}
 .mobile #stick .east {right:1%;color:var(--mint)}
 .mobile #stick .west {left:1%;transform:rotate(180deg);color:var(--mint)}
 .mobile #stick .south {bottom:1%;transform:rotate(180deg);color:#91b4cb}
@@ -102,7 +119,7 @@ html.mobile {
   .mobile #actions button {gap:1px;padding:2px}
   .mobile #actions [data-key=cast] span {font-size:10px}
 }
-@media (orientation:landscape) and (min-width:540px) and (max-height:600px) {
+@media (orientation:landscape) and (min-width:540px) {
   .mobile main {width:min(100%,1080px);grid-template-columns:52% 48%;grid-template-rows:46px 1fr}
   .mobile section {width:min(100%,calc((var(--height) - 10px)*10/9));grid-column:1;grid-row:1/3}
   .mobile #bar,.mobile aside {grid-column:2}
@@ -113,8 +130,7 @@ html.mobile {
 }
 
 .mobile #tip {display:none}
-@media (min-height:735px) and (orientation:portrait) {
-  .mobile aside[data-page=play] {grid-template-rows:auto auto minmax(0,1fr)}
+@media (orientation:portrait) {
   .mobile #tip {
     display:flex;align-items:center;gap:10px;justify-content:center;min-height:16px;
     color:#a7c5d6; font-size:12px; letter-spacing:.2px;
@@ -123,23 +139,94 @@ html.mobile {
 }
 @media (max-height:570px) {
   .mobile .menu {gap:6px}
-  .mobile .menu button small {font-size:11px;margin-top:1px}
+  .mobile .menu button small {font-size:10px;margin-top:2px}
   .mobile .menu button {padding:3px}
 }
 
-/* Keep the action under the right thumb and the stick under the left. */
-@media (orientation:landscape) and (min-width:540px) and (max-height:600px) {
-  .mobile main:has(aside[data-page=play]) {
-    --field:min(49%,calc((var(--height) - 6px)*10/9));
-    grid-template-columns:1fr var(--field) 1fr; grid-template-rows:50px minmax(0,1fr);
-  }
-  .mobile main:has(aside[data-page=play]) section {grid-column:2;grid-row:1/3}
-  .mobile main:has(aside[data-page=play]) #bar {grid-column:3;grid-row:1}
-  .mobile aside[data-page=play],.mobile #deck {display:contents}
-  .mobile #belt {grid-column:1;grid-row:1;flex-wrap:wrap;align-self:start;justify-content:center;padding:5px}
-  .mobile #belt button {height:44px;flex:1 1 29%;max-width:96px;min-width:44px}
-  .mobile #stick {grid-column:1;grid-row:2;width:min(90%,calc(var(--height) - 118px),210px);place-self:end center;margin-bottom:14px}
-  .mobile #actions {grid-column:3;grid-row:2;width:94%;place-self:center;max-width:248px;height:min(91%,270px);gap:6px}
-  .mobile #belt:has(button[hidden]) button {flex-basis:43%}
-  .mobile #belt button span {max-width:100%;overflow-wrap:anywhere}
+
+/* In combat and on the chart, the canvas owns the entire safe area.
+   Only real targets intercept touches. The gaps show the moving cave. */
+.mobile main:is([data-scene=play],[data-scene=atlas]) {
+  position:relative; width:var(--width);height:var(--height);display:block;isolation:isolate;
+  --pad:clamp(126px,min(42vw,45dvh),190px);
+  --space:clamp(9px,min(3.5vw,4dvh),36px);
+  --step:clamp(44px,min(15.5vw,16dvh),69px);
+  --toolbar:clamp(43px,min(12vw,14dvh),57px);
+  --low:clamp(18px,5.5dvh,62px);
+}
+.mobile main:is([data-scene=play],[data-scene=atlas]) section,
+.mobile main:is([data-scene=play],[data-scene=atlas]) canvas {
+  width:100%;height:100%;aspect-ratio:auto;box-shadow:none;
+}
+.mobile main[data-scene=play] aside,.mobile main[data-scene=play] #deck {display:contents}
+.mobile main[data-scene=play] #bar,.mobile #belt {
+  position:absolute;z-index:2;top:var(--toolbar);display:flex;gap:clamp(1px,1vw,8px);padding:0;
+}
+.mobile #belt {left:var(--space)}
+.mobile main[data-scene=play] #bar {right:var(--space)}
+.mobile main[data-scene=play] button {
+  background:linear-gradient(#163b34de,#091a20e6);border:2px solid #538875;
+  border-radius:9px;box-shadow:inset 0 2px #a5db8833,0 3px #030f18b3;
+  color:#d6f5d6;text-shadow:0 1px #041118;
+}
+/* Pixel moss, hanging roots and a tiny amber fruit. */
+.mobile button:not([data-key=sound])::before {
+  content:"";position:absolute;left:4px;top:-4px;width:3px;height:3px;background:#bce778;
+  box-shadow:3px 0 #8dc966,6px -3px #78b85f,9px 0 #bce778,12px 0 #5f9846,
+    15px 0 #599453,0 3px #518f45,3px 3px #2c6c47,6px 3px #4e9652,
+    -3px 3px #88c363,-3px 6px #4c9650,-6px 9px #4f8856,-6px 12px #367251,
+    -3px 12px #7ab855,-6px 15px #49834d,-6px 18px #ffc672;
+  pointer-events:none;
+}
+.mobile button:nth-child(even)::before {
+  left:auto;right:5px;transform:scaleX(-1);top:-3px;
+}
+.mobile #belt button,.mobile main[data-scene=play] .symbol {
+  width:clamp(44px,11vw,51px);flex:none;height:45px;min-width:44px;
+}
+.mobile #belt button span {position:absolute;clip-path:inset(50%);white-space:nowrap}
+.mobile #belt svg,.mobile main[data-scene=play] .symbol svg {width:22px;height:22px;color:#c9eab5}
+.mobile #stick {
+  position:absolute;z-index:1;left:var(--space);bottom:var(--low);width:var(--pad);
+  box-shadow:inset 0 0 0 2px #6ba87f,0 0 0 3px #061f1bbb,0 4px 16px #0008;
+  opacity:.82;
+}
+.mobile #stick::after {
+  content:"";position:absolute;inset:-4px;pointer-events:none;border-radius:50%;
+  border:4px dotted #95c860;mask-image:conic-gradient(transparent 5%,black 11% 16%,transparent 21% 34%,black 40% 46%,transparent 52% 74%,black 80% 94%,transparent 97%);
+}
+.mobile #stick.pressed {opacity:.96}
+.mobile #actions {
+  position:absolute;right:var(--space);bottom:var(--low);height:auto;z-index:1;
+  grid-template-rows:repeat(3,var(--step));grid-template-columns:repeat(2,var(--step));
+  gap:clamp(7px,1.4dvh,13px);
+}
+.mobile #actions button {border-radius:35%;gap:2px;font-size:clamp(9px,min(2.6vw,2.4dvh),12px);padding:3px}
+.mobile #actions button:nth-child(odd) {transform:translateY(-12%)}
+.mobile #actions svg {width:42%;height:42%}
+.mobile #actions [data-key=attack] {background:linear-gradient(#337855ea,#144239ed);color:#beffd8;border-color:#9edf91}
+.mobile #actions [data-key=cast] {color:#dfbfff}
+.mobile #actions [data-key=jump] {color:#a8e5ff}
+.mobile #actions [data-key=dash] {color:var(--mint)}
+.mobile #actions button.hint,.mobile #stick.hint {color:var(--gold);border-color:var(--gold);box-shadow:0 0 11px #ffbd5a99}
+.mobile main[data-scene=play] button.pressed {background:#99f5b4;color:#0a2320;text-shadow:none}
+.mobile main[data-scene=play] button.pressed svg {color:#0a2320}
+.mobile #tip {display:none}
+.mobile main[data-scene=atlas] #bar {display:none}
+.mobile aside[data-page=atlas] {
+  display:block;position:absolute;bottom:8px;left:2%;width:96%;padding:0;
+}
+.mobile aside[data-page=atlas] .menu {display:flex;gap:6px;width:100%;max-width:none}
+.mobile aside[data-page=atlas] .row {display:contents}
+.mobile aside[data-page=atlas] button {font-size:11px;letter-spacing:0;min-height:44px;flex:1;min-width:0;padding:2px}
+@media (orientation:portrait) {
+  .mobile main[data-scene=play] #tip {position:absolute;display:flex;bottom:calc(var(--low) + 3 * var(--step) + 44px);left:0;width:100%;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}
+  .mobile aside[data-page=atlas] .menu {display:grid;grid-template-columns:repeat(6,1fr)}
+  .mobile aside[data-page=atlas] button {grid-column:span 2}
+  .mobile aside[data-page=atlas] button:nth-last-child(2):first-child,.mobile aside[data-page=atlas] .row:last-child button {grid-column:span 3}
+}
+@media (max-width:365px) {
+  .mobile main[data-scene=play] #bar {right:3px;gap:0}
+  .mobile #belt {left:3px;gap:0}
+  .mobile main[data-scene=play] #tip {display:none}
 }

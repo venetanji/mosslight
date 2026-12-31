@@ -14,23 +14,7 @@
   const inputs = [];
   const fingers = new Map();
   let stick, direction, state = {};
-  const icons = {
-    attack:'M4 20L18 6L20 4M8 16L5 13M8 16L11 19M11 10L18 3H21V6L14 13',
-    jump:'M5 12L12 5L19 12M12 6V21M7 19H3M21 19H17',
-    dash:'M6 5L13 12L6 19M13 5L20 12L13 19M2 12H6',
-    bomb:'M11 6A8 8 0 1 0 18 10L20 7L16 3L13 6ZM16 4L19 2L22 4M6 13L9 10',
-    hook:'M12 2V16M6 9H18M4 13V15A8 8 0 0 0 20 15V13M4 13L7 16M20 13L17 16',
-    parry:'M4 6L12 3L20 6V12L18 16L12 21L6 16L4 12ZM12 7V16',
-    door:'M5 20V4H18V20M3 21H21M13 12H15',
-    cast:'M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9ZM4 2V6M2 4H6',
-    weapon:'M3 20L12 11M9 8L16 15M12 8L18 2H22V6L16 12M5 16L8 19',
-    form:'M3 17L5 11L8 7H16L19 11L21 17L17 20H7ZM9 12V14M15 12V14M8 3H16',
-    swap:'M3 8H20L15 3M21 16H4L9 21',
-    forge:'M3 6L10 3L14 7L10 11ZM10 9L20 19M4 14L10 20M3 21H13',
-    pause:'M8 5V19M16 5V19', skill:'M5 6L18 19M18 8V19H7M3 11L9 17',
-    sound:'M3 10H6L11 5V19L6 14H3ZM15 9L17 12L15 15M19 5L22 12L19 19',
-    muted:'M3 10H6L11 5V19L6 14H3ZM16 9L22 15M22 9L16 15',
-  };
+  let icons;
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icons[name] + '"/></svg>';
   const button = (key, text, style='', symbol='') =>
     '<button data-key="'+key+'" class="'+style+'">'+(symbol ? icon(symbol) : '')+'<span>'+text+'</span></button>';
@@ -125,8 +109,8 @@
         '<div class="row">'+button('attack','Hints / '+s.hint)+back+'</div>';
       case 'pool': return s.entering ? '' : primary('confirm',s.ready?'Enter portal':'Skip awakening')+back;
       case 'opening': return primary('confirm','Skip intro');
-      case 'home': return (s.save ? primary('row0','Continue')+'<small>'+s.save+'</small>'+button('row1','New run')
-        : primary('row1','New run'))+'<div class="row">'+button('row2','Camp journal')+button('row3','Settings')+'</div>';
+      case 'home': return (s.save ? primary('row0','Continue<small>'+s.save+'</small>')+button('row1','New run')
+        : primary('row1','New run'))+button('row2','Camp journal')+button('row3','Settings');
       case 'settings': {
         const settings = ['Sound','Icons','Shake','Basics','Minimap'].map((key,i) =>
           button('row'+i,key+' / '+s.values[i]));
@@ -143,10 +127,10 @@
       case 'journal': return '<div class="row">'+button('weapon',['Lore','Runs','Bestiary','Recipes'][s.tab])+
         button('form',['Bestiary','Recipes','Lore','Runs'][s.tab])+'</div>'+
         (s.scroll ? '<div class="row">'+button('up','Previous')+button('down','Next')+'</div>' : '')+back;
-      case 'pause': return '<div class="row">'+primary('pause','Resume')+button('settings','Settings')+'</div>'+
-        '<div class="row">'+button('checkpoint','Checkpoint')+
-        button('title','Title')+'</div><div class="row">'+button('fx',s.reduced?'Full FX':'Reduce FX')+
-        (s.basics ? button('swap',s.basics) : '')+'</div>';
+      case 'pause': return '<div class="row">'+primary('pause','Resume')+button('confirm','Map')+'</div>'+
+        '<div class="row">'+button('settings','Settings')+button('fx',s.reduced?'Full FX':'Reduce FX')+'</div>'+
+        '<div class="row">'+button('checkpoint','Checkpoint')+button('title','Title')+'</div>'+
+        (s.basics ? button('swap',s.basics) : '');
       case 'lost': return s.wait ? '' : (s.retry ? primary('confirm',s.retry) : '')+button('title','Title');
       case 'won': return primary('confirm','Keep forms and gear')+button('title','Title');
       case 'talk': return primary('confirm','Continue')+(s.ask ? button('form','Ask') : '')+back;
@@ -162,20 +146,33 @@
     }
   }
 
+  function resizeField() {
+    const full = state.page === 'play' || state.page === 'atlas';
+    const ratio = main.clientWidth/Math.max(main.clientHeight,1);
+    const width = full && ratio>1 ? Math.round(408*ratio) : 400;
+    const height = full ? Math.round(width/ratio) : 360;
+    const bridge = window.mosslightTouch;
+    if (bridge.width===width && bridge.height===height) return;
+    bridge.width=width;
+    bridge.height=height;
+    canvas.width=width*2;
+    canvas.height=height*2;
+  }
   function render(json) {
     const s = JSON.parse(json);
     const change = state.page !== s.page;
     const updateBar = change || state.region !== s.region || state.muted !== s.muted;
     if (change || state.top !== s.top) clear();
     state = s;
-    panel.dataset.page = s.page;
-    if (updateBar) bar.innerHTML = s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound')+
-        (s.page==='play' ? button('pause','Pause','symbol','pause') : '') :
+    main.dataset.scene = panel.dataset.page = s.page;
+    if (change) resizeField();
+    if (updateBar) bar.innerHTML = s.page==='play' ?
+        button('atlas','Map','symbol','atlas')+button('pause','Pause','symbol','pause') :
+        s.region ? '<strong>'+s.region+'</strong>'+button('sound',s.muted?'Unmute':'Mute','symbol',s.muted?'muted':'sound') :
         '<strong>Mosslight</strong><a href="https://github.com/venetanji/mosslight/blob/main/docs/guide.md" target="_blank" rel="noopener">Field guide</a>';
     if (s.page !== 'play') {
       stick = null;
-      const mapButton = s.page === 'pause' ? button('confirm','Map') : '';
-      panel.innerHTML = '<div class="menu">'+menu(s)+mapButton+'</div>';
+      panel.innerHTML = '<div class="menu">'+menu(s)+'</div>';
       panel.querySelectorAll('.locked').forEach(node => node.disabled=true);
       return;
     }
@@ -193,6 +190,7 @@
     const key = name => panel.querySelector('[data-key="'+name+'"]');
     stick.dataset.view = s.top ? 'top' : 'side';
     stick.dataset.rim = s.rim;
+    stick.dataset.shaft = s.shaft;
     stick.setAttribute('aria-label', s.top ? 'Move, outer rim to dash' : 'Move, up to jump, sides to dash, down to aim');
     const tips = {move:'Slide gently to walk', jump:'Push to the top rim and hold to jump', attack:'Hold Strike to keep attacking',
       dash:'Push to the rim to dash', door:s.use==='Shift' ? 'Shift between views at the shrine' : 'Tap '+s.use+' to interact',
@@ -202,8 +200,8 @@
       tips.dash = 'Dash clear of the attack';
       tips.jump = 'Jump over the shockwave';
     }
-    const fallback = s.grove ? 'Move close to light up the action button' :
-      (s.top ? 'Rim to dash  ·  Jump to hop' : '↑ Jump   ‹‹ Dash ››   ↓ Aim down');
+    const fallback = s.shaft ? 'Roll across the top to kick off a wall' : s.grove ? 'Move close to light up the action button' :
+      (s.top ? 'Rim to dash  ·  Jump to hop' : 'Flick ↖ or ↗ for a dash jump');
     panel.querySelector('#tip').textContent = tips[s.hint] || fallback;
     key('skill').hidden = !s.dive;
     key('door').querySelector('span').textContent = s.use || 'Use';
@@ -217,5 +215,6 @@
     stick.dataset.cue = s.hint || '';
     if (s.hint) (s.hint === 'move' ? stick : key(s.hint))?.classList.add('hint');
   }
-  window.mosslightTouch = {render, drain:() => inputs.length ? inputs.splice(0).join(' ') : ''};
+  window.mosslightTouch = {width:400, height:360, symbols:json => icons=JSON.parse(json), render, drain:() => inputs.length ? inputs.splice(0).join(' ') : ''};
+  new ResizeObserver(resizeField).observe(main);
 })();

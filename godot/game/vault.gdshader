@@ -13,11 +13,17 @@ uniform bool spring;
 uniform bool outside;
 uniform sampler2D grottoes : filter_nearest, repeat_disable;
 uniform vec2 rock_origin;
+uniform vec2 rock_panel;
 uniform vec4 bounce;
+
+// Wide and tall playfields may extend beyond a single atlas cell.
+vec2 reflect_cell(vec2 p, vec2 size) {
+    return clamp(size - abs(mod(p,2.0*size) - size),vec2(.5),size-.5);
+}
 
 // Filter only the distant artwork, leaving a half texel at every atlas seam.
 vec3 landscape(vec2 p) {
-    vec2 uv = panel_origin + clamp(p,vec2(.5),panel_size-.5);
+    vec2 uv = panel_origin + reflect_cell(p,panel_size);
     return texture(cavern,uv/vec2(textureSize(cavern,0))).rgb;
 }
 
@@ -68,7 +74,8 @@ void fragment() {
     vec3 background = haze + distant / (1.0 + 1.2 * value);
     if (outside) {
         // White is open air. Lower values encode reflected light on the rock.
-        float rock = texture(grottoes,(pixel+rock_origin)/vec2(textureSize(grottoes,0))).r;
+        vec2 sample_at = rock_panel + reflect_cell(pixel+rock_origin-rock_panel, vec2(896.,480.));
+        float rock = texture(grottoes,sample_at/vec2(textureSize(grottoes,0))).r;
         vec3 stone = vec3(.026,.043,.09) + rock*(vec3(.115,.18,.27) + .19*bounce.rgb);
         background = rock < .75 ? stone : background + vec3(.023,.038,.05);
     }

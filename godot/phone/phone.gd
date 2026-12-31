@@ -1,6 +1,6 @@
 extends Node2D
 
-# Present the same 400x360 field and Touch input stream as the web game.
+# Present the same full-screen field and Touch input stream as the web game.
 # Controls live outside the game camera, in the safe area of the display.
 const MINT=Color("88ffda")
 const GOLD=Color("ffca74")
@@ -24,9 +24,15 @@ var knob=Vector2.ZERO
 var radius=80.0
 var landscape=false
 var caption=""
-var font=ThemeDB.fallback_font
+var font=preload("res://phone/mosslight.ttf")
+var icons={}
+var moss_rng=RandomNumberGenerator.new()
 
 func _ready():
+    for id in view.touch.ICONS:
+        var svg='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="%s" stroke="white" stroke-width="2" fill="none"/></svg>'%view.touch.ICONS[id]
+        var image=Image.new()
+        if image.load_svg_from_string(svg,3.0)==OK: icons[id]=ImageTexture.create_from_image(image)
     display.size=Vector2i(FIELD)
     display.disable_3d=true
     display.audio_listener_enable_2d=true
@@ -63,28 +69,36 @@ func resize():
     var wide=bounds.size.x>bounds.size.y
     if landscape!=wide: interrupt()
     landscape=wide
-    var design=Vector2(836,384) if wide else Vector2(400,728)
-    var ratio=minf(bounds.size.x/design.x,bounds.size.y/design.y)
-    var area=(bounds.size/ratio).min(Vector2(992,414) if wide else Vector2(428,886))
-    scale=Vector2.ONE*ratio
-    position=(bounds.get_center()-area*ratio*.5).round()
-    var playing=state.get("page")=="play"
-    if wide:
-        var margin=(area.x-400)*.5
-        var x=margin if playing else 0.0
-        field=Rect2(Vector2(x,(area.y-360)*.5),FIELD)
-        header=Rect2(area.x-margin+8 if playing else 412,0,margin-16 if playing else area.x-424,52)
-        left=Rect2(8,4,margin-16,area.y-8)
-        right=Rect2(header.position.x,65,header.size.x,area.y-86)
-        menu=Rect2(416,60,area.x-432,area.y-74)
+    if state.get("page") in ["play","atlas"]:
+        var unit=bounds.size.y/408.0 if wide else bounds.size.x/400.0
+        var size=(bounds.size/unit).round()
+        scale=Vector2.ONE*unit
+        position=bounds.position
+        field=Rect2(Vector2.ZERO,size)
+        display.size=Vector2i(size)
+        if view.VIEW!=size: view.resize_touch(size)
+        header=Rect2(8,50,size.x-16,46)
+        left=Rect2(10,50,253,44)
+        right=Rect2(size.x-157,size.y-225,143,199)
+        radius=85
+        center=Vector2(radius+15,size.y-radius-26)
+        menu=Rect2(9,size.y-(61 if wide else 105),size.x-18,52 if wide else 97)
     else:
-        header=Rect2(10,0,area.x-20,50)
-        field=Rect2(Vector2((area.x-400)*.5,52),FIELD)
-        menu=Rect2(12,426,area.x-24,area.y-442)
-        left=Rect2(9,426,area.x-18,area.y-438)
-        right=Rect2(area.x*.49,512,area.x*.51-10,area.y-532)
-    center=Vector2(left.get_center().x if wide else area.x*.24,right.get_center().y+ (36 if wide else 0))
-    radius=92 if wide else 84
+        display.size=Vector2i(FIELD)
+        if view.VIEW!=FIELD: view.resize_touch(FIELD)
+        var design=Vector2(836,384) if wide else Vector2(400,728)
+        var ratio=minf(bounds.size.x/design.x,bounds.size.y/design.y)
+        var area=(bounds.size/ratio).min(Vector2(992,414) if wide else Vector2(428,886))
+        scale=Vector2.ONE*ratio
+        position=(bounds.get_center()-area*ratio*.5).round()
+        if wide:
+            field=Rect2(Vector2(0,(area.y-360)*.5),FIELD)
+            header=Rect2(412,0,area.x-424,52)
+            menu=Rect2(416,60,area.x-432,area.y-74)
+        else:
+            header=Rect2(10,0,area.x-20,50)
+            field=Rect2(Vector2((area.x-400)*.5,52),FIELD)
+            menu=Rect2(12,426,area.x-24,area.y-442)
     layout()
 
 func drain():
@@ -122,12 +136,12 @@ func layout():
     if not state: return
     var s=state
     caption=""
-    if s.has("region"):
+    if s.has("region") and s.page!="atlas":
         var x=header.end.x-48
         if s.page=="play":
-            key("pause","II",Rect2(x,3,46,44))
-            x-=50
-        key("sound","Off" if s.muted else "Vol",Rect2(x,3,46,44))
+            key("pause","II",Rect2(x,header.position.y,46,44))
+            key("atlas","Map",Rect2(x-52,header.position.y,46,44))
+        else: key("sound","Off" if s.muted else "Vol",Rect2(x,3,46,44))
     var items=[]
     var columns=2
     match s.page:
@@ -135,12 +149,12 @@ func layout():
             var belt=[["forge","Forge"],["weapon","Weapon"],["form","Form"]]
             if not s.hook: belt.append(["swap","Swap"])
             if s.dive: belt.append(["skill","Dive"])
-            var belt_area=Rect2(left.position,Vector2(left.size.x,111 if landscape else 54))
-            grid(belt_area,belt,(2 if belt.size()==4 else 3) if landscape else belt.size())
+            grid(Rect2(left.position,Vector2(52*belt.size()-7,44)),belt,belt.size())
             var spell="LV3 Hook" if s.locked else "Grapple" if s.hook else s.get("spell","Cast")
             grid(right,[["door",s.get("use","Use")],["cast",spell],["dash","Dash"],
                 ["parry","Bomb" if s.bomb else "Parry"],["jump","Hop" if s.top else "Jump"],["attack","Strike",true]],2)
-            caption="Outer rim to dash" if s.top else "Up to jump    /    Sides to dash    /    Down to aim"
+            caption="Outer rim to dash" if s.top else "Flick diagonally up for a dash jump"
+            if s.shaft: caption="Roll across the top to kick off a wall"
             return
         "opening": items=[["confirm","Skip intro"]]
         "pool":
@@ -159,8 +173,8 @@ func layout():
             caption="Replace "+s.save+"?"
             items=[["row0","Keep run",true],["row1","Replace  /  "+s.difficulty]]
         "settings":
-            var names=["Sound","Icons","Shake","Basics","Map"]
-            for i in names.size(): items.append(["row"+str(i),names[i]+"  "+s.values[i]])
+            var names=["Sound","Icons","Shake","Basics","Minimap"]
+            for i in names.size(): items.append(["row"+str(i),names[i]+" / "+s.values[i]])
             items.append(["back","Back"])
         "journal":
             var tabs=["Runs","Bestiary","Recipes","Lore"]
@@ -171,7 +185,8 @@ func layout():
             items=[["pause","Resume",true],["confirm","Map"],["settings","Settings"],["fx","Full FX" if s.reduced else "Reduce FX"],["checkpoint","Checkpoint"],["title","Title"]]
             if s.has("basics"): items.append(["swap",s.basics])
         "atlas":
-            items=[["weapon","Zoom "+str(int(s.zoom))],["confirm","Unpin" if s.pin else "Pin",true],["form","To pin" if s.count else "Center"],["attack",s.hint],["back","Back"]]
+            columns=5 if landscape else 3
+            items=[["weapon","Zoom "+str(int(s.zoom))],["confirm","Unpin" if s.pin else "Pin",true],["form","To pin" if s.count else "Center"],["attack","Hints / "+s.hint],["back","Back"]]
         "lost":
             if not s.wait:
                 if s.retry: items.append(["confirm",s.retry,true])
@@ -183,7 +198,7 @@ func layout():
         "shop","forge":
             for i in s.items.size():
                 var id=str(i+1) if s.page=="shop" else str(i) if i else "weapon"
-                items.append([id,s.items[i][0],s.get("choice")==i])
+                items.append([id,str(i+1)+"  "+s.items[i][0],s.get("choice")==i])
             items.append(["form",s.next])
             if s.get("action",""): items.append(["confirm",s.action,true])
             if s.has("reserve"): items.append(["swap","To "+s.reserve])
@@ -210,7 +225,7 @@ func _input(event):
     var id=event.index
     var playing=state.page=="play"
     var target=fingers.get(id,"")
-    if state.page=="atlas" and (field.has_point(p) or view.atlas.finger==id+1):
+    if state.page=="atlas" and ((not target and view.atlas.frame.has_point(p)) or view.atlas.finger==id+1):
         var copy=event.duplicate()
         copy.position=p-field.position
         view._input(copy)
@@ -249,18 +264,59 @@ func label(rect,text,color=PAPER,px=15):
     while px>10 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>rect.size.x-6: px-=1
     draw_string(font,Vector2(rect.position.x,rect.get_center().y+px*.36),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,color)
 
+func box(x,y,w,h,color):
+    draw_rect(Rect2(x,y,w,h),Color(color))
+
+func sprig(p,side,length):
+    view.moss.garden.cushion(self,p+Vector2(side*6,0),moss_rng,true)
+    view.moss.garden.cushion(self,p+Vector2(side*14,0),moss_rng,true)
+    view.moss.vine(self,p.x,p.y,length,side)
+
+func button(id,item):
+    var r=item[0]
+    var active=id in fingers.values()
+    var hint=id==state.get("hint")
+    var edge=GOLD if hint else MINT if item[2] else Color("53876d")
+    var ink=INK if active else GOLD if hint else MINT if item[2] else Color("d2edc5")
+    var fill=MINT if active else Color("14463cea") if item[2] else Color("0b2228db")
+    var play=state.page=="play"
+    var action=play and r.position.y>header.end.y
+    var cut=12 if action else 5
+    for i in 2:
+        var part=r.grow(-i*2)
+        var c=cut-i
+        var col=edge if not i else fill
+        var x=part.position.x
+        var y=part.position.y
+        var w=part.size.x
+        var h=part.size.y
+        draw_colored_polygon(PackedVector2Array([Vector2(x+c,y),Vector2(x+w-c,y),
+            Vector2(x+w,y+c),Vector2(x+w,y+h-c),Vector2(x+w-c,y+h),
+            Vector2(x+c,y+h),Vector2(x,y+h-c),Vector2(x,y+c)]),col)
+    var side=1 if controls.keys().find(id)%2==0 else -1
+    sprig(Vector2(r.get_center().x-side*(r.size.x*.5-cut),r.position.y+1).round(),side,11 if action else 7)
+    var icon="hook" if play and id=="cast" and state.hook else "bomb" if play and id=="parry" and state.bomb else id
+    if play and icon in icons:
+        draw_texture_rect(icons[icon],Rect2(r.get_center()-Vector2(12,19 if action else 12),Vector2(24,24)),false,ink)
+        if action: label(Rect2(r.position.x,r.get_center().y+5,r.size.x,18),item[1],ink,10)
+    else: label(r,item[1],ink)
+
 func _draw():
     draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),INK)
     if not state: return
     draw_texture_rect(display.get_texture(),field,false)
-    draw_rect(field,EDGE,false,1)
-    var heading=header
-    if state.has("region"): heading.size.x-=100 if state.page=="play" else 52
-    label(heading,state.get("region","Mosslight"),MINT,14)
+    moss_rng.seed=578
+    if state.page not in ["play","atlas"]:
+        draw_rect(field,EDGE,false,1)
+        var heading=header
+        if state.has("region"): heading.size.x-=52
+        label(heading,state.get("region","Mosslight"),MINT,14)
     if state.page=="play":
-        draw_circle(center,radius,Color("112b39"))
-        draw_circle(center,radius*.65,INK)
-        draw_circle(center,radius*.65,EDGE,false,2,true)
+        draw_circle(center,radius,Color("0a232bc0"))
+        draw_circle(center,radius*.57,Color("0b182580"))
+        draw_circle(center,radius*.57,EDGE,false,2,true)
+        for side in [-1,1]:
+            sprig((center+Vector2(side*.69,-.72)*radius).round(),side,15)
         var cue=state.get("hint","")
         for i in 4:
             var angle=i*PI*.5
@@ -269,15 +325,14 @@ func _draw():
             draw_arc(center,radius-2,angle-.70,angle+.70,24,color,3,true)
             var tip=center+Vector2.from_angle(angle)*(radius-10)
             for sign_y in [-1,1]: draw_line(tip,tip+Vector2(-9,sign_y*8).rotated(angle),color,3,true)
+        if not state.top:
+            for side in [-1,1]:
+                var tip=center+Vector2(.52*side,-.69)*radius
+                var c=GOLD if state.shaft else Color("a8e5ff")
+                draw_line(tip,tip+Vector2(-8*side,0),c,2)
+                draw_line(tip,tip+Vector2(0,8),c,2)
         draw_circle(center+knob*radius*.64,radius*.33,MINT if "stick" in fingers.values() else Color("346174"),true,-1,true)
-        if not landscape: label(Rect2(0,482,400,28),caption,PAPER,13)
+        if not landscape and field.size.y>=580:
+            label(Rect2(0,right.position.y-42,field.size.x,28),caption,PAPER,12)
     elif caption: label(Rect2(menu.position,Vector2(menu.size.x,24)),caption,GOLD,14)
-    for id in controls:
-        var item=controls[id]
-        var r=item[0]
-        var active=id in fingers.values()
-        var hint=id==state.get("hint")
-        var color=GOLD if hint else MINT if item[2] else PAPER
-        draw_rect(r,MINT if active else Color("154744") if item[2] else Color("14283b"))
-        draw_rect(r,color if hint or item[2] else EDGE,false,1.5)
-        label(r,item[1],INK if active else color)
+    for id in controls: button(id,controls[id])
