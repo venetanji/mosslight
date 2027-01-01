@@ -17,6 +17,7 @@ test -s work/ios/Mosslight.pck
 python3 tools/prepare_ios.py
 cp THIRD_PARTY_NOTICES.md docs/godot-copyright.txt work/ios/
 cd work/ios
-zip -q -r -1 ../Mosslight-Xcode.zip Mosslight Mosslight.pck Mosslight.xcodeproj Mosslight.xcframework \
+# Drop stale assets from earlier exports, including the default launch logo.
+zip -q -r -1 -FS ../Mosslight-Xcode.zip Mosslight Mosslight.pck Mosslight.xcodeproj Mosslight.xcframework \
     AccessKit.xcframework MoltenVK.xcframework PrivacyInfo.xcprivacy THIRD_PARTY_NOTICES.md godot-copyright.txt
 echo "Exported work/Mosslight-Xcode.zip"
