@@ -1420,8 +1420,21 @@ func minimap(paused=false):
     # viewport it fits beside the controls, otherwise tuck it beneath.
     var inset=Vector2.ZERO
     if not paused and phone_field():
-        inset=Vector2(-154,0) if VIEW.x>=620 else Vector2(0,112)
-        gap=(Vector2(128,64)/fit).min(Vector2(18,16)).floor()
+        # A landscape tablet has its spell button directly below Pause.
+        # Fit the map between the left belt and the two top-right buttons.
+        var limit=Vector2(128,64)
+        if VIEW.x>=620:
+            inset=Vector2(-154,0)
+        elif VIEW.x>=490 and VIEW.x>VIEW.y:
+            inset=Vector2(-112,0)
+            limit.x=clampf(VIEW.x-400,45,128)
+        elif VIEW.y<550:
+            # On compact tablets use the strip above Pause. Leave room
+            # for the market caption below the rooms.
+            limit.y=14 if game.market.room_for(c)==game.checkpoint else 26
+        else:
+            inset=Vector2(0,96)
+        gap=(limit/fit).min(Vector2(18,16)).floor().max(Vector2.ONE)
     var size=span*gap+Vector2(17,17)
     var start=Vector2(566,122)-span*gap/2 if paused else Vector2(VIEW.x-4-size.x+8,14)+inset
     if not paused:
