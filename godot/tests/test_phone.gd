@@ -48,6 +48,19 @@ func run():
         assert(phone.board.position.y==phone.field.position.y and phone.board.end.y==phone.field.end.y)
     for item in phone.controls.values(): assert(phone.board.encloses(item[0]))
     await snap("native-home")
+    view.title.settings.store_links=true
+    tap("row3")
+    await ticks(14)
+    assert(phone.state.page=="settings" and phone.controls.row5[1]=="Privacy policy" and phone.controls.row6[1]=="Support")
+    for name in ["row5","row6"]:
+        var rect=phone.controls[name][0]
+        assert(phone.board.encloses(rect) and rect.size.y>=44)
+        for other in phone.controls:
+            if other!=name: assert(not rect.intersects(phone.controls[other][0]))
+    await snap("native-settings")
+    tap("back")
+    await ticks(20)
+    assert(phone.state.page=="home" and not phone.controls.has("row5"))
     tap("row1")
     await ticks(4)
     assert(phone.state.page=="difficulty")

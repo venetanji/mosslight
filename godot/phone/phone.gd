@@ -207,6 +207,8 @@ func layout():
         "settings":
             var names=["Sound","Icons","Shake","Basics","Minimap"]
             for i in names.size(): items.append(["row"+str(i),names[i]+" / "+s.values[i]])
+            if view.title.settings.store_links:
+                items.append_array([["row5","Privacy policy"],["row6","Support"]])
             items.append(["back","Back"])
         "journal":
             var tabs=["Runs","Bestiary","Recipes","Lore"]

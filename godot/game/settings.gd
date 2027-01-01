@@ -2,6 +2,9 @@ extends RefCounted
 
 const Backup=preload("res://game/backup.gd")
 const ROWS=["Sound","Button icons","Camera shake","Basics","Minimap","Export save","Import save"]
+const SUPPORT_URL="https://venetanji.github.io/mosslight/ios/"
+const STORE_ROWS=["Privacy policy","Support"]
+var store_links=OS.get_name()=="iOS"
 var allow_shake=true
 var basics=true
 var minimap=true
@@ -60,6 +63,9 @@ func cancel(v):
         paused=false
     else: v.title.home(v.book)
 
+func row_count():
+    return 5 if paused and not store_links else ROWS.size()
+
 func choose(v,k):
     var t=v.title
     if dialog: return
@@ -69,7 +75,7 @@ func choose(v,k):
     var confirm=t.page=="restore"
     var step=int(k in [KEY_DOWN,KEY_S])-int(k in [KEY_UP,KEY_W])
     if step:
-        t.cursor=posmod(t.cursor+step,2 if confirm else 5 if paused else ROWS.size())
+        t.cursor=posmod(t.cursor+step,2 if confirm else row_count())
         return
     if k not in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER] or t.lock>0: return
     t.lock=.15
@@ -96,7 +102,10 @@ func choose(v,k):
             elif basics: status="Basics on next opening room"
         4: minimap=not minimap
         5,6:
-            if not paused: transfer(v,t.cursor==6)
+            if store_links:
+                var url=SUPPORT_URL+"#privacy" if t.cursor==5 else SUPPORT_URL
+                if OS.shell_open(url)!=OK: status="Could not open browser"
+            elif not paused: transfer(v,t.cursor==6)
             return
         _: return
     save(v)
@@ -184,14 +193,16 @@ func draw(v):
             v.label_at(320,222+32*i,["Cancel","Import"][i],v.AQUA if t.cursor==i else v.IVORY,2,true)
     else:
         var values=labels(v)
-        for i in (5 if paused else ROWS.size()):
+        for i in row_count():
             var y=120+i*22
             if t.cursor==i:
                 v.box(146,y-4,348,21,"17434d")
                 v.box(146,y-4,3,21,v.GOLD)
-            v.label_at(160,y,ROWS[i],v.AQUA if i==t.cursor else v.IVORY,2)
+            var name=STORE_ROWS[i-5] if store_links and i>=5 else ROWS[i]
+            v.label_at(160,y,name,v.AQUA if i==t.cursor else v.IVORY,2)
             if i<values.size(): v.label_at(473-values[i].length()*12,y,values[i],v.GOLD,2)
         var note=status
+        if not note and store_links: note="Privacy and support open in your browser"
         if not note: note="Save transfer is on the title screen" if paused else "Backups include Continue and the journal"
         if v.book.write_failed: note="Local save failed"
         v.label_at(320,282,note,v.DIM,1,true)
