@@ -78,16 +78,21 @@ with sync_playwright() as p:
         Object.defineProperty(navigator, "getGamepads", {value: () => []});
         const connect = AudioNode.prototype.connect;
         const meters = [];
+        // Under software rendering a single frame can outlast the default
+        // 2048-sample window (43 ms at 48 kHz). Read the last ~680 ms
+        // so a poll between audio buffers still sees the previous mix.
+        // Mute checks must also clear the full window before we resume.
+        const samples = new Float32Array(32768);
         AudioNode.prototype.connect = function(target, ...rest) {
             if (target === this.context.destination) {
                 const meter = this.context.createAnalyser();
+                meter.fftSize = samples.length;
                 connect.call(this, meter);
                 meters.push(meter);
             }
             return connect.call(this, target, ...rest);
         };
         window.audioPeak = () => {
-            const samples = new Float32Array(2048);
             let peak = 0;
             for (const meter of meters) {
                 meter.getFloatTimeDomainData(samples);
